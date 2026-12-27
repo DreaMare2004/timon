@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import { mainAgentOf } from './main-agent';
-import { companyMembers } from '@/plugins-client/company/model';
+import { packagePart } from '@/lib/package-client-test-dom';
+import type * as Model from '../../../plugins/company/src/model';
+
+let companyMembers: typeof Model.companyMembers;
+before(async () => { ({ companyMembers } = await packagePart<typeof Model>('company', ['model.ts'])); });
 
 test('the daemon flag wins over the seed name and over the role', () => {
   const agents = [

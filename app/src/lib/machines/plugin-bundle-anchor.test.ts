@@ -58,6 +58,12 @@ test('the bundle of a plugin is the local daemon’s, whatever the active machin
   assert.deepEqual(urls, [`${LOCAL}/plugins/hello/client.js?rev=r1`]);
 });
 
+test('so is a part it loads on demand', async () => {
+  const { GET } = await import('../../app/api/ui/plugin-bundles/[id]/[part]/route');
+  await onRemote(() => GET(new Request('http://app.test/x'), { params: Promise.resolve({ id: 'hello', part: 'client-page-1A2B3C4D.js' }) }));
+  assert.deepEqual(urls, [`${LOCAL}/plugins/hello/client-page-1A2B3C4D.js`]);
+});
+
 test('the local plugin list is the local daemon’s; the plain list follows the active machine', async () => {
   const local = await import('../../app/api/ui/plugins/local/route');
   await onRemote(() => local.GET());

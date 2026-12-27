@@ -1,0 +1,72 @@
+{
+  "slug": "customerio",
+  "name": "Customer.io",
+  "publisher": "Customer.io",
+  "category": "marketing",
+  "tagline": {
+    "en": "Customer messaging: segments, automations and sends",
+    "fr": "Messages clients : segments, automatisations et envois"
+  },
+  "description": {
+    "en": "Lets your agents read your Customer.io workspace, work with segments, and create or change automations and one-time sends. They can send messages to your customers and delete resources. Reading, writing and deleting are separate tools.",
+    "fr": "Vos agents lisent votre espace Customer.io, travaillent sur les segments, créent ou modifient automatisations et envois ponctuels. Ils peuvent envoyer des messages à vos clients et supprimer des éléments. Lire, écrire et supprimer sont des outils distincts."
+  },
+  "examples": {
+    "en": [
+      "How did last week’s campaigns perform?",
+      "Create a segment of users inactive for 30 days",
+      "Draft an onboarding automation for new sign-ups"
+    ],
+    "fr": [
+      "Quels résultats pour les campagnes de la semaine dernière ?",
+      "Crée un segment des utilisateurs inactifs depuis 30 jours",
+      "Prépare une automatisation d’accueil pour les inscrits"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.customer.io/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://customer.io",
+    "privacy": "https://customer.io/legal/privacy-policy",
+    "terms": "https://customer.io/legal/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.customer.io/ai/mcp-server/"
+  },
+  "icon": {
+    "monogram": "Ci",
+    "color": "#00262B",
+    "logo": {
+      "viewBox": "201.3 201.3 597.4 597.4",
+      "paths": [
+        {
+          "d": "M350.664 500L500 649.338L350.664 798.673H201.327V649.338L350.664 500Z",
+          "fill": "#BDFFBD"
+        },
+        {
+          "d": "M350.664 500L500 350.664L350.664 201.327H201.327V350.664L350.664 500Z",
+          "fill": "#BDFFBD"
+        },
+        {
+          "d": "M798.673 350.664L649.338 201.327H500V350.664L649.338 500L500 649.338V798.673H649.338L798.673 649.338V350.664Z",
+          "fill": "#BDFFBD"
+        }
+      ],
+      "source": "https://customer.io/favicon.svg"
+    }
+  },
+  "palette": [
+    "#00262B",
+    "#BDFFBD"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic registration of client TIMON accepted (201)"
+  }
+}

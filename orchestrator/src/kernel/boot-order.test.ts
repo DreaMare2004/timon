@@ -63,3 +63,13 @@ test('provider readiness is armed before modules can start the dispatcher', () =
   assert.ok(source.indexOf('providersLoaded();') > source.indexOf('await loader.update();'),
     'the dispatcher is released after official providers are loaded');
 });
+
+test('the scopes of a previous daemon are swept before anything can start a mission', () => {
+  const source = readFileSync(new URL('../kernel-boot.ts', import.meta.url), 'utf8');
+  const sweep = source.indexOf("sweepMissionScopes('boot-time');");
+  assert.ok(sweep >= 0);
+  assert.ok(sweep > source.indexOf('createHost(cfg);'), 'it stops units through the host adapter');
+  assert.ok(sweep < source.indexOf('await ctx.plugin('), 'a sweep after a module or a plugin mounts could end a fresh mission');
+  assert.ok(sweep < source.indexOf('sweepZombieMissions(reattached'), 'their CLIs are ended before their missions are declared dead');
+  assert.equal(source.split('stopMissionScopes()').length, 2, 'one place ends scopes');
+});

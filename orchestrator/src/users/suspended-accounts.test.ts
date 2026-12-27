@@ -20,8 +20,7 @@ const openCards = () => dbApi.listActiveNotificationsByAnchorPrefix(SUSPENDED_AC
 
 test('the superadmin is told once that accounts are suspended, and the card closes when they are served again', () => {
   setLicenseState(paidTestLicense());
-  // Notifications on: without their module, a card is dropped (`notificationsEnabled`).
-  setActiveModules(['@timon/users', '@timon/notifications']);
+  setActiveModules(['@timon/users']);
   assert.equal(noticeSuspendedAccounts(), 1);
   const cards = openCards();
   assert.equal(cards.length, 1);

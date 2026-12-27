@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "已归档 · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, other {# 个项目已完成}}",
+        "doneWithFailures": "{done} 个完成 · {failed} 个失败",
+        "oneByOne": "逐个项目确认",
+        "running": "{done}/{total}…"
+      },
+      "filter": "仅显示：{label}",
+      "filterBar": "当前筛选",
+      "layout": {
+        "cards": "卡片",
+        "label": "布局",
+        "list": "列表"
+      },
+      "showAll": "全部显示",
+      "showing": "{count, plural, other {显示 # 个项目}}",
+      "signals": {
+        "hide": "隐藏指示信息（git、容器…）",
+        "label": "指示信息",
+        "show": "显示指示信息（git、容器…）"
+      },
+      "sort": {
+        "activity": "活跃度",
+        "current": "排序：{mode}",
+        "label": "排序",
+        "name": "名称",
+        "urgency": "紧急程度"
+      },
+      "title": "待处理"
+    },
+    "card": {
+      "actions": "{name} 的操作",
+      "agentTip": "{name} · {role}",
+      "archived": "已归档",
+      "atWork": "{count, plural, other {# 个智能体正在工作}}",
+      "decideCommands": "与 {name} 一起处理等待中的命令",
+      "decideCommandsHere": "打开项目以查看等待中的命令",
+      "edit": "编辑项目",
+      "hidden": "已从网格中隐藏",
+      "moreAgents": "{count, plural, other {另有 # 个智能体}}",
+      "open": "打开 {name}",
+      "openTerminal": "在其文件夹中打开终端",
+      "terminalRefused": "此页面无法打开终端。"
+    },
+    "filterProject": "筛选项目…",
+    "hiddenProjects": "已隐藏 · {count} 个项目",
+    "hideArchivedProjects": "重新隐藏已归档的项目",
+    "hideHiddenProjects": "再次隐藏已隐藏的项目",
+    "hideProject": "在网格中隐藏此项目",
+    "loading": "正在加载…",
+    "noMatchingProject": "没有符合筛选条件的项目。",
+    "openAgent": "打开 {name}",
+    "showArchivedProjects": "显示已归档的项目",
+    "showHiddenProjects": "显示隐藏的项目",
+    "showProject": "显示此项目",
+    "workspaceBar": {
+      "all": "全部",
+      "label": "工作区"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "无法应用更改：{error}",
+    "confirmApply": "确认",
+    "confirmNoPole": "无工作区",
+    "removedProject": "项目 {project} 已移出工作区",
+    "undo": "撤销",
+    "undone": "已撤销更改"
+  },
+  "agentsViews": {
+    "projects": "项目",
+    "workspaceActions": "{name} 的操作"
+  },
+  "confirmDialog": {
+    "delete": "删除"
+  },
+  "nav": {
+    "projects": "项目"
+  },
+  "projectSections": {
+    "asleepSince": "超过 30 天没有活动",
+    "collapse": "收起",
+    "counts": "{projects, plural, other {# 个项目}} · {agents, plural, other {# 个智能体}}",
+    "curve": "最近 7 天 {count, plural, other {# 个任务}}",
+    "edit": "编辑",
+    "empty": "暂无项目。",
+    "emptyDrop": "暂无项目。将项目卡片拖到此处即可移入此工作区。",
+    "expand": "展开",
+    "fold": "收起 {count, plural, other {# 个休眠项目}}",
+    "lead": "负责人：{name}",
+    "show": "显示 {count, plural, other {# 个休眠项目}}",
+    "unsorted": "待整理",
+    "working": "{count, number} 个正在工作"
+  }
+}

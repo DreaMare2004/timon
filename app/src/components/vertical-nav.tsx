@@ -34,6 +34,7 @@ import {
   Palette,
 } from 'lucide-react';
 import { hiddenOf, setHidden } from '@/lib/nav-hidden';
+import { mergedNavRow } from '@/lib/nav-merged';
 import { navLayoutOf, withNavLayout } from '@/lib/nav-order';
 import { NavItems } from '@/components/nav-items';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
@@ -46,6 +47,7 @@ import { useColorScheme } from '@/components/theme-provider';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/brand-logo';
 import { toggleBrowserPanel } from '@/lib/browser-panel-bus';
+import { useBuiltInBrowser } from '@/lib/native-browser';
 import { InstanceBadge, useInstance } from '@/components/instance-provider';
 import { NavChromeProvider, useNavExpandedHolds } from '@/components/nav-link';
 import { ChromeCorners } from '@/components/chrome-corners';
@@ -54,6 +56,7 @@ import { SettingsNavLink } from '@/components/settings-nav-link';
 import { NavFooter } from '@/components/nav-footer';
 import { WidgetZone } from '@/components/widget-host/widget-zone';
 import { t } from '@/lib/i18n';
+import { NativeViewCover } from '@/lib/native-view-cover';
 
 // No entry list left in this file since U.10: every row of the rail — the
 // main group, the divider, the secondary group — is a `nav.item` registered
@@ -123,7 +126,7 @@ export function VerticalNav({
   // Without a view key (an agent the server could not read), the read never
   // starts on the first paint: the server's seed of the row still speaks.
   const navSeed = useLayoutSeed(navScope);
-  const navPrefs = readPrefs ?? (peekStoredLayout(navScope) ?? navSeed ?? null);
+  const navPrefs = mergedNavRow(readPrefs ?? (peekStoredLayout(navScope) ?? navSeed ?? null));
   const pinned = navPinnedOf(navPrefs);
   const [hovered, setHovered] = useState(false);
   const railRef = useRef<HTMLElement>(null);
@@ -202,16 +205,16 @@ export function VerticalNav({
   }, [mobileOpen]);
 
   // The row also holds the hidden pages: a write keeps every field it does not change.
-  function togglePin() { updateNav((prev) => ({ ...(prev && typeof prev === 'object' ? prev : {}), pinned: !pinned })); }
+  function togglePin() { updateNav((prev) => ({ ...mergedNavRow(prev), pinned: !pinned })); }
   const hidden = hiddenOf(navPrefs);
   const [editing, setEditing] = useState(false);
   const onToggleHidden = (href: string) => {
     const hide = !hidden.includes(href);
-    updateNav((prev) => setHidden(prev, href, hide));
+    updateNav((prev) => setHidden(mergedNavRow(prev), href, hide));
   };
   const stored = navLayoutOf(navPrefs);
   // The whole menu is stored, so a later change of the registered pages cannot reshuffle it.
-  const onLayoutChange = (layout: { order: string[]; footer: string[] }) => updateNav((prev) => withNavLayout(prev, layout));
+  const onLayoutChange = (layout: { order: string[]; footer: string[] }) => updateNav((prev) => withNavLayout(mergedNavRow(prev), layout));
   const [dragging, setDragging] = useState(false);
   const items = { hidden, editing, onToggleHidden };
   const editButton = (labelled: boolean) => (
@@ -238,6 +241,7 @@ export function VerticalNav({
   const expanded = pinned || (mounted && (hovered || held || dragging));
 
   const isLight = mounted && resolvedTheme === 'light';
+  const builtInBrowser = useBuiltInBrowser();
 
   return (
     <>
@@ -328,6 +332,8 @@ export function VerticalNav({
           mobileOpen ? 'translate-x-0' : 'translate-x-full',
         )}
       >
+        {/* Always mounted: it covers the native browser view only while it slides in (TIM-0130). */}
+        {mobileOpen && isMobile && <NativeViewCover />}
         <div className="flex shrink-0 items-center justify-between px-3 py-2">
           <div className="flex items-center gap-1.5">
             <BrandLogo className="h-5" alt={instance.displayName} />
@@ -360,7 +366,7 @@ export function VerticalNav({
 
         {/* The browser toggle and theme toggle live here on mobile: the
             header doesn't have the width to carry them plus the hamburger. */}
-        {pathname === '/chat' && <button
+        {pathname === '/chat' && builtInBrowser && <button
           type="button"
           onClick={() => {
             closeRef.current?.();

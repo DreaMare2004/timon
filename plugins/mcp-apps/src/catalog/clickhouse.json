@@ -1,0 +1,64 @@
+{
+  "slug": "clickhouse",
+  "name": "ClickHouse Cloud",
+  "publisher": "ClickHouse",
+  "category": "data",
+  "tagline": {
+    "en": "Read-only SQL on your ClickHouse Cloud",
+    "fr": "SQL en lecture seule sur ClickHouse Cloud"
+  },
+  "description": {
+    "en": "Lets your agents explore databases and tables, run read-only queries and check services, backups, ClickPipes and billing on ClickHouse Cloud. Every tool is read-only. Turn the remote MCP server on for each service in the console first.",
+    "fr": "Vos agents explorent bases et tables, lancent des requêtes en lecture seule et consultent services, sauvegardes, ClickPipes et facturation sur ClickHouse Cloud. Aucun outil n’écrit. Activez d’abord le serveur MCP distant de chaque service dans la console."
+  },
+  "examples": {
+    "en": [
+      "List the tables of the analytics database with their columns",
+      "Which event types grew the most this week?",
+      "Show the slowest Postgres query patterns of the day"
+    ],
+    "fr": [
+      "Liste les tables de la base analytics avec leurs colonnes",
+      "Quels types d’événements ont le plus progressé cette semaine ?",
+      "Montre les requêtes Postgres les plus lentes du jour"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.clickhouse.cloud/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://clickhouse.com",
+    "privacy": "https://clickhouse.com/legal/privacy-policy",
+    "terms": "https://clickhouse.com/legal/clickhouse-general-terms-and-conditions"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://clickhouse.com/docs/products/cloud/features/ai-ml/remote-mcp"
+  },
+  "icon": {
+    "monogram": "CH",
+    "color": "#161616",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M21.333 10H24v4h-2.667ZM16 1.335h2.667v21.33H16Zm-5.333 0h2.666v21.33h-2.666ZM0 22.665V1.335h2.667v21.33zm5.333-21.33H8v21.33H5.333Z",
+          "fill": "#FCFF74"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=clickhouse"
+    }
+  },
+  "palette": [
+    "#161616",
+    "#FCFF74"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

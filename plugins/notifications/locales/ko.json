@@ -1,0 +1,106 @@
+{
+  "notifications": {
+    "kind": {
+      "alert": "경고",
+      "action_required": "응답 필요",
+      "report": "보고"
+    },
+    "urgent": "긴급",
+    "dismissed": "닫음",
+    "archiveTitle": "알림 — 보관함",
+    "loading": "불러오는 중…",
+    "empty": "알림이 없습니다.",
+    "emptyFiltered": "여기에 표시되는 종류의 알림이 없습니다.",
+    "prefs": {
+      "title": "종 메뉴",
+      "hint": "이 계정에서 종 메뉴와 알림 위젯에 표시할 항목입니다.",
+      "types": "표시할 종류",
+      "type": {
+        "action_required": "응답 필요",
+        "alert": "경고",
+        "report": "보고"
+      },
+      "lastType": "최소 한 종류는 표시됩니다.",
+      "max": "최대 표시 개수",
+      "maxRange": "개 알림 ({min}–{max})"
+    },
+    "sounds": {
+      "title": "소리",
+      "hint": "이 계정에서 무언가 일어날 때 울리는 소리입니다. 열려 있는 탭이나 창 하나에서, 그 안을 한 번 클릭한 뒤에 재생됩니다.",
+      "volume": "볼륨",
+      "muted": "음소거",
+      "sound": "소리",
+      "listen": "{sound} 듣기",
+      "enable": "“{event}” 소리",
+      "event": {
+        "taskStarted": {
+          "label": "작업 시작됨",
+          "description": "내 Kanban 작업이 실행을 시작할 때. 작업마다 한 번이며 재시도할 때는 울리지 않습니다. 리뷰, 병합, 문서 후속 작업은 조용합니다.",
+          "toast": "알림도 표시",
+          "toastDescription": "소리가 꺼져 있어도 작업 제목이 있는 화면 알림을 표시합니다."
+        },
+        "taskDone": {
+          "label": "작업 완료",
+          "description": "Kanban 작업이 완료로 표시될 때."
+        },
+        "taskBlocked": {
+          "label": "작업 차단 또는 실패",
+          "description": "Kanban 작업이 멈출 때: 차단, 실패 또는 할당량 소진."
+        },
+        "missionDone": {
+          "label": "미션 끝남",
+          "description": "내가 시작한 대화에서 에이전트가 턴을 끝낼 때. 자체 소리가 있는 Kanban 작업의 미션은 제외됩니다."
+        },
+        "approval": {
+          "label": "승인 필요",
+          "description": "에이전트가 나를 기다릴 때: 권한 또는 질문 카드."
+        }
+      },
+      "toast": {
+        "taskStarted": "작업 시작됨"
+      },
+      "custom": {
+        "option": "내 파일",
+        "browse": "“{event}”의 소리 파일 선택",
+        "clear": "{name} 제거",
+        "error": {
+          "too_large": "이 파일은 {kib}KiB를 넘습니다.",
+          "too_long": "이 소리는 {seconds}초보다 깁니다.",
+          "unsupported": "이 브라우저에서는 이 파일을 재생할 수 없습니다. WAV, MP3, OGG, FLAC 또는 M4A를 사용해 보세요.",
+          "no_audio": "사용할 수 있는 오디오 출력이 없습니다.",
+          "failed": "소리를 저장할 수 없습니다. 다시 시도하세요."
+        }
+      },
+      "name": {
+        "chime": "차임",
+        "bell": "종",
+        "pop": "팝",
+        "ping": "핑",
+        "rise": "상승",
+        "fall": "하강"
+      }
+    },
+    "bell": {
+      "open": "알림",
+      "unread": "알림 — 읽지 않음 {count}"
+    },
+    "ago": "전",
+    "feed": {
+      "markRead": "읽음으로 표시",
+      "markAllRead": "모두 읽음으로 표시",
+      "seeAll": "모든 알림 보기",
+      "actionOnly": "응답 필요만",
+      "actionOnlyHint": "내 조치를 기다리는 알림만 나열",
+      "emptyActionOnly": "기다리는 항목이 없습니다."
+    }
+  },
+  "widgetCatalog": {
+    "bell": {
+      "title": "알림 종",
+      "description": "활성 알림 수를 보여 주는 종. 클릭하면 목록이 열립니다."
+    }
+  },
+  "widgets": {
+    "saveError": "레이아웃을 저장할 수 없습니다. 다시 시도하세요."
+  }
+}

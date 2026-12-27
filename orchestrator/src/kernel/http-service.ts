@@ -31,9 +31,8 @@ import type { Duplex } from 'node:stream';
 import express, { type Express, type Router, type RequestHandler } from 'express';
 import { Service, type Context } from '@deepseek-ai/cordis';
 import { CATALOG } from './catalog.js';
-import { licenseState } from '../license/runtime.js';
-import { fixedComposition, licenseCurrentlyValid } from '../license/capabilities.js';
-import { covers } from '../license/license.js';
+import { formerModuleId, SOLD_PACKAGES } from './legacy-ids.js';
+import { covers, fixedComposition, licenseCurrentlyValid, licenseState } from '../license/index.js';
 import { catchAsyncHandlers, routeErrorHandler } from './async-routes.js';
 import { config } from '../config/load.js';
 import { daemonHostPolicy, hostAllowed, type HostPolicy } from '../http-host.js';
@@ -118,13 +117,18 @@ export class HttpService extends Service {
 
   private readonly upgradeAuth: UpgradeAuthResolver;
 
-  constructor(ctx: Context, options: { app: Express; upgradeAuth?: UpgradeAuthResolver }) {
+  /** Holds every mounted router, whenever it mounts: `unserved` stays behind them all. */
+  private readonly mounted: Router = express.Router();
+
+  constructor(ctx: Context, options: { app: Express; upgradeAuth?: UpgradeAuthResolver; unserved?: RequestHandler }) {
     super(ctx, 'http');
     this.app = options.app;
     this.upgradeAuth = options.upgradeAuth ?? (() => undefined);
     // Before any module mounts a route: a rejected async handler must reach
     // `next(err)`, not take the daemon down (TODO #580).
     catchAsyncHandlers();
+    this.app.use(this.mounted);
+    if (options.unserved) this.app.use(options.unserved);
   }
 
   /**
@@ -138,7 +142,7 @@ export class HttpService extends Service {
       if (!live) return next();
       live(req, res, routeErrorHandler(owner, req, res, next));
     });
-    this.app.use(prefix, shell);
+    this.mounted.use(prefix, shell);
     return () => { live = null; };
   }
 
@@ -148,11 +152,18 @@ export class HttpService extends Service {
    * the app directly.
    */
   router(prefix = '/'): Router {
+    return this.routerFor(this.ctx, this.ctx.fiber?.name ?? 'unknown', prefix);
+  }
+
+  /**
+   * `router()` for a caller whose own context does not see this service: a
+   * package that holds the system API (`system-api/http.ts`) runs isolated.
+   */
+  routerFor(caller: Context, owner: string, prefix = '/'): Router {
     const router = express.Router();
-    const owner = this.ctx.fiber?.name ?? 'unknown';
     const release = this.claimRoutesOf(router, prefix, owner);
     const remove = this.mount(prefix, router, owner);
-    this.ctx.effect(() => () => { remove(); release(); });
+    caller.effect(() => () => { remove(); release(); });
     return router;
   }
 
@@ -161,8 +172,15 @@ export class HttpService extends Service {
    * same reversibility as `router()`.
    */
   upgrade(route: UpgradeRoute): void {
-    this.upgrades.add(route);
-    this.ctx.effect(() => () => { this.upgrades.delete(route); });
+    this.upgradeFor(this.ctx, route);
+  }
+
+  /** The same, for a caller reached without injecting this service (the system API). */
+  upgradeFor(caller: Context, route: UpgradeRoute): void {
+    caller.effect(() => {
+      this.upgrades.add(route);
+      return () => { this.upgrades.delete(route); };
+    });
   }
 
   /**
@@ -207,7 +225,11 @@ export class HttpService extends Service {
    */
   private claimRoutesOf(router: Router, prefix: string, owner: string): () => void {
     const mine: string[] = [];
-    const module = CATALOG.find((entry) => entry.id === owner || entry.name === owner);
+    // A package that was a module (`system-api/http.ts` names its owner so) keeps the module's terms.
+    const former = owner.startsWith('plugin:') ? formerModuleId(owner.slice('plugin:'.length)) : null;
+    const module = former !== null
+      ? { id: former, tier: 'opt', licensed: SOLD_PACKAGES.includes(former) }
+      : CATALOG.find((entry) => entry.id === owner || entry.name === owner);
     const checkLicense: RequestHandler = (_req, res, next) => {
       if (module) {
         const state = licenseState();
@@ -253,13 +275,15 @@ export const name = 'timon-http';
 /**
  * `@timon/http` plugin: publishes the Express app passed by `boot.ts`.
  * `upgradeAuth` resolves who sent a WebSocket upgrade; without it, every
- * upgrade is anonymous and a `required` route refuses them all.
+ * upgrade is anonymous and a `required` route refuses them all. `unserved` is
+ * asked about a request no module answered, and passes on what it has nothing
+ * to say about.
  */
-export function createHttpPlugin(app: Express, options: { upgradeAuth?: UpgradeAuthResolver } = {}) {
+export function createHttpPlugin(app: Express, options: { upgradeAuth?: UpgradeAuthResolver; unserved?: RequestHandler } = {}) {
   return {
     name,
     apply(ctx: Context) {
-      ctx.plugin(HttpService, { app, upgradeAuth: options.upgradeAuth });
+      ctx.plugin(HttpService, { app, upgradeAuth: options.upgradeAuth, unserved: options.unserved });
     },
   };
 }

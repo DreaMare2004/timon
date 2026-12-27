@@ -1,0 +1,46 @@
+{
+  "name": "@timon-ai/plugin-discord",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": { ".": "./lib/index.js", "./client": "./lib/client.js" },
+  "files": ["lib", "NOTICE", "README.md", "icon.svg", "screenshots"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../app/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "discord",
+    "apiVersion": 41,
+    "categories": ["communication"],
+    "kind": ["behavior"],
+    "label": "Discord",
+    "title": "Talk to your agents from Discord",
+    "summary": "Send an agent a direct message or mention it in a channel. It answers there, files and questions included.",
+    "description": "Talk to an agent in Discord direct messages, channels and threads, with your own bot or the Timon app.",
+    "keywords": ["Discord", "messaging", "chat", "bot", "threads"],
+    "homepage": "https://docs.timon-ai.com/usage/discord",
+    "icon": "icon.svg",
+    "screenshots": ["screenshots/connection.jpg", "screenshots/connect.jpg"],
+    "client": {
+      "slots": ["settings.section"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "author": "Timon",
+    "permissions": [
+      "transports:register", "connections:read", "connections:write", "missions:spawn", "missions:read", "questions:answer",
+      "storage", "settings", "http:outbound"
+    ],
+    "settings": [{ "key": "relayUrl", "type": "string", "label": "Relay address", "default": "" }],
+    "http": { "hosts": [
+      { "host": "*.discord.gg", "why": "Receive the messages meant for the bot." },
+      { "host": "discord.com", "why": "Check the bot token, reply and acknowledge buttons." },
+      { "host": "cdn.discordapp.com", "why": "Download files from allowed senders." }
+    ] },
+    "system": ["kit"],
+    "license": { "required": false }
+  }
+}

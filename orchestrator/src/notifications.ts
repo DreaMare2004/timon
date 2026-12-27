@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { dbApi, type NotificationDismissOn, type NotificationType, type NotificationRow } from './db.js';
 import { bus, type BusEvent } from './bus.js';
 import { moduleActive } from './kernel/module-state.js';
+import { isHumanInput } from './agent-pair-breaker.js';
 import { isMirrorTask } from './task-mirror.js';
 import { sandboxCascadeNotice } from './sandbox-cascade.js';
 import { daemonMessage, decodeDaemonMessage, withDaemonMessageBody, type DaemonMessage } from './daemon-message.js';
@@ -47,7 +48,7 @@ export type PushFanoutResult = {
 };
 
 /**
- * What the `web-push` module plugs behind the notification centre.
+ * What the `web-push` package plugs behind the notification centre.
  *
  * The centre does NOT know push: it knows this contract. Without a registered
  * module, everything goes into the void and the outcome is that of a fan-out that
@@ -67,7 +68,7 @@ const NO_PUSH: PushFanoutResult = {
 
 let sink: PushSink | null = null;
 
-/** Armed by the `web-push` module when mounted, disarmed when unloaded. */
+/** Armed by the `web-push` package when mounted, disarmed when unloaded. */
 export function registerPushSink(next: PushSink): () => void {
   sink = next;
   return () => { if (sink === next) sink = null; };
@@ -95,6 +96,18 @@ export const NOTIFICATIONS_MODULE_ID = '@timon/notifications';
  */
 export function notificationsEnabled(): boolean {
   return moduleActive(NOTIFICATIONS_MODULE_ID);
+}
+
+/**
+ * Whether the owner may read the notification it is about to be pushed: on a
+ * members-only install, one about a task or a mission of a project the owner
+ * left stays in the database, out of its centre and off its devices.
+ */
+function reachesItsOwner(row: NotificationRow): boolean {
+  if (!row.owner_user_id) return true;
+  const owner = dbApi.getUserById(row.owner_user_id);
+  if (!owner) return true;
+  return dbApi.getNotification(row.id, { id: owner.id, isSuperadmin: Boolean(owner.is_superadmin) }) !== undefined;
 }
 
 export function createNotification(opts: {
@@ -140,7 +153,7 @@ export function createNotification(opts: {
   // notification goes through, so the only one to hook. Fire-and-forget — a push that fails
   // must never make the creation of the notification fail, which stays
   // visible in the UI anyway. The filtering by type lives in push.ts.
-  const fanout = sink
+  const fanout = sink && reachesItsOwner(row)
     ? sink.notify(row, { permissionId: pushPermissionId ?? null })
     : Promise.resolve({ ...NO_PUSH });
   void fanout
@@ -232,16 +245,6 @@ function dismissRows(rows: readonly NotificationRow[], why: string): number {
   return closed;
 }
 
-/**
- * A user event the human typed: no origin, or one that only sections their
- * own text (`presentation` without kind/from). An agent's message relayed into
- * the conversation, a wake digest or a dispatcher prompt is not an answer.
- */
-function typedByHuman(payload: unknown): boolean {
-  const origin = (payload as { origin?: { kind?: unknown; from?: unknown } } | null)?.origin;
-  return !origin || !origin.kind || !origin.from;
-}
-
 /** Cards whose `expires_at` has passed: the TTL of an agent's `action_required`. */
 export function sweepExpiredNotifications(now = Date.now()): number {
   return dismissRows(dbApi.listExpiredNotifications(now), 'expired');
@@ -254,7 +257,9 @@ export function startNotificationResolver(): () => void {
     // An agent's card set to close on the human's answer: the human wrote in
     // its mission (SUG-0048).
     if (ev.kind === 'event' && ev.type === 'user') {
-      if (!typedByHuman(ev.payload)) return;
+      // Tool results are `user` events without an origin too: only `isHumanInput`
+      // tells them from typed text, else the `notify` call's own result closes its card.
+      if (!isHumanInput(ev.payload)) return;
       dismissRows(dbApi.listActiveNotificationsDismissedOn({ missionId: ev.missionId }, 'reply'), `reply in mission ${ev.missionId.slice(0, 8)}`);
       return;
     }
@@ -311,9 +316,12 @@ export function startNotificationResolver(): () => void {
     // notification the same way: its anchor is the request's id.
     // Same for a layout proposal applied or ignored, a document answered or closed,
     // and a secret request provided, refused or expired: its anchor is its id.
+    // An MCP elicitation closes the same way (`elicitation_resolved`, whatever
+    // ended it: answer, timeout, turn stopped, request withdrawn).
     if (ev.kind === 'event' && (ev.type === 'permission_resolved' || ev.type === 'permission_expired'
       || ev.type === 'command_request_resolved' || ev.type === 'layout_proposal_resolved'
-      || ev.type === 'ui_document_resolved' || ev.type === 'secret_request_resolved')) {
+      || ev.type === 'ui_document_resolved' || ev.type === 'secret_request_resolved'
+      || ev.type === 'elicitation_resolved')) {
       const anchor = (ev.payload as { id?: string } | null)?.id;
       // Rows to close on the devices — captured BEFORE the dismiss, otherwise
       // they can no longer be listed in the mission-wide branch.

@@ -10,7 +10,7 @@ const { dbApi } = await import('./db.js');
 await import('../tests/helpers/claude-provider.js');
 
 const { agentDir } = await import('./paths.js');
-const { registerRoutes } = await import('./plugins-bundled/projects/routes.js');
+const { registerProjectRoutes: registerRoutes } = await import('./plugins-bundled/agents/project-routes.js');
 const { listWorkspaceRecords, workspaceSlug } = await import('./workspaces.js');
 
 for (const name of ['_main.perso', '_main.product', 'pilot']) {

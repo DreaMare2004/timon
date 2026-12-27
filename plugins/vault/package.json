@@ -1,0 +1,38 @@
+{
+  "name": "@timon-ai/plugin-vault",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md", "NOTICE"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "vault",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["widget", "page"],
+    "label": "Vault",
+    "description": "Shows your Obsidian notes as a graph.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "route": "/brain",
+    "system": ["http", "identity", "kit", "vault"],
+    "client": {
+      "slots": ["nav.item", "page", "cockpit.widget"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

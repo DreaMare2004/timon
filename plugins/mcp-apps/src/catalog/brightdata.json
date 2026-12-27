@@ -1,0 +1,66 @@
+{
+  "slug": "brightdata",
+  "name": "Bright Data",
+  "publisher": "Bright Data",
+  "category": "research",
+  "tagline": {
+    "en": "Search the web and read pages at scale",
+    "fr": "Chercher sur le web et lire des pages en nombre"
+  },
+  "description": {
+    "en": "Lets your agents search Google or Bing, fetch pages as Markdown, run ready-made scrapers on known sites and query datasets. Usage is billed to your Bright Data account beyond the free allowance.",
+    "fr": "Vos agents cherchent sur Google ou Bing, récupèrent des pages en Markdown, lancent des extracteurs prêts à l’emploi sur des sites connus et interrogent des jeux de données. Au-delà du quota gratuit, l’usage est facturé sur votre compte Bright Data."
+  },
+  "examples": {
+    "en": [
+      "Search for reviews of this product and summarise them",
+      "Read these five pages and compare their prices",
+      "Is there a ready scraper for this site?"
+    ],
+    "fr": [
+      "Cherche des avis sur ce produit et résume-les",
+      "Lis ces cinq pages et compare leurs prix",
+      "Existe-t-il un extracteur prêt pour ce site ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.brightdata.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://brightdata.com",
+    "privacy": "https://brightdata.com/privacy",
+    "terms": "https://brightdata.com/license"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.brightdata.com/products/mcp-server/remote/quickstart"
+  },
+  "icon": {
+    "monogram": "BD",
+    "color": "#3D7FFC",
+    "logo": {
+      "viewBox": "87 0 97.6 97.6",
+      "paths": [
+        {
+          "d": "M134.073 0C132.042 3.92378 139.136 9.62486 140.797 11.2772C141.946 9.39975 142.997 8.22548 143.95 7.75403C142.371 10.858 144.094 13.6804 144.52 16.4965C145.379 22.4167 142.082 27.7739 136.36 29.0444C132.211 29.8892 128.206 29.4699 125.342 26.0842C122.478 22.8425 122.052 19.0375 123.625 15.0887C124.628 12.6918 125.342 10.4386 123.913 7.76008L123.907 7.75403C125.768 8.4612 126.627 9.58761 127.486 11.1396C128.914 10.2948 129.629 9.02444 129.917 7.61643C130.205 6.20208 130.494 4.79368 130.92 3.38558C131.497 1.97131 132.355 0.844826 134.073 0Z"
+        },
+        {
+          "d": "M143.93 89.5469L151.444 90.623V97.5484H120.111V90.623L127.72 89.6477V49.4839L120.705 47.7984V40.0927L143.93 37.1613V89.5469Z"
+        }
+      ],
+      "source": "https://brightdata.com"
+    }
+  },
+  "palette": [
+    "#3D7FFC",
+    "#76A5FF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic registration of client TIMON accepted (201)"
+  }
+}

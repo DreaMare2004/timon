@@ -1,0 +1,60 @@
+{
+  "slug": "circleback",
+  "name": "Circleback",
+  "publisher": "Circleback",
+  "category": "productivity",
+  "tagline": {
+    "en": "Meeting notes, transcripts and action items",
+    "fr": "Comptes rendus, transcriptions et actions"
+  },
+  "description": {
+    "en": "Lets your agents search your Circleback meetings, transcripts, calendar and connected email, and create or update notes, action items, tags and folders. They can share meetings and folders, including by public link, and delete action items, tags and folders.",
+    "fr": "Vos agents cherchent dans vos réunions, transcriptions, agenda et e-mails reliés à Circleback, et créent ou modifient notes, actions, étiquettes et dossiers. Ils peuvent partager réunions et dossiers, y compris par lien public, et supprimer des actions, étiquettes et dossiers."
+  },
+  "examples": {
+    "en": [
+      "What did we decide with this client last week?",
+      "List my pending action items",
+      "Create an action item to send the quote"
+    ],
+    "fr": [
+      "Qu’avons-nous décidé avec ce client la semaine dernière ?",
+      "Liste mes actions en attente",
+      "Crée une action pour envoyer le devis"
+    ]
+  },
+  "mcp": {
+    "url": "https://circleback.ai/api/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://circleback.ai",
+    "privacy": "https://circleback.ai/privacy",
+    "terms": "https://circleback.ai/terms"
+  },
+  "registry": {
+    "name": "ai.circleback/circleback",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Cb",
+    "color": "#FFFFFF",
+    "image": {
+      "type": "webp",
+      "data": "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",
+      "source": "https://circleback.ai/apple-touch-icon.png"
+    }
+  },
+  "palette": [
+    "#F24E1D",
+    "#4262FF",
+    "#FFB59E"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

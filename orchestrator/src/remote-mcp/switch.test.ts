@@ -1,5 +1,5 @@
 /**
- * The MCP access for outside AI apps, switched off (it is on by default):
+ * The MCP access for outside AI apps, switched off as it is by default:
  * behind the REAL daemon auth middleware, every path of the feature answers
  * 404 to anyone (anonymous, a session, the daemon token), stores nothing and
  * points at no OAuth server, while the agents' own MCP and the mission tokens
@@ -18,10 +18,9 @@ import express from 'express';
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-remote-mcp-switch-'));
 await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
-process.env.TIMON_REMOTE_MCP = '0';
+delete process.env.TIMON_REMOTE_MCP;
 
 const { db, dbApi } = await import('../db.js');
-const { SETTINGS } = await import('../settings.js');
 const { hashPassword } = await import('../users/password.js');
 const { hashSessionToken, issueSessionToken } = await import('../users/session.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
@@ -103,8 +102,7 @@ async function send(call: Call, credentials: Record<string, string>): Promise<Re
   return fetch(`${base}${call.path}`, { method: call.method, headers, body: call.body, redirect: 'manual' });
 }
 
-test('on by default, off when set: the setting and the paths it covers', () => {
-  assert.equal(SETTINGS.find((s) => s.key === 'TIMON_REMOTE_MCP')?.default, true);
+test('off by default: the setting and the paths it covers', () => {
   assert.equal(remoteMcpEnabled(), false);
   for (const call of FEATURE_CALLS) {
     assert.ok(isRemoteMcpFeaturePath(call.path.split('?')[0]!), call.path);

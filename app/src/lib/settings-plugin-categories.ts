@@ -8,8 +8,7 @@
  * row is no longer `active`.
  */
 import { APPEARANCE_PLUGIN_ID } from './appearance-options';
-import { CHROME_EXTENSION_MODULE } from './chrome-extension/pairing';
-import { MACHINES_MODULE } from './machines/fleet';
+import { MACHINES_PLUGIN } from './machines/fleet';
 import { TELEMETRY_MODULE } from './telemetry-preference';
 import { t } from './i18n';
 import { pluginGalleryLabel } from './plugin-gallery';
@@ -53,9 +52,8 @@ function pluginLabel(row: PluginCatalogRow | undefined, fallbackId: string): str
     if (titled !== 'appearance.title') return titled;
   }
   // Read from the local daemon whatever machine is active: the remote's
-  // catalogue may not even know the module.
-  if (fallbackId === MACHINES_MODULE) return t('machines.title');
-  if (fallbackId === CHROME_EXTENSION_MODULE) return t('chromeExtension.title');
+  // catalogue may not even know the package.
+  if (fallbackId === MACHINES_PLUGIN) return t('machines.title');
   if (fallbackId === TELEMETRY_MODULE) return t('telemetrySettings.tab');
   if (row) return pluginGalleryLabel(row);
   return fallbackId;
@@ -78,7 +76,7 @@ export function pluginCategoryItems(
     // The catalogue is the active machine's. A half anchored on this computer
     // (Machines) is registered only when it runs here: the remote's state for
     // that id says nothing about it.
-    if (row && row.state !== 'active' && occ.pluginId !== MACHINES_MODULE) continue;
+    if (row && row.state !== 'active' && occ.pluginId !== MACHINES_PLUGIN) continue;
     seen.add(occ.pluginId);
     items.push({
       slug: occ.pluginId,

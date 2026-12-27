@@ -1,0 +1,6 @@
+{
+  "loadFailed": "Nie udało się wczytać konektorów. Sprawdź, czy Timon działa, i odśwież stronę.",
+  "seeAll": "Zobacz wszystkie",
+  "seeAllNamed": "Zobacz wszystkie złącza w kategorii {name}",
+  "footer": "Każde złącze to zdalny serwer MCP prowadzony przez wydawcę, który otrzymuje to, co wysyłają mu agenci. Dostają go tylko wybrani przez Ciebie agenci. Agenci na backendzie, który ładuje tylko lokalne serwery MCP, pomijają zdalne złącza."
+}

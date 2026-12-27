@@ -1,0 +1,70 @@
+{
+  "slug": "eden",
+  "name": "Eden",
+  "publisher": "Eden",
+  "category": "marketing",
+  "tagline": {
+    "en": "Content, newsletter and store for creators",
+    "fr": "Contenus, newsletter et boutique pour créateurs"
+  },
+  "description": {
+    "en": "Lets your agents research social content, read and edit your Eden boards and notes, and run your store. They can schedule or publish posts, send emails to your list and delete items. You choose read only or read and write when you connect.",
+    "fr": "Vos agents étudient les contenus des réseaux, lisent et modifient vos tableaux et notes Eden, et gèrent votre boutique. Ils peuvent programmer ou publier des posts, envoyer des e-mails à votre liste et supprimer des éléments. À la connexion, vous choisissez lecture seule ou lecture et écriture."
+  },
+  "examples": {
+    "en": [
+      "Which posts did best in my niche this week?",
+      "Write an email sequence for the new course and save it as a draft",
+      "How much did I sell last week, and from which post?"
+    ],
+    "fr": [
+      "Quels posts ont le mieux marché dans mon domaine cette semaine ?",
+      "Écris une séquence d’e-mails pour la nouvelle formation, en brouillon",
+      "Combien ai-je vendu la semaine dernière, et grâce à quel post ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.eden.so/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://eden.so",
+    "privacy": "https://eden.so/privacy/",
+    "terms": "https://eden.so/terms/"
+  },
+  "registry": {
+    "name": "so.eden/eden",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Ed",
+    "color": "#1C1D22",
+    "logo": {
+      "viewBox": "9.64 9.07 31.6 31.6",
+      "paths": [
+        {
+          "d": "M10.282 23.007C21.019 22.966 27.532 21.806 31.537 10.848C31.68 10.458 31.406 10.04 30.992 10.01C24.887 9.566 20.084 9.105 16.293 10.778C12.432 12.482 9.823 16.279 9.655 22.375C9.645 22.724 9.932 23.008 10.282 23.007Z"
+        },
+        {
+          "d": "M10.282 26.73C21.019 26.77 27.532 27.93 31.537 38.888C31.68 39.278 31.406 39.697 30.992 39.727C24.887 40.17 20.084 40.632 16.293 38.959C12.432 37.254 9.823 33.458 9.655 27.362C9.645 27.012 9.932 26.729 10.282 26.73Z"
+        },
+        {
+          "d": "M33.151 17.785C33.384 17.313 34.056 17.309 34.294 17.779L35.868 20.888C36.307 21.753 37.014 22.453 37.884 22.881L40.764 24.299C41.247 24.536 41.238 25.229 40.748 25.453L37.994 26.716C37.056 27.146 36.295 27.887 35.841 28.813L34.298 31.961C34.063 32.441 33.378 32.437 33.147 31.955L31.665 28.854C31.21 27.903 30.434 27.142 29.473 26.708L26.704 25.454C26.211 25.231 26.201 24.534 26.689 24.297L29.583 22.891C30.476 22.457 31.2 21.738 31.639 20.847L33.151 17.785Z"
+        }
+      ],
+      "source": "https://eden.so/eden-logo-dark-transparent.svg"
+    }
+  },
+  "palette": [
+    "#0A2417",
+    "#2F6B4A",
+    "#D7E5DC"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (200)"
+  }
+}

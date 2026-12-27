@@ -23,7 +23,7 @@ const { runPluginRequest } = await import('./als.js');
 const { dbApi } = await import('../db.js');
 const { bus } = await import('../bus.js');
 const { createNotification } = await import('../notifications.js');
-const { setActiveModules, resetActiveModules } = await import('../kernel/module-state.js');
+const { setPackagedStates, resetActiveModules } = await import('../kernel/module-state.js');
 
 const A = 'plugin-a';
 
@@ -128,7 +128,7 @@ test('filters, dismiss and the archive', async () => {
 
 test('with the centre switched off the facade says so', async () => {
   const { plugin, dispose } = await pluginWith(['notifications:read', 'notifications:write']);
-  setActiveModules(['@timon/missions']);
+  setPackagedStates(new Map());
   try {
     await assert.rejects(as(ada, () => plugin.notifications.list()), (e) => e instanceof PluginNotificationError && e.code === 'module_disabled');
     await assert.rejects(as(ada, () => plugin.notifications.dismiss(randomUUID())), (e) => e instanceof PluginNotificationError && e.code === 'module_disabled');

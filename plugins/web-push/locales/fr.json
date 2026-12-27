@@ -1,0 +1,16 @@
+{
+  "denied": "Notifications refusées pour ce site. Réautorise-les dans les réglages du navigateur, puis recharge la page.",
+  "disabled": "Push non configuré côté serveur : les clés VAPID manquent (TIMON_VAPID_PUBLIC_KEY, et TIMON_VAPID_PRIVATE_KEY dans le coffre). Redémarre le service une fois qu'elles sont posées.",
+  "disabledHere": "Notifications désactivées sur cet appareil.",
+  "enabled": "Notifications activées sur cet appareil.",
+  "failed": "échec",
+  "loading": "Push…",
+  "off": "Notifications inactives sur cet appareil",
+  "on": "Notifications actives sur cet appareil",
+  "sent": "Envoyé à {count, plural, one {# appareil} other {# appareils}}.",
+  "serverRefused": "Le serveur a refusé l'abonnement.",
+  "test": "Tester",
+  "turnOff": "Désactiver",
+  "turnOn": "Activer les notifications sur cet appareil",
+  "unsupported": "Push indisponible ici : il faut une origine HTTPS (par exemple une adresse Tailscale) ou localhost."
+}

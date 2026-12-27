@@ -3,7 +3,7 @@
 /**
  * The main agent's welcome conversation, as a hook: where it resumes, how it
  * starts, how it ends (docs/ONBOARDING-AGENT-CHAT.md). It runs on the TIMs
- * page (`plugins-client/bots/bots-welcome.tsx`), right after the onboarding,
+ * page (`components/onboarding/main-agent-welcome.tsx`), right after the onboarding,
  * and on `/setup/agent`, the repair screen, which draws its own forms (the AIs,
  * the name) in front of it.
  *

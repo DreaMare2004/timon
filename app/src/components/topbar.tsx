@@ -213,7 +213,12 @@ export function TopBar({
             orientation="horizontal"
             hideWhenEmpty
             label={t('layout.topbarWidgets')}
-            className="relative z-10 flex h-9 shrink-0 items-center gap-1"
+            className={cn(
+              'relative z-10 flex h-9 shrink-0 items-center gap-1',
+              // On a phone a wide card (the quotas) scrolls in place, down to
+              // the bell's own width: it would push the menu out of the screen.
+              !editing && 'max-md:min-w-0 max-md:shrink max-md:[&>.widget-frame]:min-w-9 max-md:[&>.widget-frame]:shrink max-md:[&>.widget-frame]:overflow-x-auto max-md:[&>.widget-frame]:[scrollbar-width:none]',
+            )}
           />
           <Slot name="topbar.item" />
           {/* Mobile: the hamburger takes the place of the theme toggle,

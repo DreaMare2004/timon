@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { openScope, openTerminalSession, pickSession, TERMINAL_ISLAND_CONTENT, type OpenView, type TerminalOpenDeps } from './terminal-open';
-import type { TerminalSession, TerminalStatus } from './terminal-web';
+import { openTerminalSession, pickSession, TERMINAL_ISLAND_CONTENT, type TerminalOpenDeps } from '../../../plugins/terminal-web/src/open';
+import { openScope, type OpenView, type TerminalSession, type TerminalStatus } from './terminal-web';
 
 const shell = (id: string, scope: string | null, exited = false): TerminalSession => ({
   id, scope, cwd: '/w', shell: 'bash', createdAt: 0, lastActivityAt: 0, clients: 0, cols: 80, rows: 24, exited, exitCode: null,

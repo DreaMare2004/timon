@@ -3,8 +3,7 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useWorkspaceLayout } from '@/components/workspace-layout-provider';
 import { workspaceRoute } from '@/lib/workspace-route';
-import { scopeKey, scopeOfView } from '@/lib/terminal-web';
-import type { OpenView } from '@/lib/terminal-open';
+import { scopeKey, scopeOfView, type OpenView } from '@/lib/terminal-web';
 
 export type ViewScope = OpenView;
 

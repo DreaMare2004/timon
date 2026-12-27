@@ -1,0 +1,55 @@
+{
+  "slug": "instantly",
+  "name": "Instantly",
+  "publisher": "Instantly",
+  "category": "marketing",
+  "tagline": {
+    "en": "Cold email campaigns, leads and inboxes",
+    "fr": "Campagnes de prospection, prospects et boîtes d’envoi"
+  },
+  "description": {
+    "en": "Lets your agents manage Instantly email accounts, campaigns, leads and analytics. They can start campaigns, send, reply to and forward emails from your accounts, and delete data.",
+    "fr": "Vos agents gèrent les comptes d’envoi, campagnes, prospects et statistiques Instantly. Ils peuvent lancer des campagnes, envoyer, répondre et transférer des e-mails depuis vos comptes, et supprimer des données."
+  },
+  "examples": {
+    "en": [
+      "How did my campaigns perform this week?",
+      "Add these leads to the autumn campaign",
+      "Draft a reply to the interested leads in my inbox"
+    ],
+    "fr": [
+      "Quels résultats ont donnés mes campagnes cette semaine ?",
+      "Ajoute ces prospects à la campagne d’automne",
+      "Prépare une réponse aux prospects intéressés de ma boîte"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.instantly.ai",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://instantly.ai",
+    "privacy": "https://instantly.ai/privacy",
+    "terms": "https://instantly.ai/terms"
+  },
+  "registry": {
+    "name": "ai.instantly/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "In",
+    "color": "#0081FF",
+    "image": {
+      "type": "webp",
+      "data": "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",
+      "source": "https://cdn.prod.website-files.com/63860c8c65e7bef4a1eeebeb/63f62e4d1df86f1bf7f133d5_cleaned_rounded.png"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

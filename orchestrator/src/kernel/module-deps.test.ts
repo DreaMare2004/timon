@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 const { CATALOG } = await import('./catalog.js');
 const { planEntries } = await import('./registry.js');
 const { config } = await import('../config/load.js');
+const { presentBuiltinManifests } = await import('../plugins/removed-builtins.js');
 import type { ModuleDescriptor } from './registry.js';
 
 /**
@@ -129,81 +130,26 @@ test('turning off a module that can be disabled leaves no PENDING fiber', () => 
 /**
  * TODO #275: the project's git routes lived in `kanban-code` (licensed,
  * dependent on the board), so switching Kanban off killed the Git cards.
- * They now belong to `@timon/git`, which nothing about the board can switch off.
+ * They now ship as the package `git`, which nothing about the board can switch
+ * off, and which a person can uninstall without losing the code tasks.
  */
-test('@timon/git survives the Kanban switched off; kanban-code follows git', () => {
-  const base = config();
-  const byId = (modules: Record<string, boolean>) => new Map(
-    planEntries(CATALOG, { config: { ...base, modules: { ...base.modules, ...modules } }, capabilities: ['git'] })
-      .map((d) => [d.id, d]),
-  );
-
-  const kanbanOff = byId({ '@timon/kanban': false });
-  assert.equal(kanbanOff.get('@timon/git')?.disabled, false, 'git must not depend on the board');
-  assert.equal(kanbanOff.get('@timon/kanban-code')?.disabled, true);
-
-  const gitOff = byId({ '@timon/git': false });
-  assert.equal(gitOff.get('@timon/kanban-code')?.reason, 'depends on @timon/git, which is disabled');
-  assert.equal(gitOff.get('@timon/kanban')?.disabled, false);
+test('kanban-code follows the board and the git binary, never the package that shows a repository', () => {
+  const code = presentBuiltinManifests().find((m) => m.id === 'kanban-code');
+  assert.deepEqual(Object.keys(code?.requires ?? {}), ['@timon/kanban']);
+  assert.deepEqual(code?.hostCapabilities, ['git'], 'the binary, never the package of the git screens');
 });
 
 /**
- * TIM-0147: workflows never touch a Kanban task. They inject only core
- * services, spawn their own missions and plug into `triggers` through an
- * optional sub-fiber, so a board switched off, or one the reconciler is still
- * retrying after a reboot, must leave every workflow running.
+ * A trigger can create a task, so the triggers follow the board. The workflows
+ * never touch a task (TIM-0147): they must keep running without it.
  */
-test('@timon/workflows survives the Kanban switched off', () => {
-  const entry = CATALOG.find((m) => m.id === '@timon/workflows');
-  assert.ok(entry, '@timon/workflows is in the catalogue');
-  for (const id of ['@timon/kanban', '@timon/triggers', '@timon/routines']) {
-    assert.ok(!(entry.dependsOn ?? []).includes(id), `a dependsOn on ${id} would switch every workflow off with it`);
-  }
-  const base = config();
-  const byId = (modules: Record<string, boolean>) => new Map(
-    planEntries(CATALOG, { config: { ...base, modules: { ...base.modules, ...modules } }, capabilities: [] })
-      .map((d) => [d.id, d]),
-  );
-  const kanbanOff = byId({ '@timon/kanban': false });
-  assert.equal(kanbanOff.get('@timon/triggers')?.disabled, true, 'triggers follow the board');
-  assert.equal(kanbanOff.get('@timon/workflows')?.disabled, false, 'workflows do not');
-});
-
-/**
- * TODO #356: the Files card reads `/api/agents/:name/files`, served by the
- * core agents module. Its dependency is declared, so the card can never be
- * on while the route it reads is off; switching it off touches nothing else.
- */
-test('@timon/files-widget depends on @timon/agents and switches off alone', () => {
-  const entry = CATALOG.find((m) => m.id === '@timon/files-widget');
-  assert.deepEqual(entry?.dependsOn, ['@timon/agents']);
-  assert.equal(entry?.clientOnly, true, 'the route stays in the core: no host half');
-  const base = config();
-  const byId = new Map(
-    planEntries(CATALOG, { config: { ...base, modules: { ...base.modules, '@timon/files-widget': false } }, capabilities: ['git'] })
-      .map((d) => [d.id, d]),
-  );
-  assert.equal(byId.get('@timon/files-widget')?.disabled, true);
-  assert.equal(byId.get('@timon/agents')?.disabled, false);
-});
-
-/**
- * TODO #357: the Skills and MCP cards read the skills and MCP routes of the
- * core agents module, like Files. Each switches off on its own.
- */
-test('@timon/skills-widget and @timon/mcp-widget depend on @timon/agents and switch off alone', () => {
-  for (const id of ['@timon/skills-widget', '@timon/mcp-widget']) {
-    const entry = CATALOG.find((m) => m.id === id);
-    assert.deepEqual(entry?.dependsOn, ['@timon/agents'], id);
-    assert.equal(entry?.clientOnly, true, `${id}: the routes stay in the core, no host half`);
-  }
-  const base = config();
-  const byId = new Map(
-    planEntries(CATALOG, { config: { ...base, modules: { ...base.modules, '@timon/skills-widget': false } }, capabilities: ['git'] })
-      .map((d) => [d.id, d]),
-  );
-  assert.equal(byId.get('@timon/skills-widget')?.disabled, true);
-  assert.equal(byId.get('@timon/mcp-widget')?.disabled, false, 'the MCP card does not follow the Skills card');
-  assert.equal(byId.get('@timon/files-widget')?.disabled, false);
-  assert.equal(byId.get('@timon/agents')?.disabled, false);
+test('the triggers and the routines follow the board, the workflows do not', () => {
+  const required = (id: string) => {
+    const manifest = presentBuiltinManifests().find((m) => m.id === id);
+    assert.ok(manifest, `${id} ships with Timon`);
+    return Object.keys(manifest.requires ?? {});
+  };
+  assert.ok(required('triggers').includes('@timon/kanban'));
+  assert.ok(required('routines').includes('@timon/kanban'));
+  assert.deepEqual(required('workflows'), []);
 });

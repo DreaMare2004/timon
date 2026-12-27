@@ -279,7 +279,7 @@ test('the developer tour lays the code screen out in one card, never with its ow
 
 test('learn-browser-recording is the product skill the learn route hands its conversion mission', async () => {
   const { isSystemSkillId } = await import('./skills.js');
-  const { LEARN_BROWSER_RECORDING_SKILL } = await import('./plugins-bundled/browser-recording/routes.js');
+  const { LEARN_BROWSER_RECORDING_SKILL } = await import('../../plugins/browser-recording/src/routes.js');
   const id = 'learn-browser-recording';
   assert.equal(LEARN_BROWSER_RECORDING_SKILL, id);
   // A product skill: `skills-mcp-guard` refuses a mission's `skill_put` on it.
@@ -288,8 +288,9 @@ test('learn-browser-recording is the product skill the learn route hands its con
   rmSync(skillDir(id), { recursive: true, force: true });
   seedBundledSkills();
   const content = getSkill(id)!.content;
-  // Version 6 (#944): a manual step in an embedded frame is a pause; the seed rewrites 1 to 5.
-  assert.match(content, /<!-- timon-bundled-version: 6 -->\s*$/);
+  // Version 6 (#944): a manual step in an embedded frame is a pause; version 7: known steps run as one sequence.
+  assert.match(content, /<!-- timon-bundled-version: 7 -->\s*$/);
+  assert.match(content, /chain them in one `run_sequence`/);
   const { fm, body } = parseFrontmatter(content);
   assert.equal(fm.name, id);
   assert.ok(fm.description && fm.description.length > 20);
@@ -338,7 +339,7 @@ test('learn-browser-recording keeps the recording untrusted and never lets a sec
 test('learn-browser-recording names only tools Timon serves', async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
   const bin = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin');
-  const served = readdirSync(bin).filter((f) => /^(mcp-tools-.*|timon-mcp-catalog|browser-mcp)\.mjs$/.test(f))
+  const served = readdirSync(bin).filter((f) => /^(mcp-tools-.*|timon-mcp-catalog|browser-mcp|browser-sequence)\.mjs$/.test(f))
     .map((f) => readFileSync(join(bin, f), 'utf8')).join('\n');
   rmSync(skillDir('learn-browser-recording'), { recursive: true, force: true });
   seedBundledSkills();

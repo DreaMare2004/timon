@@ -159,7 +159,7 @@ function effectVisual(status: ModelSwitchStatus | undefined): { Icon: LucideIcon
   switch (status) {
     case 'queued':
     case 'next_turn':
-      return { Icon: Clock, className: 'text-amber-600 dark:text-amber-400' };
+      return { Icon: Clock, className: 'text-warning' };
     case 'persisted':
       return { Icon: Power, className: 'text-muted-foreground' };
     default:
@@ -218,7 +218,7 @@ export function LlmHandoverCard({ handover, time, compact = false }: {
       // as a warning: green would tell the eye nothing was lost.
       className: handover.context?.mode === 'transcript' || (handover.context?.mode === 'none' && !recovery)
         ? 'text-emerald-600 dark:text-emerald-400'
-        : 'text-amber-600 dark:text-amber-400',
+        : 'text-warning',
       label: contextLabel(handover),
     };
   const title = recovery
@@ -237,21 +237,21 @@ export function LlmHandoverCard({ handover, time, compact = false }: {
         // A forced handover must not look like a choice: amber frame and
         // tinted background, where a manual change stays on the card tone.
         forced
-          ? 'border-amber-500/50 bg-amber-500/[0.07] dark:border-amber-400/40'
+          ? 'border-warning/40 bg-warning/10'
           : 'border-border/60 bg-muted/20',
         compact && 'p-2 text-[11px]',
       )}
     >
       <div className="mb-2 flex items-center gap-2">
         {forced ? (
-          <LifeBuoy className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+          <LifeBuoy className="size-3.5 shrink-0 text-warning" aria-hidden />
         ) : (
           <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         )}
         <span className={cn(
           'font-semibold uppercase tracking-wide',
           compact ? 'text-[10px]' : 'text-[11px]',
-          forced ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground',
+          forced ? 'text-warning' : 'text-muted-foreground',
         )}>
           {title}
         </span>
@@ -277,12 +277,12 @@ export function LlmHandoverCard({ handover, time, compact = false }: {
       </div>
 
       {fallback ? (
-        <div className="mt-1.5 flex items-start gap-1.5 text-amber-700 dark:text-amber-300">
+        <div className="mt-1.5 flex items-start gap-1.5 text-warning">
           <LifeBuoy className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>
             {t(pending ? 'chatPage.handover.fallbackRepointed' : 'chatPage.handover.fallbackExplained')}
             {handover.causeDetail ? (
-              <span className="text-[10px] text-amber-700/80 dark:text-amber-300/80"> · {handover.causeDetail}</span>
+              <span className="text-[10px] text-warning"> · {handover.causeDetail}</span>
             ) : null}
           </span>
         </div>

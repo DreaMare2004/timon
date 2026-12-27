@@ -1,0 +1,59 @@
+{
+  "name": "@timon-ai/plugin-telegram",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md", "screenshots"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "telegram",
+    "apiVersion": 41,
+    "categories": ["communication"],
+    "kind": ["behavior"],
+    "label": "Telegram",
+    "description": "Talk to an agent in private chats, groups and topics, with your own bot or the Timon app.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "title": "Talk to your agents from Telegram",
+    "summary": "Write to an agent in a private chat, a group or a topic, with your own bot or the Timon app.",
+    "keywords": ["telegram", "chat", "messaging", "bot"],
+    "homepage": "https://docs.timon-ai.com/usage/telegram",
+    "palette": ["#229ED9", "#1B6FA8"],
+    "screenshots": ["screenshots/connect.jpg", "screenshots/settings.jpg"],
+    "permissions": ["transports:register", "connections:read", "connections:write", "missions:spawn", "missions:read", "questions:answer", "storage", "settings", "http:outbound"],
+    "settings": [
+      {
+        "key": "relayUrl",
+        "type": "string",
+        "label": "Relay address",
+        "default": ""
+      }
+    ],
+    "http": {
+      "hosts": [
+        {
+          "host": "api.telegram.org",
+          "why": "Read the messages sent to your own bot, and answer them."
+        }
+      ]
+    },
+    "system": ["host", "workers", "kit"],
+    "client": {
+      "slots": ["settings.section"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

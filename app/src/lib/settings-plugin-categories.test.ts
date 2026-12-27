@@ -110,11 +110,11 @@ test('both locales cover the settings chrome keys', () => {
 });
 
 test('Machines keeps its category on a remote machine whose catalogue has it off, under its own name', () => {
-  const occupant = { pluginId: '@timon/machines', order: 0, seq: 1 };
-  const off = pluginCategoryItems([occupant], [{ id: '@timon/machines', label: null, state: 'disabled' }]);
+  const occupant = { pluginId: 'machines', order: 0, seq: 1 };
+  const off = pluginCategoryItems([occupant], [{ id: 'machines', label: null, state: 'disabled' }]);
   assert.equal(off.length, 1);
   assert.equal(off[0]!.plugin?.label, 'Machines');
-  // A remote too old to know the module at all.
+  // A remote too old to know the package at all.
   assert.equal(pluginCategoryItems([occupant], [])[0]!.plugin?.label, 'Machines');
   // Any other plugin still follows the catalogue.
   assert.deepEqual(pluginCategoryItems([OCCUPANT], [{ id: '@acme/pane', label: 'Acme', state: 'disabled' }]), []);

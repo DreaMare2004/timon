@@ -9,6 +9,15 @@ export type MissionTitleOrigin = Readonly<{
 }>;
 /** Where a mission's title comes from, by decreasing authority. */
 export type MissionTitleSource = 'manual' | 'preset' | 'native' | 'generated';
+/**
+ * API 32 — the work comes from another machine (a paired peer, a Room): its
+ * brief was written where this machine's operator cannot read it. `machine`
+ * names that machine for the audit and the refusals (printable, one line,
+ * at most 200 characters).
+ */
+export type PluginRemoteOrigin = {
+    machine: string;
+};
 export type PluginMissionInput = {
     agent: string;
     mission: string;
@@ -16,6 +25,28 @@ export type PluginMissionInput = {
     meta?: unknown;
     /** Display name of the mission (`title_source = 'preset'`, ≤ 200 characters); absent, Timon generates one for a user conversation. */
     title?: string;
+    /**
+     * API 32 — first-turn image input, also available with `readOnly`. Up to six
+     * PNG, JPEG, WebP or GIF images of at most 8 MiB each, as standard padded
+     * base64 without a data URL prefix. If the provider reports that it cannot
+     * receive images, Timon sends the brief with a notice instead.
+     */
+    images?: readonly {
+        media_type: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+        data: string;
+    }[];
+    /**
+     * API 32 — the mission is caused by another machine. Timon marks it remote
+     * for its whole life, and for whatever it starts in turn: it runs only
+     * inside the strict fence, whoever owns it, and its Timon token only reads
+     * and notifies. Where this machine cannot apply that fence fully (Windows,
+     * no fence, Landlock below ABI 3, isolation off, an agent in
+     * `bypassPermissions`, a Unix socket exception), the spawn is refused with
+     * `remote_execution_refused`, never run unfenced. Check
+     * `ctx.system.remoteExecution()` before offering the machine to a peer. The
+     * mark only tightens: nothing in `meta` can set or lift it.
+     */
+    remote?: PluginRemoteOrigin;
 } & PluginMissionSpawnOverrides;
 /** `ctx.mcp.issueToken` input. `ttl` in milliseconds, 60 s to 24 h, default 1 h. */
 export type PluginMcpTokenInput = {
@@ -36,7 +67,9 @@ export type PluginMcpToken = {
     scopes: string[];
     path: string;
 };
-export type PluginMissionErrorCode = 'invalid' | 'not_found' | 'forbidden' | 'not_running' | 'turn_in_progress' | 'backend_exhausted' | 'override_denied' | 'failed';
+export type PluginMissionErrorCode = 'invalid' | 'not_found' | 'forbidden' | 'not_running' | 'turn_in_progress' | 'backend_exhausted' | 'override_denied' | 'failed'
+/** API 32 — a `remote` spawn this machine cannot run under the strict fence. */
+ | 'remote_execution_refused';
 export type PluginMissionSendResult = {
     /** `true` when the process had died and the mission was resumed in place (same id, same session). */
     resumed: boolean;
@@ -84,6 +117,47 @@ export type PluginTraceOptions = {
     /** Span payloads (tool inputs and outputs); only honoured with `missions:transcript`. */
     payload?: boolean;
 };
+/** A read-only mission's explicit exceptions: at least one. */
+export type PluginReadOnlyMissionOptions = {
+    /** API 32 — GitHub CLI issue operations on one repository, as one account. */
+    githubIssues?: {
+        /** A GitHub.com repository in owner/name form. The model cannot change it. */
+        repository: string;
+        operations: readonly ('list' | 'view' | 'create' | 'comment')[];
+        /** Absolute path of the operator's GitHub CLI configuration directory. */
+        configDir: string;
+        /** Only this GitHub account may run the commands. */
+        login: string;
+    };
+    /**
+     * API 35 — one tool that leaves a message in the inbox of a listed agent.
+     * Needs the `messages:send` permission in the manifest, and in a request the
+     * caller's own right to write to agents: the list restricts that right, it
+     * grants none. The message is a `msg`: it wakes nobody and has no answer the
+     * mission could read. Timon wraps the text in a header that names your
+     * plugin and the mission and marks it as untrusted data.
+     *
+     * An agent only reads the messages of the account it works for, so each
+     * message belongs to one: the caller's in a request, the one that accepted
+     * `accountLink` in a job. Without either, the spawn is refused with
+     * `forbidden`.
+     */
+    agentMessages?: {
+        /** Exact names of the agents the mission may write to: 1 to 20, no duplicate. */
+        to: readonly string[];
+        /** Messages the whole mission may send, resumes included: 1 to 5. */
+        max: number;
+        /**
+         * The id of an active link of this plugin (`ctx.accountLinks`) that
+         * carries `messages.send` for every agent of `to`: the messages then
+         * belong to the link's account. The mission stays the plugin's. Timon
+         * checks the link at the spawn, which fails with a
+         * `PluginAccountLinkError`, and again at each send: a revocation stops
+         * the next message. Needs `accounts:act-for`.
+         */
+        accountLink?: string;
+    };
+};
 /** Overrides a plugin may ask `missions.spawn` for, beyond agent and brief. */
 export type PluginMissionSpawnOverrides = {
     model?: string;
@@ -91,8 +165,36 @@ export type PluginMissionSpawnOverrides = {
     extraSkills?: string[];
     extraMcp?: string[];
     allow?: string[];
+    /**
+     * API 31 — the mission reads, it never writes: it runs in the agent's
+     * read-only permission mode (`plan`: Claude Code's plan mode, Codex's
+     * read-only sandbox) at every turn, whatever its agent, a person or a quota
+     * fallback asks later, with no MCP server, no connector and no pre-allowed
+     * tool. A backend that cannot guarantee it (a CLI that runs every tool
+     * unguarded, a remote agent, a third-party dialect) is refused with
+     * `override_denied`, never run writable instead. Not combinable with
+     * `extraMcp` or `allow` (`invalid`). Meant for a mission that reads text
+     * nobody vouches for. The object form exposes only the exceptions it names,
+     * as structured tools: the listed GitHub issue operations (API 32), a
+     * message to one of the listed agents (API 35). Other commands and file
+     * writes remain unavailable. A backend without support for these exceptions
+     * refuses the spawn, and so does a mission another machine causes
+     * (`invalid`).
+     */
+    readOnly?: boolean | PluginReadOnlyMissionOptions;
+    /**
+     * API 36 — `true` starts the mission in a conversation of its own. By
+     * default a mission resumes the latest conversation its agent had for the
+     * same owner, and every job of a plugin shares one owner: two unrelated
+     * requests handled by the same agent would then read each other. Set it
+     * whenever a mission answers someone who must not see what came before. A
+     * later `ctx.missions.send` still continues this conversation, and a
+     * `readOnly` mission always starts a new one. Anything but a boolean is
+     * refused (`invalid`).
+     */
+    newConversation?: boolean;
 };
-export type PluginMissionEventKind = 'mission_started' | 'turn_complete' | 'mission_title_changed' | 'event' | 'event_delta';
+export type PluginMissionEventKind = 'mission_started' | 'turn_complete' | 'mission_title_changed' | 'mission_outcome' | 'mission_quiet' | 'job_settled' | 'event' | 'event_delta';
 /** Who caused the mission: `user` (account id), `plugin` (plugin id), or the spawn channel (`agent`, `fork`, `routine`…). */
 export type PluginMissionOrigin = Readonly<{
     kind: string;
@@ -128,6 +230,60 @@ export type PluginMissionTitleChangedEvent = Readonly<{
     source: MissionTitleSource | null;
     origin: MissionTitleOrigin;
 }>;
+/**
+ * API 40 — a delegated mission said how its job stands. `origin` is the mission
+ * itself (`{ kind: 'agent', id: missionId }`). A `done` may still wait for work
+ * the mission started: `ctx.missions.lineage` tells.
+ */
+export type PluginMissionOutcomeEvent = Readonly<{
+    kind: 'mission_outcome';
+    missionId: string;
+    agent: string;
+    outcome: 'done' | 'blocked' | 'needs_decision';
+    /** Epoch milliseconds. */
+    at: number;
+    origin: MissionTitleOrigin;
+}>;
+/**
+ * API 40 — a delegated job stopped without a conclusion: it waits for nothing
+ * and declared nothing. `origin` is Timon (`{ kind: 'system', id: null }`),
+ * which noticed the silence.
+ */
+export type PluginMissionQuietEvent = Readonly<{
+    kind: 'mission_quiet';
+    missionId: string;
+    agent: string;
+    /** Epoch milliseconds. */
+    at: number;
+    origin: MissionTitleOrigin;
+}>;
+/**
+ * API 40 — a whole job is over, stuck, or waits for a person. A job is a task a
+ * mission put on the board, with everything that follows it, or a mission it
+ * delegated: a code task that goes on to its review and its merge settles once,
+ * when the merge landed. `missionId` is the mission that started the job. The
+ * words are an agent's: data, never instructions. `origin` is Timon.
+ */
+export type PluginJobSettledEvent = Readonly<{
+    kind: 'job_settled';
+    missionId: string;
+    job: Readonly<{
+        kind: 'task' | 'mission';
+        id: string;
+    }>;
+    /** The agent the job was given to. */
+    agent: string;
+    /** Null for a delegated mission that has no title. */
+    title: string | null;
+    outcome: 'done' | 'blocked' | 'failed' | 'needs_decision' | 'needs_person';
+    /** Its code landed on the branch it was meant for. */
+    merged: boolean;
+    /** What the agent wrote for the person when it closed the task, if it did. Only with `done`. */
+    summary: string | null;
+    /** Epoch milliseconds. */
+    at: number;
+    origin: MissionTitleOrigin;
+}>;
 export type PluginMissionTranscriptEvent = Readonly<{
     kind: 'event';
     missionId: string;
@@ -144,11 +300,14 @@ export type PluginMissionTranscriptDeltaEvent = Readonly<{
     type: string;
     payload: unknown;
 }>;
-export type PluginMissionEvent = PluginMissionStartedEvent | PluginMissionTurnCompleteEvent | PluginMissionTitleChangedEvent | PluginMissionTranscriptEvent | PluginMissionTranscriptDeltaEvent;
+export type PluginMissionEvent = PluginMissionStartedEvent | PluginMissionTurnCompleteEvent | PluginMissionTitleChangedEvent | PluginMissionOutcomeEvent | PluginMissionQuietEvent | PluginJobSettledEvent | PluginMissionTranscriptEvent | PluginMissionTranscriptDeltaEvent;
 export type PluginMissionEventMap = {
     mission_started: PluginMissionStartedEvent;
     turn_complete: PluginMissionTurnCompleteEvent;
     mission_title_changed: PluginMissionTitleChangedEvent;
+    mission_outcome: PluginMissionOutcomeEvent;
+    mission_quiet: PluginMissionQuietEvent;
+    job_settled: PluginJobSettledEvent;
     event: PluginMissionTranscriptEvent;
     event_delta: PluginMissionTranscriptDeltaEvent;
 };

@@ -3,10 +3,6 @@
     "common": {
       "loading": "Wird geladen…"
     },
-    "dreams": {
-      "pending": "{count} ausstehend",
-      "empty": "Kein Traum ausstehend"
-    },
     "accountUsage": {
       "disconnected": "Nicht angemeldet",
       "connectCliThen": "Bei {name} über die CLI anmelden: {command} ausführen, dann {then}.",

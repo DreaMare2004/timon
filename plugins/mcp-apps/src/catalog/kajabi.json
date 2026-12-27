@@ -1,0 +1,73 @@
+{
+  "slug": "kajabi",
+  "name": "Kajabi",
+  "publisher": "Kajabi",
+  "category": "marketing",
+  "tagline": {
+    "en": "Courses, offers, contacts and email drafts",
+    "fr": "Formations, offres, contacts et brouillons d’e-mails"
+  },
+  "description": {
+    "en": "Lets your agents read your Kajabi site, courses, offers, products and contacts, and draft pages, posts, courses and emails. Some content is published at once, and a direct message can be sent to a community member.",
+    "fr": "Vos agents lisent le site, les formations, offres, produits et contacts Kajabi, et préparent pages, articles, cours et e-mails. Certains contenus sont publiés aussitôt, et un message direct peut être envoyé à un membre de la communauté."
+  },
+  "examples": {
+    "en": [
+      "Which offers do I currently sell?",
+      "Draft an email announcing my new course",
+      "Outline a new course from these notes"
+    ],
+    "fr": [
+      "Quelles offres sont en vente en ce moment ?",
+      "Rédige un brouillon d’e-mail pour annoncer ma nouvelle formation",
+      "Construis le plan d’une formation à partir de ces notes"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.kajabi.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.kajabi.com",
+    "privacy": "https://www.kajabi.com/policies/privacy",
+    "terms": "https://www.kajabi.com/policies/terms"
+  },
+  "registry": {
+    "name": "com.kajabi/kajabi",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Ka",
+    "color": "#0A0A0A",
+    "logo": {
+      "viewBox": "7.2 7.2 33.6 33.6",
+      "paths": [
+        {
+          "d": "M23.999 24.001L37.44 37.44L10.56 37.44L23.999 24.001Z",
+          "fill": "#747474"
+        },
+        {
+          "d": "M10.56 10.565L37.44 10.56L23.999 24.002L10.56 10.565Z",
+          "fill": "#F3F3F3"
+        },
+        {
+          "d": "M24.001 23.999L10.56 37.44L10.56 10.56L24.001 23.999Z",
+          "fill": "#D1D1D1"
+        }
+      ],
+      "source": "https://www.kajabi.com"
+    }
+  },
+  "palette": [
+    "#0A0A0A",
+    "#747474",
+    "#F3F3F3"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

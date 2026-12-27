@@ -59,7 +59,7 @@ async function mount(options: { replyStatus?: number } = {}) {
   (await import('./plugin-host/slots')).resetSlotsForTests();
   (await import('./capabilities')).resetCapabilitiesCacheForTests();
   (await import('./plugin-host/loader')).resetClientPluginsForTests();
-  const { uiDocumentsClient } = await import('../plugins-client/ui-documents');
+  const uiDocumentsClient = await (await import('./package-client-test-dom')).packageClient('ui-documents');
   const { register } = await import('./plugin-host/slots');
   const { createClientRealtime } = await import('./plugin-host/realtime');
   uiDocumentsClient.apply({

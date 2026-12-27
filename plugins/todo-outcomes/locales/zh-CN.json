@@ -1,0 +1,22 @@
+{
+  "fieldResolution": "处理结果",
+  "resolutionHint": "每次变更都会连同公开备注一起通知作者，发送到其所在的频道。点击当前选中的结果可将其清除。",
+  "resolutionClosesHint": "此结果也会关闭该想法，并连同公开备注一起发送到作者所在的频道。",
+  "fieldDuplicateOf": "重复项编号",
+  "duplicateOfInvalid": "请输入 TIM-0001 或 SUG-0001 格式的编号。",
+  "fieldPublicNote": "公开备注",
+  "publicNotePlaceholder": "给作者留句话：改了什么、还缺什么…",
+  "publicNoteWarning": "无论想法来自哪里，作者都能看到这条备注。请将不宜公开的细节留在描述中。",
+  "noteOnlyWarning": "备注会保存，但不会通知作者。如需通知作者，请同时设置处理结果。",
+  "resolution": {
+    "fixed": "已修复",
+    "declined": "不采纳",
+    "duplicate": "重复",
+    "needs_info": "需要补充信息",
+    "in_progress": "进行中",
+    "planned": "已计划"
+  },
+  "save": "保存处理结果",
+  "saved": "处理结果已保存",
+  "saveError": "无法保存处理结果"
+}

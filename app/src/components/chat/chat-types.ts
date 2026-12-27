@@ -24,6 +24,7 @@ export type Agent = {
   skills?: string[];
   mcp_servers?: string[];
   excluded_mcp_servers?: string[];
+  no_account_connectors?: boolean;
   emoji?: string | null;
   color?: string | null;
   icon_url?: string | null;
@@ -136,6 +137,7 @@ export type McpItem = {
   transport_type: 'stdio' | 'http' | 'external' | 'plugin';
   tools_count: number;
   source?: 'timon' | 'claude_ai' | 'claude_cli';
+  scope?: 'all' | 'agents';
 };
 
 export type AgentTodoStatus = 'pending' | 'in_progress' | 'completed' | 'cancelled';

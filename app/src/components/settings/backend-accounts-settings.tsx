@@ -35,7 +35,7 @@ import { cn } from '@/lib/utils';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 
 const POLL_MS = 1500;
-const field = 'h-7 w-full rounded-md border border-border bg-background px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';
+const field = 'h-7 w-full rounded-md border border-border bg-field-page px-2 text-[12px] [@media_(pointer:coarse)]:text-[16px]';
 
 /** An account as the core's directory names it: never an e-mail. */
 type UserOption = { id: string; name: string };
@@ -46,8 +46,8 @@ type Panel = { id: string; kind: 'login' | 'rename' | 'grants' };
 const STATUS_TONE: Record<AccountStatus, string> = {
   connected: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   notConnected: 'bg-muted text-muted-foreground',
-  reauth: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  cooldown: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  reauth: 'bg-warning/10 text-warning',
+  cooldown: 'bg-warning/10 text-warning',
 };
 
 export function AccountStatusChip({ account }: { account: BackendAccount }): ReactElement {

@@ -20,26 +20,30 @@ import * as select from '../components/ui/select';
 import { HUD_SURFACE } from '../components/cockpit/hud-surface';
 import { NativeViewCover } from './native-view-cover';
 import { useOpenInNewWindow } from './open-window';
+import { useStandaloneApp } from '../components/standalone/standalone-app-context';
 import { useGlassScope } from '../components/glass-scope';
-import { useAgentMenuItem } from '../plugins-client/bots/agent-menu-slot';
+import { useAgentMenuItem } from '../components/agent-editor/agent-menu-slot';
 import { useAgentsView } from './agents-views';
 import { useProviderPage } from '../components/provider-page/provider-page-context';
 import { ProviderSection, ProviderSettingRow } from '../components/provider-page/provider-section';
 import { useProviderRow } from '../components/provider-list/provider-row-context';
 import { useAgentFolders } from '../components/agent-folders/agent-folders-context';
 import { ProviderRow } from '../components/provider-list/provider-row';
-import { useJobDialog } from '../plugins-client/kanban/job-dialog-context';
-import { usePublishDialog } from '../plugins-client/kanban/publish-dialog-context';
-import { usePullRequestDialog } from '../plugins-client/kanban/pull-request-dialog-context';
-import { GitStackProjectPicker, useGitStackProject } from '../plugins-client/kanban/git-stack-project';
-import { useTodoOpener } from '../plugins-client/kanban/todo-opener';
+import { useJobDialog } from '@/lib/kanban/job-dialog-context';
+import { usePublishDialog } from '@/lib/kanban/publish-dialog-context';
+import { usePullRequestDialog } from '@/lib/kanban/pull-request-dialog-context';
+import { usePipelineEditor } from '@/lib/kanban/pipeline-editor-context';
+import { GitStackProjectPicker, useGitStackProject } from '@/components/kanban/git-stack-project';
+import { useTodoOpener } from '@/components/kanban/todo-opener';
 import { useFenceGrant } from '../components/chat/fence-grant-card';
 import { useProjectSettings } from '../components/project-settings-slot';
 import { useProjectSignal } from '../components/project-signal/project-signal';
+import { useMarketplaceCard, useMarketplacePage } from '../components/marketplace/marketplace-context';
 import { ProjectSignalAction, ProjectSignalLine } from '../components/project-signal/signal-line';
 import { useWidgetAttention, useWidgetCount, useWidgetInFront, useWidgetMenu } from '../components/widget-host/widget-self';
 import { onAccountSwitch } from './account-change';
 import { useChatMission } from '../components/chat/chat-mission';
+import { useMessagingConnections } from '../hooks/use-messaging-connections';
 import { PLATFORM_MODULE_SOURCES, platformModuleExports } from './plugin-host/platform-modules';
 import { PLATFORM_MODULES } from './plugin-host/modules';
 
@@ -168,6 +172,18 @@ test('V5: UI_KIT opens a page in a new window with the product\'s own hook', () 
   assert.ok(declarations.includes('export function useOpenInNewWindow(): ((route?: string) => Promise<boolean>) | null;'));
 });
 
+test('API 30: UI_KIT hands the page of a standalone app its window, with the product\'s own hook', () => {
+  const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
+  assert.equal(UI_KIT.useStandaloneApp, useStandaloneApp);
+  assert.ok(platformModuleExports('ui.js').includes('useStandaloneApp'));
+  assert.ok(snapshot.apiVersion >= 30);
+  assert.equal(snapshot.modules['ui.js']?.useStandaloneApp?.since, 30);
+  assert.ok(declarations.includes('export function useStandaloneApp(): StandaloneAppValue | null;'));
+  for (const member of ['setBadge(count: number | null): Promise<boolean>;', 'notify(notification: { title: string; body?: string }): Promise<boolean>;', 'setTitle(title: string | null): void;']) {
+    assert.ok(declarations.includes(member), member);
+  }
+});
+
 test('UI_KIT tells a widget where the frosted glass sits, with the product\'s own hook', () => {
   const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
   assert.equal(UI_KIT.useGlassScope, useGlassScope);
@@ -182,6 +198,16 @@ test('UI_KIT hands an agent menu entry the agent it is rendered for, with the pr
   assert.ok(platformModuleExports('ui.js').includes('useAgentMenuItem'));
   assert.equal(snapshot.modules['ui.js']?.useAgentMenuItem?.since, 15);
   assert.ok(declarations.includes('export function useAgentMenuItem(): AgentMenuItem | null;'));
+});
+
+test('API 40 exposes the same settings hooks to third-party and bundled panels', () => {
+  const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
+  for (const name of ['useDictationSettingsPage', 'useSettingsOpen'] as const) {
+    assert.equal(typeof UI_KIT[name], 'function');
+    assert.ok(platformModuleExports('ui.js').includes(name));
+    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 40);
+    assert.ok(declarations.includes(`export function ${name}()`));
+  }
 });
 
 test('UI_KIT hands a provider page section the provider on screen, and the frame of the product\'s sections', () => {
@@ -439,4 +465,51 @@ test('useChatMission joins the browser contract at wave 24', () => {
   assert.ok(platformModuleExports('ui.js').includes('useChatMission'));
   assert.equal(snapshot.modules['ui.js']?.useChatMission?.since, 24);
   assert.ok(declarations.includes('export function useChatMission(): ChatMissionView | null;'));
+});
+
+test('the plugin catalog\'s card and page join the browser contract at wave 38', () => {
+  // An occupant of `marketplace.card`, `marketplace.page` or
+  // `marketplace.plugin.section` reads these hooks: it declares 38, which
+  // `SLOT_API_VERSIONS` enforces on the daemon side.
+  const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
+  assert.ok(snapshot.apiVersion >= 38);
+  assert.equal(UI_KIT.useMarketplaceCard, useMarketplaceCard);
+  assert.equal(UI_KIT.useMarketplacePage, useMarketplacePage);
+  for (const name of ['useMarketplaceCard', 'useMarketplacePage']) {
+    assert.ok(platformModuleExports('ui.js').includes(name), name);
+    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 38, name);
+  }
+  assert.ok(declarations.includes('export function useMarketplaceCard(): MarketplaceCardValue | null;'));
+  assert.ok(declarations.includes('export function useMarketplacePage(): MarketplacePageValue | null;'));
+});
+
+test('the snapshot states the API version the SDK and the daemon declare', () => {
+  // A new member is recorded with the snapshot's version: one that lags behind
+  // dates it one wave too early, and a plugin declaring that wave loads on a
+  // host without the export.
+  for (const file of ['../packages/sdk/src/contract/manifest.ts', '../orchestrator/src/plugins/manifest.ts']) {
+    const declared = /export const PLUGIN_API_VERSION = (\d+);/.exec(readFileSync(join(process.cwd(), file), 'utf8'));
+    assert.ok(declared, `${file} declares PLUGIN_API_VERSION`);
+    assert.equal(snapshot.apiVersion, Number(declared[1]), file);
+  }
+});
+
+test('the messaging connections of the settings open wave 41 in the browser', () => {
+  // A host 40 (voice calls) has no such export: a plugin that imports it declares 41.
+  const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
+  assert.equal(UI_KIT.useMessagingConnections, useMessagingConnections);
+  assert.ok(platformModuleExports('ui.js').includes('useMessagingConnections'));
+  assert.equal(snapshot.modules['ui.js']?.useMessagingConnections?.since, 41);
+  assert.ok(declarations.includes('export function useMessagingConnections('));
+});
+
+test('the Kanban pipelines editor opens in wave 37, with its slot', () => {
+  // A plugin naming `kanban.pipeline.editor` declares 37, which
+  // `SLOT_API_VERSIONS` enforces on the daemon side: a host 36 has no hook.
+  assert.ok(snapshot.apiVersion >= 37);
+  assert.equal(UI_KIT.usePipelineEditor, usePipelineEditor);
+  assert.ok(platformModuleExports('ui.js').includes('usePipelineEditor'));
+  assert.equal(snapshot.modules['ui.js']?.usePipelineEditor?.since, 37);
+  const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
+  assert.ok(declarations.includes('export function usePipelineEditor(): PipelineEditorValue | null;'));
 });

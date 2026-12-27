@@ -1,8 +1,17 @@
 {
   "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@timon/ui": ["src/lib/plugin-host/ui-kit.ts"],
+      "@timon/system": ["src/lib/plugin-host/system-kit.ts"],
+      "@/*": ["src/*"]
+    }
+  },
   "exclude": [
     "node_modules",
     "src/**/*.test.ts",
-    "src/**/*.test.tsx"
+    "src/**/*.test.tsx",
+    "src/lib/kanban/board-test-dom.ts",
+    "src/**/*.fixture.ts"
   ]
 }

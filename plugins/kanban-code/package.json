@@ -1,0 +1,33 @@
+{
+  "name": "@timon-ai/plugin-kanban-code",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+  },
+  "timon": {
+    "id": "kanban-code",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["behavior"],
+    "label": "Code pipeline",
+    "description": "Each code task works on its own copy of the project, then is reviewed and merged.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "requires": { "@timon/kanban": "0.1.18" },
+    "hostCapabilities": ["git"],
+    "system": ["code", "http", "identity", "kanban", "kit"],
+    "license": {
+      "required": false
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "line": {
+    "label": "Semantische grepai-index"
+  },
+  "state": {
+    "stale": "verouderd — bevroren sinds {age}",
+    "upToDate": "bijgewerkt{age}",
+    "neverIndexed": "nooit geïndexeerd",
+    "stopped": "watcher gestopt{age}",
+    "crashing": "watcher crasht steeds, automatisch herstarten gepauzeerd",
+    "crashingError": "watcher crasht steeds, automatisch herstarten gepauzeerd · {error}"
+  },
+  "action": {
+    "stop": "grepai-watcher stoppen",
+    "restart": "grepai-watcher herstarten",
+    "rebuild": "grepai-index opnieuw opbouwen",
+    "index": "Project indexeren (grepai index)"
+  },
+  "problem": {
+    "stopped": "indexbewaking gestopt",
+    "neverIndexed": "nooit geïndexeerd"
+  },
+  "band": {
+    "restartAll": "Alles herstarten ({count})",
+    "indexAll": "Alles indexeren ({count})",
+    "stopped": "{count, plural, one {bewaking gestopt} other {bewakingen gestopt}}",
+    "neverIndexed": "{count, plural, one {nooit geïndexeerd} other {nooit geïndexeerd}}"
+  }
+}

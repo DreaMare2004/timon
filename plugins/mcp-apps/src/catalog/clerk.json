@@ -1,0 +1,57 @@
+{
+  "slug": "clerk",
+  "name": "Clerk",
+  "publisher": "Clerk",
+  "category": "code",
+  "tagline": {
+    "en": "Applications, users and sign-in settings",
+    "fr": "Applications, utilisateurs et réglages de connexion"
+  },
+  "description": {
+    "en": "Lets your agents manage your Clerk applications: settings, users, organisations, domains and logs, plus SDK code snippets. Configuration changes apply to the live instance at once, sessions can be revoked, and support tickets can be sent in your name.",
+    "fr": "Vos agents gèrent vos applications Clerk : réglages, utilisateurs, organisations, domaines et journaux, avec des exemples de code du SDK. Les réglages changent aussitôt sur l’instance en service, des sessions peuvent être révoquées et des tickets d’assistance envoyés en votre nom."
+  },
+  "examples": {
+    "en": [
+      "How many users signed up this week?",
+      "Show how to protect a route with Clerk in Next.js",
+      "Rename the staging application"
+    ],
+    "fr": [
+      "Combien d’utilisateurs se sont inscrits cette semaine ?",
+      "Montre comment protéger une route avec Clerk dans Next.js",
+      "Renomme l’application de préproduction"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.clerk.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://clerk.com",
+    "privacy": "https://clerk.com/legal/privacy",
+    "terms": "https://clerk.com/legal/standard-terms"
+  },
+  "registry": {
+    "name": "com.clerk/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Cl",
+    "color": "#6C47FF",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {"d": "m21.47 20.829-2.881-2.881a.572.572 0 0 0-.7-.084 6.854 6.854 0 0 1-7.081 0 .576.576 0 0 0-.7.084l-2.881 2.881a.576.576 0 0 0-.103.69.57.57 0 0 0 .166.186 12 12 0 0 0 14.113 0 .58.58 0 0 0 .239-.423.576.576 0 0 0-.172-.453Zm.002-17.668-2.88 2.88a.569.569 0 0 1-.701.084A6.857 6.857 0 0 0 8.724 8.08a6.862 6.862 0 0 0-1.222 3.692 6.86 6.86 0 0 0 .978 3.764.573.573 0 0 1-.083.699l-2.881 2.88a.567.567 0 0 1-.864-.063A11.993 11.993 0 0 1 6.771 2.7a11.99 11.99 0 0 1 14.637-.405.566.566 0 0 1 .232.418.57.57 0 0 1-.168.448Zm-7.118 12.261a3.427 3.427 0 1 0 0-6.854 3.427 3.427 0 0 0 0 6.854Z"}
+      ],
+      "source": "https://simpleicons.org/?q=clerk"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: metadata (anonymous initialize 200); dynamic client registration accepted (201)"
+  }
+}

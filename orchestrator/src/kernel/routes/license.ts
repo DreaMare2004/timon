@@ -19,7 +19,7 @@
  */
 import type { Application, Request, Response, Router } from 'express';
 import { assertLicenseCompatible } from '../../license/compliance.js';
-import { LicenseCapabilityError } from '../../license/capabilities.js';
+import { effectiveEdition, LicenseCapabilityError, licenseRevision, licenseState, type LicenseState, unlicensed } from '../../license/index.js';
 import { dbApi } from '../../db.js';
 import { buildInfo } from '../../build-info.js';
 import { config } from '../../config/load.js';
@@ -28,9 +28,9 @@ import { LICENSE_FILE } from '../../paths.js';
 import { activate, deactivate, LicenseServerError, parseMachineName, setMachineName, MACHINE_NAME_MAX } from '../../license/client.js';
 import { deviceId } from '../../license/device.js';
 import { isDowngrade } from '../../license/downgrade.js';
-import { effectiveEdition, installLicenseToken, unlicensed, type LicenseState } from '../../license/license.js';
+import { installLicenseToken } from '../../license/license.js';
 import { clearLicenseAlerts, forgetLicenseKey, paidRightsLapse, readLicenseKey, recordServerContact, writeLicenseKey } from '../../license/refresh.js';
-import { licenseRevision, licenseState, setLicenseState } from '../../license/runtime.js';
+import { setLicenseState } from '../../license/runtime.js';
 import { forgetMachineName, readLicenseStore, writeLicenseStore } from '../../license/store.js';
 import { loaderFromApp } from '../../plugins/runtime.js';
 import { auditRequest } from '../../users/audit-actor.js';

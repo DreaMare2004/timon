@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { waitUntil } from '@/lib/test-wait';
+import { packagePart } from '@/lib/package-client-test-dom';
 
 test('the chrome slots are declared at boot with their kind, and admission stays exact', async () => {
   const { UI_LAYOUT_CHILD_SLOTS } = await import('@/lib/plugin-host/ui-layout');
@@ -45,7 +46,7 @@ test('a surface layer reads where the picture sits, and a pointer event it takes
   const { createRoot } = await import('react-dom/client');
   const slots = await import('@/lib/plugin-host/slots');
   const { BROWSER_SURFACE_SLOT, useBrowserSurface } = await import('./browser-chrome');
-  const { BrowserRemoteSurface } = await import('./browser-remote-surface');
+  const { BrowserRemoteSurface } = await packagePart<typeof import('../../../plugins/browser-embedded/src/remote-surface.js')>('browser-embedded', ['remote-surface.tsx']);
   type Surface = NonNullable<ReturnType<typeof useBrowserSurface>>;
   slots.resetSlotsForTests();
   const undeclare = slots.declareSlot(BROWSER_SURFACE_SLOT, 'list');
@@ -111,8 +112,8 @@ test('a toolbar occupant shows in the address bar and opens its drawer over the 
   install('React', React);
   const { createRoot } = await import('react-dom/client');
   const { PathnameContext, SearchParamsContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
-  const { WorkspaceLayoutProvider } = await import('./workspace-layout-provider');
-  const { NativeBrowserView } = await import('./native-browser-panel');
+  const { WorkspaceLayoutProvider } = await import('../components/workspace-layout-provider');
+  const { NativeBrowserView } = await packagePart<{ NativeBrowserView: import('react').ComponentType<Record<string, unknown>>; useNativeBrowserCapability: () => { available: boolean; error: string | null; retry: () => void } }>('browser-embedded', ['view.tsx']);
   const slots = await import('@/lib/plugin-host/slots');
   const { useBrowserChrome, BROWSER_DRAWER_SLOT, BROWSER_TOOLBAR_SLOT } = await import('./browser-chrome');
   const { declareLayoutSlots } = await import('@/lib/plugin-host/client-plugin-host');

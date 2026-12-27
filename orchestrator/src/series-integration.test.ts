@@ -14,10 +14,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import express from 'express';
+import { resetConfig } from './config/load.js';
 import { dbApi } from './db.js';
 import { ensureIntegrationBranch } from './git-integration.js';
 import { agentDir } from './paths.js';
-import { registerPrRoutes } from './plugins-bundled/kanban/pr-routes.js';
+import '../tests/helpers/board.js';
+import { registerPrRoutes } from '../../plugins/kanban/src/pr-routes.js';
 import { updateProjectIntegration } from './project-integration.js';
 import { prepareSeriesBranch, SERIES_WORKTREES_ROOT } from './series-integration.js';
 
@@ -25,6 +27,7 @@ import { prepareSeriesBranch, SERIES_WORKTREES_ROOT } from './series-integration
 // lets missions write: the daemon's git refuses such a local remote unless no
 // filesystem fence is configured (`host/git-neutral.ts`).
 writeFileSync(join(process.env.TIMON_HOME!, 'timon.config.json'), JSON.stringify({ host: { isolation: { filesystem: 'off' } } }));
+resetConfig(); // an import above may have read it already
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', ['-C', cwd, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], {
@@ -175,6 +178,23 @@ test('a project that lands locally, with a branch the plan chose: cut from the l
   });
   const other = await prepareSeriesBranch('seq-local-3', 'not-planned');
   assert.equal(!other.ok && other.code, 'series_branch_not_pr');
+});
+
+test('a series with a branch per pipeline: each name finds its own record, not only the latest', async () => {
+  dbApi.createMission('seq-local-two', 'seq-local.main', 'job');
+  dbApi.setSeriesPlanLanding('seq-local-two', {
+    project: 'seq-local', repo, branch: 'feat/two-first', branch_kind: 'new', mode: 'branch',
+    base_ref: 'refs/heads/main', finish: 'merge', pipeline: 'full',
+  });
+  dbApi.setSeriesPlanLanding('seq-local-two', {
+    project: 'seq-local', repo, branch: 'feat/two-second', branch_kind: 'new', mode: 'branch',
+    base_ref: 'refs/heads/main', finish: 'keep', pipeline: 'light',
+  });
+  // The earlier record of the series: before slice 13, only the latest answered.
+  const out = await prepareSeriesBranch('seq-local-two', 'two-first');
+  assert.ok(out.ok, JSON.stringify(out));
+  assert.equal(out.branch, 'feat/two-first');
+  assert.equal(out.base_ref, 'refs/heads/main');
 });
 
 test('a pilot plans a second job in its series: the plan\'s new branch is cut, never the earlier job\'s worktree reused', async () => {

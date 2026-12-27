@@ -1,0 +1,73 @@
+{
+  "slug": "cobrain",
+  "name": "Cobrain",
+  "publisher": "OverPress Media",
+  "category": "research",
+  "tagline": {
+    "en": "A shared Markdown memory for your AI tools",
+    "fr": "Une mémoire Markdown partagée entre vos outils d’IA"
+  },
+  "description": {
+    "en": "Lets your agents search, read, write and reorganise the Markdown notes of your Cobrain, and delete them: deleted notes go to the trash. They have your permissions, on your own notes and on the folders others shared with you.",
+    "fr": "Vos agents cherchent, lisent, écrivent et réorganisent les notes Markdown de votre Cobrain, et peuvent les supprimer : elles vont à la corbeille. Ils ont exactement vos droits, sur vos notes comme sur les dossiers partagés avec vous."
+  },
+  "examples": {
+    "en": [
+      "What did we decide about pricing for this client?",
+      "Save this decision in the project folder",
+      "Read the project rules before you start"
+    ],
+    "fr": [
+      "Qu’avons-nous décidé sur les tarifs de ce client ?",
+      "Enregistre cette décision dans le dossier du projet",
+      "Lis les règles du projet avant de commencer"
+    ]
+  },
+  "mcp": {
+    "url": "https://cobrain.space/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://cobrain.space",
+    "privacy": "https://cobrain.space/privacy",
+    "terms": "https://cobrain.space/terms"
+  },
+  "registry": {
+    "name": "space.cobrain/cobrain",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Co",
+    "color": "#1D211F",
+    "logo": {
+      "viewBox": "7 8 48 48",
+      "paths": [
+        {
+          "d": "M18 20.8L18 14L18.1 13.02L18.38 12.09L18.84 11.22L19.46 10.46L19.83 10.13L20.36 9.76L21.09 9.38L21.55 9.22L22.51 9.02L46 9L46.65 9.05L47.45 9.22L48.36 9.59L48.78 9.84L49.41 10.35L50.16 11.22L50.62 12.09L50.9 13.02L50.98 13.51L51 18.2L51 25L50.9 25.98L50.62 26.91L50.06 27.91L49.54 28.54L49.17 28.87L48.36 29.41L48.25 29.4L48.25 27L48.13 25.78L47.83 24.75L47.51 24.05L46.83 23.04L45.96 22.17L44.95 21.49L43.81 21.02L42.61 20.78L42 20.75L19 20.75Z",
+          "fill": "#DFE5DF"
+        },
+        {
+          "d": "M15.25 34.6L15.25 27L15.41 25.91L15.88 24.92L16.62 24.1L17.56 23.54L18.63 23.27L42 23.25L43.09 23.41L43.93 23.79L44.65 24.35L45.12 24.92L45.59 25.91L45.75 27L45.75 31.6L45.75 38L45.68 38.73L45.46 39.44L45.12 40.08L44.65 40.65L44.08 41.12L43.97 41.02L43.74 38.43L43.52 37.22L43.13 36.23L42.75 35.56L41.99 34.6L41.05 33.81L39.97 33.23L38.8 32.86L37.89 32.74L36.97 32.75L15.26 34.65Z",
+          "fill": "#A1ADA4"
+        },
+        {
+          "d": "M37.19 35.24L37.93 35.25L38.47 35.35L38.99 35.52L39.64 35.88L40.2 36.35L40.66 36.92L41 37.58L41.2 38.28L42.23 49.97L42.15 50.7L41.93 51.4L41.57 52.05L41.1 52.61L40.53 53.07L40.04 53.33L39.53 53.53L38.8 53.67L15.89 55.67L14.79 55.61L14.09 55.38L13.45 55.03L12.88 54.56L12.42 53.99L12.08 53.33L11.88 52.63L10.86 40.94L10.94 40.21L11.16 39.5L11.51 38.86L11.98 38.3L12.56 37.84L13.04 37.57L13.56 37.38L14.28 37.24Z",
+          "fill": "#EE5B3D"
+        }
+      ],
+      "source": "https://cobrain.space/icon.svg"
+    }
+  },
+  "palette": [
+    "#262C29",
+    "#EE5B3D",
+    "#A1ADA4"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

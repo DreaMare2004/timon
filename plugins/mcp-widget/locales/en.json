@@ -1,0 +1,18 @@
+{
+  "panel": {
+    "noAccountConnectors": "Block all account connectors",
+    "accountConnectorsBlocked": "Account connectors are blocked for every agent. Change it at the bottom of Marketplace → MCP connectors.",
+    "empty": "No MCP servers. Add some from",
+    "externalToggle": "turn it off to deny it with --disallowedTools",
+    "fromAccount": "claude.ai",
+    "fromMachine": "claude (local config)",
+    "toolCount": "{count, plural, one {# tool} other {# tools}}",
+    "everyAgent": "All of Timon",
+    "manage": "Manage",
+    "loading": "Loading…"
+  },
+  "widget": {
+    "title": "MCP servers",
+    "description": "The MCP servers of the agent open in the chat, to switch on or off."
+  }
+}

@@ -55,19 +55,72 @@ export function permissionDenies(pattern: string, request: string): boolean {
   return request.startsWith(`${pattern}:`);
 }
 
-/** Flattened grants + denials from every assigned role. Deny wins. */
-export function grantsAllow(permissions: readonly string[], request: string): boolean {
-  if (!isPermissionString(request) || request.startsWith('-')) return false;
+/** A request the evaluator can answer: a permission string that is not a deny. */
+export function isPermissionRequest(request: string): boolean {
+  return isPermissionString(request) && !request.startsWith('-');
+}
+
+type SplitGrants = { grants: string[]; denies: string[]; ignored: string[] };
+
+/**
+ * The one reading of a flattened list, shared by `grantsAllow` and
+ * `explainGrants` so an explanation cannot drift from the check it explains.
+ * Denies are kept without their leading `-`.
+ */
+function splitGrants(permissions: readonly string[]): SplitGrants {
   const grants: string[] = [];
   const denies: string[] = [];
+  const ignored: string[] = [];
   for (const raw of permissions) {
     const permission = normalizePermission(raw);
-    if (!isPermissionString(permission)) continue;
+    if (!isPermissionString(permission)) { ignored.push(raw); continue; }
     if (permission.startsWith('-')) denies.push(permission.slice(1));
     else grants.push(permission);
   }
+  return { grants, denies, ignored };
+}
+
+/** Flattened grants + denials from every assigned role. Deny wins. */
+export function grantsAllow(permissions: readonly string[], request: string): boolean {
+  if (!isPermissionRequest(request)) return false;
+  const { grants, denies } = splitGrants(permissions);
   if (denies.some((d) => permissionDenies(d, request))) return false;
   return grants.some((g) => permissionCovers(g, request));
+}
+
+export type GrantsExplanation = {
+  request: string;
+  allowed: boolean;
+  /** Grants of the list that cover the request, trimmed, once each, in list order. */
+  grantedBy: string[];
+  /** Denies of the list that block it, with their leading `-`, once each, in list order. */
+  deniedBy: string[];
+  /** Entries the evaluator skips because they are not permission strings. */
+  ignored: string[];
+};
+
+/**
+ * Why `grantsAllow(permissions, request)` answers what it answers: the same
+ * split and the same two predicates, kept whole instead of short-circuited.
+ * `allowed` equals `grantsAllow` for every input (`permissions.test.ts`).
+ * A request that is not a permission string, or is a deny, is never allowed
+ * and matches nothing.
+ */
+export function explainGrants(permissions: readonly string[], request: string): GrantsExplanation {
+  return explainSplit(splitGrants(permissions), request);
+}
+
+/** `explainGrants` for several requests, reading the list once. */
+export function explainGrantsAll(permissions: readonly string[], requests: readonly string[]): GrantsExplanation[] {
+  const split = splitGrants(permissions);
+  return requests.map((request) => explainSplit(split, request));
+}
+
+function explainSplit({ grants, denies, ignored }: SplitGrants, request: string): GrantsExplanation {
+  if (!isPermissionRequest(request)) return { request, allowed: false, grantedBy: [], deniedBy: [], ignored: [...ignored] };
+  const deniedBy = [...new Set(denies.filter((d) => permissionDenies(d, request)))].map((d) => `-${d}`);
+  const grantedBy = [...new Set(grants.filter((g) => permissionCovers(g, request)))];
+  return { request, allowed: deniedBy.length === 0 && grantedBy.length > 0, grantedBy, deniedBy, ignored: [...ignored] };
 }
 
 /**
@@ -90,6 +143,17 @@ export function userAllows(
  * `api-tokens.ts`, because `db.ts` reads it and that module imports `db.ts`.
  */
 export const EGRESS_PROXY_TOKEN_SCOPE = 'egress-proxy';
+
+/**
+ * Stored in `api_tokens.scope` for the credential of a read-only mission's
+ * message server (`read-only-messages.ts`): it opens that one route and is no
+ * API identity, so `getLiveApiToken` never resolves it. Here for the same
+ * reason as the egress scope.
+ */
+export const READ_ONLY_MESSAGE_TOKEN_SCOPE = 'read-only-message';
+
+/** Scopes that open one door of their own and never the REST API. */
+export const SINGLE_DOOR_TOKEN_SCOPES: readonly string[] = [EGRESS_PROXY_TOKEN_SCOPE, READ_ONLY_MESSAGE_TOKEN_SCOPE];
 
 /**
  * Stored in `api_tokens.scope` for the one-call credential the MCP endpoint
@@ -115,7 +179,7 @@ export const REMOTE_MCP_USER_TOKEN_SCOPE = 'remote-mcp-user';
  * account rewrite the agent, the permission mode or the tools of its tasks.
  * TODO #787 extended it to the other Kanban writes: closing another task,
  * mark-merged, the worktree and merged-sha routes, pipelines. A mission keeps
- * closing the task it runs without it (`plugins-bundled/kanban/own-task.ts`).
+ * closing the task it runs without it (`kanban/own-task.ts`).
  *
  * Verified developer-owner missions bypass this cap (agent-permissions.ts).
  * `missions:spawn` is deliberately absent: an injected agent must not
@@ -169,7 +233,7 @@ export const REMOTE_MCP_USER_TOKEN_SCOPE = 'remote-mcp-user';
  *
  * `triggers:manage` (TODO #216): an agent may create a trigger, but the
  * trigger's actions are frozen to what the token itself holds, and an agent
- * can never create an unauthenticated webhook (`plugins-bundled/triggers`).
+ * can never create an unauthenticated webhook (`plugins/triggers`).
  *
  * `missions:stop`: an orchestrator told "STOP" by its user must be able to
  * turn it into the technical stop (`POST /api/stop`). Owner-bounded like every

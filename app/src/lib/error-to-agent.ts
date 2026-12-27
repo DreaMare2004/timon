@@ -11,7 +11,7 @@
  * One surface so far (`plugin-install`). A new surface adds its entry to
  * `CONTEXT_ENDPOINTS`, with the daemon route that builds its packet.
  */
-import { findMainAgent, type InstalledAgent } from '@/plugins-client/agent-chat/instances';
+import { mainAgentOf, type MainAgentCandidate } from '@/lib/main-agent';
 import { PluginInstallError } from '@/lib/plugin-install';
 
 export type ErrorSurface = 'plugin-install';
@@ -71,9 +71,9 @@ export async function listAgentChoices(fetcher: typeof fetch = fetch): Promise<{
   try {
     const response = await fetcher('/api/ui/agents', { cache: 'no-store' });
     if (!response.ok) return { agents: [], main: null };
-    const body = await response.json() as { agents?: InstalledAgent[] };
+    const body = await response.json() as { agents?: MainAgentCandidate[] };
     const list = Array.isArray(body.agents) ? body.agents : [];
-    const main = findMainAgent(list);
+    const main = mainAgentOf(list);
     const names = list.map((agent) => agent.name).filter((name) => name !== main);
     return { agents: main ? [main, ...names] : names, main };
   } catch {

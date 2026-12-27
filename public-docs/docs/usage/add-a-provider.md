@@ -13,7 +13,7 @@ You can add a language-model provider yourself — no plugin, no restart. It wor
 If your provider speaks neither, there are three ways forward:
 
 - **It is an agent of the [ACP registry](../plugins/providers.md#agents-from-the-acp-registry)** (opencode, Hermes, Cursor, [Mistral Vibe](mistral-vibe.md)… as listed there): open **Settings → AI models → Providers**, choose **Add a provider**, then **From the catalog**, pick it, and Timon downloads, checks and runs it for you. No plugin to write.
-- **Someone already wrote a provider plugin for it**: install it from the Plugins gallery. The install sheet shows the program it will launch, with the path Timon found on your machine, and one tick allows exactly that program.
+- **Someone already wrote a provider plugin for it**: install it from Marketplace. The install sheet shows the program it will launch, with the path Timon found on your machine, and one tick allows exactly that program.
 - **You want to share your endpoint, or write a provider yourself**: [Write a provider](../plugins/providers.md) covers sharing a declarative pack with no code, and writing a provider for a CLI, an ACP agent or a remote service.
 
 Adding or removing a backend is reserved to a superadmin, and to a person: a backend decides where the prompts of every mission run on it are sent, so an agent is refused even when its account is a superadmin's.
@@ -29,7 +29,7 @@ Open **Settings → AI models → Providers**, choose **Add a provider**, then *
 | **Base URL** | For Anthropic, the address the provider documents for `ANTHROPIC_BASE_URL`, without `/v1`. For OpenAI Responses, the address ending in `/v1`. |
 | **API key** | Stored in the secrets vault, never in a file, and never shown again. Leave it empty for a local server that asks for none. |
 
-On an Anthropic endpoint other than Anthropic's own API, Timon turns the Claude CLI's tool search off (`ENABLE_TOOL_SEARCH=false`): every tool, the browser's included, is declared in full from the first request, because a compatible endpoint does not expand the tool references that tool search relies on.
+On third-party Anthropic-compatible endpoints, Timon turns off Claude Code's Tool Search by default (`ENABLE_TOOL_SEARCH=false`) because these endpoints may leave tool references unresolved. The `timon` server then starts with [core tools](agent-tools.md#using-timon-tools-with-a-small-context-window). The agent can load more with `tool_list` and `tool_get`.
 
 **Test** makes one call to the provider's model listing and tells you which of these is true:
 

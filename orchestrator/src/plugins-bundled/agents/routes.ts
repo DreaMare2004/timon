@@ -9,34 +9,43 @@ import express from 'express';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { createRole, deleteRole, isSafeRoleIconSvg, listRoles, getRole, resetRoleDirectives, updateRole } from '../../agent-roles.js';
-import { canonicalAgentName, createEphemeralAgent, deleteAgent, getAgent, restoreAgent, setAgentOrchestrates, teamVisibleAgents, clientTurnState, getTurnState, isAutonomousMission, listAgents, missionTurnActive, loadConfig, patchAgentConfig, renamedTriggerReason, restartAgentSparingCaller, spawnAgent, upsertAgent } from '../../agent.js';
+import { applyAgentChangeToMissions, canonicalAgentName, createEphemeralAgent, deleteAgent, getActivityBadge, getAgent, restoreAgent, setAgentOrchestrates, teamVisibleAgents, clientTurnState, getTurnState, isAutonomousMission, listAgents, missionTurnActive, loadConfig, patchAgentConfig, renamedTriggerReason, spawnAgent, upsertAgent } from '../../agent.js';
 import { config } from '../../config/load.js';
 import { dropTrashedAgentBrowserProfiles, resolveBrowserProfile } from '../../browser-profiles.js';
 import { resolveBrowserProject } from '../../browser-project.js';
 import { dropTrashedAgentMemory } from '../../agent-memory-trash.js';
 import { db, dbApi } from '../../db.js';
-import { forbidden, rejectIfDenied, rejectIfNotDaemonToken, rejectUnlessAny, requestHasPermission, viewerFromRequest } from '../../users/identity.js';
+import { forbidden, isSessionAuth, rejectIfDenied, rejectIfNotDaemonToken, rejectUnlessAny, requestHasPermission, requireAuth, spawnOwnerOf, viewerFromRequest } from '../../users/identity.js';
 import { agentAvatarSchema, applyAgentAvatar } from '../../agent-avatar.js';
 import { recordWriteOrigin } from '../../write-origin.js';
 import { GLOBAL_INSTRUCTIONS_FILE } from '../../paths.js';
+import { requestedSourceMeta } from '../../read-only-mission.js';
 import { GLOBAL_INSTRUCTIONS_MAX_CHARS, readGlobalInstructions, writeGlobalInstructions } from '../../global-instructions.js';
 import { agentConfigRefusal, agentWideningDenied, canonicalizePermissionMode, isPrivilegedCaller, overrideAuthority, personOnlyComputerDenied, PRIVILEGED_CONFIG_PERMISSION, promptRewriteRefusal, rejectOverride, screenWideningBypassed, skillWideningDenied } from '../../users/privileged-overrides.js';
 import { recordComputerUseGranted } from '../../computer-use-granted.js';
 import { listSkillAttachments } from '../../skill-attachments.js';
 import { scopedDb } from '../../users/scoped-db.js';
-import { AgentNoCwdError, browseAgentFiles, deleteAgentPath, mkdirAgentPath, moveAgentPath, openAgentFileRaw, openExternalFileRaw, readExternalFile, renameAgentPath, writeAgentFile, writeExternalFile } from '../../files.js';
+import { MediaError } from '../../chat-media.js';
+import { agentVisibility, filterVisibleAgents } from '../../users/agent-access.js';
+import { rejectIfAgentDenied, rejectIfAgentPlacementDenied, rejectIfFolderOutOfReach } from '../../users/sharing-gate.js';
+import { AgentNoCwdError, agentFileForDesktopOpen, browseAgentFiles, deleteAgentPath, mkdirAgentPath, moveAgentPath, openAgentFileRaw, openExternalFileRaw, readExternalFile, renameAgentPath, writeAgentFile, writeExternalFile } from '../../files.js';
 import { sendMedia } from '../../media-send.js';
 import { handleSpawn } from '../../http-helpers.js';
-import { defaultExcludedMcpIds, deleteMcp, getMcp, isGoogleMcpServer, McpManagedServerError, listMcp, mcpOAuthClient, missionTransport, presentMcpServer, redactMcpServer, setMcpOAuth, type McpHttpConfig, type McpStdioConfig, upsertMcp } from '../../mcp.js';
+import { defaultExcludedMcpIds, deleteMcp, getMcp, isGoogleMcpServer, McpManagedServerError, blockedNotesConnector, listVisibleMcp, mcpOAuthClient, missionTransport, presentMcpServer, redactMcpServer, resolveMcpDraft, setMcpOAuth, setMcpScope, mcpScopeUnsupported, type McpHttpConfig, type McpStdioConfig, upsertMcp, markMcpConnected } from '../../mcp.js';
+import { checkMcpServer } from '../../mcp-check.js';
+import { justReached, noteCheck } from '../../mcp-check-memory.js';
+import { readMcpScript } from '../../mcp-script.js';
 import { buildAuthorizeUrl, discoverOAuth, dynamicRegister, exchangeCode, OAUTH_CALLBACK_PATH, OAuthExchangeError, OAuthFlowError, oauthErrorCode, oauthFlowCompletion, oauthRedirectUri, oauthReturnPath, oauthState, pkcePair, putPending, settleState, takePending, usedState, type OAuthReturn } from '../../oauth.js';
 import { apiPort } from '../../api-url.js';
+import { accountConnectorsLocked, accountConnectorsPolicy, isHiddenAccountConnector } from '../../account-connectors.js';
 import { agentDir, skillFile } from '../../paths.js';
 import { computerUseAllAppsRefusal, computerUseAppsRefusal, computerUseExcludedAppsRefusal, computerUseMachineRefusal, computerUseModeRefusal, findAgentFolder, isValidAgentName, storedComputerUseAllApps, storedComputerUseApps, storedComputerUseMachine, type AgentConfig as StoredAgentConfig } from '../../agent-config.js';
-import { computerMachineOwnerRefusal } from '../computer-use/hosts.js';
+import { computerMachineOwnerRefusal } from '../../computer-use/hosts.js';
 import { normalizeAgentName } from '../../agent-name.js';
 import { agentDisplayNameRefusal, checkAgentDisplayName, type AgentDisplayNameRefusal } from '../../agent-display-name.js';
 import { normalizeAgentNameParam } from '../../agent-name-param.js';
 import { buildInjections } from '../../prompt-injections.js';
+import { isDelegatedJob } from '../../mission-return.js';
 import { chooseMainAgent, mainAgentName, mainSeatRemovalRefusal, mainSeatState, renameAgentKeepingSeat } from '../../main-agent.js';
 import { missionLiveness, type MissionLiveness } from '../../mission-liveness.js';
 import { checkReportsTo, patchDropsReportsTo } from '../../reports-to.js';
@@ -52,10 +61,11 @@ import {
   planSkillImport, readEntryContent, resolveSkill, SkillImportError, timonSkillPath, writeEntryFile,
 } from '../../skill-registry.js';
 import { isSystemSkillId, SkillExistsError, upsertSkill } from '../../skills.js';
+import { vaultEnabled } from '../../secrets/availability.js';
 import { REDACTION_PLACEHOLDER, redactDeep, redactText } from '../../secrets/redact.js';
 import { recordBrowserRecordingSkill } from '../../browser-recordings.js';
 import {
-  conversionMissionOf, isMissionToken, isPlainSkillSegment, mcpHostLabel, mcpWriteRefusal, missionActorLabel, missionBoundToPublicUrls, missionCreatedBy,
+  conversionMissionOf, isMissionToken, isPlainSkillSegment, mcpCheckRefusal, mcpGlobalRefusal, mcpHostLabel, mcpWriteRefusal, missionActorLabel, missionBoundToPublicUrls, missionCreatedBy,
   rejectMissionMcpOAuth, skillWriteRefusal,
 } from '../../users/skills-mcp-guard.js';
 import { AGENT_ICON_URL_PREFIX, isServedIconUrl, readAgentIcon } from '../../uploads.js';
@@ -86,6 +96,24 @@ import { launchErrorStatus, missionLaunchErrorBody } from '../../resources.js';
  *                  agent waiting)
  * - done         : no running missions but one ended within RECENT_MS
  */
+const McpScopeSchema = z.enum(['all', 'agents']);
+const McpScopeBody = z.object({ scope: McpScopeSchema }).strict();
+const MCP_SCOPE_INVALID = 'the scope of an MCP server is all or agents';
+const McpStrings = z.record(z.string().max(200), z.string().max(8_192));
+/** `POST /api/mcp/check`: `id` names the saved server whose `***` values the draft keeps. */
+const McpCheckBody = z.object({
+  id: z.string().regex(/^[a-z0-9._-]+$/).max(128).optional(),
+  transport: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('http'), url: z.string().min(1).max(2_048), headers: McpStrings.optional() }),
+    z.object({ type: z.literal('stdio'), command: z.string().min(1).max(1_024), args: z.array(z.string().max(8_192)).max(100).optional(), env: McpStrings.optional() }),
+  ]),
+});
+
+/** `POST /api/mcp/script`. */
+const McpScriptBody = z.object({
+  url: z.string().max(2_048).refine((url) => URL.canParse(url) && new URL(url).protocol === 'https:'),
+}).strict();
+
 const skillWriteSchema = z.object({
   id: z.string().trim().regex(/^[a-z0-9._-]+$/).refine((id) => id !== '.' && id !== '..').optional(),
   path: z.string().min(1).optional(),
@@ -166,6 +194,14 @@ function displayNameRefusal(value: unknown): ReturnType<typeof apiError> | null 
   return apiError('agent_display_name_refused', agentDisplayNameRefusal(reason), { reason });
 }
 
+/** `no_account_connectors` is a switch: anything but a boolean would be stored and then read as "on" or "off" by accident. */
+const noAccountConnectorsSchema = z.boolean();
+
+function noAccountConnectorsRefusal(value: unknown): ReturnType<typeof apiError> | null {
+  if (noAccountConnectorsSchema.safeParse(value).success) return null;
+  return apiError('agent_no_account_connectors_refused', 'no_account_connectors must be true or false');
+}
+
 const ICON_URL_REFUSAL = 'icon_url must be a picture served by Timon (/api/uploads/…); upload it with PUT /api/agents/:name/avatar';
 
 /** One literal code per import failure: the locale guard reads each one, and the values predate `apiError`. */
@@ -225,7 +261,8 @@ function validateBrowserAssignment(req: express.Request, name: string, cfg: impo
     const mission = scopedDb(viewerFromRequest(req)).getMission(req.auth.missionId);
     if (!mission?.browser_profile_resolved || cfg.browser_profile_id !== mission.browser_profile_id) throw new Error('a mission cannot change its browser profile assignment');
   }
-  resolveBrowserProfile({ ownerUserId: req.auth?.user?.id ?? req.auth?.actorId ?? null,
+  // A plugin's mission browses with the plugin's own profiles, never the person's sign-ins.
+  resolveBrowserProfile({ ownerUserId: spawnOwnerOf(req.auth) ?? req.auth?.actorId ?? null,
     agentName: name, project: resolveBrowserProject({ agentProject: cfg.project, agentCwd: cfg.cwd }), selection: cfg.browser_profile_id });
 }
 
@@ -395,6 +432,9 @@ function escapeHtml(s: string): string {
 /** Permissions that open the configuration of an agent for reading. */
 const AGENT_READ = ['agents:read', 'agents:manage'] as const;
 
+/** A path relative to the agent's folder; `openAgentFileRaw`'s checks do the rest. */
+const desktopOpenSchema = z.object({ path: z.string().min(1).max(4096) });
+
 /** Who a trash entry says deleted the agent: the agent of a mission, the CLI,
  *  or the person's email. Shown in the trash, never used to grant anything. */
 function deleterLabel(req: express.Request): string | null {
@@ -428,6 +468,15 @@ function callerMissionId(req: express.Request): string | null {
   return req.auth?.kind === 'api-token' ? req.auth.missionId ?? null : null;
 }
 
+const RESTART_MISSIONS_REFUSAL = 'restart_missions must be true or false';
+
+/** `restart_missions` of a write: true stops the agent's running missions now, absent or false leaves them be. A non-boolean is refused (null). */
+function restartMissionsOf(body: Record<string, unknown>): boolean | null {
+  const v = body.restart_missions;
+  if (v === undefined) return false;
+  return typeof v === 'boolean' ? v : null;
+}
+
 /**
  * The team of the agent a mission-bound caller runs, or null. Agents belong to
  * no user: the team is their only boundary, so the trash keeps the one
@@ -442,9 +491,20 @@ function callerTeam(req: express.Request): string | null {
   try { return loadConfig(mission.agent_name).team ?? null; } catch { return null; }
 }
 
-function trashEntryVisible(team: string | null, id: string): boolean {
-  if (team === null) return true;
-  return readTrashedAgentConfig(id)?.team === team;
+/**
+ * A trashed agent is seen by whoever would see it alive: its team for a
+ * teamed mission, its project's members under project sharing.
+ */
+function trashEntryVisible(team: string | null, id: string, project: ReturnType<typeof agentVisibility>): boolean {
+  if (team === null && project === null) return true;
+  const config = readTrashedAgentConfig(id);
+  if (team !== null && config?.team !== team) return false;
+  if (project === null) return true;
+  const place = {
+    project: typeof config?.project === 'string' ? config.project : null,
+    cwd: typeof config?.cwd === 'string' ? config.cwd : null,
+  };
+  return project(place);
 }
 
 /**
@@ -576,7 +636,7 @@ export function ephemeralOwner(req: Pick<express.Request, 'auth'>, sourceMeta: u
     const mission = scopedDb(viewerFromRequest(req)).getMission(parent);
     if (mission) return mission.owner_user_id ?? null;
   }
-  return req.auth?.user?.id ?? null;
+  return spawnOwnerOf(req.auth);
 }
 
 export function registerRoutes(app: express.IRouter): void {
@@ -594,10 +654,11 @@ export function registerRoutes(app: express.IRouter): void {
     // every agent's configuration. The seat is the install's, so it is taken
     // from the whole list, never from what a mission in a team may see.
     const roster = listAgents();
-    const agents = teamVisibleAgents(
+    // Project sharing: a member of X never sees who works on Y.
+    const agents = filterVisibleAgents(viewerFromRequest(req), teamVisibleAgents(
       roster,
       req.auth?.kind === 'api-token' ? req.auth.missionId ?? null : null,
-    );
+    ));
     // `main` names the agent one talks to, whatever it was called at
     // onboarding: the UI used to guess it from the literal `_main`, and a
     // second hand-made orchestrator took its place on the Company canvas.
@@ -606,8 +667,14 @@ export function registerRoutes(app: express.IRouter): void {
     const seat = mainSeatState(roster);
     const main = seat.holder;
     const main_seat = { holder: seat.holder, empty: seat.empty, candidates: seat.candidates };
+    // A candidate of a project the caller may not see is not named either.
+    const visible = agentVisibility(viewerFromRequest(req));
+    if (visible) main_seat.candidates = seat.candidates.filter((name) => {
+      const agent = roster.find((a) => a.name === name);
+      return !agent || visible(agent);
+    });
     if (!req.auth || AGENT_READ.some((permission) => requestHasPermission(req, permission))) {
-      const effective = effectiveOrchestration();
+      const effective = effectiveOrchestration(undefined, { roster, main });
       res.json({ agents: agents.map((a) => ({ ...withEffectiveOrchestration(a, effective.get(a.name)), main: a.name === main })), main_seat });
       return;
     }
@@ -771,6 +838,9 @@ export function registerRoutes(app: express.IRouter): void {
       res.status(404).json(apiError('team_not_found', 'team not found'));
       return;
     }
+    // Joining a team writes the agent's config: an agent of a project out of
+    // reach answers like an unknown one, a reader may not move it.
+    if (rejectIfAgentDenied(req, res, parsed.data.agent, 'edit')) return;
     try {
       res.json(patchAgentConfig(parsed.data.agent, { team: req.params.id }));
     } catch (err) {
@@ -784,6 +854,7 @@ export function registerRoutes(app: express.IRouter): void {
       res.status(404).json(apiError('team_not_found', 'team not found'));
       return;
     }
+    if (rejectIfAgentDenied(req, res, req.params.name, 'edit')) return;
     try {
       res.json(patchAgentConfig(req.params.name, { team: null }));
     } catch (err) {
@@ -833,8 +904,10 @@ export function registerRoutes(app: express.IRouter): void {
         ...dbApi.missionPendingWork(m.id, m.agent_name, m.status),
       };
     };
-    const byAgent = new Map<string, Entry>();
-    const bump = (name: string, candidate: Entry) => {
+    // Rank first. Only the displayed mission needs the extra reads.
+    type Candidate = Omit<Entry, keyof ReturnType<typeof fineOf>> & { details: () => ReturnType<typeof fineOf> };
+    const byAgent = new Map<string, Candidate>();
+    const bump = (name: string, candidate: Candidate) => {
       const cur = byAgent.get(name);
       if (!cur || STATE_RANK[candidate.state] > STATE_RANK[cur.state]) {
         byAgent.set(name, candidate);
@@ -870,7 +943,7 @@ export function registerRoutes(app: express.IRouter): void {
           at: turn?.turnSince ?? m.started_at,
           started_at: m.started_at,
           pending_count: pendingForMission.length,
-          ...fineOf(m, turn),
+          details: () => fineOf(m, turn),
         });
       } else if (
         m.ended_at &&
@@ -884,17 +957,23 @@ export function registerRoutes(app: express.IRouter): void {
           at: m.ended_at,
           started_at: m.started_at,
           pending_count: 0,
-          ...fineOf(m, null),
+          details: () => fineOf(m, null),
         });
       }
     }
 
     // Surface the agent's project too (UI may want to colour-group). Cheap
-    // join: getAgent is a JSON-file read.
+    // join: getActivityBadge reads the config only, not the system prompt
+    // nor the skills that getAgent would load for nothing. An agent of a
+    // project the caller no longer sees (removed from it since its mission)
+    // is not shown.
+    const visible = agentVisibility(viewerFromRequest(req));
     const out = [...byAgent.values()]
-      .map((e) => {
-        const a = getAgent(e.name);
-        return {
+      .map(({ details, ...entry }): Entry => ({ ...entry, ...details() }))
+      .flatMap((e) => {
+        const a = getActivityBadge(e.name);
+        if (visible && a && !visible(a)) return [];
+        return [{
           ...e,
           display_name: a?.display_name ?? null,
           project: a?.project ?? null,
@@ -903,7 +982,7 @@ export function registerRoutes(app: express.IRouter): void {
           icon_url: a?.icon_url ?? null,
           role: a?.role ?? null,
           role_emoji: a?.role_emoji ?? null,
-        };
+        }];
       })
       .sort((a, b) => STATE_RANK[b.state] - STATE_RANK[a.state] || b.at - a.at);
     res.json({ agents: out, computed_at: now });
@@ -1023,7 +1102,8 @@ export function registerRoutes(app: express.IRouter): void {
       const mission = query.data.mission_id
         ? scopedDb(viewerFromRequest(req)).getMission(query.data.mission_id)
         : undefined;
-      const overrides = mission && mission.agent_name.toLowerCase() === req.params.name.toLowerCase() ? mission : null;
+      const overrides = mission && mission.agent_name.toLowerCase() === req.params.name.toLowerCase()
+        ? { ...mission, delegated: isDelegatedJob(mission) } : null;
       res.json(buildInjections(req.params.name, query.data.mission_text ?? '', overrides));
     } catch (err) {
       res.status(500).json(apiError('injections_failed', (err as Error).message, { detail: (err as Error).message }));
@@ -1098,11 +1178,14 @@ export function registerRoutes(app: express.IRouter): void {
       name?: string;
       system_prompt?: string;
       config?: import('../../agent.js').AgentConfig;
+      restart_missions?: boolean;
     };
     if (!body.name || typeof body.name !== 'string' || typeof body.system_prompt !== 'string') {
       res.status(400).json(apiError('agent_fields_required', 'name and system_prompt required'));
       return;
     }
+    const restartMissionsRequested = restartMissionsOf(body as Record<string, unknown>);
+    if (restartMissionsRequested === null) { res.status(400).json(apiError('agent_save_refused', RESTART_MISSIONS_REFUSAL, { detail: RESTART_MISSIONS_REFUSAL })); return; }
     body.name = normalizeAgentName(body.name);
     // An upsert under `foo` next to `Foo` would write a second agent on Linux
     // and overwrite the first one on Windows and macOS.
@@ -1122,11 +1205,25 @@ export function registerRoutes(app: express.IRouter): void {
       const refused = displayNameRefusal(body.config.display_name);
       if (refused) { res.status(400).json(refused); return; }
     }
+    if (body.config && 'no_account_connectors' in body.config) {
+      const refused = noAccountConnectorsRefusal(body.config.no_account_connectors);
+      if (refused) { res.status(400).json(refused); return; }
+    }
+    // Project sharing: an existing agent is the gate's only under its own
+    // name's route, so its current project is checked here, then where the
+    // save puts it.
+    const existing = isValidAgentName(body.name) && existsSync(agentDir(body.name));
+    if (existing && rejectIfAgentDenied(req, res, body.name, 'edit')) return;
+    const stored = existing ? loadConfig(body.name) : {};
+    if (rejectIfAgentPlacementDenied(req, res, body.config ?? {}, stored)) return;
+    if (body.config?.cwd !== stored.cwd && rejectIfFolderOutOfReach(req, res, [body.config?.cwd])) return;
     try {
       validateCwd(body.config?.cwd);
       validateBrowserAssignment(req, body.name, body.config ?? {});
       if (body.config && 'reports_to' in body.config) {
         body.config.reports_to = checkReportsTo(body.name, body.config.reports_to);
+        // A manager of a project the caller may not see answers like an unknown agent.
+        if (body.config.reports_to && rejectIfAgentDenied(req, res, body.config.reports_to, 'view')) return;
         // A brand-new agent has nobody above it to rob; an existing one is
         // re-parented only within the caller's own delegation list.
         if (existsSync(agentDir(body.name))) {
@@ -1207,18 +1304,18 @@ export function registerRoutes(app: express.IRouter): void {
       });
       journalAllAppsChange(body.name, existing, agent.computer_use_all_apps);
       if (screenGranted) recordBypassScreenGrant(req, body.name, existing, agent);
-      // After an explicit Save through the agent editor, kill any
-      // currently-running process for that agent so the next user turn
-      // re-spawns with the updated args (model, permission_mode, skills,
-      // MCP set, …). The session_id is preserved on the mission row, so
-      // --resume restores the conversation context against the new
-      // command line. PATCH /api/agents/:name/config already does this
-      // for partial updates; the POST path used to skip it which is why
-      // changing the model mid-chat didn't take effect.
-      // A mission saving its own agent is spared: it waits for this answer.
-      const { killed, spared } = restartAgentSparingCaller(body.name, callerMissionId(req));
+      // After an explicit Save through the agent editor, the running processes
+      // of the agent must respawn with the updated args (model, permission_mode,
+      // skills, MCP set, …) or changing the model mid-chat would not take
+      // effect. The session_id is kept on the mission row, so --resume restores
+      // the conversation against the new command line. PATCH
+      // /api/agents/:name/config does the same for partial updates.
+      // Running missions are not stopped unless `restart_missions: true`: they
+      // pick the save up at their next start. A mission saving its own agent
+      // is spared either way: it waits for this answer.
+      const { killed, spared, deferred } = applyAgentChangeToMissions(body.name, callerMissionId(req), restartMissionsRequested);
       const notices = agentConfigNotices(body.name, agent);
-      res.json({ ...agent, _killed: killed, _restart_pending: spared, ...(notices.warnings.length ? notices : {}) });
+      res.json({ ...agent, _killed: killed, _restart_pending: spared, _deferred: deferred, ...(notices.warnings.length ? notices : {}) });
     } catch (err) {
       res.status(400).json(apiError('agent_save_refused', (err as Error).message, { detail: (err as Error).message }));
     }
@@ -1253,8 +1350,8 @@ export function registerRoutes(app: express.IRouter): void {
         config: body.config,
       });
       const source = body.source_channel
-        ? { channel: body.source_channel, meta: body.source_meta }
-        : { channel: 'agent', meta: body.source_meta };
+        ? { channel: body.source_channel, meta: requestedSourceMeta(body.source_meta) }
+        : { channel: 'agent', meta: requestedSourceMeta(body.source_meta) };
       const missionId = await spawnAgent(agent.name, body.mission, source, {
         traceId: body.trace_id ?? null,
         ownerUserId: ephemeralOwner(req, body.source_meta),
@@ -1331,7 +1428,8 @@ export function registerRoutes(app: express.IRouter): void {
     if (!req.auth) { res.status(401).json({ error: 'unauthorized' }); return; }
     if (rejectUnlessAny(req, res, AGENT_READ)) return;
     const team = callerTeam(req);
-    const entries = listAgentTrash().filter((e) => trashEntryVisible(team, e.id));
+    const project = agentVisibility(viewerFromRequest(req));
+    const entries = listAgentTrash().filter((e) => trashEntryVisible(team, e.id, project));
     res.json({ enabled: agentTrashEnabled(), retention_days: agentTrashRetentionDays(), entries });
   });
 
@@ -1339,7 +1437,7 @@ export function registerRoutes(app: express.IRouter): void {
     if (!req.auth) { res.status(401).json({ error: 'unauthorized' }); return; }
     if (rejectIfDenied(req, res, 'agents:manage')) return;
     if (!isAgentTrashId(req.params.id) || !getAgentTrashEntry(req.params.id)) { res.status(404).json(apiError('not_found', 'not found')); return; }
-    if (!trashEntryVisible(callerTeam(req), req.params.id)) { res.status(404).json(apiError('not_found', 'not found')); return; }
+    if (!trashEntryVisible(callerTeam(req), req.params.id, agentVisibility(viewerFromRequest(req)))) { res.status(404).json(apiError('not_found', 'not found')); return; }
     const refusal = trashRestoreRefusal(req, req.params.id, readTrashedAgentConfig(req.params.id));
     if (refusal) {
       rejectOverride(req, res, 'agent.trash.restore_denied', req.params.id, refusal);
@@ -1368,6 +1466,7 @@ export function registerRoutes(app: express.IRouter): void {
       return;
     }
     if (!isAgentTrashId(req.params.id)) { res.status(404).json(apiError('not_found', 'not found')); return; }
+    if (!trashEntryVisible(null, req.params.id, agentVisibility(viewerFromRequest(req)))) { res.status(404).json(apiError('not_found', 'not found')); return; }
     try {
       // Same as the automatic sweep: an entry from before TODO #623 takes its
       // skill attachments out of the table before it goes.
@@ -1388,14 +1487,16 @@ export function registerRoutes(app: express.IRouter): void {
     if (rejectIfDenied(req, res, 'agents:manage')) return;
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
+      const restartMissionsRequested = restartMissionsOf(body);
+      if (restartMissionsRequested === null) { res.status(400).json(apiError('agent_update_refused', RESTART_MISSIONS_REFUSAL, { detail: RESTART_MISSIONS_REFUSAL })); return; }
       // Allow-list the patchable fields to keep arbitrary payloads from
       // sneaking unexpected keys into config.json.
       const allowed: (keyof import('../../agent.js').AgentConfig)[] = [
         'backend', 'cwd', 'model', 'permission_mode',
         'allowed_tools', 'disallowed_tools',
-        'skills', 'mcp_servers', 'excluded_mcp_servers', 'project',
+        'skills', 'mcp_servers', 'excluded_mcp_servers', 'no_account_connectors', 'project',
         'emoji', 'color', 'icon_url', 'look', 'avatar', 'display_name',
-        'role', 'directives', 'global_context', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_machine',
+        'role', 'directives', 'global_context', 'prompt_mode', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_machine',
         'computer_use_all_apps', 'computer_use_excluded_apps',
         'team', 'reports_to', 'memory_scope', 'reasoningEffort',
       ];
@@ -1403,6 +1504,11 @@ export function registerRoutes(app: express.IRouter): void {
       for (const k of allowed) {
         if (k in body) patch[k] = body[k];
       }
+      // Project sharing: the gate let the caller edit the agent where it is;
+      // where the patch moves it must be a project the caller may edit too.
+      const stored = loadConfig(req.params.name);
+      if (rejectIfAgentPlacementDenied(req, res, patch, stored)) return;
+      if (patch.cwd !== stored.cwd && rejectIfFolderOutOfReach(req, res, [patch.cwd])) return;
       // `timon agent set-scope` and agent_set_scope send this; it used to be
       // dropped here, so the scope never changed.
       const computerShape = computerFieldsRefusal(patch);
@@ -1417,6 +1523,10 @@ export function registerRoutes(app: express.IRouter): void {
         res.status(400).json(apiError('memory_scope_invalid', 'memory_scope must be NONE, SESSION, AGENT or GLOBAL'));
         return;
       }
+      if ('prompt_mode' in patch && patch.prompt_mode !== null && patch.prompt_mode !== 'full' && patch.prompt_mode !== 'bare') {
+        res.status(400).json(apiError('prompt_mode_invalid', "prompt_mode must be 'full' or 'bare'"));
+        return;
+      }
       // Checked against the pair the agent runs on once patched: a level the
       // model does not know would reach its CLI and fail the next spawn.
       if ('reasoningEffort' in patch) {
@@ -1428,6 +1538,7 @@ export function registerRoutes(app: express.IRouter): void {
       }
       if ('reports_to' in patch) {
         patch.reports_to = checkReportsTo(req.params.name, patch.reports_to);
+        if (typeof patch.reports_to === 'string' && rejectIfAgentDenied(req, res, patch.reports_to, 'view')) return;
         const refusal = reparentRefusal(req, req.params.name, patch.reports_to as string | null);
         if (refusal) { rejectOverride(req, res, 'agent.reparent_denied', `agent:${req.params.name}`, refusal); return; }
       } else if (patchDropsReportsTo(req.params.name, patch)) {
@@ -1444,6 +1555,10 @@ export function registerRoutes(app: express.IRouter): void {
       }
       if ('display_name' in patch) {
         const refused = displayNameRefusal(patch.display_name);
+        if (refused) { res.status(400).json(refused); return; }
+      }
+      if ('no_account_connectors' in patch) {
+        const refused = noAccountConnectorsRefusal(patch.no_account_connectors);
         if (refused) { res.status(400).json(refused); return; }
       }
       if ('cwd' in patch) validateCwd(patch.cwd);
@@ -1494,19 +1609,21 @@ export function registerRoutes(app: express.IRouter): void {
       // a respawn with the updated config on the next user turn. The claude
       // session_id survives in the DB, so --resume preserves history.
       const respawnTriggers = [
-        'skills', 'mcp_servers', 'excluded_mcp_servers',
+        'skills', 'mcp_servers', 'excluded_mcp_servers', 'no_account_connectors',
         'allowed_tools', 'disallowed_tools', 'model', 'permission_mode',
-        'role', 'directives', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_machine',
+        'role', 'directives', 'prompt_mode', 'browser_profile_id', 'computer_use', 'computer_use_apps', 'computer_use_mode', 'computer_use_machine',
         'computer_use_all_apps', 'computer_use_excluded_apps', 'memory_scope', 'reasoningEffort',
       ] as const;
       const needsRespawn = respawnTriggers.some((k) => k in patch);
-      // A mission updating its own agent is spared: it waits for this answer,
-      // and picks the change up on its next turn.
-      const { killed, spared } = needsRespawn
-        ? restartAgentSparingCaller(req.params.name, callerMissionId(req))
-        : { killed: 0, spared: 0 };
+      // Running missions keep running (a 20-minute task is not worth a model
+      // swap) and pick the change up at their next start; `restart_missions:
+      // true` stops them now. A mission updating its own agent is spared
+      // either way: it waits for this answer.
+      const { killed, spared, deferred } = needsRespawn
+        ? applyAgentChangeToMissions(req.params.name, callerMissionId(req), restartMissionsRequested)
+        : { killed: 0, spared: 0, deferred: 0 };
       const notices = agentConfigNotices(req.params.name, next);
-      res.json({ ...next, _killed: killed, _restart_pending: spared, ...(notices.warnings.length ? notices : {}) });
+      res.json({ ...next, _killed: killed, _restart_pending: spared, _deferred: deferred, ...(notices.warnings.length ? notices : {}) });
     } catch (err) {
       const msg = (err as Error).message;
       if (msg.startsWith('agent not found')) {
@@ -1969,6 +2086,33 @@ export function registerRoutes(app: express.IRouter): void {
     sendMedia(req, res, () => openAgentFileRaw(req.params.name, rel), false);
   });
 
+  // "Open with the system application" in the viewer. Authenticated like every
+  // route here (the daemon's middleware refuses an anonymous caller), with the
+  // viewer's own permission, and for a signed-in session only: the answer is a
+  // path for the desktop app on the person's screen, never something a mission
+  // token or a paired device asks for. Nothing is launched by the daemon.
+  app.post('/api/agents/:name/files/desktop-open', (req, res) => {
+    if (rejectUnlessAny(req, res, AGENT_READ)) return;
+    if (!isSessionAuth(req.auth)) {
+      res.status(403).json(apiError('session_required', 'opening a file with a system application is asked from a signed-in session'));
+      return;
+    }
+    const parsed = desktopOpenSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(apiError('invalid_request', 'a relative path is required'));
+      return;
+    }
+    try {
+      res.json({ kind: 'client', ...agentFileForDesktopOpen(req.params.name, parsed.data.path) });
+    } catch (err) {
+      if (err instanceof MediaError) {
+        res.status(err.status).json(apiError('agent_file_refused', err.message, { detail: err.message }));
+        return;
+      }
+      throw err;
+    }
+  });
+
   // A file OUTSIDE the agent's folder, reached from a link the agent posted once
   // the user confirmed it. Its own permission (`files:external`, held by a
   // superadmin through `*`), absent from the mission-token cap so an agent can
@@ -2049,7 +2193,18 @@ export function registerRoutes(app: express.IRouter): void {
 
   app.get('/api/mcp', (_req, res) => {
     try {
-      res.json({ servers: listMcp() });
+      const policy = accountConnectorsPolicy();
+      res.json({
+        servers: listVisibleMcp(),
+        // Whether a key typed for a server can be kept: the form of a server added by hand asks.
+        vault: vaultEnabled(),
+        // The switch over the claude.ai account connectors, for the screens and the CLI to say where it stands.
+        account_connectors: {
+          policy,
+          locked: accountConnectorsLocked(),
+          notes_connector: policy === 'removed' ? null : blockedNotesConnector(),
+        },
+      });
     } catch (err) {
       res.status(400).json(apiError('mcp_refused', (err as Error).message, { detail: (err as Error).message }));
     }
@@ -2058,7 +2213,7 @@ export function registerRoutes(app: express.IRouter): void {
   app.get('/api/mcp/:id', (req, res) => {
     try {
       const s = getMcp(req.params.id);
-      if (!s) {
+      if (!s || isHiddenAccountConnector(s)) {
         res.status(404).json(apiError('mcp_not_found', 'mcp not found'));
         return;
       }
@@ -2084,10 +2239,12 @@ export function registerRoutes(app: express.IRouter): void {
       name?: unknown;
       description?: unknown;
       transport?: unknown;
+      scope?: unknown;
     };
     try {
       const mission = isMissionToken(req);
       const id = typeof body.id === 'string' ? body.id : '';
+      const scope = McpScopeSchema.optional().safeParse(body.scope);
       // A mission's refusal runs before the permission check so that the agent
       // reads WHY (the MCP catalogue relays `reason`), not a bare 403.
       const existing = id && mission ? getMcp(id) : null;
@@ -2102,6 +2259,18 @@ export function registerRoutes(app: express.IRouter): void {
       if (!id || !body.transport || typeof body.transport !== 'object') {
         res.status(400).json(apiError('mcp_fields_required', 'id and transport are required'));
         return;
+      }
+      if (!scope.success) {
+        res.status(400).json(apiError('mcp_scope_invalid', MCP_SCOPE_INVALID));
+        return;
+      }
+      // An absent scope keeps the stored one: rewriting a server every agent has is judged too.
+      if ((scope.data ?? getMcp(id)?.scope) === 'all') {
+        const refused = mcpGlobalRefusal(req, id);
+        if (refused) {
+          rejectOverride(req, res, 'mcp.write_denied', `mcp:${id}`, refused);
+          return;
+        }
       }
       let transport = body.transport as McpStdioConfig | McpHttpConfig;
       if (mission) {
@@ -2123,13 +2292,142 @@ export function registerRoutes(app: express.IRouter): void {
         // must not hand an agent's missions a server a human declared.
         createdBy: mission ? (existing ? existing.created_by : missionCreatedBy(req)) ?? undefined : undefined,
         publicOnly: missionBoundToPublicUrls(req),
+        scope: scope.data,
       });
       if (mission) {
         const where = transport.type === 'http' ? mcpHostLabel(transport.url) : 'a host command';
         auditRequest(req, 'mcp.write', `mcp:${id} — ${missionActorLabel(req)} — ${transport.type} ${where}`);
       }
+      // Checked a moment ago with these very values: it shows as connected at once.
+      if (transport.type === 'stdio' || (transport.type === 'http' && !('google' in transport))) {
+        const tried = await resolveMcpDraft(saved.id, transport).catch(() => null);
+        if (tried && !('refusal' in tried) && justReached(tried.transport)) markMcpConnected(saved.id);
+      }
       // The saved server carries the secrets `missionTransport` just put back:
       // a mission must not read them from the response of its own write.
+      res.json(mission ? redactMcpServer(saved) : presentMcpServer(saved));
+    } catch (err) {
+      res.status(400).json(apiError('mcp_refused', (err as Error).message, { detail: (err as Error).message }));
+    }
+  });
+
+  // A draft, not saved: connect, `initialize`, `tools/list`. The answer says
+  // whether it works; saving does not depend on it.
+  app.post('/api/mcp/check', async (req, res) => {
+    try {
+      // Nobody is refused even on an install that has no account yet: it runs a command.
+      if (!requireAuth(req, res)) return;
+      const refusal = mcpCheckRefusal(req);
+      if (refusal) {
+        rejectOverride(req, res, 'mcp.check_denied', 'mcp', refusal);
+        return;
+      }
+      if (rejectIfDenied(req, res, 'mcp:manage')) return;
+      const body = McpCheckBody.safeParse(req.body ?? {});
+      if (!body.success) {
+        const detail = body.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
+        res.status(400).json(apiError('mcp_check_invalid', `invalid server: ${detail}`, { detail }));
+        return;
+      }
+      const draft = await resolveMcpDraft(body.data.id, body.data.transport);
+      if ('refusal' in draft) {
+        if (draft.unreadable?.startsWith('oauth') || draft.unreadable === 'upstream_unauthorized') {
+          res.json({ timeout_ms: 0, package_runner: false, ok: false, error: { code: 'oauth_required', message: 'the sign-in of this server must be done again' } });
+        } else if (draft.unreadable) {
+          res.status(409).json(apiError('mcp_check_secret_unavailable', draft.refusal));
+        } else {
+          res.status(400).json(apiError('mcp_check_masked', draft.refusal, { detail: draft.refusal }));
+        }
+        return;
+      }
+      const gone = new AbortController();
+      res.on('close', () => gone.abort());
+      auditRequest(req, 'mcp.check', draft.transport.type === 'http' ? `http ${mcpHostLabel(draft.transport.url)}` : 'a host command');
+      const result = await checkMcpServer({
+        transport: draft.transport,
+        secrets: draft.secrets,
+        // What a person may save and reach anyway, else public addresses only.
+        reach: overrideAuthority(req).relaxed ? 'any' : 'public',
+        signal: gone.signal,
+      });
+      noteCheck(draft.transport, result.ok);
+      res.json(result);
+    } catch (err) {
+      // Whatever failed here may quote what it was given: a generic word.
+      console.warn(`[timon] mcp check failed: ${(err as Error).name}`);
+      res.status(500).json(apiError('mcp_check_failed', 'the check could not be run'));
+    }
+  });
+
+  // The text of an install script, read and never run: the window looks in it
+  // for the server it declares. Only the address comes here, never the key
+  // pasted along with it (`.strict()` refuses anything else).
+  app.post('/api/mcp/script', async (req, res) => {
+    try {
+      if (!requireAuth(req, res)) return;
+      const refusal = mcpCheckRefusal(req);
+      if (refusal) {
+        rejectOverride(req, res, 'mcp.script_denied', 'mcp', refusal);
+        return;
+      }
+      if (rejectIfDenied(req, res, 'mcp:manage')) return;
+      const body = McpScriptBody.safeParse(req.body ?? {});
+      if (!body.success) {
+        res.status(400).json(apiError('mcp_script_invalid', 'a script is read from an https address'));
+        return;
+      }
+      const gone = new AbortController();
+      res.on('close', () => gone.abort());
+      auditRequest(req, 'mcp.script', `https ${mcpHostLabel(body.data.url)}`);
+      res.json(await readMcpScript({ url: body.data.url, signal: gone.signal }));
+    } catch (err) {
+      console.warn(`[timon] mcp script read failed: ${(err as Error).name}`);
+      res.status(500).json(apiError('mcp_script_failed', 'the script could not be read'));
+    }
+  });
+
+  // Who gets the server, changed on its own: nothing of the declaration is sent
+  // back, so no secret has to travel to say it.
+  app.put('/api/mcp/:id/scope', async (req, res) => {
+    try {
+      const mission = isMissionToken(req);
+      const id = req.params.id;
+      const stored = getMcp(id);
+      const existing = stored && !isHiddenAccountConnector(stored) ? stored : null;
+      const body = McpScopeBody.safeParse(req.body ?? {});
+      const refusal = mission ? await mcpWriteRefusal(req, { id, existing }) : null;
+      if (refusal) {
+        rejectOverride(req, res, 'mcp.write_denied', `mcp:${id}`, refusal);
+        return;
+      }
+      if (rejectIfDenied(req, res, 'mcp:manage')) return;
+      if (!body.success) {
+        res.status(400).json(apiError('mcp_scope_invalid', MCP_SCOPE_INVALID));
+        return;
+      }
+      if (!existing) {
+        res.status(404).json(apiError('mcp_not_found', 'mcp not found'));
+        return;
+      }
+      const { scope } = body.data;
+      if (scope === 'all') {
+        const unsupported = mcpScopeUnsupported(existing);
+        if (unsupported) {
+          res.status(409).json(apiError('mcp_scope_unsupported', `this server cannot be given to every agent: ${unsupported}`, { reason: unsupported }));
+          return;
+        }
+        const refused = mcpGlobalRefusal(req, id);
+        if (refused) {
+          rejectOverride(req, res, 'mcp.write_denied', `mcp:${id}`, refused);
+          return;
+        }
+      }
+      const saved = setMcpScope(id, scope);
+      if (!saved) {
+        res.status(404).json(apiError('mcp_not_found', 'mcp not found'));
+        return;
+      }
+      auditRequest(req, 'mcp.scope', `mcp:${id} — ${scope}${mission ? ` — ${missionActorLabel(req)}` : ''}`);
       res.json(mission ? redactMcpServer(saved) : presentMcpServer(saved));
     } catch (err) {
       res.status(400).json(apiError('mcp_refused', (err as Error).message, { detail: (err as Error).message }));
@@ -2148,12 +2446,20 @@ export function registerRoutes(app: express.IRouter): void {
         return;
       }
       const redirectUri = oauthRedirectUri(publicApiUrl(), apiPort());
-      const metadata = s.transport.oauth?.metadata ?? await discoverOAuth(s.transport.url);
+      const metadata = await discoverOAuth(s.transport.url, s.transport.oauth?.metadata);
       // A client registered under another redirect URI (the old default, a
       // changed port or public URL) would be refused at the publisher: register again.
       // With its secret read back from the vault: the file no longer holds it.
       const saved = s.transport.oauth?.redirect_uri === redirectUri ? mcpOAuthClient(s) : undefined;
       const client = saved ?? await dynamicRegister(metadata, redirectUri);
+      // Cache the first registration for retries. An existing grant keeps its
+      // client and audience until the new consent actually succeeds.
+      if (!s.transport.oauth) {
+        const { resource: _resource, ...registration } = metadata;
+        if (!setMcpOAuth(id, { metadata: registration, client, redirect_uri: redirectUri }, s.transport.url)) {
+          throw new OAuthFlowError('The MCP server changed. Start authorization again.');
+        }
+      }
       const { verifier, challenge } = pkcePair();
       const state = oauthState(id);
       // Where the user came from, so the post-callback bounce lands on the
@@ -2165,14 +2471,10 @@ export function registerRoutes(app: express.IRouter): void {
       // The Apps page asks to come back to itself; anything else lands on /mcp.
       const returnPath = oauthReturnPath((req.body as { return_path?: unknown } | undefined)?.return_path);
       putPending(state, {
-        mcp_id: id, code_verifier: verifier, redirect_uri: redirectUri,
+        mcp_id: id, mcp_url: s.transport.url, code_verifier: verifier, redirect_uri: redirectUri,
         metadata, client, created_at: Date.now(), return_to: returnTo,
         ...(returnPath ? { return_path: returnPath } : {}),
       });
-      // Persist metadata + client early so a later "Save" in the UI doesn't
-      // wipe them and so subsequent retries skip discovery/registration.
-      setMcpOAuth(id, { metadata, client, redirect_uri: redirectUri,
-        tokens: s.transport.oauth?.tokens });
       const scope = (metadata.scopes_supported || []).join(' ') || undefined;
       const authorize_url = buildAuthorizeUrl(metadata, client, redirectUri, state, challenge, scope);
       res.json({ authorize_url });
@@ -2248,12 +2550,16 @@ export function registerRoutes(app: express.IRouter): void {
       const tokens = await exchangeCode(
         pending.metadata, pending.client, pending.redirect_uri, code, pending.code_verifier,
       );
-      setMcpOAuth(pending.mcp_id, {
-        metadata: pending.metadata,
+      const { resource, ...metadata } = pending.metadata;
+      const saved = setMcpOAuth(pending.mcp_id, {
+        metadata,
         client: pending.client,
         redirect_uri: pending.redirect_uri,
-        tokens,
-      });
+        tokens: { ...tokens, resource },
+      }, pending.mcp_url);
+      if (!saved && pending.mcp_url !== undefined) {
+        throw new OAuthExchangeError('The MCP server changed. Start authorization again.');
+      }
       settleState(state, 'ok');
       sendOAuthCallbackPage(res, 200, { ok: true, mcpId: pending.mcp_id, back,
         message: 'You can close this tab. Returning to Timon…' });
@@ -2281,7 +2587,8 @@ export function registerRoutes(app: express.IRouter): void {
         res.status(409).json(apiError('mcp_managed', new McpManagedServerError(req.params.id).message));
         return;
       }
-      const ok = deleteMcp(req.params.id);
+      const stored = getMcp(req.params.id);
+      const ok = !(stored && isHiddenAccountConnector(stored)) && deleteMcp(req.params.id);
       if (!ok) {
         res.status(404).json(apiError('mcp_not_found', 'mcp not found'));
         return;

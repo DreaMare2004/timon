@@ -83,14 +83,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  test:
-    name: ${{ matrix.os }} · ${{ matrix.part.suite }}${{ matrix.part.shard && format(' {0}', matrix.part.shard) || '' }}
+  # The two suites, each cut into parts that run side by side (`node --test
+  # --test-shard`): installing takes half a minute, the tests nearly all the
+  # rest, so a pull request waits for the slowest part. macOS and Windows, which
+  # no pull request runs, keep fewer parts: they would hold the runners the
+  # pull requests wait for.
+  #
+  # `!cancelled()` and not `always()`: they run even when `changes` fails, and a
+  # new push stops them. With `always()` GitHub leaves the jobs of a cancelled
+  # run going, and the run of the new push waited behind them. The checks
+  # required to merge are the `required` job below, never these.
+  daemon:
+    name: ${{ matrix.os }} · daemon tests, part ${{ matrix.shard }}
     needs: changes
-    # The checks of this job are required to merge, and GitHub counts a skipped
-    # job as passed: it is never skipped, even on a cancelled run, and skips its
-    # heavy steps instead of itself. Its last step fails it unless the suites or
-    # the guard tests passed.
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     runs-on: ${{ matrix.os }}
     # Linux gates the merge. macOS and Windows report without blocking until
     # their suites have been green for a while: they never ran in CI before.
@@ -103,14 +109,12 @@ jobs:
         # push whose tree its pull request run tested drops Linux, never the
         # two systems no pull request runs.
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested' && '["macos-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
-        # The daemon suite alone takes about 25 minutes on a hosted runner, close
-        # to the 30 minutes run-tests.mjs allows a whole suite: it runs in two
-        # halves (`node --test --test-shard`), beside the web app suite, each
-        # job with its own time limit.
-        part:
-          - { suite: daemon, shard: 1/2 }
-          - { suite: daemon, shard: 2/2 }
-          - { suite: app, shard: '' }
+        shard: ${{ fromJSON(needs.changes.result == 'success' && needs.changes.outputs.suites == 'guards' && '[1]' || '[1, 2, 3, 4]') }}
+        exclude:
+          - { os: macos-latest, shard: 3 }
+          - { os: macos-latest, shard: 4 }
+          - { os: windows-latest, shard: 3 }
+          - { os: windows-latest, shard: 4 }
     env:
       NODE_ENV: test
       # `guards` only from a `changes` that succeeded and said exactly that;
@@ -125,8 +129,6 @@ jobs:
         shell: bash
         run: echo "TIMON_HOME=${RUNNER_TEMP}/timon-home" >> "$GITHUB_ENV"
 
-      # Skipped suites: every required job runs the guard tests instead, so
-      # each check stands on a test run of its own.
       - name: Suites skipped
         if: env.SUITES == 'guards'
         shell: bash
@@ -152,34 +154,32 @@ jobs:
 
       # Daemon tests import desktop/src and the agent-import plugin, which carry their own dependencies.
       - name: Install the desktop app
-        if: env.SUITES != 'guards' && matrix.part.suite == 'daemon'
+        if: env.SUITES != 'guards'
         working-directory: desktop
         run: npm ci --include=dev --ignore-scripts
 
       - name: Install the agent-import plugin
-        if: env.SUITES != 'guards' && matrix.part.suite == 'daemon'
+        if: env.SUITES != 'guards'
         working-directory: plugins/agent-import
         run: npm install --no-audit --no-fund --ignore-scripts
 
       - name: Typecheck the daemon
-        # Checked once, by the first half.
-        if: env.SUITES != 'guards' && matrix.part.suite == 'daemon' && matrix.part.shard == '1/2'
+        # Checked once, by the first part.
+        if: env.SUITES != 'guards' && matrix.shard == 1
         working-directory: orchestrator
         run: npx tsc --noEmit
 
       - name: Portability
-        # Checked once, by the first half.
-        if: env.SUITES != 'guards' && matrix.part.suite == 'daemon' && matrix.part.shard == '1/2'
+        # Checked once, by the first part.
+        if: env.SUITES != 'guards' && matrix.shard == 1
         run: node scripts/check-portability.mjs
 
       - name: Test the daemon
-        id: daemon
-        if: env.SUITES != 'guards' && matrix.part.suite == 'daemon'
+        if: env.SUITES != 'guards'
         working-directory: orchestrator
-        run: npm test -- --test-shard=${{ matrix.part.shard }}
+        run: npm test -- --test-shard=${{ matrix.shard }}/${{ matrix.os == 'ubuntu-latest' && 4 || 2 }}
 
       - name: Test what the changed paths can break
-        id: guards
         if: env.SUITES == 'guards'
         working-directory: orchestrator
         shell: bash
@@ -188,39 +188,114 @@ jobs:
         # GUARDS is a space-separated list of test files: split on purpose.
         run: npm test -- $GUARDS
 
+  app:
+    name: ${{ matrix.os }} · app tests, part ${{ matrix.shard }}
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The systems of the `daemon` job, for the same reasons.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested' && '["macos-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        shard: ${{ fromJSON(needs.changes.result == 'success' && needs.changes.outputs.suites == 'guards' && '[1]' || '[1, 2, 3]') }}
+        exclude:
+          - { os: macos-latest, shard: 2 }
+          - { os: macos-latest, shard: 3 }
+          - { os: windows-latest, shard: 2 }
+          - { os: windows-latest, shard: 3 }
+    env:
+      NODE_ENV: test
+      # `guards` only from a `changes` that succeeded and said exactly that;
+      # failed, cancelled, skipped or anything else: every suite.
+      SUITES: ${{ needs.changes.result == 'success' && needs.changes.outputs.suites == 'guards' && 'guards' || 'full' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # The runner context is not available in a job's env: the temporary home is set from a step.
+      - name: Temporary Timon home
+        shell: bash
+        run: echo "TIMON_HOME=${RUNNER_TEMP}/timon-home" >> "$GITHUB_ENV"
+
+      - name: Suites skipped
+        if: env.SUITES == 'guards'
+        shell: bash
+        run: echo "::notice title=Suites skipped::Only workflows, public docs, changelog fragments or root Markdown changed (scripts/ci-changes.mjs)."
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            orchestrator/package-lock.json
+            app/package-lock.json
+            desktop/package-lock.json
+
+      - name: Install the daemon
+        working-directory: orchestrator
+        run: npm ci --include=dev
+
+      - name: Install the web app
+        if: env.SUITES != 'guards'
+        working-directory: app
+        run: npm ci --include=dev
+
       - name: Typecheck the web app
-        if: env.SUITES != 'guards' && matrix.part.suite == 'app'
+        # Checked once, by the first part.
+        if: env.SUITES != 'guards' && matrix.shard == 1
         working-directory: app
         run: npm run typecheck
 
       - name: Test the web app
-        id: app
-        if: env.SUITES != 'guards' && matrix.part.suite == 'app'
+        if: env.SUITES != 'guards'
         working-directory: app
-        run: npm test
+        run: npm test -- --test-shard=${{ matrix.shard }}/${{ matrix.os == 'ubuntu-latest' && 3 || 1 }}
 
-      # The check passes on a test run that passed, never on steps that all
-      # stood down: a cancelled run, a failed install or an unknown mode fails.
-      - name: Verdict
-        if: ${{ always() }}
+      - name: Test what the changed paths can break
+        if: env.SUITES == 'guards'
+        working-directory: orchestrator
         shell: bash
         env:
-          PART: ${{ matrix.part.suite }}
-          DAEMON: ${{ steps.daemon.outcome }}
-          APP: ${{ steps.app.outcome }}
-          GUARDS: ${{ steps.guards.outcome }}
+          GUARDS: ${{ needs.changes.outputs.guards }}
+        # GUARDS is a space-separated list of test files: split on purpose.
+        run: npm test -- $GUARDS
+
+  # The checks the protection of main requires, under the names it knows:
+  # changing the number of parts above never touches the protection. The two
+  # daemon names say the same thing, whether every part of its suite passed.
+  # GitHub counts a skipped job as passed, so this one always runs, even on a
+  # cancelled run, and anything but a success of the suite fails it. It takes
+  # seconds: it does not hold the run of a new push.
+  required:
+    name: ubuntu-latest · ${{ matrix.check }}
+    needs: [changes, daemon, app]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [daemon 1/2, daemon 2/2, app]
+    steps:
+      - name: Verdict
+        shell: bash
+        env:
+          CHECK: ${{ matrix.check }}
+          DAEMON: ${{ needs.daemon.result }}
+          APP: ${{ needs.app.result }}
         run: |
-          case "$SUITES/$PART" in
-            guards/*) outcome="$GUARDS" ;;
-            full/daemon) outcome="$DAEMON" ;;
-            full/app) outcome="$APP" ;;
-            *) outcome="" ;;
+          case "$CHECK" in
+            daemon*) result="$DAEMON" ;;
+            app) result="$APP" ;;
+            *) result="" ;;
           esac
-          if [ "$outcome" != success ]; then
-            echo "::error title=No passing test run::suites=$SUITES, part=$PART, outcome=${outcome:-none}"
+          if [ "$result" != success ]; then
+            echo "::error title=No passing test run::$CHECK: ${result:-none}, see the parts of the suite in this run"
             exit 1
           fi
-          echo "suites=$SUITES: the $PART tests passed"
+          echo "$CHECK: every part passed"
 
   docs:
     name: public docs policy

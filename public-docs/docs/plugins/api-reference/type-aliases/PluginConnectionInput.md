@@ -21,6 +21,14 @@ Integration contracts and facades, available from apiVersion 3.
 
 ***
 
+### idleMinutes?
+
+> `optional` **idleMinutes?**: `number`
+
+API 41: see `PluginMessagingConnection.idleMinutes`.
+
+***
+
 ### secretRefs?
 
 > `optional` **secretRefs?**: `Record`\<`string`, `string`\>

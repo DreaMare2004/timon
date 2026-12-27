@@ -1,8 +1,5 @@
 {
   "chatCards": {
-    "mcpEmpty": "No MCP servers. Add some from",
-    "mcpExternalToggle": "turn it off to deny it with --disallowedTools",
-    "skillsEmpty": "No skills installed. Create one from",
     "toolError": "error",
     "toolInterrupted": "interrupted",
     "toolInterruptedLabel": "{label} (interrupted)",
@@ -39,6 +36,7 @@
     "subtitle": "MCP server called by {agent}",
     "openLink": "Open {host}",
     "urlHint": "Finish on that page, then accept here.",
+    "urlDone": "Done on that page. Accept here to continue.",
     "unacceptable": "Timon cannot show every field this request needs: decline or cancel it.",
     "unusableUrl": "This request has no usable web address: decline or cancel it.",
     "required": "Required",

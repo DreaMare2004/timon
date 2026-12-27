@@ -2,7 +2,7 @@
  * Answers that reach an agent after its tool call returned: a decision taken
  * on a card (a command request, a layout proposal) once the agent was told it
  * would come back as a message. Extracted verbatim from
- * `plugins-bundled/terminal-web/command-requests.ts` so every card shares one
+ * `command-requests/requests.ts` so every card shares one
  * delivery path.
  */
 import { getTurnState, sendToAgent, type SendOutcome } from './agent.js';

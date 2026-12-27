@@ -416,7 +416,7 @@ export class MachinePushRelay {
 
 let running: MachinePushRelay | null = null;
 
-/** Started by the `@timon/machines` module; the returned function stops it. */
+/** Started by the `machines` package; the returned function stops it. */
 export function startMachinePushRelay(opts: PushRelayOptions = {}): () => void {
   running?.stop();
   const relay = new MachinePushRelay(opts);

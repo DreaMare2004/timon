@@ -13,13 +13,13 @@ import { useCallback, type ComponentType, type ReactElement } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { t } from '@/lib/i18n';
+import { SlotKeyed } from '@/lib/plugin-host/render';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 // Loaded on demand: statically imported, it weighed on every page of the app.
 const MissionsClient = dynamic(() => import('@/app/(main)/missions/missions-client').then((m) => m.MissionsClient), { ssr: false });
 const MessagesClient = dynamic(() => import('@/app/(main)/messages/messages-client').then((m) => m.MessagesClient), { ssr: false });
 const DashboardClient = dynamic(() => import('@/app/(main)/dashboard/dashboard-client').then((m) => m.DashboardClient), { ssr: false });
-const MemoryClient = dynamic(() => import('../memory/memory-page').then((m) => m.MemoryClient), { ssr: false });
 
 export type ActivityTabId = 'missions' | 'inbox' | 'memory' | 'stats';
 
@@ -47,10 +47,15 @@ function InboxTab(): ReactElement {
   return <MessagesClient initialAgent={agent} />;
 }
 
+/** The page of the `memory` package, wherever it comes from; the tab shows only while the package runs. */
+function MemoryTab(): ReactElement {
+  return <SlotKeyed name="page" entryKey="/memory" />;
+}
+
 const TAB_VIEWS: Readonly<Record<ActivityTabId, ComponentType>> = {
   missions: MissionsTab,
   inbox: InboxTab,
-  memory: MemoryClient,
+  memory: MemoryTab,
   stats: DashboardClient,
 };
 

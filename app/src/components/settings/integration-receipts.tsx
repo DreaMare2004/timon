@@ -17,6 +17,17 @@ function Count({ value, labelKey, tone }: { value: number; labelKey: string; ton
   return <span className={cn('rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums', tone)}>{t(labelKey, { count: value })}</span>;
 }
 
+/** Whether the service is reached now, and why not. */
+function Listener({ listener }: { listener: NonNullable<IntegrationReceiptConnection['listener']> }): ReactElement | null {
+  if (listener.state === 'off') return null;
+  return (
+    <span title={listener.reason ?? undefined} className={cn('rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground',
+      listener.state === 'error' && 'bg-destructive/15 text-destructive')}>
+      {t(`integrationReceipts.listener.${listener.state}`)}
+    </span>
+  );
+}
+
 function ReceiptRow({ receipt, busy, act }: {
   receipt: IntegrationReceipt;
   busy: boolean;
@@ -24,7 +35,7 @@ function ReceiptRow({ receipt, busy, act }: {
 }): ReactElement {
   const failed = receipt.status === 'failed';
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-muted/30 px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-2 rounded-md bg-panel/30 px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 space-y-0.5">
         <p className="truncate text-[12px]">{receipt.preview || receipt.externalId}</p>
         <p className="text-[11px] text-muted-foreground tabular-nums">
@@ -70,14 +81,18 @@ function ConnectionBlock({ connection, onChanged }: { connection: IntegrationRec
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="truncate text-[13px] font-medium">{connection.transport}</h4>
             {!connection.enabled && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{t('integrationReceipts.disabled')}</span>}
+            {connection.enabled && connection.listener && <Listener listener={connection.listener} />}
             <Count value={counts.failed} labelKey="integrationReceipts.countFailed" tone="bg-destructive/15 text-destructive" />
-            <Count value={counts.retrying} labelKey="integrationReceipts.countRetrying" tone="bg-amber-500/15 text-amber-700 dark:text-amber-300" />
+            <Count value={counts.retrying} labelKey="integrationReceipts.countRetrying" tone="bg-warning/10 text-warning" />
             <Count value={counts.queued} labelKey="integrationReceipts.countQueued" />
           </div>
           <p className="truncate text-[11px] text-muted-foreground">
             {t('integrationReceipts.handledBy', { agent: connection.agent })}
             {connection.owner && <> · {t('integrationReceipts.ownedBy', { name: connection.owner.name ?? connection.owner.email ?? connection.owner.id })}</>}
           </p>
+          {connection.enabled && connection.listener?.state === 'error' && connection.listener.reason && (
+            <p className="break-words text-[11px] text-destructive">{connection.listener.reason}</p>
+          )}
         </div>
         {counts.failed > 1 && (
           <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-[12px]" disabled={busy}

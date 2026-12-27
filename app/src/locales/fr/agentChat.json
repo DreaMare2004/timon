@@ -1,53 +1,10 @@
 {
   "agentChat": {
-    "newCard": "Nouveau chat d'agent",
-    "newCardHint": "Choisissez l'agent affiché par cette carte. Une fois créée, la palette de widgets en propose une autre.",
     "newConversation": "Nouvelle conversation",
-    "shortcuts": "Raccourcis d'agents",
-    "shortcut": "Basculer sur {name}",
-    "addAgent": "Ajouter un agent à cette carte",
-    "picker": {
-      "label": "Rechercher un agent",
-      "placeholder": "Ajouter un agent…",
-      "empty": "Aucun agent ne correspond",
-      "onCard": "Déjà sur la carte"
-    },
-    "config": {
-      "agent": "Agent",
-      "agentPlaceholder": "ex. alice.main",
-      "title": "Titre de la carte",
-      "titlePlaceholder": "Nom de l'agent",
-      "subAgents": "Autres agents de la carte",
-      "subAgentsHint": "Aucun pour l'instant. Cherchez-en un ci-dessous, ou utilisez le + au bout de la ligne d'avatars.",
-      "removeSubAgent": "Retirer {name} de la carte",
-      "moveUp": "Monter {name}",
-      "moveDown": "Descendre {name}",
-      "save": "Enregistrer",
-      "create": "Créer la carte",
-      "cancel": "Annuler",
-      "delete": "Retirer cette carte"
-    },
     "menu": {
-      "customize": "Personnaliser l'agent",
-      "changeAvatar": "Changer l'avatar",
-      "edit": "Modifier l'agent",
-      "remove": "Retirer",
-      "stop": "Tout arrêter",
       "makeMain": "Définir comme orchestrateur principal",
       "makeMainDone": "{name} est désormais l'orchestrateur principal : les réveils et notifications lui sont adressés",
-      "makeMainFailed": "Impossible de définir {name} comme orchestrateur principal : {error}",
-      "stopConfirm": "Arrêter vraiment {name} ? Ses missions en cours sont terminées, sa boîte de réception vidée, ses tasks en attente bloquées, ses déclencheurs et les workflows qui le réveilleraient coupés.",
-      "stopped": "{name} arrêté : {missions, plural, one {# mission} other {# missions}}, {messages, plural, one {# message} other {# messages}}, {tasks, plural, one {# task} other {# tasks}}, {triggers, plural, one {# déclencheur} other {# déclencheurs}}, {runs, plural, one {# run de workflow} other {# runs de workflow}}, {workflows, plural, one {# workflow} other {# workflows}} neutralisés",
-      "stopFailed": "Impossible d'arrêter {name} : {error}",
-      "duplicate": "Dupliquer l'agent"
-    },
-    "customize": {
-      "title": "Personnaliser l'agent",
-      "description": "Un surnom et une photo pour {name}, sur cette carte uniquement. L'agent lui-même ne change pas.",
-      "nickname": "Surnom",
-      "photo": "Photo",
-      "save": "Enregistrer",
-      "reset": "Réinitialiser"
+      "makeMainFailed": "Impossible de définir {name} comme orchestrateur principal : {error}"
     },
     "duplicate": {
       "title": "Dupliquer {name}",

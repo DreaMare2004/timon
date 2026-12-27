@@ -1,0 +1,135 @@
+{
+  "chat": {
+    "claimed": "Diese Verbindung gehört jetzt dir. Schreib mir, wann immer du willst.",
+    "requested": "Deine Anfrage wurde weitergeleitet. Du kannst hier schreiben, sobald sie in Timon angenommen ist.",
+    "nothingToStop": "Hier läuft gerade nichts.",
+    "needsTimon": "Der Agent wartet auf eine Antwort in Timon.",
+    "settled": "Bereits in Timon erledigt.",
+    "closed": "Diese Frage ist geschlossen.",
+    "notYours": "Diese Entscheidung liegt nicht bei dir.",
+    "typeNumber": "Antworte mit der Nummer deiner Wahl.",
+    "typeNumbers": "Antworte mit den Nummern deiner Wahl, zum Beispiel 1, 3.",
+    "ownWords": "Du kannst auch in eigenen Worten antworten.",
+    "done": "Bestätigen",
+    "allow": "Einmal erlauben",
+    "deny": "Ablehnen",
+    "filesSkipped": "Nicht gelesen: {names}. Eine Nachricht kann 10 Dateien und 18 MB enthalten.",
+    "failed": "Der Agent konnte nicht antworten. Die Details stehen in Timon."
+  },
+  "mode": {
+    "title": "{name} verbinden",
+    "another": "Verbindung hinzufügen",
+    "official": "Timon-App",
+    "officialHint": "Ein Klick, über das Relay von Timon",
+    "own": "Dein eigener Bot",
+    "ownHint": "Direkt, ohne unsere Server",
+    "checking": "Wird geprüft…",
+    "off": "Die Timon-App ist für {name} noch nicht verfügbar.",
+    "unreachable": "Das Relay von Timon ist gerade nicht erreichbar."
+  },
+  "state": {
+    "row": "Nachrichten empfangen",
+    "connecting": "Verbindung wird hergestellt…",
+    "online": "Verbunden",
+    "error": "Verbindung nicht möglich",
+    "off": "Aus"
+  },
+  "agent": {
+    "row": "Agent, der antwortet",
+    "choose": "Agent auswählen"
+  },
+  "owner": {
+    "row": "Eigentümer",
+    "none": "Noch niemand"
+  },
+  "chats": {
+    "section": "Verknüpft mit",
+    "none": "Noch nichts",
+    "offline": "Das Relay antwortet nicht"
+  },
+  "key": {
+    "row": "Zugangsdaten des Bots",
+    "kept": "Im Tresor"
+  },
+  "leave": {
+    "row": "{name} trennen",
+    "title": "{name} trennen?",
+    "detail": "Der Agent antwortet dort nicht mehr. Seine Personen und Orte werden vergessen."
+  },
+  "requests": {
+    "section": "Anfragen"
+  },
+  "people": {
+    "section": "Personen",
+    "direct": "Direktchat",
+    "refused": "Abgelehnt"
+  },
+  "places": {
+    "section": "Kanäle und Gruppen",
+    "none": "Keine geöffnet",
+    "members": "Wer mit dem Agenten sprechen darf",
+    "listed": "Personen, die du erlaubst",
+    "everyone": "Alle dort",
+    "warning": "Wer dort schreiben kann, lässt den Agenten auf diesem Computer arbeiten.",
+    "post": "Der Agent darf dort von sich aus schreiben",
+    "posts": "Schreibt von sich aus",
+    "pick": "Kanal oder Gruppe auswählen",
+    "empty": "Der Bot sieht noch keinen Kanal und keine Gruppe."
+  },
+  "link": {
+    "title": "{name} verknüpfen",
+    "check": "Bestätige nur, wenn {name} dieselben Ziffern zeigt",
+    "asked": "Öffne nur einen Link, den du selbst angefordert hast.",
+    "code": "Oder sende diesen Code an den Bot",
+    "waiting": "Warten auf deine Bestätigung in {name}…",
+    "done": "Verknüpft: {label}",
+    "expired": "Dieser Link ist abgelaufen."
+  },
+  "claim": {
+    "title": "Eigentümer werden",
+    "send": "Sende diesen Code an den Bot",
+    "sendTo": "Sende diesen Code an {bot}",
+    "waiting": "Warten auf den Code…",
+    "done": "{name} ist Eigentümer",
+    "expired": "Dieser Code ist abgelaufen."
+  },
+  "action": {
+    "connect": "Verbinden",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "save": "Speichern",
+    "open": "{name} öffnen",
+    "openGroup": "Gruppe verknüpfen",
+    "openDirect": "Direktchat öffnen",
+    "link": "Verknüpfen",
+    "unlink": "Verknüpfung mit {name} lösen",
+    "claim": "Code anzeigen",
+    "change": "Ändern",
+    "replace": "Ersetzen",
+    "disconnect": "Trennen",
+    "allow": "{name} erlauben",
+    "refuse": "{name} ablehnen",
+    "forget": "{name} entfernen",
+    "edit": "{name} ändern",
+    "add": "Hinzufügen",
+    "remove": "Entfernen",
+    "more": "Mehr anzeigen",
+    "again": "Neu beginnen",
+    "copy": "Kopieren",
+    "copied": "Kopiert"
+  },
+  "error": {
+    "person_required": "Melde dich dafür an.",
+    "not_found": "Diese Verbindung gibt es nicht mehr.",
+    "invalid": "Etwas fehlt oder stimmt in deinen Angaben nicht.",
+    "bot_refused": "Diese Zugangsdaten wurden abgelehnt. Prüfe, ob du sie vollständig kopiert hast.",
+    "bot_unreachable": "{name} ist gerade nicht erreichbar.",
+    "host_closed": "Timon lässt dieses Plugin {name} noch nicht erreichen. Erlaube es auf der Seite des Plugins und versuche es erneut.",
+    "bot_taken": "Eine andere Verbindung nutzt diesen Bot bereits.",
+    "bot_other": "Diese Zugangsdaten gehören zu einem anderen Bot. Füge für ihn eine Verbindung hinzu.",
+    "official_off": "Die Timon-App ist für {name} noch nicht verfügbar.",
+    "relay_unreachable": "Das Relay von Timon ist gerade nicht erreichbar.",
+    "relay_busy": "Zu viele Anfragen. Warte einen Moment.",
+    "failed": "Das hat nicht funktioniert. Die Details stehen im Protokoll von Timon."
+  }
+}

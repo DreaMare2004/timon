@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "archiviert · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, one {# Projekt erledigt} other {# Projekte erledigt}}",
+        "doneWithFailures": "{done} erledigt · {failed} fehlgeschlagen",
+        "oneByOne": "In jedem Projekt einzeln zu bestätigen",
+        "running": "{done}/{total}…"
+      },
+      "filter": "Nur anzeigen: {label}",
+      "filterBar": "Aktiver Filter",
+      "layout": {
+        "cards": "Karten",
+        "label": "Ansicht",
+        "list": "Liste"
+      },
+      "showAll": "Alle anzeigen",
+      "showing": "{count, plural, one {# Projekt angezeigt} other {# Projekte angezeigt}}",
+      "signals": {
+        "hide": "Hinweise ausblenden (Git, Container…)",
+        "label": "Hinweise",
+        "show": "Hinweise einblenden (Git, Container…)"
+      },
+      "sort": {
+        "activity": "Aktivität",
+        "current": "Sortierung: {mode}",
+        "label": "Sortierung",
+        "name": "Name",
+        "urgency": "Dringlichkeit"
+      },
+      "title": "Zu erledigen"
+    },
+    "card": {
+      "actions": "Aktionen für {name}",
+      "agentTip": "{name} · {role}",
+      "archived": "Archiviert",
+      "atWork": "{count, plural, one {# Agent bei der Arbeit} other {# Agenten bei der Arbeit}}",
+      "decideCommands": "Über die wartenden Befehle mit {name} entscheiden",
+      "decideCommandsHere": "Projekt öffnen, um die wartenden Befehle zu sehen",
+      "edit": "Projekt bearbeiten",
+      "hidden": "In der Übersicht ausgeblendet",
+      "moreAgents": "{count, plural, one {# weiterer Agent} other {# weitere Agenten}}",
+      "open": "{name} öffnen",
+      "openTerminal": "Terminal in seinem Ordner öffnen",
+      "terminalRefused": "Auf dieser Seite kann kein Terminal geöffnet werden."
+    },
+    "filterProject": "Projekt filtern…",
+    "hiddenProjects": "ausgeblendet · {count}",
+    "hideArchivedProjects": "Archivierte Projekte wieder ausblenden",
+    "hideHiddenProjects": "Zurückgestellte Projekte wieder ausblenden",
+    "hideProject": "Dieses Projekt im Raster ausblenden",
+    "loading": "Wird geladen…",
+    "noMatchingProject": "Kein Projekt entspricht dem Filter.",
+    "openAgent": "{name} öffnen",
+    "showArchivedProjects": "Archivierte Projekte anzeigen",
+    "showHiddenProjects": "Ausgeblendete Projekte anzeigen",
+    "showProject": "Dieses Projekt anzeigen",
+    "workspaceBar": {
+      "all": "Alle",
+      "label": "Arbeitsbereiche"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "Die Änderung konnte nicht angewendet werden: {error}",
+    "confirmApply": "Bestätigen",
+    "confirmNoPole": "kein Arbeitsbereich",
+    "removedProject": "Projekt {project} ist in keinem Arbeitsbereich mehr",
+    "undo": "Rückgängig",
+    "undone": "Änderung rückgängig gemacht"
+  },
+  "agentsViews": {
+    "projects": "Projekte",
+    "workspaceActions": "Aktionen für {name}"
+  },
+  "confirmDialog": {
+    "delete": "Löschen"
+  },
+  "nav": {
+    "projects": "Projekte"
+  },
+  "projectSections": {
+    "asleepSince": "Seit mehr als 30 Tagen keine Aktivität",
+    "collapse": "Einklappen",
+    "counts": "{projects, plural, one {# Projekt} other {# Projekte}} · {agents, plural, one {# Agent} other {# Agenten}}",
+    "curve": "{count, plural, one {# Mission} other {# Missionen}} in den letzten 7 Tagen",
+    "edit": "Bearbeiten",
+    "empty": "Noch kein Projekt.",
+    "emptyDrop": "Noch kein Projekt. Lege hier eine Projektkarte ab, um sie in diesen Arbeitsbereich zu verschieben.",
+    "expand": "Ausklappen",
+    "fold": "{count, plural, one {# ruhendes Projekt} other {# ruhende Projekte}} einklappen",
+    "lead": "Leitung: {name}",
+    "show": "{count, plural, one {# ruhendes Projekt} other {# ruhende Projekte}} anzeigen",
+    "unsorted": "Einzuordnen",
+    "working": "{count, number} bei der Arbeit"
+  }
+}

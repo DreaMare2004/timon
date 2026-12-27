@@ -1,0 +1,17 @@
+{
+  "enable": "Unterhaltungsmodus aktivieren",
+  "toggleFailed": "Die Einstellung konnte nicht geändert werden.",
+  "pace": "Sprechtempo",
+  "paceCalm": "Ruhig",
+  "paceNormal": "Normal",
+  "paceFast": "Schnell",
+  "codexChecking": "Codex wird geprüft…",
+  "codexUnavailable": "Der Status von Codex konnte nicht gelesen werden.",
+  "codexCliMissing": "Die Codex-CLI ist auf diesem Computer nicht installiert.",
+  "codexCliOutdated": "Codex {version} ist zu alt: Aktualisieren Sie auf {required} oder neuer.",
+  "codexNoAccount": "Ihnen steht kein Codex-Konto zur Verfügung.",
+  "hostAccount": "Codex auf diesem Computer",
+  "codexSignedOut": "Codex ist nicht mit ChatGPT angemeldet.",
+  "codexReady": "Bereit: Ihre ChatGPT-Anmeldung wird verwendet (Codex {version}).",
+  "disabled": "GPT-Live ist in den Einstellungen ausgeschaltet."
+}

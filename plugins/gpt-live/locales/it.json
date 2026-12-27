@@ -1,0 +1,17 @@
+{
+  "enable": "Attiva la modalità conversazione",
+  "toggleFailed": "Impossibile modificare l’impostazione.",
+  "pace": "Ritmo della voce",
+  "paceCalm": "Calmo",
+  "paceNormal": "Normale",
+  "paceFast": "Veloce",
+  "codexChecking": "Verifica di Codex…",
+  "codexUnavailable": "Impossibile leggere lo stato di Codex.",
+  "codexCliMissing": "La CLI di Codex non è installata su questo computer.",
+  "codexCliOutdated": "Codex {version} è troppo vecchio: aggiornalo alla versione {required} o successiva.",
+  "codexNoAccount": "Non hai alcun account Codex utilizzabile.",
+  "hostAccount": "Codex su questo computer",
+  "codexSignedOut": "Codex non ha effettuato l’accesso con ChatGPT.",
+  "codexReady": "Pronto: viene usato il tuo accesso ChatGPT (Codex {version}).",
+  "disabled": "GPT-Live è disattivato nelle impostazioni."
+}

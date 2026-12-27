@@ -28,6 +28,14 @@ package omits it.
 
 ***
 
+### categories?
+
+> `optional` **categories?**: `string`[]
+
+API 38 — one to three lowercase slugs (`productivity`); the marketplace owns the list and files an unknown one under its default.
+
+***
+
 ### client?
 
 > `optional` **client?**: `object`
@@ -84,6 +92,24 @@ API 22 — the Google scopes `ctx.google` may ask for, and why. Requires `google
 
 ***
 
+### homepage?
+
+> `optional` **homepage?**: `string`
+
+API 38 — the plugin's website, an `https://` address.
+
+***
+
+### hostCapabilities?
+
+> `optional` **hostCapabilities?**: (`"systemd"` \| `"containers"` \| `"gui"` \| `"git"` \| `"grepai"` \| `"uvx"` \| `"keyring"`)[]
+
+API 38 — what the machine must offer for this plugin to run, as `timon doctor` names it. A plugin
+whose machine lacks one stays installed and stopped, with `skipped:dependency`, unless the person
+switches it on by hand.
+
+***
+
 ### http?
 
 > `optional` **http?**: [`PluginHttpDecl`](PluginHttpDecl.md)
@@ -102,9 +128,25 @@ API 22 — the Google scopes `ctx.google` may ask for, and why. Requires `google
 
 ***
 
+### implements?
+
+> `optional` **implements?**: `string`[]
+
+API 39 — contracts of other plugins this plugin implements (`ctx.contracts.implement`), full names `<plugin>:<name>@<version>`. Requires `contracts:implement`.
+
+***
+
+### keywords?
+
+> `optional` **keywords?**: `string`[]
+
+API 38 — one to ten search words, at most 32 characters each.
+
+***
+
 ### kind
 
-> **kind**: (`"widget"` \| `"page"` \| `"island"` \| `"overlay"` \| `"theme"` \| `"composer"` \| `"layout"` \| `"behavior"` \| `"provider"` \| `"dictation"` \| `"bundle"` \| `"team"`)[]
+> **kind**: (`"widget"` \| `"page"` \| `"island"` \| `"overlay"` \| `"theme"` \| `"composer"` \| `"layout"` \| `"behavior"` \| `"provider"` \| `"dictation"` \| `"voice"` \| `"speech"` \| `"bundle"` \| `"team"`)[]
 
 ***
 
@@ -117,6 +159,15 @@ API 22 — the Google scopes `ctx.google` may ask for, and why. Requires `google
 ### license
 
 > **license**: `object`
+
+#### features?
+
+> `optional` **features?**: `string`[]
+
+API 32 — the licence features this plugin needs, each an exact name
+(lowercase letters, digits, `.`, `_`, `-`; no wildcard). The plugin
+loads only while the licence in force includes every one of them, and
+`ctx.license.entitled` answers only for a feature listed here.
 
 #### required
 
@@ -138,6 +189,14 @@ API 22 — business events of other plugins listened to (`ctx.businessEvents.on`
 
 ***
 
+### mcpServers?
+
+> `optional` **mcpServers?**: [`PluginMcpServerDecl`](PluginMcpServerDecl.md)[]
+
+API 26 — remote MCP servers `ctx.permissions.request` may ask to attach to an agent. Requires `mcp:attach`.
+
+***
+
 ### migrations?
 
 > `optional` **migrations?**: `string`
@@ -149,6 +208,14 @@ API 15 — folder of the package holding the migrations of `ctx.sql` (`NNN-name.
 ### modifies
 
 > **modifies**: `string`[]
+
+***
+
+### palette?
+
+> `optional` **palette?**: `string`[]
+
+API 38 — two to four `#rrggbb` colours of the banner on the plugin's page; an invalid list is ignored.
 
 ***
 
@@ -180,6 +247,25 @@ sign-in in. At most 16 for the whole plugin; more than 4 needs `apiVersion: 20`.
 #### osCredentials
 
 > **osCredentials**: `object`[]
+
+***
+
+### repository?
+
+> `optional` **repository?**: `string`
+
+API 38 — the plugin's source repository, an `https://` address (not npm's `{ type, url }` object).
+
+***
+
+### requires?
+
+> `optional` **requires?**: `Record`\<`string`, `string`\>
+
+API 38 — the plugins (by id) and Timon modules (`@timon/kanban`) this plugin cannot run
+without, each with the oldest version that will do (`{ "acme-calendar": "1.4.0" }`). One that is
+missing, switched off or older leaves this plugin installed and stopped, with
+`skipped:dependency`; it starts on its own once the dependency runs.
 
 ***
 
@@ -215,6 +301,44 @@ API 15 — routes reachable without a session, under the plugin prefix. Requires
 
 ***
 
+### speech?
+
+> `optional` **speech?**: [`PluginSpeechDecl`](PluginSpeechDecl.md)
+
+***
+
+### standalone?
+
+> `optional` **standalone?**: [`PluginStandaloneDecl`](PluginStandaloneDecl.md)
+
+API 30 — `kind: page` only: the page installed as an app of the system.
+
+***
+
+### summary?
+
+> `optional` **summary?**: `string`
+
+API 38 — one sentence for the marketplace's cards and search results, at most 200 characters.
+
+***
+
+### support?
+
+> `optional` **support?**: `string`
+
+API 38 — where a user asks for help: an `https://` address or an e-mail address.
+
+***
+
+### system?
+
+> `optional` **system?**: `string`[]
+
+API 38 — reserved for packages signed by Timon: any other plugin that sets it is refused.
+
+***
+
 ### team?
 
 > `optional` **team?**: `object`
@@ -224,6 +348,20 @@ API 21 — `kind: team` only: the package file holding its `timon-agent-import` 
 #### manifest
 
 > **manifest**: `string`
+
+***
+
+### title?
+
+> `optional` **title?**: `string`
+
+API 38 — long title of the plugin's page, one line of at most 100 characters; `label` stays the short name of cards.
+
+***
+
+### voice?
+
+> `optional` **voice?**: [`PluginVoiceDecl`](PluginVoiceDecl.md)
 
 ***
 

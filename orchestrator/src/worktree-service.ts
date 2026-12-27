@@ -1,16 +1,18 @@
 /**
  * The git worktree of a task, created and disposed through one path for the
- * routes (`plugins-bundled/kanban-code`) and the plugin facade
+ * routes (`plugins/kanban-code`) and the plugin facade
  * (`plugins/worktrees-facade.ts`). The bodies are the routes' own, with
  * `res.status(..).json(..)` turned into a thrown `WorktreeServiceError`.
  */
 import { existsSync } from 'node:fs';
 import { loadConfig } from './agent.js';
+import { taskRepoAgentOf } from './user-pipeline-step.js';
 import { dbApi, type TaskRow } from './db.js';
 import { liveTaskHolder } from './task-launch-guard.js';
+import { claimTaskBase, taskIntegrationBaseRefusal } from './task-landing.js';
 import { taskWorkspaceRefusal } from './task-workspace.js';
 import {
-  createWorktree, isGitRepo, releaseWorktreeFolder, removeWorktreeGuarded,
+  createWorktree, currentBranch, isGitRepo, releaseWorktreeFolder, removeWorktreeGuarded,
   type GuardedRemovalResult, type WorktreeInfo,
 } from './worktree.js';
 
@@ -41,19 +43,35 @@ export function worktreeOfTask(task: TaskRow): {
   };
 }
 
-export async function createTaskWorktree(task: TaskRow, base?: string): Promise<WorktreeInfo> {
-  const cfg = loadConfig(task.agent_name);
-  const detail = taskWorkspaceRefusal(task, cfg.cwd ?? null);
+export async function createTaskWorktree(
+  task: TaskRow, base?: string, read?: (id: string) => TaskRow | undefined,
+): Promise<WorktreeInfo> {
+  const repoAgent = taskRepoAgentOf(task);
+  const cfg = loadConfig(repoAgent);
+  const detail = taskWorkspaceRefusal({ project: task.project, agent_name: repoAgent }, cfg.cwd ?? null);
   if (detail) throw new WorktreeServiceError('invalid', detail);
   if (!cfg.cwd) throw new WorktreeServiceError('invalid', 'agent has no cwd');
-  if (!(await isGitRepo(cfg.cwd))) throw new WorktreeServiceError('invalid', `agent cwd is not a git repo: ${cfg.cwd}`);
   if (base !== undefined && !BASE_REF.test(base)) throw new WorktreeServiceError('invalid', `invalid base ref: "${base}"`);
+  const releaseBase = claimTaskBase(task.id);
+  if (!releaseBase) throw new WorktreeServiceError('busy', 'The worktree is already being prepared.');
   try {
-    const info = await createWorktree(task.id, cfg.cwd, base);
+    if (!(await isGitRepo(cfg.cwd))) throw new WorktreeServiceError('invalid', `agent cwd is not a git repo: ${cfg.cwd}`);
+    // A manual worktree writes its base back to the task. Keep the chosen base
+    // when omitted, and never let this route retarget an existing checkout.
+    const ref = base ?? task.base_branch ?? await currentBranch(cfg.cwd) ?? 'HEAD';
+    if (task.worktree_path && task.base_branch && ref !== task.base_branch) {
+      throw new WorktreeServiceError('invalid', 'Cannot change the base of an existing worktree.');
+    }
+    const refusal = taskIntegrationBaseRefusal(task, ref, read);
+    if (refusal) throw new WorktreeServiceError('invalid', refusal);
+    const info = await createWorktree(task.id, cfg.cwd, ref);
     dbApi.setTaskWorktree(task.id, info.path, info.branch, info.base);
     return info;
   } catch (err) {
+    if (err instanceof WorktreeServiceError) throw err;
     throw new WorktreeServiceError('failed', (err as Error).message);
+  } finally {
+    releaseBase();
   }
 }
 
@@ -135,7 +153,7 @@ export async function disposeTaskWorktree(task: TaskRow): Promise<{ disposed: bo
   if (task.status !== 'DONE') {
     throw new WorktreeServiceError('busy', `The task is ${task.status}, not DONE: its worktree is kept. Use timon worktree detach ${task.id} to free the folder and keep its branch once the task has stopped.`);
   }
-  const cfg = loadConfig(task.agent_name);
+  const cfg = loadConfig(taskRepoAgentOf(task));
   if (!cfg.cwd) throw new WorktreeServiceError('invalid', 'agent has no cwd');
   const result = await disposeDoneTaskWorktree(task, cfg.cwd);
   if (!result.ok) throw new WorktreeServiceError('busy', `The worktree is kept: ${result.reason}.`);

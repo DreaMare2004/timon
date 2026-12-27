@@ -2,11 +2,12 @@
  * A bundled module that paints a widget is a `widget` in the plugin gallery:
  * its filter must list every module the widget window draws from. The
  * gallery reads `orchestrator/src/plugins/bundled-identity.ts`, the widget
- * window reads the registrations here, so the two are compared as text.
+ * window reads the registrations here, so the two are compared as text. A
+ * module that became a package says it in its own manifest instead.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const APP = process.cwd();
@@ -29,10 +30,23 @@ function widgetModules(): string[] {
   return [...out].sort();
 }
 
+/** The packages signed by Timon that register a card, with the kinds their manifest declares. */
+function widgetPackages(): { id: string; kind: string[] }[] {
+  const root = join(APP, '..', 'plugins');
+  return readdirSync(root).flatMap((name) => {
+    const client = join(root, name, 'src', 'client.tsx');
+    if (!existsSync(client) || !/registerCockpitCard\(|slot: '[a-z.]+\.widget'/.test(readFileSync(client, 'utf8'))) return [];
+    return [(JSON.parse(readFileSync(join(root, name, 'package.json'), 'utf8')) as { timon: { id: string; kind: string[] } }).timon];
+  });
+}
+
 test('every module that paints a widget is a widget in the gallery', () => {
   const identity = read('..', 'orchestrator', 'src', 'plugins', 'bundled-identity.ts');
   const modules = widgetModules();
-  assert.ok(modules.length >= 16, `only ${modules.length} widget modules found — the scan is broken`);
+  const packages = widgetPackages();
+  const found = modules.length + packages.length;
+  assert.ok(modules.length > 0 && found >= 16, `only ${found} widget modules found — the scan is broken`);
+  for (const { id, kind } of packages) assert.ok(kind.includes('widget'), `${id} paints a widget but is not one in the gallery`);
   for (const id of modules) {
     const start = identity.indexOf(`'${id}':`);
     assert.notEqual(start, -1, `${id} has no gallery identity`);

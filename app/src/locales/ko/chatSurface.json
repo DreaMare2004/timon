@@ -2,7 +2,18 @@
   "chatSurface": {
     "permission": "권한",
     "permissionToUse": "에이전트가 {tool} 사용 권한을 요청합니다",
+    "waitingCard": {
+      "answer": "{agent}이(가) 답변을 기다리고 있습니다",
+      "decide": "{agent}에게 결정이 필요합니다",
+      "left": "질문 {count}개 남음",
+      "fold": "접기",
+      "unfold": "펼치기",
+      "asked": "{agent}이(가) 질문했습니다. 메시지 입력란 위에서 답변하세요.",
+      "askedDecision": "{agent}에게 결정이 필요합니다. 메시지 입력란 위에서 답변하세요.",
+      "setAside": "보류됨: 대신 메시지를 보냈습니다"
+    },
     "permissionState": {
+      "set_aside": "보류됨",
       "pending": "대기 중",
       "allowed": "허용됨",
       "denied": "거부됨",

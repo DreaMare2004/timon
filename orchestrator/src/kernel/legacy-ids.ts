@@ -69,6 +69,106 @@ export const RETIRED_IDS: ReadonlySet<string> = new Set([
   '@timon/google-calendar',
 ]);
 
+/**
+ * Modules that became removable packages: catalog id → plugin id.
+ *
+ * A config may still switch one off under `modules`, and a licence that fixes
+ * the composition still names it by its module id. Both keep their meaning:
+ * the loader reads the first as the plugin's own setting until the user writes
+ * one under `plugins`, and holds the package to the second.
+ */
+export const PACKAGED_MODULES: Readonly<Record<string, string>> = Object.freeze({
+  '@timon/chrome-extension': 'chrome-extension',
+  '@timon/browser-embedded': 'browser-embedded',
+  '@timon/projects': 'projects',
+  '@timon/machines': 'machines',
+  '@timon/notifications': 'notifications',
+  '@timon/telemetry': 'telemetry',
+  '@timon/triggers': 'triggers',
+  '@timon/workflows': 'workflows',
+  '@timon/google-connector': 'google-connector',
+  '@timon/git': 'git',
+  '@timon/kanban-code': 'kanban-code',
+  '@timon/kanban': 'kanban',
+  '@timon/agents-projects': 'agents-projects',
+  '@timon/bots': 'bots',
+  '@timon/computer-use': 'computer-use',
+  '@timon/routines': 'routines',
+  '@timon/mcp-apps': 'mcp-apps',
+  '@timon/web-push': 'web-push',
+  '@timon/ui-documents': 'ui-documents',
+  '@timon/resources-guard': 'resources-guard',
+  '@timon/telegram': 'telegram',
+  '@timon/terminal-native': 'terminal-native',
+  '@timon/grepai': 'grepai',
+  '@timon/memory': 'memory',
+  '@timon/dreams': 'dreams',
+  '@timon/gpt-live': 'gpt-live',
+  '@timon/company': 'company',
+  '@timon/agent-chat': 'agent-chat',
+  '@timon/files-widget': 'files-widget',
+  '@timon/skills-widget': 'skills-widget',
+  '@timon/mcp-widget': 'mcp-widget',
+  '@timon/tts': 'tts',
+  '@timon/terminal-web': 'terminal-web',
+  '@timon/todo-outcomes': 'todo-outcomes',
+  '@timon/browser-recording': 'browser-recording',
+  '@timon/vault': 'vault',
+  '@timon/orchestrator-self': 'orchestrator-self',
+  '@timon/video-factory': 'video-factory',
+  '@timon/browser-annotations': 'browser-annotations',
+  '@timon/docker-supervision': 'docker-supervision',
+});
+
+/**
+ * Pages a role may still name for a package that has another route since: the
+ * Projects view of the Agents page was listed under its address there, a query
+ * the route of a manifest cannot carry.
+ */
+export const FORMER_PACKAGE_PAGES: Readonly<Record<string, string>> = Object.freeze({
+  'agents-projects': '/agents?view=projects',
+});
+
+/**
+ * Pages that opened a module by its route and open the card it became: a role
+ * holding `page:/projects` saw the Projects card, though the page itself is the
+ * Projects view of the Agents page, another package.
+ */
+export const FORMER_PACKAGE_ROUTES: Readonly<Record<string, string>> = Object.freeze({
+  projects: '/projects',
+});
+
+/** Packages shipped switched off: only there does `true` say more than a plugin's own default. */
+const OFF_BY_DEFAULT: ReadonlySet<string> = new Set(['@timon/machines', '@timon/telegram']);
+
+/**
+ * Those of them a licence sells one by one (`licensed` in the catalog), by
+ * their former id: a licence that names its modules must name them. Written
+ * here and not in the manifest, which is a file of the package.
+ */
+export const SOLD_PACKAGES: readonly string[] = Object.freeze(['@timon/dreams', '@timon/kanban-code', '@timon/machines']);
+
+/** The catalog id a plugin had while it was a module, `null` for any other. */
+export function formerModuleId(pluginId: string): string | null {
+  return Object.keys(PACKAGED_MODULES).find((id) => PACKAGED_MODULES[id] === pluginId) ?? null;
+}
+
+/** Modules that showed nothing until their `ui` option said `true`: as packages they ship switched off, and that option is what turns them on. */
+const HIDDEN_WITHOUT_UI: ReadonlySet<string> = new Set(['@timon/company']);
+
+/** What `modules` still says of the packages that left the catalog, as `plugins` would. */
+export function packagedSettings(modules: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const table = canonicalizeIds({ ...modules });
+  return Object.fromEntries(Object.entries(PACKAGED_MODULES).flatMap(([module, plugin]) => {
+    let value = table[module];
+    if (HIDDEN_WITHOUT_UI.has(module) && typeof value === 'object' && value !== null && !Array.isArray(value)) {
+      value = { ...value, enabled: (value as { ui?: unknown }).ui === true && (value as { enabled?: unknown }).enabled !== false };
+    }
+    // `true` and `auto` ask for what a plugin does by default, unless that is to stay off.
+    return value === false || (value === true && OFF_BY_DEFAULT.has(module)) || (typeof value === 'object' && value !== null) ? [[plugin, value]] : [];
+  }));
+}
+
 /** True if the id named a module the product no longer ships. */
 export function isRetiredModuleId(id: string): boolean {
   return RETIRED_IDS.has(id);

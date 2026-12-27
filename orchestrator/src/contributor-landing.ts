@@ -8,7 +8,7 @@
  * closed it is a MERGED pull request of the project's own repository. A
  * closing keyword in an open or unmerged pull request is its author's claim,
  * and an issue closed by hand, as not planned or as a duplicate, is a person's
- * decision that `@timon/todo-outcomes` records instead.
+ * decision that the `todo-outcomes` package records instead.
  *
  * Skipped: an idea promoted into a task (its chain closes it), an idea done
  * already, and a pull request that is one of our own jobs (its landing does
@@ -49,7 +49,7 @@ const candidatesStmt = db.prepare(`
 function publishTodoChanged(row: ProjectTodoRow): void {
   // Same event as the notebook routes: the TO DO widgets refresh on it.
   if (!row.owner_user_id) return;
-  publishPluginRealtime('@timon/kanban', 'project-todo.changed', { id: row.id }, { ownerUserId: row.owner_user_id });
+  publishPluginRealtime('kanban', 'project-todo.changed', { id: row.id }, { ownerUserId: row.owner_user_id });
 }
 
 /** Whether GitHub says this issue was fixed by a merged pull request of `repo`. */

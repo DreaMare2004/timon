@@ -1,0 +1,7 @@
+{
+  "extends": "../../packages/messaging-kit/tsconfig.json",
+  "compilerOptions": {
+    "paths": { "express": ["../../orchestrator/node_modules/@types/express/index.d.ts"] }
+  },
+  "include": ["src/index.ts"]
+}

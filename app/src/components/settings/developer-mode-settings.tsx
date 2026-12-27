@@ -84,7 +84,7 @@ export function DeveloperModeSettings(): ReactElement {
         </p>
       )}
 
-      <div className="flex max-w-[65ch] gap-2.5 rounded-md bg-amber-500/10 px-3 py-2.5 text-[12px] leading-relaxed text-amber-900 dark:text-amber-200">
+      <div className="flex max-w-[65ch] gap-2.5 rounded-md bg-warning/10 px-3 py-2.5 text-[12px] leading-relaxed text-warning">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <p className="m-0">{t('developerMode.warning')}</p>
       </div>

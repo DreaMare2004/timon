@@ -368,6 +368,22 @@ test('HTTP: anonymous loopback is 401 once a user exists', async () => {
   }
 });
 
+test('connection changes invalidate only the owner and admin lists without exposing the connection', () => {
+  const streams = [fakeStream({ auth: adminAuth }), fakeStream({ auth: adaAuth }), fakeStream(), fakeStream({ auth: adminAuth, missionId: adminMission })];
+  try {
+    for (const stream of streams) stream.chunks.length = 0;
+    const change = {
+      kind: 'plugin_connection', event: 'created', connectionId: randomUUID(), pluginId: 'gateway',
+      origin: { kind: 'plugin', id: 'gateway' },
+    } as const;
+    bus.publish({ ...change, ownerUserId: admin.id });
+    const frame = 'event: plugin_connections_changed\ndata: {"kind":"plugin_connections_changed"}\n\n';
+    assert.deepEqual(streams.map((s) => s.chunks.join('')), [frame, '', '', '']);
+    bus.publish({ ...change, ownerUserId: ada.id });
+    assert.deepEqual(streams.map((s) => s.chunks.join('')), [frame + frame, frame, '', '']);
+  } finally { for (const stream of streams) stream.close(); }
+});
+
 test('plugin realtime reaches only its owner on a global stream', async () => {
   const { publishPluginRealtime } = await import('./plugins/realtime.js');
   const other = createTestAccount(dbApi, { email: 'other@example.com', name: 'Other',
@@ -466,21 +482,26 @@ test('a permission card is announced by name on the global stream, only to who s
   card(adaMission, 'permission_resolved');
   card(adaMission, 'permission_expired');
   card(adaMission, 'permission_timeout_adapted');
+  card(adaMission, 'elicitation_request');
+  card(adaMission, 'elicitation_resolved');
   card(adminMission, 'permission_request');
+  card(adminMission, 'elicitation_request');
   card(adaMission, 'assistant');
   try {
     const text = owner.chunks.slice(marks[0]).join('');
-    const named = [...text.matchAll(/event: (permission_\w+)\ndata: (.*)\n/g)]
+    const named = [...text.matchAll(/event: ((?:permission|elicitation)_\w+)\ndata: (.*)\n/g)]
       .map((m) => [m[1], JSON.parse(m[2]!) as { kind: string; missionId: string }] as const);
     assert.deepEqual(named, [
       ['permission_request', { kind: 'permission_request', missionId: adaMission }],
       ['permission_resolved', { kind: 'permission_resolved', missionId: adaMission }],
       ['permission_expired', { kind: 'permission_expired', missionId: adaMission }],
       ['permission_timeout_adapted', { kind: 'permission_timeout_adapted', missionId: adaMission }],
+      ['elicitation_request', { kind: 'elicitation_request', missionId: adaMission }],
+      ['elicitation_resolved', { kind: 'elicitation_resolved', missionId: adaMission }],
     ], 'one named frame per card event of her own mission, without the card payload');
     assert.doesNotMatch(text, new RegExp(adminMission), 'another account\'s card stays hidden');
     // The chat of one mission reads the `event` frame itself: no echo there.
-    assert.doesNotMatch(perMission.chunks.slice(marks[1]).join(''), /event: permission_/);
+    assert.doesNotMatch(perMission.chunks.slice(marks[1]).join(''), /event: (?:permission|elicitation)_/);
   } finally {
     owner.close(); perMission.close();
   }
@@ -502,5 +523,26 @@ test('a message between two agents reaches the global stream with both names, fo
       'a regular viewer sees the exchanges of her own missions only');
   } finally {
     sa.close(); own.close();
+  }
+});
+
+test('a plugin\'s account link change reaches its holder and a superadmin, ids only, never the subject', () => {
+  const holder = fakeStream({ auth: adaAuth });
+  const sa = fakeStream({ auth: adminAuth });
+  const mission = fakeStream({ missionId: adaMission, auth: adaAuth });
+  const before = [holder.chunks.length, sa.chunks.length, mission.chunks.length];
+  try {
+    const linkId = randomUUID();
+    bus.publish({ kind: 'account_link', event: 'requested', linkId, pluginId: 'relay', userId: ada.id, subject: 'peer-key-secretish', reasonCode: null });
+    bus.publish({ kind: 'account_link', event: 'accepted', linkId: randomUUID(), pluginId: 'relay', userId: admin.id, subject: 'other', reasonCode: null });
+    const own = holder.chunks.slice(before[0]).join('');
+    assert.ok(own.includes('account_links_changed') && own.includes(linkId));
+    assert.ok(!own.includes('peer-key-secretish'), 'the subject stays behind the route');
+    assert.ok(!own.includes('"accepted"'), 'another account\'s link is not hers');
+    const all = sa.chunks.slice(before[1]).join('');
+    assert.ok(all.includes(linkId) && all.includes('"accepted"'));
+    assert.equal(mission.chunks.slice(before[2]).join(''), '', 'a mission\'s stream never relays it');
+  } finally {
+    holder.close(); sa.close(); mission.close();
   }
 });

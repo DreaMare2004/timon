@@ -1,0 +1,135 @@
+{
+  "chat": {
+    "claimed": "Je bent nu eigenaar van deze verbinding. Schrijf me wanneer je wilt.",
+    "requested": "Je verzoek is doorgegeven. Je kunt hier schrijven zodra het in Timon is geaccepteerd.",
+    "nothingToStop": "Er loopt hier niets.",
+    "needsTimon": "De agent wacht op een antwoord in Timon.",
+    "settled": "Al afgehandeld in Timon.",
+    "closed": "Deze vraag is gesloten.",
+    "notYours": "Deze keuze is niet aan jou.",
+    "typeNumber": "Antwoord met het nummer van je keuze.",
+    "typeNumbers": "Antwoord met de nummers van je keuzes, bijvoorbeeld 1, 3.",
+    "ownWords": "Je kunt ook in je eigen woorden antwoorden.",
+    "done": "Bevestigen",
+    "allow": "Eén keer toestaan",
+    "deny": "Weigeren",
+    "filesSkipped": "Niet gelezen: {names}. Een bericht kan 10 bestanden en 18 MB bevatten.",
+    "failed": "De agent kon niet antwoorden. De details staan in Timon."
+  },
+  "mode": {
+    "title": "{name} verbinden",
+    "another": "Verbinding toevoegen",
+    "official": "Timon-app",
+    "officialHint": "Eén klik, via de relay van Timon",
+    "own": "Je eigen bot",
+    "ownHint": "Rechtstreeks, zonder onze servers",
+    "checking": "Controleren…",
+    "off": "De Timon-app is nog niet beschikbaar voor {name}.",
+    "unreachable": "De relay van Timon is op dit moment niet bereikbaar."
+  },
+  "state": {
+    "row": "Berichten ontvangen",
+    "connecting": "Verbinden…",
+    "online": "Verbonden",
+    "error": "Kan geen verbinding maken",
+    "off": "Uit"
+  },
+  "agent": {
+    "row": "Agent die antwoordt",
+    "choose": "Kies een agent"
+  },
+  "owner": {
+    "row": "Eigenaar",
+    "none": "Nog niemand"
+  },
+  "chats": {
+    "section": "Gekoppeld aan",
+    "none": "Nog niets",
+    "offline": "De relay antwoordt niet"
+  },
+  "key": {
+    "row": "Inloggegevens van de bot",
+    "kept": "In de kluis"
+  },
+  "leave": {
+    "row": "{name} loskoppelen",
+    "title": "{name} loskoppelen?",
+    "detail": "De agent antwoordt daar niet meer. De personen en plaatsen worden vergeten."
+  },
+  "requests": {
+    "section": "Verzoeken"
+  },
+  "people": {
+    "section": "Personen",
+    "direct": "Privéchat",
+    "refused": "Geweigerd"
+  },
+  "places": {
+    "section": "Kanalen en groepen",
+    "none": "Geen geopend",
+    "members": "Wie met de agent mag praten",
+    "listed": "Personen die je toestaat",
+    "everyone": "Iedereen daar",
+    "warning": "Iedereen die daar kan schrijven, zet de agent op deze computer aan het werk.",
+    "post": "De agent mag daar uit zichzelf schrijven",
+    "posts": "Schrijft uit zichzelf",
+    "pick": "Kies een kanaal of groep",
+    "empty": "De bot ziet nog geen kanaal of groep."
+  },
+  "link": {
+    "title": "{name} koppelen",
+    "check": "Bevestig alleen als {name} dezelfde cijfers toont",
+    "asked": "Open alleen een link die je zelf hebt aangevraagd.",
+    "code": "Of stuur deze code naar de bot",
+    "waiting": "Wachten op je bevestiging in {name}…",
+    "done": "Gekoppeld: {label}",
+    "expired": "Deze link is verlopen."
+  },
+  "claim": {
+    "title": "Eigenaar worden",
+    "send": "Stuur deze code naar de bot",
+    "sendTo": "Stuur deze code naar {bot}",
+    "waiting": "Wachten op de code…",
+    "done": "{name} is de eigenaar",
+    "expired": "Deze code is verlopen."
+  },
+  "action": {
+    "connect": "Verbinden",
+    "cancel": "Annuleren",
+    "close": "Sluiten",
+    "save": "Opslaan",
+    "open": "{name} openen",
+    "openGroup": "Groep koppelen",
+    "openDirect": "Privéchat openen",
+    "link": "Koppelen",
+    "unlink": "{name} ontkoppelen",
+    "claim": "Code tonen",
+    "change": "Wijzigen",
+    "replace": "Vervangen",
+    "disconnect": "Loskoppelen",
+    "allow": "{name} toestaan",
+    "refuse": "{name} weigeren",
+    "forget": "{name} verwijderen",
+    "edit": "{name} wijzigen",
+    "add": "Toevoegen",
+    "remove": "Verwijderen",
+    "more": "Meer tonen",
+    "again": "Opnieuw beginnen",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd"
+  },
+  "error": {
+    "person_required": "Log in om dit te doen.",
+    "not_found": "Deze verbinding bestaat niet meer.",
+    "invalid": "Er ontbreekt iets of er klopt iets niet in wat je hebt ingevuld.",
+    "bot_refused": "Deze gegevens zijn geweigerd. Controleer of je ze volledig hebt gekopieerd.",
+    "bot_unreachable": "{name} is op dit moment niet bereikbaar.",
+    "host_closed": "Timon laat deze plugin {name} nog niet bereiken. Sta het toe op de pagina van de plugin en probeer het opnieuw.",
+    "bot_taken": "Een andere verbinding gebruikt deze bot al.",
+    "bot_other": "Deze gegevens horen bij een andere bot. Voeg daarvoor een verbinding toe.",
+    "official_off": "De Timon-app is nog niet beschikbaar voor {name}.",
+    "relay_unreachable": "De relay van Timon is op dit moment niet bereikbaar.",
+    "relay_busy": "Te veel verzoeken. Wacht even.",
+    "failed": "Dit is niet gelukt. De details staan in het logboek van Timon."
+  }
+}

@@ -349,6 +349,18 @@ test('an erase that fails leaves the value unusable and the sweep finishes it', 
   assert.equal(dbApi.getSecretsByName('STUCK_CODE').length, 0);
 });
 
+test('a value for a page is refused while the built-in browser, which alone could type it, is gone', async () => {
+  const { setPackagedStates, resetActiveModules } = await import('../../kernel/module-state.js');
+  dbApi.createMission('m-browserless', 'asker.agent', 'title', undefined, ownerId);
+  const bearer = issueMissionApiToken('m-browserless');
+  try {
+    setPackagedStates(new Map());
+    const refused = await raise(bearer, { name: 'PAGE_PASSWORD', reason: 'sign in', lifetime: 'once', origin: 'https://app.example' });
+    assert.equal(refused.status, 409);
+    assert.equal((await raise(bearer, { name: 'PLAIN_PASSWORD', reason: 'x', lifetime: 'once' })).status, 202, 'a secret for no page is asked as before');
+  } finally { resetActiveModules(); }
+});
+
 test('a value for a page: origin checked at the request, shown on the card, kept out of the environment', async () => {
   dbApi.createMission('m-page', 'asker.agent', 'title', undefined, ownerId);
   const bearer = issueMissionApiToken('m-page');
@@ -384,6 +396,10 @@ test('a persistent value outlives its mission, daemon-only, and never shadows a 
   assert.deepEqual(kept.grants, []);
   const dup = await raise(bearer, { name: 'KEPT_TOKEN', reason: 'again', lifetime: 'persistent' });
   assert.equal(dup.status, 409);
+  // Nobody receives it: the conversation offers to open it. A lent value (`once`) has nothing to open.
+  const cards = dbApi.listEvents('m-keep').filter((e) => e.type === 'secret_opening').map((e) => JSON.parse(e.payload) as { name: string; status: string });
+  assert.deepEqual(cards.map((c) => [c.name, c.status]), [['KEPT_TOKEN', 'pending']]);
+  assert.equal(dbApi.listEvents('m-ask').filter((e) => e.type === 'secret_opening').length, 0);
 });
 
 test('refuse, expiry and the end of the mission close the card and tell the agent', async () => {

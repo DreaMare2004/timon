@@ -1,19 +1,19 @@
 /**
- * End of the core tier: `@timon/memory` is an `opt` module: what becomes of
- * TIMON when it is turned off.
+ * `memory` is a package a person may switch off or remove: what becomes of
+ * TIMON without it.
  *
  * What is protected here, in the order of risk:
  *   1. Recall NO LONGER RUNS. That is the trap of this part: `buildMemoryBlock`
  *      reads `dbApi` directly, and the `memory_*` tables belong to
- *      `@timon/db`, so they stay perfectly readable with the module off. Without a
+ *      `@timon/db`, so they stay perfectly readable with the package off. Without a
  *      guard, turning the memory off would only have turned the screen off.
  *   2. The preamble stays WELL FORMED: its "TIMON memory" section disappears
  *      (it prescribes a gesture whose routes are no longer mounted), the rest
  *      is intact and in order.
- *   3. `dreams`, which injects the `@timon/memory` service, turns off IN CASCADE instead
- *      of staying PENDING: a PENDING fiber makes `auditActivation` exit with code
- *      2, that is to say a daemon that refuses to start because an optional
- *      module was cut.
+ *   3. `dreams`, which requires the memory, is refused by the plugin loader
+ *      rather than left PENDING: a PENDING fiber makes `auditActivation` exit
+ *      with code 2, that is to say a daemon that refuses to start because an
+ *      optional module was cut.
  *
  * Throwaway `TIMON_HOME`, no daemon, no bind.
  */
@@ -21,13 +21,13 @@ import './test-home.js';
 import '../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import type { PluginManifest } from './plugins/manifest.js';
 
-const { config, setConfig } = await import('./config/load.js');
 await import('../tests/helpers/claude-provider.js');
 
-const { setActiveModules, resetActiveModules, moduleActive } = await import('./kernel/module-state.js');
-const { planEntries, toLoaderEntries } = await import('./kernel/registry.js');
-const { CATALOG } = await import('./kernel/catalog.js');
+const { setPackagedStates, resetActiveModules, moduleActive } = await import('./kernel/module-state.js');
+const { unmetDependency } = await import('./plugins/dependencies.js');
 const { buildEffectivePrompt, buildMemoryBlock, upsertAgent, loadConfig } = await import('./agent.js');
 const { getBackend } = await import('./backends/index.js');
 const { addMemoryRule } = await import('./memory-rule-add.js');
@@ -35,21 +35,13 @@ const { addMemoryRule } = await import('./memory-rule-add.js');
 const MEMORY = '@timon/memory';
 
 /**
- * Plays "the kernel booted with (or without) the memory". It is indeed the real tree
- * that decides, not the config: `setLiveDecisions` posts this set at each
- * boot AND at each hot switch.
+ * Plays "the daemon booted with (or without) the memory". The plugin loader
+ * decides, not the config: it posts the state of the packages after each pass.
+ * A removed one has no record at all, and reads like one switched off.
  */
 function withMemory<T>(enabled: boolean, fn: () => T): T {
-  const ids = CATALOG.map((m) => m.id).filter((id) => enabled || id !== MEMORY);
-  setActiveModules(ids);
+  setPackagedStates(enabled ? new Map([[MEMORY, { active: true, reason: null, options: {} }]]) : new Map());
   try { return fn(); } finally { resetActiveModules(); }
-}
-
-/** Switches `modules['@timon/memory']` in the in-memory config. */
-function withMemoryConfig<T>(enabled: boolean, fn: () => T): T {
-  const before = config();
-  setConfig({ ...before, modules: { ...before.modules, [MEMORY]: enabled } });
-  try { return fn(); } finally { setConfig(before); }
 }
 
 test('module off: no rule is recalled, even if the table holds some', () => {
@@ -97,23 +89,12 @@ test('outside a booted kernel, everything counts as active: the CLI and the test
   assert.equal(withMemory(true, () => moduleActive(MEMORY)), true);
 });
 
-test('memory off: dreams turns off with it rather than blocking the boot', () => {
-  const decisions = withMemoryConfig(false, () => planEntries(CATALOG, {
-    config: config(),
-    capabilities: ['systemd', 'containers', 'git', 'grepai', 'uvx', 'gui'],
-    licensed: CATALOG.filter((m) => m.licensed).map((m) => m.id),
-  }));
-  const byId = Object.fromEntries(decisions.map((d) => [d.id, d]));
-  assert.equal(byId['@timon/memory'].disabled, true);
-  assert.equal(byId['@timon/dreams'].reason, 'depends on @timon/memory, which is disabled');
-  // The kernel does not move: turning the memory off must cost nothing else.
-  assert.equal(byId['@timon/missions'].disabled, false);
-  assert.equal(byId['@timon/agents'].disabled, false);
-
-  // What the loader will receive: `@timon/dreams` is marked `disabled`, so Cordis does not
-  // instantiate it and there is NO fiber to leave PENDING. That precise link
-  // is what avoids the `process.exit(2)` of the activation audit.
-  const entries = toLoaderEntries(decisions);
-  assert.equal(entries.find((e) => e.id === '@timon/dreams')?.disabled, true);
-  assert.equal(entries.find((e) => e.id === '@timon/memory')?.disabled, true);
+test('memory off or removed: dreams waits for it rather than blocking the boot', () => {
+  // The loader refuses it for want of what it requires, before importing it. No
+  // fiber is left PENDING, which would make the activation audit exit with code 2.
+  const { timon } = JSON.parse(readFileSync(new URL('../../plugins/dreams/package.json', import.meta.url), 'utf8')) as { timon: PluginManifest };
+  const unmet = (records: Parameters<typeof unmetDependency>[1]) => unmetDependency(timon, records, new Map());
+  assert.match(unmet([]) ?? '', /needs `@timon\/memory` .*not installed/);
+  assert.match(unmet([{ id: 'memory', state: 'disabled', version: '0.1.0' }]) ?? '', /switched off/);
+  assert.equal(unmet([{ id: 'memory', state: 'active', version: '0.1.0' }]), null, 'and starts with it');
 });

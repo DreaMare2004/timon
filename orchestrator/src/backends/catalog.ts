@@ -323,6 +323,29 @@ export function accountCacheSlugs(backend: string): ReadonlySet<string> | null {
   return slugs ? new Set(slugs) : null;
 }
 
+/**
+ * The thinking levels the provider declares for its own models that `entry` no
+ * longer lists (hidden or removed by the user), by slug. A versioned slug
+ * (`claude-opus-5-6`) takes its family's levels from them: hiding the alias
+ * must not take the setting away. Undefined when there is nothing to add, or
+ * on a backend that claims no versioned slug.
+ */
+export function unlistedReasoningLevels(
+  entry: Pick<CatalogBackend, 'id' | 'models' | 'slugPrefixes'>,
+): Record<string, string[]> | undefined {
+  if (!entry.slugPrefixes?.length) return undefined;
+  staticCatalogEntries();
+  const base = baseBackendId(entry.id);
+  const account = (modelCaches.get(base) ?? modelCaches.get(entry.id))?.levels() ?? null;
+  const listed = new Set(entry.models.map((model) => model.slug));
+  const declared = installedProfiles().find((profile) => profile.id === base)?.models ?? [];
+  const unlisted = declared.flatMap((model): [string, string[]][] => {
+    const levels = account?.get(model.slug) ?? model.supportedReasoningLevels;
+    return !listed.has(model.slug) && levels?.length ? [[model.slug, [...levels]]] : [];
+  });
+  return unlisted.length ? Object.fromEntries(unlisted) : undefined;
+}
+
 /** Catalogue with the discovered models substituted, WITHOUT side effects: it is
  *  the view the resolutions read (`catalogBackend`, `catalogClaimsModel`,
  *  `backendIdForModel`), which must stay purely local and synchronous —
@@ -690,6 +713,25 @@ export function catalogClaimsModel(
   return !!b.slugPrefixes?.some((p) => model.startsWith(p));
 }
 
+/**
+ * Is the model list of `backendId` read from the agent itself (an ACP agent
+ * that announces its models)? Such a list is only what ONE profile of the agent
+ * announced at probe time, so it can be partial or belong to another profile:
+ * absence from it proves nothing. A session protocol (`openSession`) plus a
+ * probe (`discoverModels`) is the test, never a backend name.
+ */
+export function catalogListIsDiscovered(backendId: string | null | undefined): boolean {
+  if (!backendId) return false;
+  const entry = activeProfiles().find((e) => e.profile.id === backendId);
+  return !!entry && typeof entry.dialect.discoverModels === 'function' && typeof entry.dialect.openSession === 'function';
+}
+
+/** A model id that could be a slug: bounded, no whitespace or control characters. */
+export function isPlausibleModelId(model: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  return model.length > 0 && model.length <= 200 && !/[\u0000-\u0020\u007f]/.test(model);
+}
+
 export function backendIdForModel(model: string | null | undefined): string | null {
   if (!model) return null;
   const backends = currentBackends();
@@ -703,7 +745,7 @@ export function backendIdForModel(model: string | null | undefined): string | nu
   return null;
 }
 
-function modelIsHidden(id: string, slug: string): boolean {
+export function modelIsHidden(id: string, slug: string): boolean {
   const local = modelPreferences(id)?.models.find((entry) => entry.slug === slug);
   if (local) return !!local.hidden;
   return !!activeProfiles().find((entry) => entry.profile.id === id)?.profile.models.find((entry) => entry.slug === slug)?.hidden;

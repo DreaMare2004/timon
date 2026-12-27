@@ -9,7 +9,7 @@
  * Verbatim move: nothing was renamed or retouched. `agent.ts`
  * re-exports everything that was public, no existing import moves.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, type Stats } from 'node:fs';
 import { join } from 'node:path';
 import { AGENTS_DIR, agentConfig, agentDir, agentSystemPrompt } from './paths.js';
 import { agentNameKey, isValidAgentName } from './agent-name.js';
@@ -18,6 +18,7 @@ import { baseBackendId } from './backends/instance-id.js';
 import { implicitBackendName } from './backends/index.js';
 import type { AgentRoleId } from './agent-roles.js';
 import type { AgentAvatarMode, AgentLook } from './agent-look.js';
+import { isComputerUseMode, type ComputerUseMode } from './computer-use-mode.js';
 
 export type AgentConfig = {
   /**
@@ -108,6 +109,9 @@ export type AgentConfig = {
    *  user's claude.ai account — toggling one off means "block its tools
    *  via --disallowedTools for this agent". */
   excluded_mcp_servers?: string[];
+  /** Seals the whole claude.ai account-connector family for this agent, discovered or not yet
+   *  discovered (`excluded_mcp_servers` only names connectors Timon already knows). */
+  no_account_connectors?: boolean;
   /**
    * Project slug. If absent, we auto-derive it from `cwd` (first segment
    * under /workspace/). Use it to group agents across the UI and to scope
@@ -197,6 +201,13 @@ export type AgentConfig = {
    * front-matter. Default false. Editable through the UI (PATCH allow-list).
    */
   global_context?: boolean;
+  /**
+   * How much of Timon's own prompt the agent is sent. Absent or `full` is the product's prompt (preamble,
+   * global instructions, identity, role, skills, memory). `bare` sends the agent's own `system-prompt.md`
+   * and nothing else: for a small local model, whose context and prefill time a 20 000-token preamble
+   * would eat. It only narrows what the agent is told, so an agent may set it on itself.
+   */
+  prompt_mode?: 'full' | 'bare';
   /**
    * Who created the agent when it was not a person: `plugin:<id>` for an agent
    * made through `ctx.agents.create`. Protected key — only that facade writes
@@ -322,9 +333,50 @@ function agentFolderEntries(): string[] {
 }
 
 export function loadConfig(agentName: string): AgentConfig {
-  const path = agentConfig(canonicalAgentName(agentName));
-  if (!existsSync(path)) return {};
-  return JSON.parse(readFileSync(path, 'utf8')) as AgentConfig;
+  return loadListedAgentConfig(canonicalAgentName(agentName));
+}
+
+/**
+ * The text of each config file, reused while nothing about the file moved. On
+ * Windows, opening and reading a small file costs ~0.7 ms and a stat ~0.03 ms:
+ * a list of 300 agents paid ~200 ms of reads alone.
+ *
+ * Freshness, whoever writes the file (Timon, an editor, a sync tool): a hit
+ * needs the same mtime, ctime, size and inode as at the read. Any write moves
+ * the mtime; the ctime moves even when a tool puts the mtime back; the inode
+ * changes when a file or a whole folder is swapped for another. A coarse clock
+ * (FAT 2 s, HFS+ 1 s) can give two quick writes the same times, so a file
+ * written less than STABLE_MS before it was read is read again every time.
+ */
+type ConfigText = { mtimeMs: number; ctimeMs: number; size: number; ino: number; readAt: number; text: string };
+const configTexts = new Map<string, ConfigText>();
+const STABLE_MS = 3_000;
+
+function configText(path: string, st: Stats): string {
+  const known = configTexts.get(path);
+  if (known && known.mtimeMs === st.mtimeMs && known.ctimeMs === st.ctimeMs && known.size === st.size
+    && known.ino === st.ino && known.readAt - Math.max(st.mtimeMs, st.ctimeMs) > STABLE_MS) {
+    return known.text;
+  }
+  const readAt = Date.now();
+  const text = readFileSync(path, 'utf8');
+  configTexts.set(path, { mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, ino: st.ino, readAt, text });
+  return text;
+}
+
+/** Only for an exact, validated folder name just returned by readdirSync.
+ * For user input or a name from a mission, always use loadConfig instead. */
+export function loadListedAgentConfig(name: string): AgentConfig {
+  const path = agentConfig(name);
+  let st: Stats | undefined;
+  // existsSync said "absent" for any error, a denied folder included: so does this.
+  try { st = statSync(path, { throwIfNoEntry: false }); } catch { st = undefined; }
+  if (!st) {
+    configTexts.delete(path);
+    return {};
+  }
+  // Parsed on every call: each caller gets its own object, a broken file throws every time.
+  return JSON.parse(configText(path, st)) as AgentConfig;
 }
 
 /**
@@ -405,16 +457,18 @@ export function validName(name: string): void {
   if (!isValidAgentName(name)) throw new Error(`invalid agent name: ${name}`);
 }
 
-export type ComputerUseMode = 'foreground' | 'background';
+export {
+  COMPUTER_USE_MODES, computerUseModeRank, isComputerUseMode, loosestComputerUseMode, stricterComputerUseMode, type ComputerUseMode,
+} from './computer-use-mode.js';
 
-/** The mode as stored, read defensively: anything but 'background' is the foreground. */
+/** The mode as stored, read defensively: anything unknown is the foreground. */
 export function storedComputerUseMode(cfg: Pick<AgentConfig, 'computer_use_mode'>): ComputerUseMode {
-  return cfg.computer_use_mode === 'background' ? 'background' : 'foreground';
+  return isComputerUseMode(cfg.computer_use_mode) ? cfg.computer_use_mode : 'foreground';
 }
 
 /** Why a `computer_use_mode` value is not acceptable, or null. */
 export function computerUseModeRefusal(value: unknown): string | null {
-  return value === 'foreground' || value === 'background' ? null : "computer_use_mode must be 'foreground' or 'background'";
+  return isComputerUseMode(value) ? null : "computer_use_mode must be 'foreground', 'virtual' or 'background'";
 }
 
 /** The target machine as stored, read defensively: a non-empty id, or null for this machine. */
@@ -457,7 +511,7 @@ export function storedComputerUseApps(cfg: Pick<AgentConfig, 'computer_use_apps'
     else if (entry && typeof entry === 'object' && typeof (entry as { app?: unknown }).app === 'string') {
       app = (entry as { app: string }).app.trim();
       const own = (entry as { mode?: unknown }).mode;
-      if (own === 'foreground' || own === 'background') mode = own;
+      if (isComputerUseMode(own)) mode = own;
     } else continue;
     if (!app || seen.has(app.toLowerCase())) continue;
     seen.add(app.toLowerCase());
@@ -538,7 +592,7 @@ export function computerUseExcludedAppsRefusal(value: unknown): string | null {
 /** Why a `computer_use_apps` value is not acceptable, or null. */
 export function computerUseAppsRefusal(value: unknown): string | null {
   const shape = `computer_use_apps must be an array of non-empty names of at most ${COMPUTER_USE_APP_MAX_LENGTH} characters, `
-    + "each a string or an object { app, mode: 'foreground' | 'background' }";
+    + "each a string or an object { app, mode: 'foreground' | 'virtual' | 'background' }";
   if (!Array.isArray(value)) return shape;
   for (const entry of value) {
     if (typeof entry === 'string') {
@@ -546,7 +600,7 @@ export function computerUseAppsRefusal(value: unknown): string | null {
     } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
       const { app, mode } = entry as { app?: unknown; mode?: unknown };
       if (typeof app !== 'string' || app.trim() === '' || app.length > COMPUTER_USE_APP_MAX_LENGTH) return shape;
-      if (mode !== 'foreground' && mode !== 'background') return shape;
+      if (!isComputerUseMode(mode)) return shape;
     } else return shape;
   }
   if (value.length > COMPUTER_USE_APPS_MAX) return `computer_use_apps holds at most ${COMPUTER_USE_APPS_MAX} applications`;

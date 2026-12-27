@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { waitUntil } from './test-wait';
 import test from 'node:test';
+import type { JSX, ReactNode } from 'react';
+import { packagePart } from './package-client-test-dom';
 
 test('workflow chat resizes with keyboard and pointer, persists, and fits a narrow workspace', async () => {
   const { JSDOM } = await import('jsdom');
@@ -33,7 +35,7 @@ test('workflow chat resizes with keyboard and pointer, persists, and fits a narr
   const { createRoot } = await import('react-dom/client');
   const { PathnameContext, SearchParamsContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
   const { WorkspaceLayoutProvider } = await import('../components/workspace-layout-provider');
-  const { WorkflowWorkspace } = await import('../plugins-client/workflows/workspace');
+  const { WorkflowWorkspace } = await packagePart<{ WorkflowWorkspace(props: { open: boolean; chat: ReactNode; children: ReactNode[] }): JSX.Element }>('workflows', ['workspace.tsx']);
   const root = createRoot(document.getElementById('root')!);
   const render = async (open: boolean) => {
     await React.act(async () => {

@@ -174,13 +174,13 @@ export function SheetView({ draft, update, shownModel, catalog, skills, mcp, onP
               })}
             </div>
             {checked === 'bypassPermissions' && (
-              <p role="alert" data-bypass-warning className="mx-0.5 mt-2 flex items-center gap-1.5 text-xs text-amber-500">
+              <p role="alert" data-bypass-warning className="mx-0.5 mt-2 flex items-center gap-1.5 text-xs text-warning">
                 <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
                 {t('onboarding.agent.sheet.bypassWarning')}
               </p>
             )}
             {runsAs && (
-              <p role="note" data-permission-runs-as={runsAs} className="mx-0.5 mt-2 flex items-center gap-1.5 text-xs text-amber-500">
+              <p role="note" data-permission-runs-as={runsAs} className="mx-0.5 mt-2 flex items-center gap-1.5 text-xs text-warning">
                 <AlertTriangle className="size-3.5 shrink-0" aria-hidden />
                 {t('editPage.permissionModeRunsAsPlan', { mode: draft.permission })}
               </p>

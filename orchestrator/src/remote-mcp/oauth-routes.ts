@@ -13,6 +13,8 @@
  *
  *   a signed-in person, through the web app:
  *     GET    /api/remote-access                   the address to copy
+ *     POST   /api/remote-access/public            open that address to the internet (superadmin)
+ *     DELETE /api/remote-access/public            close it (superadmin)
  *     POST   /api/remote-access/authorize/preview what the consent page shows
  *     POST   /api/remote-access/authorize         allow or deny → where to go next
  *     GET    /api/remote-access/clients           the person's authorized clients
@@ -26,7 +28,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { apiError } from '../api-error.js';
 import { isPersonAuth, isSessionAuth } from '../users/identity.js';
-import { authorizationOrigin, consentAppOrigin, mcpAddress } from './address.js';
+import { consentAppOrigin, mcpAddress } from './address.js';
 import { changePublicMcp } from './funnel.js';
 import { MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, REMOTE_MCP_PATH } from './auth.js';
 import {
@@ -96,7 +98,7 @@ function authorizationServerMetadata(req: Request, res: Response): void {
   if (!origin) return;
   res.set('Cache-Control', 'no-store').json({
     issuer: origin,
-    authorization_endpoint: `${authorizationOrigin(origin)}${OAUTH_AUTHORIZE_PATH}`,
+    authorization_endpoint: `${origin}${OAUTH_AUTHORIZE_PATH}`,
     token_endpoint: `${origin}${OAUTH_TOKEN_PATH}`,
     registration_endpoint: `${origin}${OAUTH_REGISTER_PATH}`,
     revocation_endpoint: `${origin}${OAUTH_REVOKE_PATH}`,

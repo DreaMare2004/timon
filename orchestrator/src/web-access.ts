@@ -105,6 +105,8 @@ export type TailscaleReport = {
   addresses: string[];
   /** `tailscale serve` handlers, empty when nothing is served. */
   serve: ServeHandler[];
+  /** The `host:port` pairs of the serve config open to the internet (Funnel). */
+  funnel: string[];
   /** What the CLI printed instead of the JSON asked for (exit 0), `null` otherwise. */
   error: string | null;
 };
@@ -178,6 +180,13 @@ export function parseTailscaleServe(payload: unknown): ServeHandler[] {
   return rows;
 }
 
+/** The `host:port` pairs of a serve config that are open to the internet. */
+export function parseTailscaleFunnel(payload: unknown): string[] {
+  const allowed = (payload as { AllowFunnel?: Record<string, unknown> } | null)?.AllowFunnel;
+  if (!allowed || typeof allowed !== 'object') return [];
+  return Object.entries(allowed).filter(([, on]) => on === true).map(([host]) => host);
+}
+
 /** The two facts `installCommandFor` needs, read on the daemon's machine —
  *  the same pair `diagnose()` builds, and for the same reason: the install
  *  command depends on the distribution, not on the browser asking. */
@@ -189,17 +198,19 @@ export function hostMachine(): Machine {
 export function tailscaleReport(): TailscaleReport {
   const base = { platform: process.platform, installCommand: installCommandFor('tailscale', hostMachine()) };
   const { path } = whichBin('tailscale', config().host.binaries);
-  if (!path) return { installed: false, ...base, state: null, dnsName: null, addresses: [], serve: [], error: null };
+  if (!path) return { installed: false, ...base, state: null, dnsName: null, addresses: [], serve: [], funnel: [], error: null };
   const read = readTailscaleJson(path, ['status', '--json']);
   const status = parseTailscaleStatus(read.ok ? read.value : null);
+  // Only ask once the backend is up: on a stopped tailscaled this call
+  // blocks until its own timeout for an answer we already know is empty.
+  const served = status.state === 'Running' ? tailscaleJson(path, ['serve', 'status', '--json']) : null;
   return {
     installed: true,
     ...base,
     ...status,
     error: read.ok ? null : read.error,
-    // Only ask once the backend is up: on a stopped tailscaled this call
-    // blocks until its own timeout for an answer we already know is empty.
-    serve: status.state === 'Running' ? parseTailscaleServe(tailscaleJson(path, ['serve', 'status', '--json'])) : [],
+    serve: parseTailscaleServe(served),
+    funnel: parseTailscaleFunnel(served),
   };
 }
 

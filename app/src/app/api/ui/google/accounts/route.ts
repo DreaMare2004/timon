@@ -3,7 +3,7 @@ import { proxyJson } from '@/lib/ui/proxy';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// The Google connector's accounts (`@timon/google-connector`): the daemon checks the session and `mcp:manage`.
+// The Google connector's accounts (the `google-connector` package): the daemon checks the session and `mcp:manage`.
 export async function GET(): Promise<Response> {
   return proxyJson('GET', '/api/google/accounts');
 }

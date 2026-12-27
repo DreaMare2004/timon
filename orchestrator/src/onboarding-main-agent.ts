@@ -111,7 +111,7 @@ export function mainAgentStatus() {
  * is the template every account reads until it writes its own
  * (`dbApi.uiLayoutGet`). That is what lets a build ship an arranged cockpit:
  * the placement itself lives in the client's starters, keyed by
- * `plugin:@timon/agent-chat:main`, but only the daemon knows WHICH agent that
+ * `plugin:agent-chat:main`, but only the daemon knows WHICH agent that
  * card shows — the name is chosen here, one screen earlier.
  *
  * Written at the end of step 3, and only there: an account that has since

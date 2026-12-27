@@ -1,0 +1,64 @@
+{
+  "slug": "amplemarket",
+  "name": "Amplemarket",
+  "publisher": "Amplemarket",
+  "category": "marketing",
+  "tagline": {
+    "en": "Sales prospecting: leads, sequences and results",
+    "fr": "Prospection commerciale : contacts, séquences et résultats"
+  },
+  "description": {
+    "en": "Lets your agents search prospects, research accounts, enrich contacts, manage lead lists and tasks, create sequences and read analytics. They can enrol leads in sequences, which contact real people on your behalf.",
+    "fr": "Vos agents cherchent des prospects, étudient des comptes, enrichissent des contacts, gèrent listes et tâches, créent des séquences et lisent les statistiques. Ils peuvent inscrire des contacts à des séquences, qui écrivent en votre nom à de vraies personnes."
+  },
+  "examples": {
+    "en": [
+      "Find heads of sales at software companies in Europe",
+      "What do we know about this account?",
+      "What tasks do I have due today?"
+    ],
+    "fr": [
+      "Trouve des directeurs commerciaux d’éditeurs de logiciels en Europe",
+      "Que savons-nous de ce compte ?",
+      "Quelles tâches dois-je faire aujourd’hui ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.amplemarket.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.amplemarket.com",
+    "privacy": "https://www.amplemarket.com/legal/privacy",
+    "terms": "https://www.amplemarket.com/legal/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://knowledge.amplemarket.com/articles/8022685319-connecting-to-the-amplemarket-mcp-server"
+  },
+  "icon": {
+    "monogram": "Am",
+    "color": "#111111",
+    "logo": {
+      "viewBox": "0 -7 70 70",
+      "paths": [
+        {
+          "d": "M41.0885 35.1494V44.1492C41.0885 50.6944 46.394 56 52.9392 56H67.4857C68.7838 56 69.834 54.95 69.834 53.6519V28.5596C69.834 27.2615 68.7838 26.2113 67.4857 26.2113H53.2009C51.0387 26.2113 49.2896 24.4589 49.2896 22.3003V2.34811C49.2861 1.05355 48.2361 0 46.9381 0H31.3379C30.6252 0 29.9504 0.323641 29.5028 0.881403L0.513004 37.1634C0.179035 37.5802 0 38.0966 0 38.6302V53.6519C0 54.95 1.05011 56 2.34811 56H17.9482C18.6609 56 19.3358 55.6765 19.7833 55.1187L36.9086 33.686C38.2928 31.9508 41.0885 32.9322 41.0885 35.1527V35.1494Z"
+        }
+      ],
+      "source": "https://storage.googleapis.com/assets.amplemarket.com/webflow/brand/amplemarket-official-logomark.svg"
+    }
+  },
+  "palette": [
+    "#111111",
+    "#7A20A6",
+    "#2D72F0"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic registration of client TIMON accepted (201)"
+  }
+}

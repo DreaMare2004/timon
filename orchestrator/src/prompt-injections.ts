@@ -37,8 +37,10 @@ import { backendCapabilities, getBackend } from './backends/index.js';
 import { DEFAULT_BACKEND_CAPABILITIES } from './backends/types.js';
 import { agentConfig, agentDir, GLOBAL_INSTRUCTIONS_FILE, skillFile } from './paths.js';
 import { readGlobalInstructions } from './global-instructions.js';
+import { storedPreambleMode } from './preamble-mode.js';
 import { redactText } from './secrets/redact.js';
 import { estimateTokens } from './summary.js';
+import { isReadOnlySource, READ_ONLY_PERMISSION_MODE } from './read-only-mission.js';
 
 /** Where an edit must be written: one of the routes that already own the source. */
 export const editTargetSchema = z.discriminatedUnion('kind', [
@@ -284,6 +286,12 @@ export type MissionOverrides = {
   extra_skills?: string | null;
   /** The mission's own permission mode: the preamble depends on it. */
   permission_mode_override?: string | null;
+  /** Carries the read-only mark (`read-only-mission.ts`), which changes mode and prompt. */
+  source_meta?: string | null;
+  /** The preamble the mission was launched with (`preamble-mode.ts`): the view shows what it was sent. */
+  preamble?: string | null;
+  /** Another agent delegated the mission (`isDelegatedJob`): the preamble says how to report. */
+  delegated?: boolean;
 };
 
 /**
@@ -303,10 +311,14 @@ export function buildInjections(
   if (mission) cfg.model = missionModel(cfg, mission) ?? undefined;
   if (mission?.backend_override) cfg.backend = mission.backend_override as typeof cfg.backend;
   if (mission?.permission_mode_override) cfg.permission_mode = mission.permission_mode_override;
+  const readOnly = isReadOnlySource(mission?.source_meta);
+  if (readOnly) cfg.permission_mode = READ_ONLY_PERMISSION_MODE;
   // A display, not a launch: an agent whose provider is gone still shows its prompt.
   let backend: ReturnType<typeof getBackend>;
   try { backend = getBackend(cfg.backend); } catch { backend = getBackend(undefined); }
-  const segments = buildPromptSegments(agent, cfg, backend, missionText, parseExtraSkills(mission?.extra_skills));
+  const segments = buildPromptSegments(agent, cfg, backend, missionText, parseExtraSkills(mission?.extra_skills), {}, {
+    readOnly, preamble: storedPreambleMode(mission?.preamble), delegated: mission?.delegated,
+  });
   const drafts = [...segments.flatMap((s) => draftsFor(agent, s)), ...projectFileDrafts(cfg.cwd)];
   const blocks = drafts.map((d, i): InjectionBlock => {
     const shown = mask(d.raw);

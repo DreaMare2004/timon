@@ -37,7 +37,8 @@ await mountOfficialProviders();
 const { applySeriesFallbackRule, clearBackendCooldown } = await import('./backend-fallback.js');
 const { upsertAgent, killAgent } = await import('./agent.js');
 const { getHost } = await import('./host/index.js');
-const { registerRoutes } = await import('./plugins-bundled/kanban/routes.js');
+await import('../tests/helpers/board.js');
+const { registerRoutes } = await import('../../plugins/kanban/src/routes.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 
 // A pilot's handover only counts once its turn starts: `p.main` can start one,

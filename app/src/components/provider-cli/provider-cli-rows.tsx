@@ -216,14 +216,14 @@ function OnboardingProviderRow({ cli, job, chained, unfound, outcome, onInstall,
     <section aria-label={cli.label} data-state={running ? 'installing' : state} className="rounded-xl transition-colors hover:bg-muted/50">
       <ProviderRow provider={onboardingProvider(cli)} mode="onboarding" action={action} />
       {cli.unsupportedVersion && (
-        <p className="pb-2 pl-[52px] pr-2 text-xs text-amber-700 dark:text-amber-300">{t('providerClis.unsupportedVersion', { name: cli.label, version: cli.version ?? '' })}</p>
+        <p className="pb-2 pl-[52px] pr-2 text-xs text-warning">{t('providerClis.unsupportedVersion', { name: cli.label, version: cli.version ?? '' })}</p>
       )}
-      {otherCopy && <p className="pb-2 pl-[52px] pr-2 text-xs text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300" data-other-copy>{otherCopy}</p>}
+      {otherCopy && <p className="pb-2 pl-[52px] pr-2 text-xs text-warning [overflow-wrap:anywhere]" data-other-copy>{otherCopy}</p>}
       {signingIn && cli.host?.tokenOnly === true && (
         <p role="status" className="pb-2 pl-[52px] pr-2 text-xs text-muted-foreground">{t('hostSignIn.tokenOnlyHint')}</p>
       )}
       {unfound && state === 'missing' && !running && (
-        <p role="alert" className="pb-2 pl-[52px] pr-2 text-xs text-amber-700 dark:text-amber-300">{t('providerClis.rows.installedNotFound')}</p>
+        <p role="alert" className="pb-2 pl-[52px] pr-2 text-xs text-warning">{t('providerClis.rows.installedNotFound')}</p>
       )}
       {failed && (
         <div className="space-y-1 pb-2 pl-[52px] pr-2">

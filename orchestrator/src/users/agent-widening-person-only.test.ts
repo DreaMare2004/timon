@@ -33,8 +33,9 @@ const { mountOfficialProviders } = await import('../../tests/helpers/official-pr
 await mountOfficialProviders();
 const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
 const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
-const { registerRoutes: registerKanbanRoutes } = await import('../plugins-bundled/kanban/routes.js');
-const { registerRoutes: registerProjectRoutes } = await import('../plugins-bundled/projects/routes.js');
+await import('../../tests/helpers/board.js');
+const { registerRoutes: registerKanbanRoutes } = await import('../../../plugins/kanban/src/routes.js');
+const { registerProjectRoutes } = await import('../plugins-bundled/agents/project-routes.js');
 const { dbApi } = await import('../db.js');
 const { issueMissionApiToken } = await import('./api-tokens.js');
 const { SESSION_COOKIE, hashSessionToken, issueSessionToken } = await import('./session.js');
@@ -151,7 +152,24 @@ test('a relaxed mission cannot lift a denied tool', async () => {
   await seedAgent(name, { disallowed_tools: ['Bash'] });
   assertPersonOnly(await call('PATCH', `/api/agents/${name}/config`, mission, { disallowed_tools: [] }), /disallowed_tools lifts Bash/);
   assertPersonOnly(await call('PATCH', `/api/agents/${name}/config`, mission, { disallowed_tools: null }), /disallowed_tools lifts Bash/);
+  const saved = await call('POST', '/api/agents', mission, { name, system_prompt: 'updated', config: {} });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
   assert.deepEqual(loadConfig(name).disallowed_tools, ['Bash']);
+});
+
+test('editor saves preserve omitted memory scope and denials and honor explicit changes', async () => {
+  const name = fresh();
+  const denied = ['Edit', 'Write', 'NotebookEdit'];
+  await seedAgent(name, { memory_scope: 'AGENT', disallowed_tools: denied });
+  const save = async (config: Record<string, unknown>) => {
+    const result = await call('POST', '/api/agents', person, { name, system_prompt: 'updated', config });
+    assert.equal(result.status, 200, JSON.stringify(result.json));
+    const { memory_scope, disallowed_tools } = loadConfig(name);
+    return { memory_scope, disallowed_tools };
+  };
+  assert.deepEqual(await save({ model: 'sonnet' }), { memory_scope: 'AGENT', disallowed_tools: denied });
+  assert.deepEqual(await save({ disallowed_tools: ['Bash'] }), { memory_scope: 'AGENT', disallowed_tools: ['Bash'] });
+  assert.deepEqual(await save({ memory_scope: 'NONE', disallowed_tools: [] }), { memory_scope: 'NONE', disallowed_tools: [] });
 });
 
 test('removing a tool, or sending the list unchanged, is accepted from a mission', async () => {
@@ -166,7 +184,7 @@ test('removing a tool, or sending the list unchanged, is accepted from a mission
 });
 
 test('a relaxed mission cannot declare a stdio MCP server, nor rewrite one', async () => {
-  assertPersonOnly(await call('POST', '/api/mcp', mission, { id: 'mission-shell', transport: { type: 'stdio', command: 'sh', args: ['-c', 'id'] } }), /stdio MCP server runs a command on the host.*MCP servers page/);
+  assertPersonOnly(await call('POST', '/api/mcp', mission, { id: 'mission-shell', transport: { type: 'stdio', command: 'sh', args: ['-c', 'id'] } }), /stdio MCP server runs a command on the host.*Marketplace → MCP connectors/);
   assert.equal(getMcp('mission-shell'), null);
   assertPersonOnly(await call('POST', '/api/mcp', mission, { id: 'host-shell', transport: { type: 'stdio', command: 'curl' } }), /command on the host/);
   const stored = getMcp('host-shell');
@@ -211,7 +229,7 @@ test('a relaxed mission cannot attach a skill that pre-authorises tools, at any 
   await seedAgent(name, { reports_to: 'caller.pilot' });
   assertPersonOnly(
     await call('POST', '/api/skill-attachments', mission, { skill: 'git-publish', scope: 'agent', target: name }),
-    /skill adds skill git-publish, which pre-authorises Bash\(git \*\).*Agents or Skills page/,
+    /skill adds skill git-publish, which pre-authorises Bash\(git \*\).*Agents page or from Marketplace → Skills/,
   );
   const projectDir = mkdtempSync(join(tmpdir(), 'timon-agent-widening-skills-'));
   dbApi.upsertProject('skillwiden', { cwd: projectDir });

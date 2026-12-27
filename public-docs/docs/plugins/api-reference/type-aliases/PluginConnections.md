@@ -9,6 +9,26 @@ Integration contracts and facades, available from apiVersion 3.
 
 ## Methods
 
+### access()
+
+> **access**(`connectionId`): `Promise`\<[`PluginConnectionAccess`](PluginConnectionAccess.md)\>
+
+API 41, `connections:read`. Who may talk to the agent through it. Read
+only: the owner is claimed, and people and places are allowed, by a person
+in Timon (`useMessagingConnections` in the browser).
+
+#### Parameters
+
+##### connectionId
+
+`string`
+
+#### Returns
+
+`Promise`\<[`PluginConnectionAccess`](PluginConnectionAccess.md)\>
+
+***
+
 ### create()
 
 > **create**(`input`): `Promise`\<[`PluginMessagingConnection`](PluginMessagingConnection.md)\>
@@ -22,6 +42,32 @@ Integration contracts and facades, available from apiVersion 3.
 #### Returns
 
 `Promise`\<[`PluginMessagingConnection`](PluginMessagingConnection.md)\>
+
+***
+
+### createOwn()
+
+> **createOwn**(`type`, `input`): `Promise`\<[`PluginUserConnection`](PluginUserConnection.md)\>
+
+Create an approved, enabled connection of a type this plugin registered.
+API 33, sensitive `connections:users:write`. Built-in and signed plugins
+can use all three writes, as can unsigned plugins loaded in developer mode.
+Each write requires a superadmin's browser session and affects only that account.
+The returned connection lists secret names only.
+
+#### Parameters
+
+##### type
+
+`string`
+
+##### input
+
+[`PluginUserConnectionInput`](PluginUserConnectionInput.md)
+
+#### Returns
+
+`Promise`\<[`PluginUserConnection`](PluginUserConnection.md)\>
 
 ***
 
@@ -132,6 +178,60 @@ secrets), with no messaging transport. `connections:register`, apiVersion 7.
 
 ***
 
+### remove()
+
+> **remove**(`connectionId`): `Promise`\<`void`\>
+
+API 41, `connections:write`. Stops the connection and forgets its people, places, conversations and receipts.
+
+#### Parameters
+
+##### connectionId
+
+`string`
+
+#### Returns
+
+`Promise`\<`void`\>
+
+***
+
+### removeOwn()
+
+> **removeOwn**(`id`): `Promise`\<`void`\>
+
+Delete the connection and its vault keys, under the same rules as `updateOwn`.
+
+#### Parameters
+
+##### id
+
+`string`
+
+#### Returns
+
+`Promise`\<`void`\>
+
+***
+
+### status()
+
+> **status**(`connectionId`): `Promise`\<[`PluginConnectionStatus`](PluginConnectionStatus.md)\>
+
+API 41, `connections:read`. Whether the connection receives.
+
+#### Parameters
+
+##### connectionId
+
+`string`
+
+#### Returns
+
+`Promise`\<[`PluginConnectionStatus`](PluginConnectionStatus.md)\>
+
+***
+
 ### update()
 
 > **update**(`id`, `patch`): `Promise`\<[`PluginMessagingConnection`](PluginMessagingConnection.md)\>
@@ -149,6 +249,28 @@ secrets), with no messaging transport. `connections:register`, apiVersion 7.
 #### Returns
 
 `Promise`\<[`PluginMessagingConnection`](PluginMessagingConnection.md)\>
+
+***
+
+### updateOwn()
+
+> **updateOwn**(`id`, `patch`): `Promise`\<[`PluginUserConnection`](PluginUserConnection.md)\>
+
+Edit one of this account's connections of a currently registered type of this plugin.
+
+#### Parameters
+
+##### id
+
+`string`
+
+##### patch
+
+[`PluginUserConnectionPatch`](PluginUserConnectionPatch.md)
+
+#### Returns
+
+`Promise`\<[`PluginUserConnection`](PluginUserConnection.md)\>
 
 ***
 

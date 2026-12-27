@@ -1,0 +1,59 @@
+{
+  "slug": "digitalocean",
+  "name": "DigitalOcean",
+  "publisher": "DigitalOcean",
+  "category": "code",
+  "tagline": {
+    "en": "Droplets, apps, databases and clusters",
+    "fr": "Droplets, applications, bases de données et clusters"
+  },
+  "description": {
+    "en": "Lets your agents inspect and manage your DigitalOcean resources: Droplets, App Platform, databases, Kubernetes and more. They can create and delete resources, which can add to your bill.",
+    "fr": "Vos agents consultent et gèrent vos ressources DigitalOcean : Droplets, App Platform, bases de données, Kubernetes et plus. Ils peuvent créer et supprimer des ressources, ce qui peut alourdir la facture."
+  },
+  "examples": {
+    "en": [
+      "List my Droplets and their regions",
+      "Why did the last deployment of my app fail?",
+      "Show the status of my database clusters"
+    ],
+    "fr": [
+      "Liste mes Droplets et leurs régions",
+      "Pourquoi le dernier déploiement de mon application a-t-il échoué ?",
+      "Montre l’état de mes clusters de bases de données"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.digitalocean.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.digitalocean.com",
+    "privacy": "https://www.digitalocean.com/legal/privacy-policy",
+    "terms": "https://www.digitalocean.com/legal/terms-of-service-agreement"
+  },
+  "registry": {
+    "name": "com.digitalocean/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Do",
+    "color": "#0080FF",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M12.04 0C5.408-.02.005 5.37.005 11.992h4.638c0-4.923 4.882-8.731 10.064-6.855a6.95 6.95 0 014.147 4.148c1.889 5.177-1.924 10.055-6.84 10.064v-4.61H7.391v4.623h4.61V24c7.86 0 13.967-7.588 11.397-15.83-1.115-3.59-3.985-6.446-7.575-7.575A12.8 12.8 0 0012.039 0zM7.39 19.362H3.828v3.564H7.39zm-3.563 0v-2.978H.85v2.978z"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=digitalocean"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; one dynamic client registration as TIMON accepted (201)"
+  }
+}

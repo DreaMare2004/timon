@@ -12,6 +12,9 @@
  * (`navigate-routes.ts`, a grant only their browser can create), that mission's
  * navigation opens at once, without a card. Layout changes always need the card.
  *
+ * Amendment (27/12/2026): during a voice call, a page the owner asked for aloud
+ * opens at once too, in the tab that holds the call. Its card stays as a trace.
+ *
  * One mechanism for every kind of arrangement: `widgets` (cards and chat
  * columns, `widget-routes.ts`) today, island layouts next. A kind brings its
  * own schema and its own revalidation; the card, the events, the notification
@@ -29,7 +32,7 @@ import { deliverLate } from '../../late-delivery.js';
 import { createNotification } from '../../notifications.js';
 import { daemonMessage } from '../../daemon-message.js';
 import { auditRequest } from '../../users/audit-actor.js';
-import { proposalOrigin } from '../terminal-web/command-requests.js';
+import { proposalOrigin } from '../../command-requests/requests.js';
 import type { ProposalProblem } from './widget-model.js';
 import { isPersonAuth } from '../../users/identity.js';
 import { apiError } from '../../api-error.js';
@@ -52,12 +55,19 @@ export type ProposalKind = {
    */
   revalidate: (payload: unknown, owner: UserRow, req: Request) => ProposalProblem[];
   /**
+   * Whether this caller may apply such a proposal at all (a right the person
+   * lacks, not a payload gone stale): a problem answers 403 and the proposal
+   * stays pending. Checked before `revalidate`.
+   */
+  authorize?: (req: Request) => ProposalProblem[];
+  /**
    * A kind the DAEMON applies (a trigger), not the browser. Runs inside the
    * transaction that claims the proposal: a problem returned, or a throw, rolls
    * the claim back and the proposal stays pending. `after` runs once committed
-   * (events), `detail` goes to the agent with the decision.
+   * (events), `detail` goes to the agent with the decision. `choice`: the option the person
+   * picked on a card that offers several ways to apply (a computer-use card's scope), else null.
    */
-  applyOnServer?: (row: LayoutProposalRow, payload: unknown, req: Request)
+  applyOnServer?: (row: LayoutProposalRow, payload: unknown, req: Request, choice: string | null)
     => { problems: ProposalProblem[] } | { detail: string; after?: () => void };
   /** What the agent reads once decided; the screen wording otherwise. */
   reply?: (status: LayoutProposalStatus, detail: string | null) => string;
@@ -69,6 +79,11 @@ const KINDS = new Map<string, ProposalKind>();
 
 export function registerProposalKind(kind: string, handler: ProposalKind): void {
   KINDS.set(kind, handler);
+}
+
+/** A kind leaves with the package that serves it: its pending cards can no longer be applied. */
+export function unregisterProposalKind(kind: string): void {
+  KINDS.delete(kind);
 }
 
 /** The proposal as the card and the agent see it, in the events and the routes alike. */
@@ -194,6 +209,22 @@ export function createLayoutProposal(input: {
   return row;
 }
 
+/**
+ * A proposal that was followed as it was made: its card stays in the thread as a
+ * trace. Nobody is asked anything, and the agent already has its answer.
+ */
+export function recordAppliedProposal(input: { id: string; kind: string; mission: MissionRow; owner: UserRow; payload: unknown; note?: string | null }): void {
+  const { mission } = input;
+  const origin = proposalOrigin(mission);
+  dbApi.insertLayoutProposal({
+    id: input.id, kind: input.kind, mission_id: mission.id, owner_user_id: input.owner.id, agent: mission.agent_name,
+    payload: JSON.stringify(input.payload), origin_kind: 'agent', origin_id: null, note: input.note ?? null,
+    project: origin.project, mission_title: origin.missionTitle, task_id: origin.taskId,
+  });
+  dbApi.settleLayoutProposal(input.id, 'applied');
+  publish(mission.id, LAYOUT_PROPOSAL_EVENT, layoutProposalView(dbApi.getLayoutProposal(input.id)!));
+}
+
 export type ProposalResolveOutcome =
   | { ok: true; row: LayoutProposalRow }
   | { ok: false; error: 'not_found' | 'already_decided' };
@@ -247,6 +278,7 @@ export function decideLayoutProposal(
   req: Request,
   origin: string,
   deliver: (missionId: string, text: string) => void = deliverLate,
+  choice: string | null = null,
 ): ProposalDecideOutcome {
   const kind = KINDS.get(row.kind);
   if (decision !== 'applied' || !kind?.applyOnServer) return resolveLayoutProposal(row.id, decision, origin, deliver);
@@ -255,7 +287,7 @@ export function decideLayoutProposal(
   try {
     applied = db.transaction(() => {
       if (!dbApi.settleLayoutProposal(row.id, 'applied')) throw new ApplyRefused([]);
-      const result = apply(row, layoutProposalView(row).payload, req);
+      const result = apply(row, layoutProposalView(row).payload, req, choice);
       if ('problems' in result) throw new ApplyRefused(result.problems);
       return result;
     })();
@@ -274,6 +306,8 @@ const ResolveBody = z.object({
   decision: z.enum(PROPOSAL_DECISIONS),
   /** Which button, in which view: kept in the event for a later diagnosis. */
   origin: z.string().regex(/^[a-z_]{1,40}$/).optional(),
+  /** The option picked on a card that offers several ways to apply; the kind decides what it means. */
+  choice: z.string().regex(/^[a-z_]{1,40}$/).optional(),
 }).strict();
 
 const ListQuery = z.object({
@@ -322,7 +356,7 @@ export function registerLayoutProposalRoutes(app: Router, opts: ProposalRouteOpt
     const id = ProposalId.safeParse(req.params.id);
     const body = ResolveBody.safeParse(req.body ?? {});
     if (!id.success || !body.success) {
-      res.status(400).json({ error: 'invalid_request', message: 'expected { decision: "applied" | "dismissed", origin? }' });
+      res.status(400).json({ error: 'invalid_request', message: 'expected { decision: "applied" | "dismissed", origin?, choice? }' });
       return;
     }
     const row = dbApi.getLayoutProposal(id.data.toLowerCase());
@@ -332,13 +366,18 @@ export function registerLayoutProposalRoutes(app: Router, opts: ProposalRouteOpt
     }
     if (body.data.decision === 'applied' && row.status === 'pending') {
       const kind = KINDS.get(row.kind);
+      const refused = kind?.authorize?.(req) ?? [];
+      if (refused.length) {
+        res.status(403).json({ error: 'forbidden', problems: refused });
+        return;
+      }
       const problems = kind ? kind.revalidate(layoutProposalView(row).payload, user, req) : [{ code: 'unknown_kind', message: row.kind }];
       if (problems.length) {
         res.status(409).json({ error: 'stale', problems });
         return;
       }
     }
-    const outcome = decideLayoutProposal(row, body.data.decision, req, body.data.origin ?? 'unknown', opts.deliver);
+    const outcome = decideLayoutProposal(row, body.data.decision, req, body.data.origin ?? 'unknown', opts.deliver, body.data.choice ?? null);
     if (!outcome.ok) {
       if (outcome.error === 'stale') { res.status(409).json({ error: 'stale', problems: outcome.problems }); return; }
       res.status(outcome.error === 'already_decided' ? 409 : 404).json({ error: outcome.error });

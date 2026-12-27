@@ -198,7 +198,7 @@ export function ProductAgentFolders(): ReactElement | null {
             data-agent-folder={path}
             title={<span className="truncate" title={path}>{name}</span>}
             status={dropped ? (
-              <span className="flex min-w-0 items-center gap-1 text-amber-700 dark:text-amber-400" title={`${path}\n${dropped}`}>
+              <span className="flex min-w-0 items-center gap-1 text-warning" title={`${path}\n${dropped}`}>
                 <AlertTriangle aria-hidden className="size-3 shrink-0" />
                 <span className="truncate">{t('agentFolders.dropped')}</span>
               </span>
@@ -303,12 +303,12 @@ function AddFolderDialog({ owners, browse: browseFolder, onCancel, onAdd }: {
               <Button type="button" variant="outline" className="shrink-0" onClick={() => void browse()}>{t('agentFolders.dialog.browse')}</Button>
             </div>
             {refusal && (
-              <span role="alert" className="flex items-start gap-1.5 text-[12px] text-amber-700 dark:text-amber-400" lang="en">
+              <span role="alert" className="flex items-start gap-1.5 text-[12px] text-warning" lang="en">
                 <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />{refusal}
               </span>
             )}
             {path.trim() !== '' && !absolute && (
-              <span role="alert" className="block text-[12px] text-amber-700 dark:text-amber-400">{t('agentFolders.dialog.notAbsolute')}</span>
+              <span role="alert" className="block text-[12px] text-warning">{t('agentFolders.dialog.notAbsolute')}</span>
             )}
           </label>
           <label className="block space-y-1">

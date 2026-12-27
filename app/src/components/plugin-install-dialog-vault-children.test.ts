@@ -57,7 +57,7 @@ async function withDom(run: (env: {
 
 // The same secret and host named by the bundle and by two children: a box is still its own.
 const vault = (id: string): Vault => ({
-  scope: `agent:plugin:${id}`,
+  scope: `plugin:${id}`,
   secrets: [
     { name: 'ACME_TOKEN', mode: 'read', why: null, present: true, otherMode: false, state: 'grantable' },
     { name: 'ACME_OLD', mode: 'broker', why: null, present: true, otherMode: false, state: 'granted' },
@@ -125,7 +125,7 @@ test('bundle sheet: each child has its own boxes, by id, and every line of every
     const mail = inChild(sheet, 'acme-mail');
     const chat = inChild(sheet, 'acme-chat');
     assert.match(mail.textContent ?? '', /^Mail · @acme\/acme-mail · 1\.0\.0 · Verified signature/);
-    assert.match(mail.textContent ?? '', /Asks for: secrets:read, http:outbound/);
+    assert.match(mail.textContent ?? '', /Asks for: Use secrets from the vault; Reach the internet/);
     assert.match(chat.textContent ?? '', /^acme-chat · @acme\/acme-chat · 1\.0\.0 · Unsigned — loads in developer mode/, 'no label: the id');
     assert.match(chat.textContent ?? '', /Asks for: no permission/);
     assert.equal(mail.querySelector('[data-secret="ACME_NEW"] a')?.getAttribute('href'), '/secrets?grant=ACME_NEW&plugin=acme-mail', 'a secret to create is for that child');

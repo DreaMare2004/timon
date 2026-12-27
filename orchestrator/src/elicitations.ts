@@ -28,6 +28,8 @@ import { randomUUID } from 'node:crypto';
 import { bus, type BusEvent } from './bus.js';
 import { dbApi } from './db.js';
 import { settingNum } from './settings.js';
+import { createNotification } from './notifications.js';
+import { daemonMessage } from './daemon-message.js';
 import { emitQuestionEvent, type ElicitationSnapshot, type QuestionActor } from './question-bus.js';
 import type { DecisionOrigin } from './permissions.js';
 import type { ElicitationHostRequest, HostRequestAnswer, HostRequestValue } from './backends/types.js';
@@ -83,6 +85,10 @@ export type ElicitationView = Readonly<{
   acceptable: boolean;
   createdAt: number;
   expiresAt: number;
+  /** `url` mode: when the server said the external step is over (the person
+   *  went through the page), `null` until then. The card still waits for the
+   *  person's answer. */
+  completedAt: number | null;
 }>;
 
 export type ElicitationAction = HostRequestAnswer['action'];
@@ -95,8 +101,11 @@ export type ElicitationOrigin =
   | 'withdrawn';
 
 type Pending = {
+  /** Replaced (never mutated) when the external step completes. */
   view: ElicitationView;
   requestId: string;
+  /** `url` mode: the server's id the completion notification names. */
+  elicitationId: string | null;
   answer: (a: HostRequestAnswer) => void;
   timer: NodeJS.Timeout | null;
 };
@@ -342,16 +351,43 @@ export function openElicitation(input: OpenElicitationInput): OpenElicitationRes
     acceptable: !unsupportedRequired && (mode === 'form' || url !== null),
     createdAt,
     expiresAt: createdAt + timeoutMs(),
+    completedAt: null,
   });
-  const pending: Pending = { view, requestId: request.requestId, answer: input.answer!, timer: null };
+  const elicitationId = mode === 'url' ? text(request.elicitationId, MAX_SERVER_CHARS) : null;
+  const pending: Pending = { view, requestId: request.requestId, elicitationId, answer: input.answer!, timer: null };
   PENDING.set(id, pending);
   const row = dbApi.insertEvent(missionId, 'elicitation_request', view);
   bus.publish({ kind: 'event', missionId, type: 'elicitation_request', timestamp: row.timestamp, payload: view, id: row.id });
   spanOpen(view, row.id, row.timestamp);
   emitQuestionEvent({ type: 'pending', question: snapshotOf(view) });
+  notifyOpened(view);
   pending.timer = setTimeout(() => { close(id, { action: 'cancel' }, 'timeout', { kind: 'system', id: null }); }, view.expiresAt - createdAt);
   pending.timer.unref?.();
   return { status: 'pending', id };
+}
+
+/**
+ * The notification of an open card, like a permission's: the person has
+ * `expiresAt` to notice it, then it is cancelled. Its anchor is the card's id,
+ * which the notification resolver closes on `elicitation_resolved` (answered,
+ * cancelled, expired, withdrawn); `expiresAt` is the net for a card a daemon
+ * restart orphaned. A mission nobody watches never gets here (declined at once).
+ */
+function notifyOpened(view: ElicitationView): void {
+  const mission = dbApi.getMission(view.missionId);
+  createNotification({
+    type: 'action_required',
+    urgent: true,
+    title: `Confirmation requested: ${view.serverName}`,
+    // The server's own message stays on the card: it can run to thousands of characters.
+    body: `Agent ${view.agent} waits for your answer on behalf of ${view.serverName}.`,
+    message: daemonMessage('elicitation_requested', { server: view.serverName, agent: view.agent }),
+    missionId: view.missionId,
+    taskId: dbApi.getTaskByMission(view.missionId)?.id ?? null,
+    anchor: view.id,
+    ownerUserId: mission?.owner_user_id ?? null,
+    expiresAt: view.expiresAt,
+  });
 }
 
 function snapshotOf(view: ElicitationView): ElicitationSnapshot {
@@ -471,6 +507,29 @@ export function withdrawHostRequest(missionId: string, payload: unknown): boolea
   return true;
 }
 
+/**
+ * Generic entry of a `host_request_complete` event (cf. `HOST_REQUEST_COMPLETE`):
+ * the external step of the `url` elicitation the server calls `elicitationId`
+ * is over. The matching open card of that mission is marked done and the
+ * change announced (`elicitation_completed`); nothing is answered, the person
+ * still decides. `false` when no open card matches (already closed, no id on
+ * the request, a form, or the payload is unreadable); a repeated notification
+ * changes nothing.
+ */
+export function completeHostRequest(missionId: string, payload: unknown): boolean {
+  const p = isRecord(payload) ? payload : {};
+  const elicitationId = typeof p.elicitationId === 'string' && p.elicitationId !== '' ? p.elicitationId : null;
+  if (!elicitationId || (p.kind !== undefined && p.kind !== 'elicitation')) return false;
+  const found = [...PENDING.values()].find((pending) => pending.view.missionId === missionId && pending.elicitationId === elicitationId);
+  if (!found || found.view.completedAt !== null) return false;
+  const completedAt = Date.now();
+  found.view = Object.freeze({ ...found.view, completedAt });
+  const body = { id: found.view.id, missionId, server: found.view.serverName, completedAt };
+  const row = dbApi.insertEvent(missionId, 'elicitation_completed', body);
+  bus.publish({ kind: 'event', missionId, type: 'elicitation_completed', timestamp: row.timestamp, payload: body, id: row.id });
+  return true;
+}
+
 /** Retires the cards of a mission that ends. Registered at boot. */
 export function startElicitationExpiry(): () => void {
   const onBusEvent = (ev: BusEvent): void => {
@@ -505,6 +564,7 @@ export function routeHostRequest(route: HostRequestRoute): void {
         type: 'host_request', kind: 'elicitation', requestId, serverName: p.serverName, message: p.message, mode: p.mode,
         requestedSchema: isRecord(p.requestedSchema) ? p.requestedSchema : null,
         ...(typeof p.url === 'string' ? { url: p.url } : {}),
+        ...(typeof p.elicitationId === 'string' ? { elicitationId: p.elicitationId } : {}),
       },
       unattended: route.unattended,
       answer,

@@ -13,7 +13,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join, sep } from 'node:path';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import type { FencePolicy } from './host/isolation.js';
 import type { HostFence } from './host/types.js';
@@ -36,6 +36,7 @@ const { deleteAgent, missionFenceTarget, renameAgent, spawnAgent, upsertAgent } 
 const { config, setConfig } = await import('./config/load.js');
 const { TIMON_HOME } = await import('./paths.js');
 const { missionFenced } = await import('./mission-fence-state.js');
+const { fenceAccess } = await import('./host/isolation.js');
 
 assert.ok((await mountOfficialProviders()).includes('provider-codex'));
 setConfig({ ...config(), host: { ...config().host, isolation: { ...config().host.isolation, filesystem: 'auto' } } });
@@ -93,7 +94,11 @@ afterEach(() => {
   for (const child of [...started]) end(child);
 });
 
-async function launch(agent = 'fence.witness', source?: { channel: string; meta?: unknown }): Promise<{ cmd: string; args: string[]; env: NodeJS.ProcessEnv; policy: FencePolicy; missionId: string; child: FakeChild }> {
+async function launch(
+  agent = 'fence.witness',
+  source?: { channel: string; meta?: unknown },
+  opts: Parameters<typeof spawnAgent>[3] = {},
+): Promise<{ cmd: string; args: string[]; env: NodeJS.ProcessEnv; policy: FencePolicy; missionId: string; child: FakeChild }> {
   const host = getHost();
   const original = { spawn: host.spawn, fence: host.fence };
   const policies: FencePolicy[] = [];
@@ -115,7 +120,7 @@ async function launch(agent = 'fence.witness', source?: { channel: string; meta?
   }) as typeof host.spawn;
   let missionId = '';
   try {
-    missionId = await spawnAgent(agent, 'ping', source);
+    missionId = await spawnAgent(agent, 'ping', source, opts);
   } finally {
     host.spawn = original.spawn;
     host.fence = original.fence;
@@ -183,6 +188,53 @@ test('a Kanban task mission reads its task\'s attachments, never another task\'s
   // A chat mission runs no task: no task's files.
   const chat = await launch();
   assert.ok(![...chat.policy.ro, ...chat.policy.rw].some((p) => p.startsWith(`${uploads}${sep}`)));
+});
+
+test('a Kanban task mission reads the attachments of the idea its task carries, never another idea\'s', async () => {
+  const { db, dbApi } = await import('./db.js');
+  const { saveTodoAttachment } = await import('./attachments.js');
+  const png = { name: 'mockup.png', data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString('base64') };
+  for (const id of [701, 702]) saveTodoAttachment(id, png);
+  const ideas = join(REAL_HOME, 'uploads', 'todos');
+  const own = join(ideas, '701');
+  const other = join(ideas, '702');
+  const reached = (policy: FencePolicy, dir: string): boolean =>
+    [...policy.ro, ...policy.rw].some((p) => p === dir || p.startsWith(`${dir}${sep}`));
+
+  dbApi.createTask('idea-task', 'implements an idea', 'fence.witness', { type: 'chore' });
+  dbApi.setTaskTodoId('idea-task', 701);
+  const run = await launch('fence.witness', { channel: 'dispatcher', meta: { task_id: 'idea-task' } });
+  assert.ok(run.policy.ro.includes(own), 'the idea\'s attachments folder, read-only');
+  assert.ok(!run.policy.rw.some((p) => p === ideas || p.startsWith(`${ideas}${sep}`)), 'never writable');
+  assert.ok(!run.policy.ro.includes(ideas), 'not the folder listing every idea');
+  assert.ok(!reached(run.policy, other), 'another idea stays closed');
+  assert.ok(![...run.policy.ro, ...run.policy.rw].includes(REAL_HOME), 'never the Timon home itself');
+
+  // An iteration carries no idea of its own: its verification root's opens, and only that one.
+  dbApi.createTask('idea-iter', 'implements an idea [iter:2]', 'fence.witness', { type: 'chore' });
+  db.prepare('UPDATE tasks SET verification_root_id = ? WHERE id = ?').run('idea-task', 'idea-iter');
+  const iteration = await launch('fence.witness', { channel: 'dispatcher', meta: { task_id: 'idea-iter' } });
+  assert.ok(iteration.policy.ro.includes(own), 'the root\'s idea');
+  assert.ok(!reached(iteration.policy, other));
+
+  // A task without an idea, and a chat mission, reach no idea's files.
+  dbApi.createTask('no-idea', 'plain chore', 'fence.witness', { type: 'chore' });
+  const plain = await launch('fence.witness', { channel: 'dispatcher', meta: { task_id: 'no-idea' } });
+  const chat = await launch();
+  for (const policy of [plain.policy, chat.policy]) assert.ok(!reached(policy, ideas));
+});
+
+test('a conversation opens the files of an idea staged after its launch, not the idea\'s own folder', async () => {
+  const { saveTodoAttachment, stageTodoAttachments } = await import('./attachments.js');
+  const png = { name: 'mockup.png', data: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]).toString('base64') };
+  saveTodoAttachment(703, png);
+  const chat = await launch();
+  const [copy] = stageTodoAttachments(703, chat.missionId);
+  assert.ok(copy);
+  const opened = chat.policy.ro.filter((p) => copy.path.startsWith(`${p}${sep}`));
+  assert.equal(opened.length, 1, 'the folder the launch already opened holds the copy');
+  assert.equal(opened[0], join(REAL_HOME, 'uploads', 'chat', chat.missionId));
+  assert.ok(![...chat.policy.ro, ...chat.policy.rw].some((p) => p.startsWith(join(REAL_HOME, 'uploads', 'todos'))));
 });
 
 test('a relaunched pilot is granted the series it has taken over', async () => {
@@ -409,6 +461,25 @@ test('a path the fence refuses, met by a tool in a turn that goes on, is named i
   end(child);
 });
 
+test('codex\'s wrapped reads never raise a card that grants a write (#625)', POSIX_ONLY, async () => {
+  // A file of the home: the policy reads it and does not write it, the daemon may. Never created.
+  const file = join(homedir(), 'timon-fence-never-made', 'notes.txt');
+  const refused = join(TIMON_HOME, 'run', 'wrapped-refusal.txt');
+  mkdirSync(join(TIMON_HOME, 'run'), { recursive: true });
+  writeFileSync(refused, 'not for missions');
+  const { missionId, child, policy } = await launch();
+  const { read, write } = fenceAccess(policy, file);
+  assert.deepEqual({ read, write }, { read: true, write: false });
+  child.stdout.write(codexLine({ type: 'thread.started', thread_id: 'thread-wrapped' }));
+  child.stdout.write(codexLine({ type: 'turn.started' }));
+  child.stdout.write(commandRun('item_1', `/bin/bash -lc 'cat ${file}'`, `cat: ${file}: Permission denied\n`));
+  child.stdout.write(commandRun('item_2', `/bin/bash -lc 'cat ${refused}'`, `cat: ${refused}: Permission denied\n`));
+  child.stdout.write(codexLine({ type: 'turn.completed', usage: { input_tokens: 900, output_tokens: 40 } }));
+  const refusals = await eventsOf(missionId, 'fence_refused', 100);
+  assert.deepEqual(refusals.map((r) => [r.path, r.access]), [[refused, 'read']]);
+  end(child);
+});
+
 test('a refusal naming no path, in a turn that fails, names the fence and its setting once', async () => {
   const { missionId, child } = await launch();
   child.stdout.write(codexLine({ type: 'thread.started', thread_id: 'thread-pathless' }));
@@ -500,5 +571,70 @@ test('the fence opens a series worktree of the mission\'s project repository, ne
     rmSync(join(series, 'app-job'), { recursive: true, force: true });
     rmSync(join(series, 'other-job'), { recursive: true, force: true });
     rmSync(other, { recursive: true, force: true });
+  }
+});
+
+/* ── Missions of an account Timon confines (`account-confinement.ts`) ── */
+
+test('an employee\'s mission on the host\'s own sign-in is refused before any process starts', async () => {
+  const { dbApi } = await import('./db.js');
+  const { setSetting } = await import('./settings.js');
+  const { createTestAccount } = await import('../tests/helpers/accounts.js');
+  const bob = createTestAccount(dbApi, { email: 'bob.confined@example.com', name: 'Bob', passwordHash: 'x' });
+  const host = getHost();
+  const original = { spawn: host.spawn, fence: host.fence };
+  let spawned = false;
+  host.fence = { mechanism: 'landlock', probe: () => ({ available: true, abi: 6 }), wrap: () => { throw new Error('never'); }, witness: async () => ({ ran: true, status: 0, stderr: '' }) };
+  host.spawn = (() => { spawned = true; throw new Error('never'); }) as typeof host.spawn;
+  // Members let onto the computer's sign-in: the billing check passes, and
+  // confinement must still refuse, a confined mission never reaching the
+  // sign-in's files (`backends/host-sign-in-sharing.ts` refuses it first
+  // otherwise, with its own error).
+  assert.deepEqual(setSetting('TIMON_MEMBERS_USE_HOST_SIGNIN', 'true'), { ok: true });
+  try {
+    await assert.rejects(
+      spawnAgent('fence.witness', 'ping', undefined, { ownerUserId: bob.id }),
+      (err: unknown) => err instanceof Error && err.name === 'MissionConfinementRequiredError' && /own sign-in of codex/.test(err.message),
+    );
+  } finally {
+    host.spawn = original.spawn;
+    host.fence = original.fence;
+    setSetting('TIMON_MEMBERS_USE_HOST_SIGNIN', null);
+  }
+  assert.equal(spawned, false);
+});
+
+test('an employee\'s mission on its own account gets the confined fence, the operator\'s does not', async () => {
+  const { dbApi } = await import('./db.js');
+  const { createTestAccount } = await import('../tests/helpers/accounts.js');
+  const accounts = await import('./backends/accounts.js');
+  const { missionConfinement } = await import('./agent.js');
+  const carol = createTestAccount(dbApi, { email: 'carol.confined@example.com', name: 'Carol', passwordHash: 'x' });
+  const boss = createTestAccount(dbApi, { email: 'boss.confined@example.com', name: 'Boss', passwordHash: 'x', isSuperadmin: true });
+  const account = accounts.createBackendAccount({ backend: 'codex', name: 'Carol', ownerUserId: carol.id });
+  writeFileSync(join(accounts.accountConfigDir(account.id), 'auth.json'), JSON.stringify({ tokens: { access_token: 'test-only' } }));
+
+  const run = await launch('fence.witness', undefined, { ownerUserId: carol.id, backendOverride: `codex@${account.id}` });
+  assert.deepEqual(missionConfinement(run.missionId), { confined: true, reason: 'account' });
+  assert.equal(run.policy.confined, true);
+  assert.equal(run.policy.unixSockets, 'deny');
+  assert.ok(run.policy.deny.includes(realpathSync.native(homedir())) || run.policy.deny.includes(homedir()), 'the home is closed');
+  assert.ok(run.policy.rw.includes(realpathSync.native(accounts.accountConfigDir(account.id))), 'its own account folder');
+  end(run.child);
+
+  const operator = await launch('fence.witness', undefined, { ownerUserId: boss.id });
+  assert.deepEqual(missionConfinement(operator.missionId), { confined: false, reason: 'superadmin' });
+  assert.equal(operator.policy.confined, undefined);
+  end(operator.child);
+
+  // The operator may trust every account, in the configuration file only.
+  const previous = config();
+  setConfig({ ...previous, host: { ...previous.host, isolation: { ...previous.host.isolation, accounts: 'trusted' } } });
+  try {
+    const trusted = await launch('fence.witness', undefined, { ownerUserId: carol.id });
+    assert.equal(trusted.policy.confined, undefined);
+    end(trusted.child);
+  } finally {
+    setConfig(previous);
   }
 });

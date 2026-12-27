@@ -7,6 +7,13 @@
 //      cache, everything goes to the network as usual.
 //   2. carry Web Push: show permission requests and deep-link to the
 //      Allow/Deny card on click.
+//   3. keep the icon's unread badge right while the app is closed (Badging API,
+//      see `syncBadge`): iOS shows a badge on a home-screen app only if the
+//      page or the worker sets it, and a closed app has no page.
+//   4. serve the standalone apps added to a phone's home screen: their pages
+//      (`/standalone/<id>`) lie in this worker's scope `/`, so no second
+//      worker is registered for them; the notifications their pages send go
+//      through it and a click opens the app's own window.
 //
 // The payload is produced by orchestrator/src/push.ts and is either
 //   { kind: 'notification', id, title, body, tag, url, urgent, permissionId, machineId }
@@ -111,6 +118,67 @@ function instanceIdentity() {
   return identityPromise;
 }
 
+/**
+ * The app icon's badge: how many of the worker's notifications still wait in
+ * the drawer. Stateless on purpose — a worker is killed between events, so a
+ * counter kept in memory would drift, and the drawer is the truth the person
+ * sees: a notification swiped away, clicked, or closed by the daemon's `close`
+ * order leaves the count. Feature-detected: the Badging API is absent on
+ * Chrome for Android and in older browsers, where this does nothing.
+ */
+function syncBadge() {
+  const nav = self.navigator;
+  if (!nav || typeof nav.setAppBadge !== 'function') return Promise.resolve();
+  return self.registration
+    .getNotifications()
+    .then((list) => {
+      if (list.length > 0) return nav.setAppBadge(list.length);
+      return typeof nav.clearAppBadge === 'function' ? nav.clearAppBadge() : nav.setAppBadge(0);
+    })
+    .catch(() => {});
+}
+
+/** Clears the badge outright: the page just told the worker nothing is unread. */
+function clearBadge() {
+  const nav = self.navigator;
+  if (!nav) return Promise.resolve();
+  const done = typeof nav.clearAppBadge === 'function'
+    ? nav.clearAppBadge()
+    : typeof nav.setAppBadge === 'function' ? nav.setAppBadge(0) : null;
+  return Promise.resolve(done).catch(() => {});
+}
+
+/**
+ * The page reports its unread count (`app/src/lib/app-badge.ts`). Only a zero
+ * is acted on: the person has seen everything, so the badge goes. A positive
+ * count would disagree with what the drawer holds the next time a push lands.
+ * Only a window of this origin is listened to.
+ */
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || data.type !== 'timon:unread' || data.count !== 0) return;
+  if (!event.source || event.source.type !== 'window') return;
+  event.waitUntil(clearBadge());
+});
+
+self.addEventListener('notificationclose', (event) => {
+  event.waitUntil(syncBadge());
+});
+
+/**
+ * A voice call is on in this browser: the notification shows without its sound.
+ * The call's tab holds this lock (`app/src/lib/voice/quiet.ts`), and the browser
+ * drops it with the tab.
+ */
+function callInProgress() {
+  const locks = self.navigator && self.navigator.locks;
+  if (!locks) return Promise.resolve(false);
+  return locks
+    .query()
+    .then(({ held }) => held.some((lock) => lock.name === 'timon.call.quiet'))
+    .catch(() => false);
+}
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -126,7 +194,8 @@ self.addEventListener('push', (event) => {
       self.registration
         .getNotifications({ tag: data.tag, includeTriggered: true })
         .then((list) => list.forEach((n) => n.close()))
-        .catch(() => {}),
+        .catch(() => {})
+        .then(syncBadge),
     );
     return;
   }
@@ -161,13 +230,14 @@ self.addEventListener('push', (event) => {
   // The name and icon come from the instance: on the maintainer's phone, a
   // notification from the dev copy must announce itself as such.
   event.waitUntil(
-    instanceIdentity().then((instance) =>
+    Promise.all([instanceIdentity(), callInProgress()]).then(([instance, silent]) =>
       self.registration.showNotification(data.title || instance.name, {
         ...options,
+        ...(silent ? { silent } : {}),
         icon: instance.icon,
         badge: instance.icon,
       }),
-    ),
+    ).then(syncBadge),
   );
 });
 
@@ -194,12 +264,15 @@ function ackNotification(data, body, ephemeral) {
       }),
     )
     .then(() => {
-      if (!ephemeral) return undefined;
+      // A message that stays is something to read: it counts. A transient
+      // confirmation does not, it would only make the badge blink.
+      if (!ephemeral) return syncBadge();
       return new Promise((r) => setTimeout(r, 6000)).then(() =>
         self.registration
           .getNotifications({ tag })
           .then((list) => list.forEach((n) => n.close()))
-          .catch(() => {}),
+          .catch(() => {})
+          .then(syncBadge),
       );
     })
     .catch(() => {});
@@ -295,9 +368,41 @@ function openTarget(target) {
     .catch(() => self.clients.openWindow(absolute));
 }
 
+/**
+ * A notification a standalone app's page sent (`standalone-app-context.tsx`):
+ * a click brings back THAT app's window, else opens it. Never a machine switch
+ * and never a Timon tab navigated away: the app reads its own daemon, and on a
+ * phone the URL lies in the scope of the app added to the home screen, which
+ * the system opens in place of the browser.
+ */
+const STANDALONE_APP_ID = /^app_[a-z0-9]{16}$/;
+
+function openStandaloneApp(id) {
+  const path = `/standalone/${id}`;
+  const absolute = new URL(path, self.location.origin).href;
+  return self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then((clientList) => {
+      for (const client of clientList) {
+        const url = new URL(client.url);
+        if (url.origin === self.location.origin && url.pathname.replace(/\/$/, '') === path) return client.focus();
+      }
+      return self.clients.openWindow(absolute);
+    })
+    .catch(() => self.clients.openWindow(absolute));
+}
+
 self.addEventListener('notificationclick', (event) => {
   const data = event.notification.data || {};
   event.notification.close();
+  // Opening the app is the person looking: the badge follows what is left in
+  // the drawer, and the page then reports its own count once it is up.
+  event.waitUntil(syncBadge());
+
+  if (typeof data.standaloneApp === 'string' && STANDALONE_APP_ID.test(data.standaloneApp)) {
+    event.waitUntil(openStandaloneApp(data.standaloneApp));
+    return;
+  }
 
   // Approve / Deny button: answer in place, the app does not open.
   if ((event.action === 'allow' || event.action === 'deny') && data.permissionId) {

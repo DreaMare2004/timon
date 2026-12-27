@@ -1,0 +1,46 @@
+{
+  "bots": {
+    "back": "뒤로",
+    "botMenu": "{name} 메뉴",
+    "teamMenu": "{team} 팀 메뉴",
+    "noTeamYet": "아직 팀이 없습니다. 아래 바에서 만드세요.",
+    "teamEmpty": "아직 TIM이 없습니다. TIM 메뉴에서 여기로 옮기세요.",
+    "noMatch": "일치하는 TIM이 없습니다.",
+    "search": "검색",
+    "clearSearch": "검색 지우기",
+    "noTeam": "팀 없음",
+    "newTeam": "새 팀",
+    "renameTeam": "팀 이름 바꾸기",
+    "deleteTeam": "팀 삭제",
+    "teamName": "이름",
+    "create": "만들기",
+    "save": "저장",
+    "teamCreated": "팀이 만들어졌습니다",
+    "teamRenamed": "팀이 저장되었습니다",
+    "teamDeleted": "“{team}” 팀이 삭제되었습니다 — TIM은 남아 있으며 이제 팀이 없습니다",
+    "teamsExplain": "같은 팀의 TIM끼리는 대화할 수 있지만, 다른 팀의 TIM끼리는 대화할 수 없습니다.",
+    "moveToTeam": "팀으로 이동",
+    "leaveTeam": "팀에서 나가기",
+    "forbidden": "계정으로 팀을 변경할 수 없습니다.",
+    "daemonUnreachable": "Timon에 연결할 수 없습니다.",
+    "writeFailed": "변경이 거부되었습니다.",
+    "newBot": "새 TIM",
+    "emptyNoBots": "아직 TIM이 없습니다. 하나 만든 뒤 여기서 대화하세요.",
+    "talksWithTeam": "{bot}은(는) {team} 팀에 있어 그 팀의 TIM과만 대화합니다.",
+    "talksWithAll": "{bot}은(는) 팀이 없어 모든 TIM과 대화할 수 있습니다.",
+    "crossTeamRefused": "거부됨: {from}와(과) {to}은(는) 같은 팀이 아닙니다.",
+    "emptyTitle": "왼쪽에서 대화할 TIM을 선택하세요.",
+    "showRail": "TIM 목록 표시",
+    "expandProject": "{project}의 에이전트 표시",
+    "collapseProject": "{project}의 에이전트 접기"
+  },
+  "nav": {
+    "bots": "TIMs"
+  },
+  "widgetCatalog": {
+    "botsRail": {
+      "title": "TIMs",
+      "description": "팀별, 프로젝트별로 묶은 TIM과 프로젝트 에이전트입니다. 하나를 고르면 채팅이 열립니다."
+    }
+  }
+}

@@ -174,7 +174,7 @@ test('a project stop reaches every agent of the project and its tasks on other a
 const { failWorkflowMission } = await import('./workflows/engine.js');
 const { bus } = await import('./bus.js');
 
-/** The workflows plugin's exit handler (`plugins-bundled/workflows/index.ts`):
+/** The workflows package's exit handler (`plugins/workflows/src/index.ts`):
  *  a killed node mission fails its node — the path that retried it. */
 const onMissionEnd = (event: { kind: string; missionId?: string; status?: string }) => {
   if (event.kind === 'mission_complete' && event.missionId && event.status === 'terminated') {

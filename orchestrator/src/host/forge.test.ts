@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   actionsJobOf, assertNoForce, CHECK_LOG_TAIL_CHARS, deleteBranchArguments, CHECK_LOG_TAIL_LINES, checkLogTail, FORGE_TITLE_LIMIT, githubForge, githubRepoFromUrl, gitTransport, ISSUE_BODY_LIMIT, ISSUE_COMMENT_LIMIT, ISSUE_LIST_LIMIT,
-  parseGeneralReviews, parsePullRequestBranch, parsePullRequestChecks, GENERAL_REVIEW_LIMIT, readWithoutRefusedFields, refusedPullFields, pushArguments, pushCommitArguments, redactedOutput, REVIEW_THREAD_BODY_LIMIT, REVIEW_THREAD_LIMIT, type GitRunner,
+  parseBranchPullRequests, parseGeneralReviews, parsePullRequestBranch, parsePullRequestChecks, plainBranchRef, GENERAL_REVIEW_LIMIT, readWithoutRefusedFields, refusedPullFields, pushArguments, pushCommitArguments, redactedOutput, REVIEW_THREAD_BODY_LIMIT, REVIEW_THREAD_LIMIT, type GitRunner,
 } from './forge.js';
 import type { GhRunner } from './gh.js';
 import type { ExecOpts } from './types.js';
@@ -241,15 +241,18 @@ test('the checks of our pull request carry its merge state, labels and closing i
     state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', reviewDecision: 'REVIEW_REQUIRED', mergeStateStatus: 'DIRTY',
     title: 't', body: 'b', statusCheckRollup: [], labels: [{ name: 'accepted', color: '0e8a16' }],
     closingIssuesReferences: [{ number: 9, url: 'https://github.com/a/b/issues/9', repository: { name: 'b', owner: { login: 'a' } } }],
+    headRefOid: 'c'.repeat(40),
   }));
   assert.equal(view?.mergeStateStatus, 'dirty');
+  assert.equal(view?.headSha, 'c'.repeat(40), 'the head these checks describe');
   assert.deepEqual(view?.labels, [{ name: 'accepted', color: '0e8a16' }]);
   assert.deepEqual(view?.closingIssues, [{ repo: 'a/b', number: 9, url: 'https://github.com/a/b/issues/9' }]);
   const { run, calls } = recorder({ stdout: JSON.stringify({ state: 'OPEN' }) });
   const out = await githubForge(null, { gh: run }).pullRequestChecks('a/b', 9);
   assert.ok(out.ok);
   assert.equal(out.view.mergeStateStatus, 'unknown');
-  assert.match(calls[0]!.args.join(' '), /--json=.*mergeStateStatus.*closingIssuesReferences/);
+  assert.equal(out.view.headSha, null, 'a head the forge did not give is unknown');
+  assert.match(calls[0]!.args.join(' '), /--json=.*mergeStateStatus.*closingIssuesReferences,headRefOid/);
 });
 
 /** A gh that refuses `refuse` with `stderr` while it is asked, and answers `{state:'OPEN'}` once it is not. */
@@ -730,3 +733,84 @@ test('deleting a remote branch is leased on the commit it must end on, and names
   assert.throws(() => deleteBranchArguments('git@github.com:acme/app.git', 'a:b', HEAD), /unusual name/);
   assert.throws(() => deleteBranchArguments('git@github.com:acme/app.git', 'feat/x', 'HEAD'), /commit it must end on/);
 });
+
+test('plainBranchRef accepts a plain branch name and refuses owner:branch or option flags', () => {
+  assert.equal(plainBranchRef('feat/reconcile'), true);
+  assert.equal(plainBranchRef('main'), true);
+  for (const bad of ['', '-head', 'fork:feat/reconcile', '/feat', 'feat/', 'feat//x', 'a..b', 'feat.lock', 'feat@{1}', 'feat x']) {
+    assert.equal(plainBranchRef(bad), false, JSON.stringify(bad));
+  }
+});
+
+test('parseBranchPullRequests reads open, merged and closed candidates and rejects malformed entries', () => {
+  const mergeSha = 'b'.repeat(40);
+  const raw = JSON.stringify([
+    {
+      number: 18, url: 'https://github.com/acme/app/pull/18', state: 'MERGED',
+      headRefName: 'feat/reconcile', baseRefName: 'main', headRefOid: HEAD,
+      mergeCommit: { oid: mergeSha.toUpperCase() }, isCrossRepository: false,
+      headRepository: { name: 'app' }, headRepositoryOwner: { login: 'acme' },
+      createdAt: '2026-04-20T12:00:00Z',
+    },
+    {
+      number: 17, url: 'https://github.com/acme/app/pull/17', state: 'OPEN',
+      headRefName: 'feat/reconcile', baseRefName: 'main', headRefOid: 'not-a-sha',
+      mergeCommit: null, isCrossRepository: true,
+      headRepository: { name: 'app' }, headRepositoryOwner: { login: 'forker' },
+      createdAt: '2026-04-20T11:00:00Z',
+    },
+  ]);
+  assert.deepEqual(parseBranchPullRequests(raw), [
+    {
+      number: 18, url: 'https://github.com/acme/app/pull/18', state: 'merged',
+      headRefName: 'feat/reconcile', baseRefName: 'main', headRefOid: HEAD,
+      mergeSha, isCrossRepository: false, headRepository: 'acme/app',
+      createdAt: '2026-04-20T12:00:00Z',
+    },
+    {
+      number: 17, url: 'https://github.com/acme/app/pull/17', state: 'open',
+      headRefName: 'feat/reconcile', baseRefName: 'main', headRefOid: null,
+      mergeSha: null, isCrossRepository: true, headRepository: 'forker/app',
+      createdAt: '2026-04-20T11:00:00Z',
+    },
+  ]);
+  assert.deepEqual(parseBranchPullRequests('[]'), []);
+  assert.equal(parseBranchPullRequests('{}'), null);
+  assert.equal(parseBranchPullRequests('not json'), null);
+  assert.deepEqual(parseBranchPullRequests(JSON.stringify([{
+    number: 1, url: 'http://github.com/acme/app/pull/1', state: 'OPEN',
+    headRefName: 'feat/x', baseRefName: 'main', isCrossRepository: false, createdAt: '2026-04-20T12:00:00Z',
+  }])), []);
+  assert.deepEqual(parseBranchPullRequests(JSON.stringify([{
+    number: 1, url: 'https://github.com/acme/app/pull/1', state: 'OPEN',
+    headRefName: 'feat/x', baseRefName: 'main', isCrossRepository: false, createdAt: 'not-a-date',
+  }])), []);
+});
+
+test('findBranchPullRequests runs one read-only gh pr list and refuses odd inputs or redacts failures', async () => {
+  const run = recorder({ stdout: '[]' });
+  const out = await githubForge('/cfg/gh', { gh: run.run }).findBranchPullRequests('acme/app', 'feat/reconcile', 'main');
+  assert.deepEqual(out, { ok: true, pulls: [] });
+  assert.deepEqual(run.calls[0]?.args.slice(0, 6), [
+    'pr', 'list', '--repo=acme/app', '--head=feat/reconcile', '--base=main', '--state=all',
+  ]);
+  assert.equal(run.calls[0]?.args[6], '--limit=20');
+  assert.match(run.calls[0]?.args[7] ?? '', /^--json=.*isCrossRepository.*createdAt,mergeCommit$/);
+  assert.equal(run.calls[0]?.opts.env?.GH_CONFIG_DIR, '/cfg/gh');
+
+  const untouched = recorder({ stdout: '[]' });
+  const forge = githubForge(null, { gh: untouched.run });
+  for (const [repo, head, base] of [
+    ['../x', 'feat/x', 'main'],
+    ['acme/app', 'fork:feat/x', 'main'],
+    ['acme/app', 'feat/x', '-base'],
+  ] as const) {
+    assert.equal((await forge.findBranchPullRequests(repo, head, base)).ok, false, `${repo} ${head} ${base}`);
+  }
+  assert.equal(untouched.calls.length, 0);
+
+  const leaked = await githubForge(null, { gh: recorder({ code: 1, stderr: 'HTTP 401 ghp_abcdefghijklmnopqrstuvwxyz0123' }).run })
+    .findBranchPullRequests('acme/app', 'feat/x', 'main');
+  assert.ok(!leaked.ok && !leaked.reason.includes('ghp_'));
+});
+

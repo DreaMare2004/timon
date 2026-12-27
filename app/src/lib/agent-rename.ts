@@ -1,9 +1,11 @@
 import { toast } from 'sonner';
-import { TRIGGERS_ROUTE } from '@/plugins-client/triggers/model';
 import { announceAgentRenamed, announceAgentsChanged } from './agents-changed';
 import { apiErrorMessage, parseApiError } from './api-error';
 import { t } from './i18n';
 import { activeMachineId } from './machines/machine-storage';
+
+/** The page of the `triggers` package. */
+const TRIGGERS_ROUTE = '/triggers';
 
 /**
  * What `POST /api/agents/:name/rename` left for a person to read: the triggers

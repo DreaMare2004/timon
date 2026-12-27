@@ -21,7 +21,7 @@ const { dbApi } = await import('../db.js');
 const { agentDir } = await import('../paths.js');
 const { advance, createRun } = await import('./engine.js');
 const { pinWorkflowScripts } = await import('./nodes/script.js');
-const { registerRoutes } = await import('../plugins-bundled/workflows/routes.js');
+const { registerRoutes } = await import('../../../plugins/workflows/src/routes.js');
 
 const scripter = createTestAccount(dbApi, { email: `scripter-${randomUUID()}@example.test`, name: 'scripter', passwordHash: 'unused' });
 grantTestPermissions(dbApi, scripter.id, ['scripts:run']);
@@ -68,6 +68,9 @@ const IDENTITIES: Record<string, RequestAuth> = { scripter: { kind: 'session', u
 const app = express();
 app.use(express.json());
 app.use((req, _res, next) => { req.auth = IDENTITIES[req.header('x-test-as') ?? 'scripter']; next(); });
+const { useTimon } = await import('../../../plugins/workflows/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('workflows'));
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

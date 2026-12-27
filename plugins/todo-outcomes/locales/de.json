@@ -1,0 +1,22 @@
+{
+  "fieldResolution": "Ergebnis",
+  "resolutionHint": "Jede Änderung wird dem Autor in seinem Kanal mit der öffentlichen Notiz mitgeteilt. Klicke auf das aktive Ergebnis, um es zu löschen.",
+  "resolutionClosesHint": "Dieses Ergebnis schließt auch die Idee. Es wird dem Autor in seinem Kanal mit der öffentlichen Notiz mitgeteilt.",
+  "fieldDuplicateOf": "Duplikat von",
+  "duplicateOfInvalid": "Erwartet: TIM-0001 oder SUG-0001.",
+  "fieldPublicNote": "öffentliche Notiz",
+  "publicNotePlaceholder": "Ein kurzes Wort an den Autor: was sich geändert hat, was fehlt…",
+  "publicNoteWarning": "Für den Autor sichtbar, egal woher die Idee kam. Private Details gehören in die Beschreibung.",
+  "noteOnlyWarning": "Die Notiz wird gespeichert, aber dem Autor nicht mitgeteilt — um ihn zu benachrichtigen, setze gleichzeitig das Ergebnis.",
+  "resolution": {
+    "fixed": "Behoben",
+    "declined": "Abgelehnt",
+    "duplicate": "Duplikat",
+    "needs_info": "Infos nötig",
+    "in_progress": "In Arbeit",
+    "planned": "Geplant"
+  },
+  "save": "Ergebnis speichern",
+  "saved": "Ergebnis gespeichert",
+  "saveError": "Das Ergebnis konnte nicht gespeichert werden"
+}

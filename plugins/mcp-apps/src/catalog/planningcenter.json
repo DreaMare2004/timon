@@ -1,0 +1,61 @@
+{
+  "slug": "planningcenter",
+  "name": "Planning Center",
+  "publisher": "Planning Center",
+  "category": "productivity",
+  "tagline": {
+    "en": "Church management: people, services, plans",
+    "fr": "Gestion d’église : membres, cultes, plannings"
+  },
+  "description": {
+    "en": "Lets your agents query the Planning Center products you authorise, with your own permissions. In Services they can also create and edit plans, assign people to positions and answer scheduling requests.",
+    "fr": "Vos agents interrogent les produits Planning Center que vous autorisez, avec vos propres droits. Dans Services, ils peuvent aussi créer et modifier des plans, affecter des personnes à des postes et répondre aux demandes de planning."
+  },
+  "examples": {
+    "en": [
+      "Who is scheduled to serve this Sunday?",
+      "Which positions are still empty next week?",
+      "Add this song to Sunday’s plan"
+    ],
+    "fr": [
+      "Qui est prévu au service ce dimanche ?",
+      "Quels postes restent à pourvoir la semaine prochaine ?",
+      "Ajoute ce chant au plan de dimanche"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.planningcenteronline.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.planningcenter.com",
+    "privacy": "https://www.planningcenter.com/privacy",
+    "terms": "https://www.planningcenter.com/terms"
+  },
+  "registry": {
+    "name": "com.planningcenter/mcp",
+    "proof": "documented",
+    "evidence": "https://help.planningcenter.com/en/151880-connect-ai-tools-to-planning-center.html"
+  },
+  "icon": {
+    "monogram": "PC",
+    "color": "#016EFF",
+    "logo": {
+      "viewBox": "6.13 6.88 14.74 14.74",
+      "paths": [
+        {
+          "d": "M18.5 7.8L13.7 9.2C13.5 9.2 13.4 9.3 13.2 9.2L8.4 7.8C7.4 7.5 6.5 8.2 6.5 9.2L6.5 20C6.5 20.2 6.6 20.4 6.8 20.4L8.6 20.9C8.9 21 9.1 20.8 9.1 20.5L9.1 18S9.1 17.9 9.2 17.9L12.8 19C13.3 19.1 13.8 19.1 14.2 19L19.6 17.3C20.2 17.2 20.5 16.8 20.5 16.3L20.5 9.3C20.5 8.3 19.5 7.5 18.5 7.8ZM17.9 15C17.9 15.1 17.8 15.2 17.7 15.2L13.8 16.4C13.6 16.5 13.4 16.5 13.2 16.4L9.4 15.3C9.3 15.3 9.2 15.2 9.2 15.1L9.2 11.1C9.2 11 9.3 10.9 9.5 10.9L12.6 11.8C13.2 12 13.9 12 14.5 11.8L17.6 10.9C17.7 10.9 17.9 11 17.9 11.1L17.9 15Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://www.planningcenter.com"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

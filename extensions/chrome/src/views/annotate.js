@@ -143,7 +143,7 @@ function paint(ctx) {
     busy(false);
     if (err?.kind === 'unauthorized') return renderFailure(err);
     message.hidden = false;
-    message.lastChild.textContent = err?.kind === 'unreachable' ? t('daemonUnreachable') : err?.status === 403 ? t('taskNotAllowed') : t('taskFailed');
+    message.lastChild.textContent = err?.kind === 'unreachable' ? t('daemonUnreachable') : err?.status === 403 ? t('taskNotAllowed') : t(err?.code === 'board_absent' ? 'taskNoBoard' : 'taskFailed');
   };
   const busy = (on) => { send.disabled = sendTask.disabled = on || !canSend(snapshot); if (!on) paintTarget(); };
   // Reads the marks and the picture now: the page may have moved since the last refresh.

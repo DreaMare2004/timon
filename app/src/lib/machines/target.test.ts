@@ -53,7 +53,7 @@ function listen(s: Server): Promise<string> {
   return new Promise((done) => s.listen(0, '127.0.0.1', () => done(`http://127.0.0.1:${(s.address() as AddressInfo).port}`)));
 }
 
-/** What the real daemon answers (`orchestrator/src/machines/http.ts`): the
+/** What the real daemon answers (`plugins/machines/src/routes.ts`): the
  *  proof first, then the session, then the owner's row. */
 function fleetDaemon(machines: Record<string, string> = { vps: '' }): Handler {
   return (req, res) => {

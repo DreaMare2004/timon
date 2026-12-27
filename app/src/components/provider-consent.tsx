@@ -19,7 +19,7 @@ export function ConsentLines({ binaries, osCredentials = [], credentialDirs = []
   credentialDirs?: readonly string[];
 }): ReactElement {
   return (
-    <ul className="m-0 flex list-none flex-col gap-1.5 rounded-md bg-amber-500/10 px-3 py-2.5 text-xs leading-relaxed text-amber-900 dark:text-amber-200">
+    <ul className="m-0 flex list-none flex-col gap-1.5 rounded-md bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-warning">
       <li>{t('providersSettings.consent.prompts')}</li>
       <li>{t('providersSettings.consent.credentials')}</li>
       {binaries.map((path) => (

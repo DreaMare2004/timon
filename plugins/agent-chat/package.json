@@ -1,0 +1,35 @@
+{
+  "name": "@timon-ai/plugin-agent-chat",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "agent-chat",
+    "apiVersion": 38,
+    "categories": ["agents"],
+    "kind": ["widget"],
+    "label": "Agent chat",
+    "description": "A card with one agent's conversation.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "system": ["kit"],
+    "client": {
+      "slots": ["cockpit.widget"],
+      "external": ["react", "react-dom", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

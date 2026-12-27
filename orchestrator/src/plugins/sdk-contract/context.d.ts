@@ -2,6 +2,7 @@
 /**
  * The `PluginContext` type — everything a plugin can do through the daemon.
  */
+import type { PluginAccountLinkEventKind, PluginAccountLinkEventMap, PluginAccountLinks } from './account-links.js';
 import type { PluginAccountUser, PluginBackendAccount } from './accounts.js';
 import type { PluginAgentDoc, PluginAgentEventKind, PluginAgentEventMap, PluginAgent, PluginAgentAvatar, PluginAgentDeleteOptions, PluginAgentExport, PluginTeam, PluginTeamInput, PluginAgentInput, PluginAgentPatch } from './agents.js';
 import type { PluginAutomationEventKind, PluginAutomationEventMap, PluginOwnPipeline, PluginPipeline, PluginPipelineInput, PluginPipelineRun, PluginPipelineRunStatus, PluginRoutine, PluginRoutineInput, PluginRoutinePatch, PluginOwnTrigger, PluginTriggerCreated, PluginTriggerInfo, PluginTriggerInput, PluginTriggerTestOptions, PluginTriggerTestResult, PluginWorkflow, PluginWorkflowDetail, PluginWorkflowRun, PluginWorkflowRunStatus } from './automation.js';
@@ -19,23 +20,25 @@ import type { PluginEventKind } from './events.js';
 import type { PluginForgeChecks, PluginForgeIssue, PluginForgeIssueDetails, PluginForgeProposal, PluginForgeProposalInput, PluginForgeProposeResult, PluginForgePull, PluginForgePullDetails, PluginForgeRepository } from './forge.js';
 import type { PluginGoogle, PluginGoogleEventKind, PluginGoogleEventMap } from './google.js';
 import type { Router } from './http.js';
+import type { PluginApprovals, PluginKanbanPipelineEventKind, PluginKanbanPipelineEventMap, PluginApprovalEventKind, PluginKanbanPipelines } from './kanban-pipelines.js';
 import type { PluginPublicImage, PluginPublicImageOptions } from './public-images.js';
 import type { ScopedChat, ScopedLayout } from './layout.js';
 import type { PluginMcpServers, PluginMessages, PluginNotifications, PluginOutbox, PluginQuestions, PluginSkills, PluginUiDocuments } from './facades.js';
-import type { PluginBusinessEvents, PluginConnections, PluginTransports, PluginWorkflows } from './integration.js';
+import type { PluginBusinessEvents, PluginConnections, PluginContracts, PluginTransports, PluginWorkflows } from './integration.js';
 import type { PluginMemoryEventKind, PluginMemoryEventMap, PluginMemoryFile, PluginMemoryFileInfo, PluginMemoryOverview, PluginMemoryRule, PluginMemoryRuleFilter, PluginMemoryRuleInput, PluginMemorySearchResult, PluginMemoryTargetScope } from './memory.js';
 import type { PluginMissionEventKind, PluginMissionEventMap, PluginMissionFork, PluginMissionForkInput, PluginMissionSearchFilter, PluginMissionSearchResult, PluginMissionSendResult, PluginMissionSummary, PluginStopReport, PluginStopScope, PluginTraceOptions, PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './missions.js';
+import type { PluginMissionLineage, PluginMissionLineageOptions, PluginTaskLineage, PluginTaskLineageOptions } from './lineage.js';
 import type { PluginModuleInfo } from './modules.js';
-import type { PluginPermission } from './permissions.js';
+import type { PluginPermission, PluginPermissions } from './permissions.js';
 import type { PluginInfo } from './plugins.js';
 import type { Dialect, RegisteredProfile, RemoteDialect, UsageProbeOptions } from '../../backends/types.js';
 import type { ProviderServices } from '../../backends/provider-plugin-context.js';
-import type { PluginProjectEventKind, PluginProjectEventMap, PluginProject, PluginProjectInput, PluginProjectPatch, PluginProjectRoles, PluginProjectWrite, PluginRoleInput, PluginWorkspace } from './projects.js';
+import type { PluginProjectEventKind, PluginProjectEventMap, PluginProject, PluginProjectInput, PluginProjectPatch, PluginProjectRoles, PluginProjectWrite, PluginRoleInput, PluginWorkspace, PluginProjectMembershipSource } from './projects.js';
 import type { PluginQuestionEventKind, PluginQuestionEventMap } from './questions.js';
 import type { PluginRealtime } from './realtime.js';
 import type { PluginSecrets } from './secrets.js';
 import type { PluginSeriesFallbackInput, PluginSeriesFallbackResult, PluginSeriesRoleInput, PluginSeriesRule } from './series.js';
-import type { PluginDoctorReport, PluginLogsOptions, PluginSystemHealth } from './system.js';
+import type { PluginDoctorReport, PluginLogsOptions, PluginRemoteExecution, PluginSystemHealth } from './system.js';
 import type { PluginTaskEventKind, PluginTaskEventMap, PluginTask, PluginTaskDoneInput, PluginTaskFilter, PluginTaskInput, PluginTaskLink, PluginTaskLinkInput, PluginTaskPatch } from './tasks.js';
 import type { PluginTodoEventKind, PluginTodoEventMap, PluginTodos } from './todos.js';
 import type { PluginUiDocumentEventKind, PluginUiDocumentEventMap } from './ui-documents.js';
@@ -43,6 +46,8 @@ import type { UsageCollector, UsageEntry } from './usage.js';
 import type { PluginWebhookHandler, PluginWebhookOwnerRun } from './webhooks.js';
 import type { PluginWorktree } from './worktrees.js';
 export type PluginContext = {
+    /** API 40. Only the engine serving a call can handle its answers. */
+    voice: import('./voice.js').VoiceHostApi;
     realtime: PluginRealtime;
     /** Versioned business events; the internal event bus remains read-only. */
     businessEvents: PluginBusinessEvents;
@@ -69,12 +74,21 @@ export type PluginContext = {
         cancel(runId: string): Promise<boolean>;
     };
     transports: PluginTransports;
+    /**
+     * Contracts between plugins (API 39): one plugin defines a contract
+     * (`contracts:define`), others implement it (`contracts:implement`, sensitive,
+     * signed plugins, listed in the manifest's `implements`), and only its owner
+     * lists them and calls the one it chose. A job acts for a named account with
+     * `contracts:call:users` (sensitive). Errors carry a `code`
+     * (`PluginContractErrorCode`).
+     */
+    contracts: PluginContracts;
     connections: PluginConnections;
     readonly id: string;
     readonly version: string;
     readonly log: PluginLog;
-    /** Permissions declared and validated by the manifest. */
-    readonly permissions: readonly PluginPermission[];
+    /** Permissions declared and validated by the manifest, with `request` from API 26. */
+    readonly permissions: PluginPermissions;
     /** Plugin options from `timon.config.json → plugins[<id>]`. */
     readonly config: Record<string, unknown>;
     /** Throws `PluginPermissionError` if the permission is not declared. */
@@ -115,6 +129,33 @@ export type PluginContext = {
     accountProvider: PluginAccountProvider;
     /** API 15 — answers which rights an account holds. Requires the sensitive `accounts:permissions-source`; signed plugins only. */
     permissionSource: PluginPermissionSource;
+    /**
+     * API 31 — names the members of each project, by account or by group, and reads
+     * how the core decides. Requires the sensitive `projects:membership-source`;
+     * signed plugins only. A daemon older than 31 has no `projectMembership`.
+     */
+    projectMembership: PluginProjectMembershipSource;
+    /**
+     * API 33 — act for ONE local account that accepted it, without that person
+     * being signed in: `accounts:act-for` (sensitive), signed plugins only.
+     * Errors of the link carry a `code` (`PluginAccountLinkErrorCode`).
+     *
+     * `request` asks; the link stays `pending` and acts on nothing until the
+     * account's holder accepts it in Timon's own screens, signed in from a
+     * browser session of this machine. Nobody accepts for someone else, an
+     * administrator included, and the plugin never accepts. A link lasts 1 to
+     * 90 days from its acceptance and names the actions it allows
+     * (`PluginAccountLinkAction`); the holder, an administrator or the plugin
+     * (`revoke`) ends it, and removing the plugin revokes them all.
+     *
+     * `actFor(linkId)` returns those actions. The caller lends them nothing: a
+     * public route, a job or an event handler acts with the account's rights and
+     * on the account's own rows, never more. A request made by another person, a
+     * mission's token or the daemon token is `forbidden`. It is no session: the
+     * plugin's own code still sees its usual `user()` and `caller()`, and every
+     * write carries `origin: { kind: 'plugin', id }` and is audited.
+     */
+    accountLinks: PluginAccountLinks;
     /**
      * The plugin's own SQLite database (API 15). Requires `storage:sql`. Named
      * `sql`, never `db`: no member of the surface may read as the daemon's database.
@@ -169,6 +210,15 @@ export type PluginContext = {
         search(q: string, filter?: PluginMissionSearchFilter): Promise<PluginMissionSearchResult>;
         /** Technical stop of ONE agent or ONE project: kills its running missions, settles its requests, blocks its open tasks, switches off its triggers. A non-superadmin stops its own rows only. */
         stopScope(scope: PluginStopScope): Promise<PluginStopReport>;
+        /**
+         * API 40 — where the work of a mission comes from and where it goes: its
+         * parent, the missions it started, the tasks it created with their
+         * follow-ups, its series, each with its project, status, outcome and what
+         * it waits for. Needs `missions:read` and `kanban:read`, and an account or a
+         * job behind the call. `undefined` when the mission is out of the caller's
+         * view; the same goes for each part, which is then simply absent.
+         */
+        lineage(missionId: string, opts?: PluginMissionLineageOptions): Promise<PluginMissionLineage | undefined>;
     };
     /**
      * Causal traces (API 10), `missions:read`. `get` takes a trace id or a mission
@@ -199,6 +249,8 @@ export type PluginContext = {
         list(filter?: PluginTaskFilter): Promise<PluginTask[]>;
         /** One task; `undefined` when unknown or outside the caller's view. */
         get(id: string): Promise<PluginTask | undefined>;
+        /** API 40 — the mission that created the task, its chain and its series. Same rules as `ctx.missions.lineage`. */
+        lineage(id: string, opts?: PluginTaskLineageOptions): Promise<PluginTaskLineage | undefined>;
         /** Creates the task unless one of `links` is already tied to a task the
          *  caller sees: that one is returned with `created: false`. Tied to a task
          *  it cannot see, `conflict`. The task and its links land in one transaction. */
@@ -236,7 +288,27 @@ export type PluginContext = {
          * (`PluginTodoErrorCode`).
          */
         todos: PluginTodos;
+        /**
+         * Kanban pipelines (API 37), `kanban-pipelines:read` / `kanban-pipelines:write`
+         * / `kanban-pipelines:extend` — never implied by the legacy `pipelines:*`.
+         * A plugin reads the built-ins and the pipelines it owns (owner
+         * `plugin:<id>`) and writes only those; in a request, writing also needs the
+         * account's `kanban-pipelines:manage`. A step's LLM is a person's choice:
+         * a definition that sets one is refused (`denied`). Errors carry a `code`
+         * and `issues` (path and step id, never a value) like the REST routes.
+         * `registerStepKind` / `registerProof` contribute a daemon-run job step and
+         * a proof, named `<plugin-id>:<id>`; both go when the plugin unloads, and a
+         * chain that needs them then waits (`plugin_missing`).
+         */
+        pipelines: PluginKanbanPipelines;
     };
+    /**
+     * The approvals waiting on the caller's chains (API 37), `approvals:read`.
+     * Deciding stays a person's gesture in the app: there is no `resolve`. The
+     * events are `approval_pending` / `approval_resolved` (`events:subscribe`
+     * + `approvals:read`).
+     */
+    approvals: PluginApprovals;
     /**
      * Retire the hand-made triggers this plugin supersedes, `triggers:disable`.
      * Lists what the caller may see (no secret, no action body) and switches a
@@ -299,15 +371,28 @@ export type PluginContext = {
      * `pluginPolicy.spawn` approval and one unit of quota per step, all or nothing:
      * refused, `code: 'forbidden'` and no step opens. Errors carry a `code`
      * (`PluginAutomationErrorCode`).
+     * @deprecated Legacy templates, kept working unchanged. Kanban pipelines
+     * replace them (https://docs.timon-ai.com/usage/kanban#custom-pipelines);
+     * their plugin facade is `ctx.kanban.pipelines`.
      */
     pipelines: {
+        /** @deprecated Read Kanban pipelines instead (`ctx.kanban.pipelines`). */
         list(): Promise<Array<PluginPipeline | PluginOwnPipeline>>;
+        /** @deprecated Read Kanban pipelines instead (`ctx.kanban.pipelines`). */
         get(pipelineId: string): Promise<PluginPipeline | PluginOwnPipeline | undefined>;
+        /** @deprecated Write Kanban pipelines instead (`ctx.kanban.pipelines`). */
         create(input: PluginPipelineInput): Promise<PluginOwnPipeline>;
-        /** `false` for a pipeline the plugin cannot see. */
+        /**
+         * `false` for a pipeline the plugin cannot see.
+         * @deprecated Write Kanban pipelines instead (`ctx.kanban.pipelines`).
+         */
         delete(pipelineId: string): Promise<boolean>;
+        /** @deprecated A task follows its Kanban pipeline on its own (`ctx.kanban.pipelines`). */
         run(pipelineId: string, input?: Record<string, unknown>): Promise<PluginPipelineRun>;
-        /** `undefined` for a run the caller could not have started. */
+        /**
+         * `undefined` for a run the caller could not have started.
+         * @deprecated A task follows its Kanban pipeline on its own (`ctx.kanban.pipelines`).
+         */
         runStatus(runId: string): Promise<PluginPipelineRunStatus | undefined>;
     };
     /**
@@ -405,7 +490,11 @@ export type PluginContext = {
      * superadmin; a path the daemon cannot use is refused for anyone else. A
      * workspace named in a write must exist unless `createWorkspace` is passed.
      * Errors carry a `code` (`PluginProjectErrorCode`). Writes emit
-     * `project_created` / `project_updated`.
+     * `project_created` / `project_updated`. On a members-only install, a request
+     * sees only the projects its account reaches (`projectMembership`): the others
+     * are absent from `list` and `workspaces`, `get` answers `undefined` and the
+     * other methods `not_found`; `update` and `setRole` also need `administer`. A
+     * job is not scoped.
      */
     projects: {
         list(): Promise<PluginProject[]>;
@@ -620,6 +709,13 @@ export type PluginContext = {
         health(): Promise<PluginSystemHealth>;
         doctor(): Promise<PluginDoctorReport>;
         logs(options?: PluginLogsOptions): Promise<string[]>;
+        /**
+         * API 32 — the `remote-execution` capability of this machine, read live:
+         * the light part of `doctor` a fleet publishes to its peers. `system:read`;
+         * a job or an authenticated request, never an anonymous one: publish it
+         * from a job rather than from a peer's public route.
+         */
+        remoteExecution(): Promise<PluginRemoteExecution>;
     };
     /** `backup:read` / `backup:manage`. `status` and `enable` are a superadmin's request, or a job; there is no `disable`. */
     backup: {
@@ -677,9 +773,20 @@ export type PluginContext = {
         }): Promise<PluginDocHit[]>;
         read(route: string, heading?: string): Promise<string>;
     };
-    /** `license:read`. The edition and nothing else: licences are managed elsewhere. */
+    /**
+     * `license:read`. What the licence in force allows, and nothing of the
+     * licence itself: licences are managed elsewhere.
+     *
+     * `entitled` (API 32) is `true` only when a paid licence is in force and
+     * includes exactly this feature. It is `false` without a licence, on Free,
+     * and once a licence has expired or been revoked. It is read live at every
+     * call: ask it again rather than keep an earlier answer. A feature missing
+     * from the manifest's `license.features` is refused: the promise rejects
+     * with an error whose `code` is `invalid` (`PluginAdminErrorCode`).
+     */
     license: {
         edition(): Promise<PluginEdition>;
+        entitled(feature: string): Promise<boolean>;
     };
     /**
      * Timon's MCP tools for an agent that runs elsewhere, `mcp:issue` (API 7).
@@ -732,7 +839,11 @@ export type PluginContext = {
      * The mission kinds (API 10) are filtered by the mission's owner the same
      * way: `mission_started` (with its `origin`), `turn_complete` and
      * `mission_title_changed` (title, its `source` rank, the `origin` of the
-     * write) need `missions:read`; the transcript stream `event` (a complete row) and
+     * write) need `missions:read`, and so do `mission_outcome` and `mission_quiet`
+     * (API 40: a delegated job says how it stands, or stops without a word).
+     * `job_settled` (API 40: a job a mission started, its chain included, is over
+     * or stuck) names a task too, so it needs `missions:read` and `kanban:read`;
+     * the transcript stream `event` (a complete row) and
      * `event_delta` (a live fragment) need `missions:transcript`.
      * Their handlers run one at a time per plugin, awaited, in event order.
      * `memory_rule_added` / `memory_rule_removed` (API 10) also need
@@ -756,6 +867,8 @@ export type PluginContext = {
          * `events:subscribe` and a read permission of the entity (`routines:read`,
          * `triggers:read`, `pipelines:read`, `workflows:read`; the write/run ones
          * count). The final status of a workflow run is the `workflow_run` event.
+         * The four `pipeline_*` kinds are deprecated with `ctx.pipelines`: they
+         * still fire for the legacy templates, Kanban pipelines replace them.
          */
         on<K extends PluginAutomationEventKind>(kind: K, handler: (ev: PluginAutomationEventMap[K]) => void | Promise<void>): () => void;
         /**
@@ -775,6 +888,20 @@ export type PluginContext = {
          * only for the accounts granted to this plugin. They run as the plugin itself.
          */
         on<K extends PluginGoogleEventKind>(kind: K, handler: (ev: PluginGoogleEventMap[K]) => void | Promise<void>): () => void;
+        /**
+         * API 37: `kanban_pipeline_created|updated|deleted` also need
+         * `kanban-pipelines:read` (or `:write`) and concern the pipelines THIS
+         * plugin owns, whoever writes them (`origin`). `approval_pending` /
+         * `approval_resolved` also need `approvals:read` and reach the plugin as a
+         * read of the chain's root task would.
+         */
+        on<K extends PluginKanbanPipelineEventKind | PluginApprovalEventKind>(kind: K, handler: (ev: PluginKanbanPipelineEventMap[K]) => void | Promise<void>): () => void;
+        /**
+         * API 33: `account_link_accepted|declined|revoked|suspended|resumed` also
+         * need `accounts:act-for`; only for this plugin's own links. They run as
+         * the plugin itself.
+         */
+        on<K extends PluginAccountLinkEventKind>(kind: K, handler: (ev: PluginAccountLinkEventMap[K]) => void | Promise<void>): () => void;
         on(kind: PluginEventKind, handler: (ev: unknown) => void): () => void;
     };
     /** Durable, ordered, optionally signed outgoing calls. */

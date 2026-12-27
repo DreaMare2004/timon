@@ -1,8 +1,9 @@
+/* First, as CSS requires: Turbopack refuses an `@import` after the rules
+ * `@tailwind` expands to. webpack's css-loader already hoisted these two above
+ * the file's own rules, so the cascade is unchanged. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-@import '@xyflow/react/dist/style.css';
-@import '@xterm/xterm/css/xterm.css';
 
 /*! Symbols Nerd Font Mono 3.5.1 — Copyright (c) 2014 Ryan L McIntyre — MIT License
  * https://github.com/ryanoasis/nerd-fonts (full text: src/styles/fonts/LICENSE-nerd-fonts) */
@@ -79,6 +80,12 @@
 
   /* The surface islands sit on: gaps between them show the chrome colour. */
   .timon-island-backdrop { background: var(--timon-chrome-fill); }
+  /* A plugin's tile: the hue is its category's or its brand's, lightness and
+     chroma are theme tokens, so they follow the mode. */
+  .timon-plugin-tile {
+    background: oklch(var(--timon-tile-l) var(--timon-tile-c) var(--tile-h));
+    color: oklch(var(--timon-glyph-l) var(--timon-glyph-c) var(--tile-h));
+  }
   /* One zone of a split screen. No border: the gap around it is the line.
      An island with a colour of its own sets `--timon-island-fill` rather than
      a `bg-*` utility: a utility would beat the glass below and leave the
@@ -139,6 +146,16 @@
     background: hsl(var(--primary) / 0.35);
   }
 
+  /* Find in the file preview (`lib/file-preview/find.ts`): every match, and
+     the current one stronger. Painted ranges, the document's nodes untouched. */
+  ::highlight(timon-preview-find) {
+    background-color: hsl(var(--primary) / 0.25);
+  }
+  ::highlight(timon-preview-find-current) {
+    background-color: hsl(var(--primary) / 0.6);
+    color: hsl(var(--primary-foreground));
+  }
+
   /* The desktop client's Chromium (Electron 33 = Chromium 130) gives
      `<button>` `align-items: flex-start` in its UA stylesheet; current
      browsers give `normal`. A `flex flex-col` button then sizes its children
@@ -169,13 +186,61 @@
     }
   }
 
-  /* The last strip above the composer docks onto its header tab
-   * (`composer-trays.tsx`): square bottom, no outline on the edge it shares. */
-  .composer-trays-docked > .composer-tray:last-child {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    border-bottom-width: 0;
+  /* The stack on the composer (`composer-stack.tsx`). A floor runs 1rem below
+   * the top of the next one, which is painted over it: past the largest corner
+   * of the scale (16px), so no rounded corner opens on the thread. The last
+   * floor does the same under the composer's header tab. No floor has an
+   * outline: its fill alone tells it from the next, a veil of `--tray-tone`
+   * over an opaque base. The veil alternates from the foot of the stack, so two
+   * neighbours never match, nor does the last one match the tab (5%).
+   * `--tray-strength` scales it for a tone that shows less. */
+  .composer-stack {
+    display: flex;
+    min-height: 0;
+    max-height: min(30rem, 55dvh);
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
+  .composer-stack > .composer-tray {
+    position: relative;
+    flex-shrink: 0;
+    border-radius: theme('borderRadius.xl') theme('borderRadius.xl') 0 0;
+    --tray-paint: hsl(var(--tray-tone, var(--foreground)) / calc(var(--tray-veil, 0.05) * var(--tray-strength, 1)));
+    background-color: hsl(var(--tray-fill, var(--background)));
+    background-image: linear-gradient(var(--tray-paint), var(--tray-paint));
+  }
+  .composer-stack > .composer-tray:nth-last-child(odd) { --tray-veil: 0.09; }
+  .composer-stack > .composer-tray:not(:last-child),
+  [data-composer-stack='docked'] .composer-stack > .composer-tray {
+    padding-bottom: calc(var(--tray-foot, 0rem) + 1rem);
+  }
+  .composer-stack > .composer-tray:not(:last-child) { margin-bottom: -1rem; }
+  [data-composer-stack='docked']:has(.composer-tray) { margin-bottom: -1rem; }
+  [data-composer-stack='loose'] .composer-stack > .composer-tray:last-child { border-radius: theme('borderRadius.xl'); }
+  /* Opaque once a floor slips under it: it would show through otherwise. */
+  [data-composer-stack='docked']:has(.composer-tray) + [data-composer-dock] [data-composer-header] { background-color: hsl(var(--background)); }
+
+  /* An open form gives way before the other floors, down to its header, its
+   * actions and a few lines; its actions stay in view while it scrolls. A
+   * decision keeps its height and the whole stack scrolls instead: squeezed,
+   * the button that allows a command would show without the command. The
+   * thread keeps a few lines whatever the height left (a phone with its
+   * keyboard up), less once the person is inside the stack. */
+  .composer-stack > [data-waiting-dock='open'] { max-height: 22rem; }
+  .composer-stack > [data-waiting-dock='open'][data-waiting-kind='form'] { max-height: none; min-height: 11rem; flex-shrink: 1; }
+  [data-waiting-body] [data-card-actions] {
+    position: sticky;
+    bottom: -0.75rem;
+    z-index: 1;
+    margin-bottom: -0.75rem;
+    padding-block: 0.5rem 0.75rem;
+    /* The floor's own two layers: opaque, and no seam with the card around. */
+    background: linear-gradient(var(--tray-paint, transparent), var(--tray-paint, transparent)) hsl(var(--tray-fill, var(--card)));
+  }
+  [data-composer-stack]:has(.composer-tray) { min-height: 3.25rem; }
+  [data-chat-shell]:has(> [data-composer-stack] .composer-tray) > [data-chat-thread] { min-height: min(7rem, 30%); }
+  [data-chat-shell]:has(> [data-composer-stack]:focus-within) > [data-chat-thread] { min-height: min(3rem, 15%); }
 
   /* The bubble a reply's quote leads back to: a short glow of the accent,
    * which fades by itself (`reply-quote.tsx`). */
@@ -828,12 +893,13 @@
 }
 
 /* The agent's mascot (components/mascot, docs/AGENT-MASCOT.md). A still mascot
-   blinks by CSS; a live one is driven by mascot-motion.ts, which also puts the
+   blinks by CSS while on screen and allowed to move (`data-blink`, set by the
+   component); a live one is driven by mascot-motion.ts, which also puts the
    body moves below on the svg. Accessories overflow the box on purpose. */
 .timon-mascot { overflow: visible; display: block; }
 .timon-mascot-eyes { transition: transform 0.12s linear; }
 .timon-mascot-blink { transform-box: fill-box; transform-origin: center; }
-.timon-mascot:not([data-live]) .timon-mascot-blink { animation: timon-mascot-blink 5.2s infinite; animation-delay: var(--timon-mascot-blink-delay, 0s); }
+.timon-mascot[data-blink]:not([data-live]) .timon-mascot-blink { animation: timon-mascot-blink 5.2s infinite; animation-delay: var(--timon-mascot-blink-delay, 0s); }
 @keyframes timon-mascot-blink { 0%, 94%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(0.08); } }
 .timon-mascot-hop { animation: timon-mascot-hop 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite; transform-origin: 50% 100%; }
 @keyframes timon-mascot-hop { 0%, 62%, 100% { transform: translateY(0) scale(1, 1); } 68% { transform: translateY(2px) scale(1.06, 0.92); } 78% { transform: translateY(-16px) scale(0.95, 1.06); } 88% { transform: translateY(0) scale(1.04, 0.96); } }
@@ -926,47 +992,6 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
   .timon-code-check,
   .timon-code-shake { animation: none; }
 }
-
-/* ── Workflow canvas (@timon/workflows) — xyflow chrome on theme tokens ──
- * The library ships a white, light-only skin; the canvas must read like the
- * rest of the product in both palettes. */
-.wf-canvas .react-flow__controls {
-  box-shadow: none;
-  border: 1px solid hsl(var(--border));
-  border-radius: calc(var(--radius) * 0.8);
-  overflow: hidden;
-  background: hsl(var(--card));
-}
-.wf-canvas .react-flow__controls-button {
-  width: 26px;
-  height: 26px;
-  background: hsl(var(--card));
-  border-bottom: 1px solid hsl(var(--border));
-  color: hsl(var(--foreground));
-}
-.wf-canvas .react-flow__controls-button:last-child { border-bottom: 0; }
-.wf-canvas .react-flow__controls-button:hover { background: hsl(var(--muted)); }
-.wf-canvas .react-flow__controls-button svg { fill: currentColor; }
-.wf-canvas .react-flow__minimap {
-  background: hsl(var(--card));
-  border: 1px solid hsl(var(--border));
-  border-radius: calc(var(--radius) * 0.8);
-}
-.wf-canvas .react-flow__minimap-mask { fill: hsl(var(--background) / 0.65); }
-.wf-canvas .react-flow__attribution {
-  background: transparent;
-  color: hsl(var(--muted-foreground) / 0.6);
-  font-size: 9px;
-}
-.wf-canvas .react-flow__attribution a { color: inherit; }
-.wf-canvas .react-flow__node { cursor: grab; }
-.wf-canvas .react-flow__node.dragging { cursor: grabbing; }
-.wf-canvas .react-flow__node:focus, .wf-canvas .react-flow__node:focus-visible { outline: none; }
-.wf-canvas .react-flow__connectionline path { stroke: hsl(var(--primary)); stroke-dasharray: 4 4; }
-.wf-canvas .react-flow__edge:focus, .wf-canvas .react-flow__edge:focus-visible { outline: none; }
-.wf-canvas .react-flow__handle { transition: transform 120ms ease; }
-.wf-canvas .react-flow__handle-left:hover, .wf-canvas .react-flow__handle-right:hover { transform: translate(0, -50%) scale(1.4); }
-.wf-canvas-drop .react-flow__pane { outline: 2px dashed hsl(var(--primary) / 0.5); outline-offset: -8px; }
 
 /* Widget chrome is a user preference, independent of a plugin's own frame. */
 .widget-frame[data-borderless] > .widget-content > section,
@@ -1341,7 +1366,8 @@ html[data-glass-bubbles] .chat-bubble[data-glass-surface='user'][data-glass-visi
 }
 html[data-timon-frame='drawn'] { --timon-window-controls-w: 7.75rem; --timon-window-band-h: 3rem; }
 html[data-timon-frame='drawn-full-screen'] { --timon-window-controls-w: 2.75rem; --timon-window-band-h: 3rem; }
-html[data-timon-frame='native'] { --timon-window-lights-w: 4rem; }
+/* The lights sit in the top-left 3rem row too: a centred layer must clear it. */
+html[data-timon-frame='native'] { --timon-window-lights-w: 4rem; --timon-window-band-h: 3rem; }
 .timon-window-strip {
   position: fixed;
   top: 0;
@@ -1383,6 +1409,17 @@ html[data-timon-frame^='drawn'] .timon-below-window-band {
   top: var(--timon-window-band-h);
   height: auto;
 }
+/* A dialog centred in the window is at most as tall as the room left once the
+ * band is kept clear at the top and, to stay centred, at the bottom: its top
+ * edge, with its header and corner controls, never reaches the traffic lights
+ * (macOS) or the drawn buttons (Windows, Linux). A caller's own `max-h-*`
+ * would not do: most are a share of the viewport, which still lets a tall
+ * dialog under the band. Dialogs that fill the window start below the band
+ * through `timon-below-window-band` instead. The variable is 0 outside a
+ * frameless desktop window, where this cap is the viewport's own. */
+html[data-timon-frame] .timon-dialog-centred:not(.timon-below-window-band) {
+  max-height: calc(100dvh - 2 * var(--timon-window-band-h, 0px));
+}
 /* A control floating in a full-window corner (onboarding) sits on the same
  * line as the drawn buttons: centred on their band rather than at its own
  * top offset. The `-md` form only applies where the control is positioned. */
@@ -1395,4 +1432,166 @@ html[data-timon-frame^='drawn'] .timon-window-band-centred {
     top: calc(var(--timon-window-band-h) / 2);
     transform: translateY(-50%);
   }
+}
+
+/* The bento at the head of Discover (`components/plugins-area/bento.tsx`).
+ * A card says its hue and its share of twelve columns; the grid and each card
+ * are containers, so a narrow island reflows like a narrow window. */
+.timon-bento { container: timon-bento / inline-size; margin-top: 22px; }
+.timon-bento-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.timon-bento-card {
+  --bt-l: 0.285;
+  --bt-c: 0.036;
+  --bt-ink: oklch(0.93 0.03 var(--bt-h));
+  container: timon-bento-card / inline-size;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  min-height: 214px;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 24px;
+  grid-column: span var(--bt-cols);
+  background: oklch(var(--bt-l) var(--bt-c) var(--bt-h));
+  color: var(--bt-ink);
+}
+:root.light .timon-bento-card { --bt-l: 0.925; --bt-ink: oklch(0.3 0.06 var(--bt-h)); }
+.timon-bento-card[data-rows='2'] { grid-row: span 2; }
+.timon-bento-card[data-tone='white'] { background: hsl(var(--card)); color: hsl(var(--card-foreground)); }
+/* The lift of the lists' panels: white on a light page only. */
+:root.light .timon-bento-card[data-tone='white'] { box-shadow: 0 1px 2px hsl(20 25% 30% / 0.05), 0 8px 24px -16px hsl(20 30% 30% / 0.22); }
+/* White words on both ends of the gradient stay above 4.5:1. */
+.timon-bento-card[data-tone='accent'] {
+  min-height: 452px;
+  background: linear-gradient(150deg, oklch(0.555 0.15 42), oklch(0.46 0.14 32));
+  color: #fff;
+}
+
+.timon-bento-text { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 22px 24px 0; }
+.timon-bento-text h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; }
+.timon-bento-text p { margin: 0; max-width: 38ch; font-size: 13.5px; opacity: 0.85; text-wrap: pretty; }
+.timon-bento-card[data-tone='white'] .timon-bento-text p { color: hsl(var(--muted-foreground)); opacity: 1; }
+.timon-bento-card[data-tone='accent'] .timon-bento-text { gap: 8px; padding: 28px 30px 0; }
+.timon-bento-card[data-tone='accent'] h2 { font-size: 32px; letter-spacing: -0.02em; }
+.timon-bento-card[data-tone='accent'] .timon-bento-text p { max-width: 36ch; font-size: 15.5px; opacity: 1; }
+
+.timon-bento-logo { display: block; width: auto; max-width: 100%; height: 28px; }
+.timon-bento-card[data-tone='accent'] .timon-bento-logo { height: 42px; }
+
+.timon-bento-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+/* One link a card, stretched over it; the Install button stands above. */
+.timon-bento-link { color: inherit; outline: none; }
+.timon-bento-link::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 24px; }
+.timon-bento-card:hover .timon-bento-link::after { box-shadow: inset 0 0 0 2px oklch(0.7 0.1 var(--bt-h) / 0.55); }
+.timon-bento-card .timon-bento-link:focus-visible::after { box-shadow: none; outline: 3px solid hsl(var(--ring)); outline-offset: -3px; }
+.timon-bento-card[data-tone='accent'] .timon-bento-link:focus-visible::after { outline-color: #fff; }
+.timon-bento-action { position: relative; z-index: 2; display: inline-flex; }
+.timon-bento-pill {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  border-radius: 11px;
+  padding: 0 14px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.timon-bento-card[data-tone='accent'] .timon-bento-pill,
+.timon-bento-card[data-tone='accent'] .timon-bento-action button { background: #fff; color: oklch(0.42 0.12 34); }
+.timon-bento-card[data-tone='accent'] .timon-bento-pill[data-quiet] { background: oklch(0 0 0 / 0.2); color: #fff; }
+/* On a wash of colour the quiet button of the lists reads as a stain: Install is painted full. */
+.timon-bento-card[data-tone='tint'] .timon-bento-action button { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.timon-bento-card[data-tone='tint'] .timon-bento-action button:hover { filter: brightness(1.08); }
+.timon-bento-soon {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0 12px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.timon-bento-card[data-tone='accent'] .timon-bento-soon { background: oklch(0 0 0 / 0.2); color: #fff; }
+.timon-bento-note { font-size: 12.5px; font-weight: 500; }
+
+.timon-bento-card [data-bento-art] { pointer-events: none; }
+
+.timon-bento-shot {
+  position: relative;
+  min-height: 110px;
+  flex: 1;
+  margin: 14px 0 0 24px;
+  overflow: hidden;
+  border-radius: 14px 0 0 0;
+  box-shadow: 0 18px 40px -16px oklch(0.2 0.05 285 / 0.55);
+}
+.timon-bento-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+.timon-bento-card[data-tone='accent'] .timon-bento-shot { min-height: 210px; margin: 24px 0 0 30px; border-radius: 16px 0 0 0; box-shadow: 0 24px 60px -18px oklch(0.25 0.09 30 / 0.6); }
+.timon-bento-card img[data-mode='light'] { display: none; }
+:root.light .timon-bento-card img[data-mode='light'] { display: block; }
+:root.light .timon-bento-card img[data-mode='dark'] { display: none; }
+
+.timon-bento-mosaic { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); justify-items: center; gap: 9px; margin-top: auto; padding: 16px 24px 22px; }
+.timon-bento-providers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; gap: 6px; margin-top: auto; padding: 16px 24px 24px; }
+
+.timon-bento-sheets { position: relative; height: 112px; flex: none; margin: auto 24px 0; }
+.timon-bento-sheets > span {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  overflow: hidden;
+  border-radius: 13px 13px 0 0;
+  padding: 10px 14px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 -8px 22px -14px oklch(0.2 0.05 90 / 0.5);
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.timon-bento-sheets > span:nth-child(1) { top: 0; height: 112px; margin: 0 28px; background: color-mix(in srgb, hsl(var(--card)) 62%, oklch(var(--bt-l) var(--bt-c) var(--bt-h))); color: hsl(var(--muted-foreground)); }
+.timon-bento-sheets > span:nth-child(2) { top: 35px; height: 77px; margin: 0 14px; background: color-mix(in srgb, hsl(var(--card)) 82%, oklch(var(--bt-l) var(--bt-c) var(--bt-h))); color: hsl(var(--muted-foreground)); }
+.timon-bento-sheets > span:nth-child(3) { top: 70px; height: 42px; }
+
+.timon-bento-wave { display: flex; height: 58px; align-items: center; justify-content: space-between; gap: 3px; max-width: 420px; margin: auto 24px 24px; }
+.timon-bento-wave i { max-width: 10px; flex: 1; border-radius: 9px; background: oklch(0.62 0.11 var(--bt-h)); }
+
+.timon-bento-card[data-kind='category'] { min-height: 0; flex-direction: row; align-items: center; gap: 12px; padding: 16px 18px; }
+.timon-bento-card[data-kind='category'] .timon-bento-text { min-width: 0; gap: 0; padding: 0; }
+.timon-bento-card[data-kind='category'] h2 { font-size: 14.5px; }
+.timon-bento-card[data-kind='category'] p { font-size: 12.5px; }
+.timon-bento-mark { display: grid; width: 36px; height: 36px; flex: none; order: -1; place-items: center; border-radius: 26%; background: oklch(1 0 0 / 0.1); }
+:root.light .timon-bento-mark { background: oklch(1 0 0 / 0.6); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .timon-bento-shot,
+  .timon-bento-sheets > span { transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .timon-bento-card:has(.timon-bento-link):hover .timon-bento-shot { transform: translate(-4px, -4px); }
+  .timon-bento-card:hover .timon-bento-sheets > span:nth-child(1) { transform: translateY(-7px); }
+  .timon-bento-card:hover .timon-bento-sheets > span:nth-child(2) { transform: translateY(-3px); }
+}
+
+@container timon-bento (max-width: 900px) {
+  .timon-bento-card { grid-column: span var(--bt-medium); }
+  .timon-bento-card[data-rows='2'] { grid-row: auto; }
+}
+@container timon-bento (max-width: 560px) {
+  .timon-bento-card { grid-column: 1 / -1; }
+}
+@container timon-bento-card (max-width: 390px) {
+  .timon-bento-mosaic { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container timon-bento-card (max-width: 460px) {
+  .timon-bento-card[data-tone='accent'] .timon-bento-logo { height: 36px; }
+  /* The whole window would be unreadable at this width: the message list, at a size one can read. */
+  .timon-bento-card[data-bento='timon-mail'] .timon-bento-shot img { inset: 0 auto auto -140px; width: 896px; max-width: none; height: auto; }
 }

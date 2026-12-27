@@ -1,0 +1,64 @@
+{
+  "slug": "navan",
+  "name": "Navan",
+  "publisher": "Navan",
+  "category": "business",
+  "tagline": {
+    "en": "Business travel and expenses",
+    "fr": "Déplacements professionnels et notes de frais"
+  },
+  "description": {
+    "en": "Lets your agents read your Navan transactions, receipts and trips, and create, edit and submit expenses, within your Navan role. Your company admin must first enable MCP in Navan.",
+    "fr": "Vos agents lisent vos transactions, justificatifs et voyages Navan, et créent, modifient et soumettent des notes de frais, selon votre rôle Navan. Un administrateur de votre entreprise doit d’abord activer MCP dans Navan."
+  },
+  "examples": {
+    "en": [
+      "Which of my expenses are still missing a receipt?",
+      "Create a draft expense from this receipt",
+      "Submit the draft expenses of my last trip"
+    ],
+    "fr": [
+      "Quelles dépenses n’ont pas encore de justificatif ?",
+      "Crée une note de frais en brouillon à partir de ce reçu",
+      "Soumets les brouillons de frais de mon dernier voyage"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.navan.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://navan.com",
+    "privacy": "https://navan.com/privacy",
+    "terms": "https://navan.com/terms-of-use"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.navan.com/mcp/"
+  },
+  "icon": {
+    "monogram": "Nv",
+    "color": "#5901DE",
+    "logo": {
+      "viewBox": "-0.5 0.5 14 14",
+      "paths": [
+        {
+          "d": "M12.1818 14.3658H9.4395C9.28923 5.34118 8.91357 3.13344 7.71145 3.13344C6.07732 3.13344 4.63103 8.22674 3.05325 14.3658H0.61145V0.808896H3.29743V7.00607C4.4432 3.3265 5.79558 0.615234 8.1059 0.615234C11.4493 0.615234 12.0128 4.83706 12.1818 14.3658Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://navan.com/"
+    }
+  },
+  "palette": [
+    "#5901DE",
+    "#DF81FE"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

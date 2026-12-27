@@ -23,22 +23,25 @@ export const CORE_ROUTES: ReadonlyArray<{
   path: string;
   title: string;
   params?: Record<string, string>;
+  /** The page whose grant opens this one, when the permissions name it otherwise. */
+  grant?: string;
+  /** The package that brings the page: without it running, there is no page to open. */
+  from?: string;
 }> = [
   { path: '/', title: 'Cockpit' },
-  { path: '/kanban', title: 'Kanban' },
-  { path: '/terminal', title: 'Terminal' },
+  { path: '/kanban', title: 'Kanban', from: 'kanban' },
+  { path: '/terminal', title: 'Terminal', from: 'terminal-web' },
   { path: '/chat', title: 'Chat', params: { mission: 'Mission id to open', project: 'Project slug' } },
   { path: '/multichat', title: 'Multichat' },
   { path: '/agents', title: 'Agents', params: { view: 'View to open: canvas (default), projects or workspaces' } },
   // Kept for the links written before the views merged: it lands on `/agents?view=projects`.
   { path: '/projects', title: 'Projects (the Projects view of Agents)' },
   { path: '/events', title: 'Events' },
-  { path: '/notifications', title: 'Notifications' },
   { path: '/missions', title: 'Missions' },
-  { path: '/pipelines', title: 'Pipelines' },
-  { path: '/skills', title: 'Skills' },
-  { path: '/mcp', title: 'MCP servers' },
-  { path: '/plugins', title: 'Plugins' },
+  { path: '/pipelines', title: 'Pipelines (legacy)' },
+  { path: '/plugins', title: 'Marketplace (plugins)' },
+  { path: '/plugins/connectors', title: 'Connectors and MCP servers (in Marketplace)', grant: '/mcp' },
+  { path: '/plugins/skills', title: 'Skills (in Marketplace)', grant: '/skills' },
   { path: '/messages', title: 'Messages' },
   { path: '/dashboard', title: 'Dashboard' },
   { path: '/profile', title: 'Profile' },
@@ -48,13 +51,33 @@ export const CORE_ROUTES: ReadonlyArray<{
 
 const KNOWN = new Map(CORE_ROUTES.map((r) => [r.path, r]));
 
-/** Titles of the bundled pages that are menu entries but not `CORE_ROUTES` (`NAV_PAGES` mirror). */
+/**
+ * An address an agent may still have from before the three pages became one
+ * area, rewritten to where the page stands now. `tab` named the space on the
+ * former Capabilities page.
+ */
+export function movedRoute(p: NavigateProposalPayload): { payload: NavigateProposalPayload; warning: string | null } {
+  const { tab, ...params } = p.params ?? {};
+  const to = p.path === '/mcp' ? '/plugins/connectors'
+    : p.path === '/skills' ? '/plugins/skills'
+    : p.path !== '/capabilities' ? null
+    : tab === 'mcp' ? '/plugins/connectors' : '/plugins/skills';
+  if (!to) return { payload: p, warning: null };
+  return {
+    payload: { path: to, ...(Object.keys(params).length ? { params } : {}) },
+    warning: `${p.path} is now ${to}: the user is sent there.`,
+  };
+}
+
+/** Titles of the product's pages, of a module or of a package that took its place, that are menu entries but not `CORE_ROUTES` (`NAV_PAGES` mirror). */
 const BUNDLED_TITLES: Readonly<Record<string, string>> = {
   '/brain': 'Brain',
   '/bots': 'TIMs',
+  '/kanban/pipelines': 'Pipelines (of the Kanban)',
   '/triggers': 'Triggers',
   '/workflows': 'Workflows',
   '/dreams': 'Dreams',
+  '/notifications': 'Notifications',
 };
 
 /** A page of a plugin, as `ui_routes` lists it. */
@@ -94,7 +117,7 @@ export function pluginPages(plugins: readonly PluginPublic[], allowed: (pluginId
     const bundled = p.source === 'bundled';
     pages.set(path, {
       path,
-      title: cleanTitle(bundled ? BUNDLED_TITLES[path] ?? null : p.label, path),
+      title: cleanTitle(BUNDLED_TITLES[path] ?? (bundled ? null : p.label), path),
       origin: bundled ? 'bundled' : 'third-party',
       plugin: p.id,
     });
@@ -105,6 +128,13 @@ export function pluginPages(plugins: readonly PluginPublic[], allowed: (pluginId
 /** Whether the owner's page gate opens a page of the product (`pageOpenerFor`). */
 export type CorePageAllowed = (path: string) => boolean;
 const ANY_CORE_PAGE: CorePageAllowed = () => true;
+
+/** The product's pages nothing provides right now: their package is switched off or uninstalled. */
+export function pagesOff(plugins: readonly PluginPublic[]): ReadonlySet<string> {
+  const active = new Set(plugins.filter((p) => p.state === 'active').map((p) => p.id));
+  return new Set(CORE_ROUTES.filter((r) => r.from && !active.has(r.from)).map((r) => r.path));
+}
+const NONE_OFF: ReadonlySet<string> = new Set();
 
 /** Parameter values are plain identifiers: they end up in a query string the browser builds. */
 const ParamValue = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/);
@@ -127,6 +157,7 @@ export function validateNavigateProposal(
   p: NavigateProposalPayload,
   plugins: readonly PluginPage[] = [],
   corePage: CorePageAllowed = ANY_CORE_PAGE,
+  off: ReadonlySet<string> = NONE_OFF,
 ): { problems: ProposalProblem[]; warnings: string[] } {
   const problems: ProposalProblem[] = [];
   const warnings: string[] = [];
@@ -141,8 +172,10 @@ export function validateNavigateProposal(
     }
     return { problems, warnings };
   }
-  if (!corePage(p.path)) {
+  if (!corePage(known.grant ?? p.path)) {
     problems.push({ code: 'page_not_allowed', message: `the user's permissions do not open ${p.path}: they would see a "not allowed" screen` });
+  } else if (off.has(p.path)) {
+    problems.push({ code: 'page_off', message: `${p.path} is not there: the ${known.title} plugin is switched off or uninstalled` });
   }
   for (const key of Object.keys(p.params ?? {})) {
     if (!known.params || !(key in known.params)) {
@@ -164,9 +197,9 @@ export type DescribedRoute = {
  * What `ui_routes` lists: the product's pages the owner can open, then the
  * owner's plugin pages, each marked by origin.
  */
-export function describeRoutes(plugins: readonly PluginPage[] = [], corePage: CorePageAllowed = ANY_CORE_PAGE): DescribedRoute[] {
+export function describeRoutes(plugins: readonly PluginPage[] = [], corePage: CorePageAllowed = ANY_CORE_PAGE, off: ReadonlySet<string> = NONE_OFF): DescribedRoute[] {
   return [
-    ...CORE_ROUTES.filter((r) => corePage(r.path)).map((r) => ({ path: r.path, title: r.title, params: r.params ?? null, origin: 'core' as const, plugin: null })),
+    ...CORE_ROUTES.filter((r) => corePage(r.grant ?? r.path) && !off.has(r.path)).map((r) => ({ path: r.path, title: r.title, params: r.params ?? null, origin: 'core' as const, plugin: null })),
     ...plugins.map((p) => ({ path: p.path, title: p.title, params: null, origin: p.origin, plugin: p.plugin })),
   ];
 }

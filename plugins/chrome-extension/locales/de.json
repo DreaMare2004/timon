@@ -1,0 +1,139 @@
+{
+  "description": "Sprich in der Chrome-Seitenleiste mit deinen Agenten. Autorisiere die Erweiterung einmal: Diese Seite gibt ihr ein eigenes Token, das du jederzeit widerrufen kannst.",
+  "authorize": {
+    "title": "Chrome-Erweiterung autorisieren",
+    "notChrome": "Dieser Browser kann die Erweiterung nicht erreichen. Öffne diese Seite in Chrome oder nutze unten einen Einmalcode.",
+    "idLabel": "Erweiterungs-ID (32 Buchstaben, a bis p)",
+    "nameLabel": "Name (optional)",
+    "namePlaceholder": "Chrome auf meinem Laptop",
+    "submit": "Autorisieren",
+    "working": "Wird autorisiert…",
+    "success": "Die Erweiterung ist autorisiert.",
+    "errors": {
+      "invalid_id": "Eine Erweiterungs-ID besteht aus 32 Buchstaben von a bis p.",
+      "unavailable": "Dieser Browser kann keine Nachrichten an Erweiterungen senden. Öffne diese Seite in Chrome oder nutze einen Einmalcode.",
+      "no_extension": "Die Erweiterung hat nicht geantwortet. Prüfe ihre ID und ob sie installiert und aktiviert ist, und versuche es dann erneut.",
+      "rejected": "Die Erweiterung hat die Kopplung abgelehnt. Prüfe, ob sie von diesem Timon stammt.",
+      "rejected_origin": "Die Erweiterung hat die Kopplung abgelehnt: Diese Seite ist keine lokale Timon-Seite.",
+      "rejected_verify": "Die Erweiterung konnte das Token nicht beim Timon-Daemon bestätigen. Versuche es erneut oder nutze einen Einmalcode.",
+      "rejected_unreachable": "Die Erweiterung konnte den Timon-Daemon nicht erreichen. Prüfe, ob er läuft, und versuche es dann erneut.",
+      "rejected_existing": "Die Erweiterung ist bereits mit einem anderen Timon verbunden. Trenne sie zuerst in der Erweiterung und autorisiere sie dann erneut.",
+      "request": "Timon konnte die Erweiterung nicht autorisieren. Versuche es erneut."
+    }
+  },
+  "code": {
+    "title": "Einmalcode",
+    "hint": "Falls die Schaltfläche oben nicht funktioniert, erzeuge einen Code und gib ihn in der Erweiterung ein. Er ist 5 Minuten gültig und funktioniert einmal.",
+    "generate": "Code erzeugen",
+    "error": "Der Code konnte nicht erzeugt werden. Höchstens 5 können gleichzeitig ausstehen.",
+    "address": "Adresse zur Eingabe in der Erweiterung:",
+    "expires": "Läuft ab: {date}",
+    "remoteAddress": "Ein Chrome auf einem anderen Computer verwendet stattdessen diese Adresse:",
+    "remoteHint": "Öffne in jenem Chrome die Timon-Erweiterung, wähle „Timon auf einem anderen Computer“ und gib diese HTTPS-Adresse und den Code ein. Ein Timon auf diesem Computer kann dann gemäß deinen Einstellungen in jenem Chrome lesen und handeln: Schalte die Autonomie nur für ein Chrome ein, dem du vertraust."
+  },
+  "list": {
+    "title": "Gekoppelte Erweiterungen",
+    "empty": "Keine Erweiterung ist gekoppelt.",
+    "loadError": "Die gekoppelten Erweiterungen konnten nicht geladen werden.",
+    "extensionId": "ID {id}",
+    "lastSeen": "Letzte Aktivität {date}",
+    "neverSeen": "Noch keine Aktivität",
+    "revoke": "Widerrufen",
+    "revoked": "Erweiterung widerrufen.",
+    "revokeError": "Die Erweiterung konnte nicht widerrufen werden.",
+    "remote": "Chrome auf einem anderen Computer · {origin}"
+  },
+  "all": {
+    "requestsTitle": "Ein Chrome-Profil möchte sich verbinden",
+    "requestText": "Das Chrome-Profil „{label}“ möchte sich mit Timon auf diesem Computer verbinden.",
+    "allow": "Erlauben",
+    "deny": "Ablehnen",
+    "requestGone": "Über diese Anfrage wurde bereits entschieden oder sie ist abgelaufen."
+  },
+  "connect": {
+    "title": "Chrome verbinden",
+    "intro": "Timon arbeitet in deinem Chrome über eine kleine Erweiterung. Füge sie jedem Profil hinzu, das du nutzt: ein Klick pro Profil, nichts einzutippen.",
+    "none": "Auf diesem Computer wurde kein Chrome-Profil gefunden. Installiere Chrome, öffne es einmal und komm dann zurück.",
+    "loadError": "Timon konnte deine Chrome-Profile nicht lesen.",
+    "refresh": "Aktualisieren",
+    "state": {
+      "connected": "Verbunden",
+      "paired": "Verbunden (Fenster geschlossen)",
+      "installed": "Erweiterung installiert, nicht verbunden",
+      "not_installed": "Erweiterung nicht hinzugefügt",
+      "removed": "Erweiterung aus diesem Profil entfernt"
+    },
+    "action": {
+      "add": "Zu diesem Profil hinzufügen",
+      "pair": "Dieses Profil verbinden",
+      "waiting": "Warten auf die Erweiterung…",
+      "retry": "Erneut versuchen"
+    },
+    "waitingHint": "Füge die Erweiterung in jenem Profil hinzu (Chrome bittet dich, sie zu aktivieren): Diese Zeile wechselt von selbst zu „Verbunden“.",
+    "failedHint": "Die Erweiterung ist nicht rechtzeitig erschienen.",
+    "browserProfile": "{name} ({browser})",
+    "store": {
+      "title": "Aus dem Chrome Web Store",
+      "body": "„Zu diesem Profil hinzufügen“ öffnet in jenem Profil die Seite der Timon-Erweiterung."
+    },
+    "provisional": {
+      "title": "Vorläufig: noch nicht im Chrome Web Store",
+      "body": "Bis die Erweiterung veröffentlicht ist, öffnet „Zu diesem Profil hinzufügen“ eine Hilfeseite für Mitwirkende (Entwicklermodus, Entpackte Erweiterung laden). Sie ist noch nicht für alle gedacht."
+    },
+    "autonomy": {
+      "title": "Meine Agenten selbstständig surfen lassen",
+      "intro": "Ein Schalter für alle deine verbundenen Profile. Standardmäßig an; du kannst ihn jederzeit ausschalten.",
+      "on": "Agenten dürfen in jedem verbundenen Profil selbstständig surfen.",
+      "off": "Agenten können nicht selbstständig surfen.",
+      "applied": "{count} von {total} verbundenen Profilen wenden es an.",
+      "enable": "Einschalten…",
+      "disable": "Ausschalten",
+      "consentTitle": "Was Agenten tun können",
+      "consentBody": "Agenten, die Timon startet (Routinen, Aufgaben, andere Agenten), öffnen Websites in einem eigenen Fenster in deinen verbundenen Chrome-Profilen, mit den dort angemeldeten Konten, und klicken und tippen, ohne dass du am Bildschirm bist. Sie tippen nie in ein Passwortfeld und sehen nie deine anderen Tabs.",
+      "guardrails": "Deine Grenzen: Websites sperren, vor jeder neuen Website fragen lassen, JavaScript ausschalten, alles über die Erweiterung pausieren oder stoppen. Ein Agent kann dies nie selbst einschalten: nur du, hier oder in der Erweiterung.",
+      "agree": "Ich habe verstanden und stimme zu",
+      "confirm": "Einschalten",
+      "cancel": "Abbrechen",
+      "error": "Die Einstellung konnte nicht geändert werden."
+    },
+    "advanced": {
+      "title": "Erweitert",
+      "hint": "Autorisierung über die Erweiterungs-ID und die gekoppelten Erweiterungen zum Widerrufen. Die meisten brauchen das nie."
+    },
+    "card": {
+      "title": "Chrome verbinden",
+      "body": "Lass deine Agenten in deinem Browser arbeiten. Es dauert eine Minute, und du musst nichts eintippen.",
+      "action": "Chrome verbinden",
+      "pending": "Ein Chrome-Profil möchte sich verbinden. Erlaube es unten."
+    },
+    "everywhere": {
+      "title": "Alle meine Profile auf einmal",
+      "intro": "Ein Klick bietet die Erweiterung jedem Profil der Chrome-basierten Browser auf diesem Computer an. Chrome bittet dich, die Erweiterung in jedem Profil zu aktivieren; jede Zeile unten wechselt dabei zu „Verbunden“.",
+      "unavailable": "Verfügbar, sobald die Erweiterung im Chrome Web Store veröffentlicht ist.",
+      "add": "Zu allen meinen Profilen hinzufügen",
+      "placed": "Fertig: Deine Browser bieten die Erweiterung jetzt in jedem Profil an.",
+      "waiting": "Warten, bis du sie aktivierst. Profile: {count}.",
+      "remove": "Aus allen meinen Profilen entfernen",
+      "removeHint": "Die Erweiterung wird dann nicht mehr angeboten. Eine bereits installierte Erweiterung bleibt, bis du sie aus Chrome entfernst (chrome://extensions).",
+      "error": "Die Browser konnten nicht aktualisiert werden."
+    },
+    "remote": {
+      "label": "{name} · auf einem anderen Computer ({origin})",
+      "note": "Dieses Chrome ist auf einem anderen Computer: Nur seine verbundenen Profile lassen sich steuern. Timon kann dort keine Profile öffnen oder hinzufügen."
+    }
+  },
+  "pair": {
+    "title": "Browser verbinden",
+    "connected": "Ein Browser ist verbunden.",
+    "another": "Weiteren Browser verbinden",
+    "step1": "1. Erzeuge einen Code.",
+    "step2": "2. Gib in der Timon-Erweiterung diese Adresse und diesen Code ein.",
+    "step2Wait": "Adresse und Code erscheinen hier.",
+    "regenerate": "Neuer Code",
+    "addressLabel": "Adresse:",
+    "codeLabel": "Code:",
+    "copy": "Kopieren",
+    "copied": "Kopiert.",
+    "copyError": "Kopieren nicht möglich."
+  }
+}

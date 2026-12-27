@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { Mic } from 'lucide-react';
 
-import { getLocale, t } from '@timon/ui';
+import { getLocale, t, useSettingsOpen } from '@timon/ui';
 import { effectiveLanguage, modelStateView, modelView, recommendedModel } from './model-view';
 import { ModelActions, ModelStatusLine, modelSize, useLocalEngineState, useLocalModels, useVoiceSettings } from './model-controls';
 
@@ -17,17 +17,21 @@ import { ModelActions, ModelStatusLine, modelSize, useLocalEngineState, useLocal
  * (Canary for French, Parakeet for Auto); from a desktop that cannot list
  * its catalog, its default model.
  */
-export function LocalModelConsentCard({ onClose }: { onClose: () => void }): ReactElement {
+export function LocalModelConsentCard({ onClose }: { onClose: () => void }): ReactElement | null {
+  const settingsOpen = useSettingsOpen();
+  // Settings has its own download controls. Dismiss the toast without cancelling the transfer.
+  useEffect(() => { if (settingsOpen) onClose(); }, [settingsOpen, onClose]);
   const state = useLocalEngineState();
   const models = useLocalModels();
   const settings = useVoiceSettings();
   const [accepted, setAccepted] = useState(false);
+  if (settingsOpen) return null;
   const target = models ? recommendedModel(effectiveLanguage(settings.language, getLocale(), models), models) : null;
   const view = state && target ? modelStateView(state.engine, target.state, accepted) : modelView(state, accepted);
 
   return (
     <div
-      role="dialog"
+      role="region"
       aria-labelledby="local-dictation-consent-title"
       className="w-[min(22rem,calc(100vw-2rem))] space-y-3 rounded-xl bg-background p-4 text-foreground shadow-lg ring-1 ring-foreground/5"
     >

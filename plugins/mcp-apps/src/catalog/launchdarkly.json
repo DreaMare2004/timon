@@ -1,0 +1,64 @@
+{
+  "slug": "launchdarkly",
+  "name": "LaunchDarkly",
+  "publisher": "LaunchDarkly",
+  "category": "code",
+  "tagline": {
+    "en": "Feature flags and AI configs",
+    "fr": "Feature flags et configurations IA"
+  },
+  "description": {
+    "en": "Lets your agents read and manage LaunchDarkly feature flags, AI configs and observability data with your permissions. They can change what your users get, including in production.",
+    "fr": "Vos agents lisent et gèrent les feature flags, les configurations IA et les données d’observabilité de LaunchDarkly avec vos droits. Ils peuvent changer ce que reçoivent vos utilisateurs, y compris en production."
+  },
+  "examples": {
+    "en": [
+      "Which flags are on in production?",
+      "Create a flag for the new checkout, off by default",
+      "Find flags that have not changed for months"
+    ],
+    "fr": [
+      "Quels flags sont actifs en production ?",
+      "Crée un flag pour le nouveau paiement, désactivé par défaut",
+      "Trouve les flags qui n’ont pas bougé depuis des mois"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.launchdarkly.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://launchdarkly.com",
+    "privacy": "https://launchdarkly.com/policies/privacy/",
+    "terms": "https://launchdarkly.com/policies/subscription-terms/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://launchdarkly.com/docs/home/getting-started/mcp-hosted"
+  },
+  "icon": {
+    "monogram": "La",
+    "color": "#000000",
+    "logo": {
+      "viewBox": "131.786 -0.081 24.188 24.188",
+      "paths": [
+        {
+          "d": "M144.092 24a.56.56 0 0 1-.478-.291c-.08-.185-.08-.371.053-.53l5.662-7.762-9.915 4.027c-.08.027-.133.053-.212.053a.52.52 0 0 1-.505-.371c-.08-.212.026-.45.212-.583l8.719-5.113-15.337-.874a.525.525 0 0 1-.505-.53.52.52 0 0 1 .505-.53l15.337-.874-8.719-5.113c-.186-.132-.292-.371-.212-.583s.265-.371.505-.371c.079 0 .132.026.212.053l9.915 4.026-5.662-7.788c-.106-.159-.133-.371-.053-.53a.5.5 0 0 1 .478-.291c.133 0 .266.053.372.159l11.271 11.205c.159.159.239.397.239.609s-.08.424-.239.609l-11.271 11.232a.53.53 0 0 1-.372.159z"
+        }
+      ],
+      "source": "https://launchdarkly.com"
+    }
+  },
+  "palette": [
+    "#405BFF",
+    "#3DD6F5",
+    "#A34FDE"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; one dynamic client registration as TIMON accepted (201)"
+  }
+}

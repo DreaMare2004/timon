@@ -52,7 +52,7 @@ export const ESSENTIAL_NAV_PAGES: readonly string[] = ['/', '/agents', '/bots', 
  * plugin's page, like the Users page of multi-user installs, exists on some
  * installs only, and the card would show its bare path to everyone else.
  */
-const ADVANCED_NAV_PAGES = ['/multichat', '/triggers', '/workflows', '/dreams', '/activity', '/terminal', '/capabilities', '/plugins'];
+const ADVANCED_NAV_PAGES = ['/multichat', '/triggers', '/workflows', '/dreams', '/activity', '/terminal', '/plugins'];
 
 /** A chat with nothing around it: both side columns emptied and folded. */
 const BARE_CHAT = {
@@ -69,8 +69,8 @@ export const ONBOARDING_RECIPES: readonly OnboardingRecipe[] = [
     profile: 'automation',
     tool: 'nav_propose',
     when: 'First step: a calmer side menu.',
-    sees: 'The side menu keeps Cockpit, Brain, Agents, TIMs, Projects, Kanban, Triggers, Workflows, Activity and Capabilities; Multichat, Dreams, Terminal and Plugins are hidden, not removed.',
-    payload: { hidden: ['/multichat', '/dreams', '/terminal', '/plugins'] },
+    sees: 'The side menu keeps Cockpit, Brain, Agents, TIMs, Projects, Kanban, Triggers, Workflows, Activity and Plugins; Multichat, Dreams and Terminal are hidden, not removed.',
+    payload: { hidden: ['/multichat', '/dreams', '/terminal'] },
   },
   {
     id: 'automation.agent-view',
@@ -114,7 +114,7 @@ export const ONBOARDING_RECIPES: readonly OnboardingRecipe[] = [
       zones: {
         gauche: ['plugin:@timon/agents:notifications'],
         centre: ['plugin:@timon/missions:recent'],
-        droite: ['plugin:@timon/agents:tasks'],
+        droite: ['plugin:kanban:tasks'],
       },
     },
   },
@@ -125,7 +125,7 @@ export const ONBOARDING_RECIPES: readonly OnboardingRecipe[] = [
     profile: 'beginner',
     tool: 'nav_propose',
     when: 'Only after they said yes to a simpler screen.',
-    sees: 'The side menu keeps Cockpit, Brain, Agents, TIMs, Projects and Kanban; the advanced pages (Multichat, Triggers, Workflows, Dreams, Activity, Terminal, Capabilities, Plugins) are hidden, not removed.',
+    sees: 'The side menu keeps Cockpit, Brain, Agents, TIMs, Projects and Kanban; the advanced pages (Multichat, Triggers, Workflows, Dreams, Activity, Terminal, Plugins) are hidden, not removed.',
     payload: { hidden: ADVANCED_NAV_PAGES },
   },
   {
@@ -168,9 +168,9 @@ export const ONBOARDING_RECIPES: readonly OnboardingRecipe[] = [
       view: '/',
       project: '',
       zones: {
-        gauche: ['plugin:@timon/projects:overview', 'plugin:@timon/agents:tasks'],
+        gauche: ['plugin:projects:overview', 'plugin:kanban:tasks'],
         centre: ['plugin:@timon/missions:recent'],
-        droite: ['plugin:@timon/kanban:todo', 'plugin:@timon/agents:notifications'],
+        droite: ['plugin:kanban:todo', 'plugin:@timon/agents:notifications'],
       },
     },
   },
@@ -197,8 +197,8 @@ export const ONBOARDING_RECIPES: readonly OnboardingRecipe[] = [
       },
       widgets: {
         zones: {
-          'chat.left.widget': ['plugin:@timon/missions:Missions', 'plugin:@timon/files-widget:Files'],
-          'chat.right.widget': ['plugin:@timon/kanban:project-todo', 'plugin:@timon/git:branches'],
+          'chat.left.widget': ['plugin:@timon/missions:Missions', 'plugin:files-widget:Files'],
+          'chat.right.widget': ['plugin:kanban:project-todo', 'plugin:git:branches'],
         },
       },
     },

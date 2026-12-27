@@ -75,6 +75,34 @@ async function loadWorklet(context: AudioContext): Promise<void> {
   }
 }
 
+/** 16 kHz mono chunks of a stream. `context` takes the worklet once: a single tap per context. */
+export async function tapPcm(context: AudioContext, stream: MediaStream, onChunk: (samples: Float32Array) => void): Promise<{ stop(): Float32Array | null }> {
+  let stopped = false;
+  const resampler = new Resampler(context.sampleRate);
+  const chunker = new Chunker();
+  await loadWorklet(context);
+  await context.resume();
+  const source = context.createMediaStreamSource(stream);
+  const node = new AudioWorkletNode(context, PROCESSOR, { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+  node.port.onmessage = (message: MessageEvent<unknown>) => {
+    if (stopped || !(message.data instanceof Float32Array)) return;
+    for (const chunk of chunker.push(resampler.push(message.data))) onChunk(chunk);
+  };
+  // A silent sink: Chromium only pulls a node that leads to the destination.
+  const sink = context.createGain();
+  sink.gain.value = 0;
+  source.connect(node);
+  node.connect(sink);
+  sink.connect(context.destination);
+  return {
+    stop() {
+      if (stopped) return null;
+      stopped = true;
+      return chunker.flush();
+    },
+  };
+}
+
 export async function startMicrophoneCapture(handlers: CaptureHandlers): Promise<MicrophoneCapture> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined') {
     throw new CaptureError('audio-capture', 'no microphone API in this window');
@@ -90,8 +118,6 @@ export async function startMicrophoneCapture(handlers: CaptureHandlers): Promise
 
   const context = new AudioContext();
   let stopped = false;
-  const resampler = new Resampler(context.sampleRate);
-  const chunker = new Chunker();
   const tracks = stream.getAudioTracks();
 
   const release = () => {
@@ -108,21 +134,9 @@ export async function startMicrophoneCapture(handlers: CaptureHandlers): Promise
     handlers.onDeviceLost();
   }
 
+  let tap: Awaited<ReturnType<typeof tapPcm>>;
   try {
-    await loadWorklet(context);
-    await context.resume();
-    const source = context.createMediaStreamSource(stream);
-    const node = new AudioWorkletNode(context, PROCESSOR, { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
-    node.port.onmessage = (message: MessageEvent<unknown>) => {
-      if (stopped || !(message.data instanceof Float32Array)) return;
-      for (const chunk of chunker.push(resampler.push(message.data))) handlers.onChunk(chunk);
-    };
-    // A silent sink: Chromium only pulls a node that leads to the destination.
-    const sink = context.createGain();
-    sink.gain.value = 0;
-    source.connect(node);
-    node.connect(sink);
-    sink.connect(context.destination);
+    tap = await tapPcm(context, stream, (chunk) => { if (!stopped) handlers.onChunk(chunk); });
   } catch (error) {
     release();
     throw new CaptureError('audio-capture', error instanceof Error ? error.message : 'audio graph failed');
@@ -138,7 +152,7 @@ export async function startMicrophoneCapture(handlers: CaptureHandlers): Promise
     stop() {
       if (stopped) return null;
       release();
-      return chunker.flush();
+      return tap.stop();
     },
   };
 }

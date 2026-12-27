@@ -112,6 +112,12 @@ export function migrateConfig(cfg: Json, fromVersion: number): Json {
   return { ...out, version: CONFIG_VERSION };
 }
 
+/** What the preset of an edition says, `{}` for an edition without one. */
+export function editionPreset(edition: string): Json {
+  const file = join(presetsDir(), `${edition}.json`);
+  return existsSync(file) ? readJsonFile(file) : {};
+}
+
 /**
  * Reindexes the `modules` table of ONE configuration layer (user
  * file or preset) onto the current ids, without validating anything: we are
@@ -147,7 +153,7 @@ function canonicalizeModules(cfg: TimonConfig): TimonConfig {
  * (`desktop/src/embedded.ts`) and this layer is where it lands.
  *
  * `PORT` was already honoured by `api-url.ts` for the listening socket only.
- * It belongs here too: `plugins-bundled/web-app` builds the app's
+ * It belongs here too: `web-app/launch.ts` builds the app's
  * `ORCHESTRATOR_URL` from `daemon.listen.port`, so a daemon moved by `PORT`
  * alone would hand the UI the address of a daemon that is not there.
  */
@@ -240,8 +246,7 @@ export function loadConfig(
 
   // The edition is read BEFORE validation: it is what picks the layer.
   const editionRaw = typeof user['edition'] === 'string' ? (user['edition'] as string) : 'expert';
-  const presetFile = join(presetsDir(), `${editionRaw}.json`);
-  const preset: Json = existsSync(presetFile) ? readJsonFile(presetFile) : {};
+  const preset = editionPreset(editionRaw);
 
   // Each LAYER is reindexed before the merge, never after: a user
   // who wrote `"kanban-code": true` (legacy id) must keep winning over

@@ -84,7 +84,8 @@
     },
     "chat": {
       "title": "チャット",
-      "titleOf": "{agent}"
+      "titleOf": "{agent}",
+      "titleNamed": "{agent} · {title}"
     },
     "proposal": {
       "open": {
@@ -156,13 +157,6 @@
       "earlier": "{title} を左へ移動",
       "later": "{title} を右へ移動",
       "moved": "{title} を移動しました"
-    }
-  },
-  "terminal": {
-    "island": {
-      "marker": "ワークスペースで開く",
-      "openedThere": "このセッションはワークスペースで開いています。",
-      "show": "表示する"
     }
   }
 }

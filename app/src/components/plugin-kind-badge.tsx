@@ -24,6 +24,8 @@ export const KIND_TONE: Record<string, string> = {
   behavior: 'border-transparent bg-zinc-500/[0.12] text-zinc-700 dark:text-zinc-300',
   provider: 'border-transparent bg-teal-500/[0.12] text-teal-800 dark:text-teal-300',
   dictation: 'border-transparent bg-rose-500/[0.12] text-rose-800 dark:text-rose-300',
+  voice: 'border-transparent bg-rose-500/[0.12] text-rose-800 dark:text-rose-300',
+  speech: 'border-transparent bg-rose-500/[0.12] text-rose-800 dark:text-rose-300',
   bundle: 'border-transparent bg-orange-500/[0.12] text-orange-800 dark:text-orange-300',
   team: 'border-transparent bg-indigo-500/[0.12] text-indigo-800 dark:text-indigo-300',
 };

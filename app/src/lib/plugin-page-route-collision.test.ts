@@ -60,7 +60,7 @@ test('every page a bundled module registers is reserved', () => {
   declareLayoutSlots();
   mountBundledClients(null);
   const keys = slotEntries('page').map((entry) => entry.key).filter((key): key is string => !!key?.startsWith('/'));
-  assert.ok(keys.includes('/kanban') && keys.includes('/workflows/*'), 'the bundled pages are in the slot');
+  assert.ok(keys.includes('/activity'), 'the bundled pages are in the slot');
   for (const key of keys) assert.ok(reservedRouteSegment(key), `${key} is a bundled page that no list reserves`);
 });
 
@@ -68,11 +68,11 @@ test('a plugin page cannot take the key of a page a bundled module registered', 
   resetSlotsForTests();
   declareLayoutSlots();
   mountBundledClients(null);
-  const product = slotEntry('page', '/kanban');
-  assert.ok(product, 'the Kanban page is in the page slot');
-  const plugin = clientContext('acme-kanban', ['page', 'nav.item']);
-  assert.throws(() => plugin.slots.register({ slot: 'page', key: '/kanban' }, Empty), /route of the product/);
-  assert.equal(slotEntry('page', '/kanban')?.pluginId, product.pluginId, 'the product keeps its page');
+  const product = slotEntry('page', '/activity');
+  assert.ok(product, 'the Activity page is in the page slot');
+  const plugin = clientContext('acme-activity', ['page', 'nav.item']);
+  assert.throws(() => plugin.slots.register({ slot: 'page', key: '/activity' }, Empty), /route of the product/);
+  assert.equal(slotEntry('page', '/activity')?.pluginId, product.pluginId, 'the product keeps its page');
   plugin.dispose();
 });
 
@@ -85,6 +85,22 @@ test('a plugin page cannot take a product route its module left free', () => {
     assert.throws(() => plugin.slots.register({ slot: 'page', key }, Empty), /route of the product/, key);
     assert.equal(slotEntry('page', key), null, `${key} stays free`);
   }
+  plugin.dispose();
+});
+
+test('a package Timon vouches for takes back the page its module had, never a page another module holds', () => {
+  resetSlotsForTests();
+  declareLayoutSlots();
+  const official = clientContext('kanban', ['page'], undefined, [], false, true);
+  official.slots.register({ slot: 'page', key: '/kanban' }, Empty);
+  assert.equal(slotEntry('page', '/kanban')?.pluginId, 'kanban');
+  assert.throws(() => official.slots.register({ slot: 'page', key: 'next-router' }, Empty), /registers under its route/);
+  // Saying so itself changes nothing: only the loader does.
+  const plugin = clientContext('acme-board', ['page']);
+  assert.throws(() => plugin.slots.register({ slot: 'page', key: '/brain', official: true } as never, Empty), /route of the product/);
+  plugin.slots.register({ slot: 'page', key: '/acme', official: true } as never, Empty);
+  assert.equal(slotEntry('page', '/acme')?.official, false);
+  official.dispose();
   plugin.dispose();
 });
 

@@ -3,10 +3,6 @@
     "common": {
       "loading": "Wczytywanie…"
     },
-    "dreams": {
-      "pending": "oczekujące: {count}",
-      "empty": "Brak oczekujących snów"
-    },
     "accountUsage": {
       "disconnected": "Niezalogowano",
       "connectCliThen": "Zaloguj się do {name} z CLI: uruchom {command}, a następnie {then}.",

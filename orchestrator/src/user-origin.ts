@@ -13,8 +13,9 @@ import { messageOrigin, type MessageOrigin } from './message-origin.js';
 import type { Source } from './db.js';
 import type { PromptPresentation } from './prompt-presentation.js';
 
-/** `chrome`: typed by the person in the Chrome extension's side panel (`chrome-extension/`). */
-export type UserEventOriginKind = MessageOrigin | 'dispatcher' | 'fork' | 'system' | 'workflow' | 'chrome';
+/** `chrome`: typed by the person in the Chrome extension's side panel (`chrome-extension/`).
+ *  `channel`: received through a messaging connection (`plugins/integration-runtime.ts`). */
+export type UserEventOriginKind = MessageOrigin | 'dispatcher' | 'fork' | 'system' | 'workflow' | 'chrome' | 'channel';
 
 export type UserEventOrigin = {
   kind: UserEventOriginKind;
@@ -31,11 +32,47 @@ export type UserEventOrigin = {
   turn_retry?: number;
   /** `chrome` turns: the browser window whose side panel the person typed in (the agent's tabs open there). */
   window_id?: number;
+  /** `channel` turns: the receipt of the message, which tells a turn already sent from one to send. */
+  receipt_id?: string;
 };
 
 /** Daemon pseudo-sender used when a digest mixes several senders. */
 export const WAKE_SENDER = 'orchestrator-wake';
 const DAEMON_SENDER = 'orchestrator';
+
+const INPUT_KEYS = new Set(['type', 'message', 'origin']);
+
+/**
+ * Was this `user` event an input to the agent?
+ *
+ * Two kinds of `user` events reach the bus. Inputs pushed into an agent's
+ * stdin, written by the daemon with exactly `{ type, message, origin? }`; and
+ * events the CLIs stream back — tool results every turn (an agent sending a
+ * message is a tool call), sub-agent prompts — which carry extra keys
+ * (`session_id`, `parent_tool_use_id`) or `tool_result` blocks. Mistaking the
+ * latter for a human would reset the pair on every turn of the very loop the
+ * breaker is meant to stop.
+ */
+export function isTurnInput(payload: unknown): payload is { origin?: { kind?: unknown; from?: unknown; turn_retry?: unknown; message_ids?: unknown } } {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
+  const p = payload as Record<string, unknown>;
+  if (p.type !== 'user' || Object.keys(p).some((k) => !INPUT_KEYS.has(k))) return false;
+  const content = (p.message as { content?: unknown } | undefined)?.content;
+  return typeof content === 'string'
+    || (Array.isArray(content) && content.length > 0 && content.every((b) => {
+      const t = (b as { type?: unknown } | null)?.type;
+      return t === 'text' || t === 'image';
+    }));
+}
+
+/** Daemon inputs carry a sender. A presentation alone (a slash command)
+ *  still belongs to the person who typed it. */
+export function isHumanInput(payload: unknown): boolean {
+  if (!isTurnInput(payload)) return false;
+  const origin = payload.origin;
+  if (!origin || typeof origin !== 'object') return true;
+  return !(typeof origin.kind === 'string' && origin.kind && typeof origin.from === 'string' && origin.from);
+}
 
 function metaString(meta: unknown, key: string): string | null {
   if (!meta || typeof meta !== 'object') return null;

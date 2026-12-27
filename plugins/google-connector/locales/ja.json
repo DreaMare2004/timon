@@ -1,0 +1,136 @@
+{
+  "name": "Google",
+  "title": "エージェント用のGoogle",
+  "rowTitle": "Gmail、カレンダー、ドライブ",
+  "breadcrumb": "場所",
+  "breadcrumbRoot": "コネクター",
+  "levelFor": "{service}へのアクセス",
+  "service": {
+    "gmail": "Gmail",
+    "calendar": "カレンダー",
+    "drive": "Drive"
+  },
+  "level": {
+    "none": "オフ",
+    "read": "読み取り",
+    "draft": "下書き",
+    "organize": "整理",
+    "edit": "編集"
+  },
+  "levelHint": {
+    "gmail": {
+      "none": "アクセスなし",
+      "read": "メールの検索と閲覧",
+      "draft": "下書きの作成も可能",
+      "organize": "ラベル付け、アーカイブ、ゴミ箱への移動も可能"
+    },
+    "calendar": {
+      "none": "アクセスなし",
+      "read": "予定と空き時間の閲覧",
+      "draft": "予定の作成と変更も可能"
+    },
+    "drive": {
+      "none": "アクセスなし",
+      "read": "ファイルの検索と閲覧",
+      "draft": "ファイルの作成と変更も可能"
+    }
+  },
+  "status": {
+    "misconfigured": "Googleクライアントの設定に誤りがあります",
+    "vaultOff": "シークレットの保管庫が必要です",
+    "reconnect": "{count, plural, other {再接続が必要なアカウント #件}}",
+    "none": "接続済みのアカウントはありません",
+    "accounts": "{count, plural, other {接続済みのアカウント #件}}",
+    "testing": "Timonのアクセスが審査中の間、Googleは7日ごとに再接続を求めます"
+  },
+  "section": {
+    "accounts": "アカウント",
+    "access": "アクセス",
+    "agents": "Agents",
+    "plugins": "Plugins",
+    "account": "アカウント"
+  },
+  "account": {
+    "connected": "接続済み",
+    "partial": "接続済み(要求より少ないアクセス)",
+    "noService": "サービスなし",
+    "gone": "このアカウントはもう接続されていません。"
+  },
+  "reconnect": {
+    "invalid_grant": "再接続が必要: Googleがアクセスを終了しました",
+    "no_refresh_token": "再接続が必要: Googleから継続的なアクセスを得られませんでした",
+    "unauthorized": "再接続が必要: Googleがアクセスを拒否しました",
+    "client_changed": "再接続が必要: 別のTimonビルドから接続されています",
+    "generic": "再接続が必要"
+  },
+  "state": {
+    "off": "オフ",
+    "notGranted": "Googleが許可していません",
+    "partial": "{level}のみ、{asked}は許可されませんでした"
+  },
+  "agents": {
+    "none": "エージェントなし",
+    "unavailable": "Googleが許可していません",
+    "title": "{email}の{service}を使えるエージェント",
+    "noAgent": "割り当てられるエージェントがまだありません。"
+  },
+  "plugins": {
+    "none": "アクセスできるプラグインはありません",
+    "withdrawTitle": "{plugin}から{email}を取り消しますか?"
+  },
+  "disconnect": {
+    "row": "このアカウントの接続を解除",
+    "status": "GoogleでTimonのアクセスを取り消します",
+    "title": "{email}の接続を解除しますか?",
+    "detail": "GoogleがTimonのアクセスを取り消します。エージェントはGmail、カレンダー、ドライブをすぐに使えなくなり、このアカウントから読み取った内容はTimonから消去されます。それ以前にこのアカウントをもとに書かれたメモリは追跡できません。"
+  },
+  "connect": {
+    "first": "Googleアカウントを接続",
+    "another": "別のアカウントを接続",
+    "services": "エージェント用のGmail、カレンダー、ドライブ",
+    "misconfigured": "{setting}を確認してください: 有効なGoogleクライアントが設定されていません",
+    "vaultOff": "先にシークレットの保管庫をオンにしてください",
+    "remote": "Googleは127.0.0.1に戻ります。Timonを実行しているコンピューターで完了してください。"
+  },
+  "consent": {
+    "title": "{plugin}がGoogleアカウントを求めています",
+    "waiting": "回答を待っています",
+    "request": "リクエスト",
+    "plugin": "Plugin",
+    "account": "アカウント",
+    "anyAccount": "Googleで選択するアカウント",
+    "gone": "このリクエストは期限切れか、すでに回答済みです。",
+    "back": "アカウントに戻る",
+    "crumb": "プラグインのリクエスト"
+  },
+  "action": {
+    "connect": "接続",
+    "reconnect": "再接続",
+    "disconnect": "接続を解除",
+    "choose": "選択",
+    "withdraw": "取り消す",
+    "authorize": "承認",
+    "decline": "拒否",
+    "cancel": "キャンセル",
+    "save": "保存"
+  },
+  "toast": {
+    "connected": "Googleアカウントを接続しました",
+    "consentFailed": "Googleに接続できませんでした: {error}",
+    "consentOpened": "開いたウィンドウで、Google側の操作を完了してください",
+    "levelsSaved": "アクセスを更新しました",
+    "disconnected": "{email}の接続を解除しました",
+    "revocationPending": "{email}の接続を解除しました。Googleに接続できなかったため、Timonがアクセスの取り消しを再試行します。",
+    "agentsSaved": "{service}を使えるエージェントを更新しました",
+    "agentsFailed": "一部のエージェントを更新できませんでした: {error}",
+    "withdrawn": "{plugin}は{email}を使えなくなりました",
+    "declined": "{plugin}のリクエストを拒否しました",
+    "granted": "{plugin}がアクセスできるようになりました"
+  },
+  "loading": "読み込み中…",
+  "page": {
+    "unknown": "{path} に登録されたページはありません。",
+    "loading": "プラグインを読み込み中…"
+  },
+  "unknownError": "問題が発生しました。"
+}

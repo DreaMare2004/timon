@@ -15,6 +15,7 @@ import { t } from '@/lib/i18n';
 import { loadLayout, saveLayout } from '@/lib/ui-layout-store';
 import { sharedNavScope, workspaceScope } from '@/lib/workspace-scope';
 import { NAV_PROPOSAL_KIND, parseNavProposal, withHidden } from '@/lib/nav-hidden';
+import { mergedNavRow } from '@/lib/nav-merged';
 import { NAV_SEPARATOR, navLayoutOf, proposedNavLayout, withNavLayout } from '@/lib/nav-order';
 import { slotEntries } from '@/lib/plugin-host/slots';
 import {
@@ -65,11 +66,28 @@ export type ProposalKindRenderer = {
   prepare?: (payload: unknown, ctx: ApplyContext) => Promise<ReadonlyMap<string, () => void> | string>;
   /** i18n key of the Apply button when "Apply this arrangement" is not the right verb. */
   applyLabel?: string;
+  /** The same, when the verb depends on what is proposed ("Create" a new one, "Apply" a change). */
+  applyLabelOf?: (payload: unknown) => string;
+  /**
+   * A third button beside Apply and Dismiss, shown while the card is pending:
+   * it settles nothing (an agent's pipeline opened in the editor, unsaved).
+   * `label` is an i18n key; `navigate` pushes an address of the app.
+   */
+  secondary?: { label: string; run: (payload: unknown, navigate: (href: string) => void) => void };
+  /**
+   * Several ways to apply it (a computer-use card's scopes): one Apply button each, in this order,
+   * the choice sent with the claim. Null or absent: the single Apply button.
+   */
+  choicesOf?: (payload: unknown) => readonly { choice: string; label: string }[] | null;
+  /** The final state's wording once applied, when it depends on the payload (the scope picked): null falls back to the labels. */
+  appliedStateOf?: (payload: unknown) => string | null;
   /** The card's title when it names more than the proposer (the agent a proposal is about): null falls back to the labels. */
   titleOf?: (payload: unknown) => string | null;
   /** i18n keys of the card's words, for a kind that is not a screen arrangement (a trigger). */
   labels?: {
     badge?: string; title?: string; titleFrom?: string; applied?: string; stateApplied?: string; dismiss?: string; stale?: string;
+    /** A refusal of the person's rights (403) the daemon words, `{reasons}` given. */
+    forbidden?: string;
   };
 };
 
@@ -282,7 +300,7 @@ async function applyNav(payload: unknown, ctx: ApplyContext): Promise<ApplyResul
   const scope = await sharedNavScope(ctx.owner);
   const loaded = await loadLayout({ scope, storage: null });
   if (!loaded.ok) return { ok: false, missing: [] };
-  let row: unknown = loaded.raw;
+  let row: unknown = mergedNavRow(loaded.raw);
   if (proposal.hidden) row = withHidden(row, proposal.hidden);
   if (proposal.order || proposal.footer) {
     const keys = slotEntries('nav.item').map((e) => e.key);
@@ -332,6 +350,7 @@ async function applyScreen(payload: unknown, ctx: ApplyContext): Promise<ApplyRe
   return { ok, missing };
 }
 
+/** The app's own kinds; a package adds its own (`packaged-proposal-kinds.ts`). */
 export const PROPOSAL_KINDS: Record<string, ProposalKindRenderer> = {
   widgets: { Preview: WidgetsPreview, apply: applyWidgets },
   // Island layouts (`islands_propose`): same card, their own schematic and writer.

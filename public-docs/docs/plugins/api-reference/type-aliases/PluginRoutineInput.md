@@ -12,6 +12,10 @@ four (`ctx.events.on`, with `events:subscribe` + a read permission), each with
 its `origin`. What a plugin creates is owned by `plugin:<id>`. Errors carry a
 `PluginAutomationErrorCode`.
 
+The pipelines part (`ctx.pipelines`, the `pipelines:*` permissions and the
+`pipeline_*` events) is deprecated: it keeps working, and Kanban pipelines
+(`ctx.kanban.pipelines`) replace it.
+
 ## Properties
 
 ### agent
@@ -53,6 +57,17 @@ An existing project slug.
 ### prompt
 
 > **prompt**: `string`
+
+***
+
+### strictAgent?
+
+> `optional` **strictAgent?**: `boolean`
+
+Its tasks run on `agent` or not at all: roles.json never hands them to
+the holder of their role. The agent is judged as the dispatcher judges a
+strict task (the project's orchestrator is accepted, the holder of another
+role is not), at the save and again at each tick. Default `false`.
 
 ***
 

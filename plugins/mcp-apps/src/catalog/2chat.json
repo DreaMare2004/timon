@@ -1,0 +1,67 @@
+{
+  "slug": "2chat",
+  "name": "2Chat",
+  "publisher": "2Chat",
+  "category": "marketing",
+  "tagline": {
+    "en": "WhatsApp, SMS, contacts and call history",
+    "fr": "WhatsApp, SMS, contacts et historique d’appels"
+  },
+  "description": {
+    "en": "Lets your agents send WhatsApp messages and SMS from your 2Chat numbers, read conversations and groups, post WhatsApp statuses and look up calls. They can also create and delete contacts and message templates. Sending and other actions can use your 2Chat credits.",
+    "fr": "Vos agents envoient des messages WhatsApp et des SMS depuis vos numéros 2Chat, lisent les conversations et les groupes, publient des statuts WhatsApp et consultent les appels. Ils peuvent aussi créer et supprimer des contacts et des modèles de message. Les envois et d’autres actions peuvent consommer vos crédits 2Chat."
+  },
+  "examples": {
+    "en": [
+      "What did this customer write to us on WhatsApp this week?",
+      "Send a WhatsApp message saying the order is ready for pickup",
+      "List the calls I missed yesterday"
+    ],
+    "fr": [
+      "Qu’est-ce que ce client nous a écrit sur WhatsApp cette semaine ?",
+      "Envoie un message WhatsApp pour dire que la commande est prête",
+      "Liste les appels que j’ai manqués hier"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.2chat.io/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://2chat.co",
+    "privacy": "https://2chat.co/legal/privacy-policy",
+    "terms": "https://2chat.co/legal/terms-of-service"
+  },
+  "registry": {
+    "name": "io.2chat/whatsapp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "2C",
+    "color": "#2244FF",
+    "logo": {
+      "viewBox": "-8.17 0 160 160",
+      "paths": [
+        {
+          "d": "M135.383 104.616V160H0L0 111.802C0 78.568 43.077 64.616 43.077 64.616V104.616H135.383Z"
+        },
+        {
+          "d": "M0 55.384V0H89.23C129.229 0 143.654 29.312 132.107 55.06C120.56 80.808 92.307 95.384 92.307 95.384V55.384H0Z"
+        }
+      ],
+      "source": "https://app.2chat.io/static/logo.svg"
+    }
+  },
+  "palette": [
+    "#2244FF",
+    "#5E00FF",
+    "#8FA6FF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

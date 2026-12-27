@@ -1,0 +1,6 @@
+{
+  "loadFailed": "Die Konnektoren konnten nicht geladen werden. Prüfe, ob Timon läuft, und lade die Seite neu.",
+  "seeAll": "Alle ansehen",
+  "seeAllNamed": "Alle Konnektoren in {name} ansehen",
+  "footer": "Jeder Konnektor ist ein entfernter MCP-Server seines Anbieters, der empfängt, was deine Agents ihm senden. Nur die Agents, die du auswählst, erhalten ihn. Agents auf einem Backend, das nur lokale MCP-Server lädt, überspringen entfernte Konnektoren."
+}

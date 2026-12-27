@@ -12,14 +12,13 @@
  * (licence, host capabilities, `core` tier). We only give it to read what
  * the config says, and write into it.
  */
-import { assertCompositionMutable } from '../license/capabilities.js';
-import { mutationLicenseState } from '../license/runtime.js';
+import { assertCompositionMutable, mutationLicenseState } from '../license/index.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { CONFIG_FILE, loadConfig } from '../config/load.js';
 import type { ModuleSetting } from '../config/schema.js';
 import { getHost } from '../host/index.js';
 import { CATALOG } from './catalog.js';
-import { canonicalModuleId } from './legacy-ids.js';
+import { canonicalModuleId, PACKAGED_MODULES } from './legacy-ids.js';
 import { planEntries, type ModuleDescriptor, type ModuleTier } from './registry.js';
 
 type Json = Record<string, unknown>;
@@ -142,6 +141,8 @@ export function setModuleEnabled(
   const descriptor = catalog.find((m) => m.id === id) ?? catalog.find((m) => m.id === canonicalModuleId(id));
   const canonical = descriptor?.id ?? id;
   if (!descriptor) {
+    const plugin = PACKAGED_MODULES[canonicalModuleId(id)];
+    if (plugin) throw new UnknownModuleError(`${id} is now a plugin: timon plugin ${enabled ? 'enable' : 'disable'} ${plugin}`);
     throw new UnknownModuleError(`unknown module: ${id} (timon module list)`);
   }
   if (descriptor.tier === 'core' && !enabled) {

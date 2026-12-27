@@ -12,7 +12,7 @@
  * folders join the agent's (`missionExtraDirs`).
  *
  * The column is written through `setProjectExtraDirs` alone, behind
- * `plugins-bundled/projects/extra-dirs-routes.ts` and the fence card's
+ * `plugins-bundled/agents/project-extra-dirs-routes.ts` and the fence card's
  * "Allow for the project": a person's gesture, never an agent's.
  */
 import { resolve } from 'node:path';

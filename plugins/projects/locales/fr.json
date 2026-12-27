@@ -1,0 +1,9 @@
+{
+  "loading": "Chargement...",
+  "failed": "Chargement impossible.",
+  "empty": "Aucun projet. Créez un projet.",
+  "widget": {
+    "title": "Aperçu des projets",
+    "description": "Vos projets ; un clic ouvre le projet dans Agents."
+  }
+}

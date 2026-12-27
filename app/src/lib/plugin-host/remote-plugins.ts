@@ -26,6 +26,11 @@
  * with CRLF on a Windows build machine keeps one identity on every OS), or, from
  * a daemon too old to publish it, `client.rev` — equal bytes, equal code.
  *
+ * One package never follows the remote machine: `machines`, whose screens drive
+ * the daemon of THIS computer (the switcher, the way back). It is mounted from
+ * the local list alone, whether that machine lacks it, has it off or runs
+ * another version, and a copy running there is never mounted beside it.
+ *
  * Bundled modules are untouched: their halves are compiled into this app and
  * the daemon publishes no `client` for them.
  */
@@ -40,7 +45,15 @@ export interface PluginIdentity {
   /** Shipped with the product (`builtin.ts`). Absent from a daemon older
    *  than built-ins: never a built-in twin. */
   readonly builtin?: boolean;
-  readonly client: { readonly rev?: string; readonly digest?: string } | null;
+  readonly client: { readonly rev?: string; readonly digest?: string; readonly system?: boolean } | null;
+}
+
+/** Packages of Timon whose browser half belongs to this computer, whatever machine is driven. */
+const ANCHORED_HERE: ReadonlySet<string> = new Set(['machines']);
+
+/** This computer's own copies of them. `client.system` is the daemon's word that Timon signed or ships it: another plugin that takes the id earns nothing. */
+export function anchoredHere<L extends PluginIdentity>(locals: readonly L[]): L[] {
+  return locals.filter((plugin) => ANCHORED_HERE.has(plugin.id) && plugin.state === 'active' && plugin.client?.system === true);
 }
 
 /** Same browser-half code on both sides (see the header). */
@@ -67,21 +80,21 @@ export function localTwin<T extends PluginIdentity>(remote: PluginIdentity, loca
  * LOCAL `client` (its bundle revision, slots and permissions are those of the
  * code that will run), any other browser half is dropped.
  */
-export function mountableOnRemote<T extends PluginIdentity, L extends PluginIdentity & { readonly client: T['client'] }>(
-  remote: readonly T[],
-  locals: readonly L[],
-): T[] {
-  return remote.map((plugin) => {
+export function mountableOnRemote<T extends PluginIdentity>(remote: readonly T[], locals: readonly T[]): T[] {
+  const here = anchoredHere(locals);
+  const followed = remote.filter((plugin) => !here.some((own) => own.id === plugin.id)).map((plugin) => {
     if (!plugin.client) return plugin;
+    if (ANCHORED_HERE.has(plugin.id)) return { ...plugin, client: null };
     const twin = localTwin(plugin, locals);
     return { ...plugin, client: twin ? twin.client : null };
   });
+  return [...followed, ...here];
 }
 
 /** Ids of the remote plugins whose browser half waits for approval here:
  *  running there, with a browser half, and no matching local copy. */
 export function awaitingLocalApproval(remote: readonly PluginIdentity[], locals: readonly PluginIdentity[]): Set<string> {
   return new Set(remote
-    .filter((plugin) => plugin.state === 'active' && plugin.client && !localTwin(plugin, locals))
+    .filter((plugin) => plugin.state === 'active' && plugin.client && !ANCHORED_HERE.has(plugin.id) && !localTwin(plugin, locals))
     .map((plugin) => plugin.id));
 }

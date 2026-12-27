@@ -1,0 +1,42 @@
+{
+  "panel": {
+    "unreachable": "Daemon do Docker inacessível — não é possível ler o estado dos contêineres.",
+    "stack": "stack",
+    "state": "estado",
+    "upCount": "{up}/{total} em execução",
+    "url": "url",
+    "building": "build…",
+    "rebuildContainer": "Reconstruir {name}",
+    "rebuildFailed": "Reconstrução: {error}",
+    "restartContainer": "Reiniciar {name}",
+    "startContainer": "Iniciar {name}",
+    "start": "Iniciar",
+    "starting": "Iniciando…",
+    "stop": "Parar",
+    "stopping": "Parando…",
+    "restart": "Reiniciar",
+    "rebuilding": "Reconstruindo…",
+    "rebuildStack": "Reconstruir (docker compose up -d --build, stack inteira)"
+  },
+  "widget": {
+    "title": "Contêineres Docker",
+    "description": "Se a stack do projeto está em execução, em qual URL local e qual serviço está fora do ar; inicie, reinicie ou pare."
+  },
+  "signal": {
+    "daemonUnreachable": "daemon inacessível",
+    "containerCount": "{count, plural, one {# contêiner} other {# contêineres}}",
+    "dockerRunning": "{host} · em execução",
+    "dockerPartial": "{up}/{total} em execução",
+    "dockerStopped": "parado · {count, plural, one {# contêiner} other {# contêineres}}",
+    "startProjectContainers": "Iniciar os contêineres do projeto",
+    "restartContainers": "Reiniciar os contêineres",
+    "stopContainers": "Parar os contêineres",
+    "openUrl": "Abrir {url}",
+    "problem": {
+      "dockerStopped": "{count, plural, one {# contêiner parado} other {# contêineres parados}}"
+    },
+    "startAll": "Iniciar todos ({count})",
+    "dockerProjects": "{count, plural, one {projeto com contêineres parados} other {projetos com contêineres parados}}",
+    "containers": "Contêineres"
+  }
+}

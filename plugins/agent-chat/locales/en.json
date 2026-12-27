@@ -1,0 +1,64 @@
+{
+  "agentChat": {
+    "newCard": "New agent chat",
+    "newCardHint": "Pick the agent this card shows. Add another card from the widget palette once this one is created.",
+    "shortcuts": "Agent shortcuts",
+    "shortcut": "Switch to {name}",
+    "addAgent": "Add an agent to this card",
+    "picker": {
+      "label": "Search for an agent",
+      "placeholder": "Add an agent…",
+      "empty": "No agent matches",
+      "onCard": "On the card"
+    },
+    "config": {
+      "agent": "Agent",
+      "agentPlaceholder": "e.g. alice.main",
+      "title": "Card title",
+      "titlePlaceholder": "Agent name",
+      "subAgents": "Other agents on the card",
+      "subAgentsHint": "None yet. Search for one below, or use the + at the end of the avatar row.",
+      "removeSubAgent": "Remove {name} from the card",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "save": "Save",
+      "create": "Create the card",
+      "cancel": "Cancel",
+      "delete": "Remove this card",
+      "saveError": "Could not save the layout. Please try again."
+    },
+    "menu": {
+      "customize": "Customize agent",
+      "changeAvatar": "Change avatar",
+      "edit": "Edit agent",
+      "remove": "Remove",
+      "stop": "Stop everything",
+      "makeMain": "Set as main orchestrator",
+      "makeMainDone": "{name} is now the main orchestrator: wake recaps and notifications go to it",
+      "makeMainFailed": "Could not set {name} as main orchestrator: {error}",
+      "stopConfirm": "Stop {name} for real? Its running missions are terminated, its inbox emptied, its pending tasks blocked, its triggers and the workflows that would wake it switched off.",
+      "stopped": "{name} stopped: {missions, plural, one {# mission} other {# missions}}, {messages, plural, one {# message} other {# messages}}, {tasks, plural, one {# task} other {# tasks}}, {triggers, plural, one {# trigger} other {# triggers}}, {runs, plural, one {# workflow run} other {# workflow runs}}, {workflows, plural, one {# workflow} other {# workflows}} neutralised",
+      "stopFailed": "Could not stop {name}: {error}",
+      "duplicate": "Duplicate agent",
+      "stopNow": "Stop"
+    },
+    "customize": {
+      "title": "Customize agent",
+      "description": "A nickname and a photo for {name}, on this card only. The agent itself does not change.",
+      "nickname": "Nickname",
+      "photo": "Photo",
+      "save": "Save",
+      "reset": "Reset"
+    }
+  },
+  "widgetCatalog": {
+    "newAgentChat": {
+      "title": "New agent chat",
+      "description": "A blank card to start a chat card for one more agent."
+    },
+    "agentChat": {
+      "title": "Agent chat",
+      "description": "Chat with {agent} from the cockpit; add other agents' avatars along the top to switch between them."
+    }
+  }
+}

@@ -17,8 +17,11 @@ import ts from 'typescript';
 import { DEFAULT_PATHS, lookup, readLocaleDictionary } from '../../scripts/build-locales.mjs';
 import { daemonMessageReaderParams } from './api-error';
 import { parseMessage } from '../../scripts/check-locales.mjs';
+import { officialPackageSources } from '../../../scripts/official-packages.mjs';
 
 const ORCHESTRATOR_SRC = join(process.cwd(), '..', 'orchestrator', 'src');
+/** The daemon halves of the official packages write such texts too. */
+const DAEMON_SOURCES = [ORCHESTRATOR_SRC, ...officialPackageSources()];
 const english = readLocaleDictionary(join(DEFAULT_PATHS.sourceDir, 'en'));
 
 type Use = { code: string; params: string[] | null; where: string };
@@ -48,14 +51,15 @@ function literalKeys(node: ts.Expression): string[] | null {
 function daemonUses(): { uses: Use[]; dynamic: string[] } {
   const uses: Use[] = [];
   const dynamic: string[] = [];
-  for (const file of sourceFiles(ORCHESTRATOR_SRC)) {
+  for (const file of DAEMON_SOURCES.flatMap(sourceFiles)) {
     const path = relative(ORCHESTRATOR_SRC, file).split(sep).join('/');
     if (path === 'daemon-message.ts') continue;
     const text = readFileSync(file, 'utf8');
     if (!text.includes('daemonMessage(')) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'daemonMessage') {
+      // `daemonMessage(…)` in the daemon, `timon.notifications.daemonMessage(…)` in a package.
+      if (ts.isCallExpression(node) && (ts.isIdentifier(node.expression) ? node.expression : ts.isPropertyAccessExpression(node.expression) ? node.expression.name : null)?.text === 'daemonMessage') {
         const [codeArg, paramsArg] = node.arguments;
         const where = `${path}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
         if (codeArg && ts.isStringLiteral(codeArg)) {

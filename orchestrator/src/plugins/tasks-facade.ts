@@ -7,8 +7,10 @@
  * it receives bounds everything:
  *
  *  - a REQUEST sees and writes what its user sees (`scopedDb`), like the
- *    routes; an anonymous request (no owner) may not write what only an owner
- *    can answer for — delete, close, link;
+ *    routes; every write also needs `kanban:write` on the caller's account,
+ *    as the routes ask (TODO #1379), and an anonymous request writes nothing;
+ *    without an owner it may not write what only an owner can answer for —
+ *    delete, close, link;
  *  - a JOB acts as `plugin:<id>`: it writes only the tasks it created. It may
  *    additionally READ the tasks of the projects the operator granted it
  *    (`pluginPolicy.kanban.projects`, `grantedKanbanProjects`) — read, never
@@ -16,7 +18,7 @@
  *    `forbidden` on a write, and one outside every grant answers `not_found`.
  *
  * What a task IS, and what a plugin may do with it, comes from the routes
- * (`plugins-bundled/kanban/routes.ts`): the field refusals
+ * (`plugins/kanban/src/routes.ts`): the field refusals
  * (`task-field-guards.ts`), the closure (`closeTask`: code gate, transition),
  * the deletion (`dbApi.deleteTask`) are the routes' own functions.
  *
@@ -44,31 +46,40 @@ import { loadConfig } from '../agent-config.js';
 import { listAgents } from '../agent.js';
 import { agentRequeueDelayMs, agentRequeueRefusal, isCorrection } from '../crash-loop.js';
 import {
-  db, dbApi, isTaskType, normalizeTaskStatusInput, type DbViewer, type TaskExternalRefRow, type TaskRow,
+  db, dbApi, isTaskType, normalizeTaskStatusInput, taskProjectOf, withoutAsker, type DbViewer, type TaskExternalRefRow, type TaskRow,
   type TaskType,
 } from '../db.js';
+import type { ProjectAction } from '../users/project-access.js';
+import { projectRoleDenial, taskLaunchSlugs } from '../kanban/project-role.js';
 import { validateScheduledAt } from '../task-guards.js';
 import { gitTaskRefusal } from '../task-git.js';
+import { taskIntegrationBaseRefusal } from '../task-landing.js';
 import { taskWorkspaceRefusal } from '../task-workspace.js';
 import { isMirrorTask } from '../task-mirror.js';
 import { countTaskAttachments } from '../attachments.js';
+import { pluginCallerAllows } from './als.js';
 import { assertSpawnAllowed, PluginPolicyError } from './policy.js';
+import { parseRemoteOrigin, REMOTE_MACHINE_MAX_CHARS, type RemoteOrigin } from '../remote-origin.js';
 import { withTaskOrigin } from '../task-origin.js';
 import { taskProjectSlug } from '../task-project.js';
 import {
   canonicalizePermissionMode, RESTRICTED, taskOverrideRefusal,
 } from '../users/privileged-overrides.js';
 import { scopedDb } from '../users/scoped-db.js';
-import { closeTask, codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, mergedShaRefusal, pullRequestCloseRefusal } from '../plugins-bundled/kanban/routes.js';
+import { humanStepCloseRefusal } from '../human-step.js';
+import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from '../code-gate.js';
+import { closeTask, mergedShaRefusal } from '../kanban/close-task.js';
 import {
   backendRefusal, isPlausibleGitRef, pipelineRefusal, planGroupRefusal, projectRefusal,
-} from '../plugins-bundled/kanban/task-field-guards.js';
-import { linkSchema } from '../plugins-bundled/kanban/todo-api.js';
+} from '../kanban/task-field-guards.js';
+import { linkSchema } from '../kanban/todo-api.js';
+import { LineageInputError, taskLineage } from './lineage.js';
 
 import type {
   PluginTask, PluginTaskLink, PluginTaskLinkInput, PluginTaskInput, PluginTaskPatch, PluginTaskFilter,
   PluginTaskDoneInput, PluginTaskErrorCode,
 } from './sdk-contract/tasks.js';
+import type { PluginTaskLineage, PluginTaskLineageOptions } from './sdk-contract/lineage.js';
 export type {
   PluginTask, PluginTaskLink, PluginTaskLinkInput, PluginTaskInput, PluginTaskPatch, PluginTaskFilter,
   PluginTaskDoneInput, PluginTaskErrorCode,
@@ -94,11 +105,20 @@ export type TaskCallerScope = {
   superadmin: boolean;
   /** Projects a job may read beyond its own tasks (`grantedKanbanProjects`). */
   projects: readonly string[];
+  /** The manifest declares `missions:transcript`: a lineage says why a mission is blocked. */
+  transcript?: boolean;
+  /**
+   * The account link the task is opened through (`account-links-facade.ts`):
+   * written in the task's `source_meta`, so the plugin's standby holds a
+   * task whose owner is the account, not the plugin.
+   */
+  accountLink?: string;
 };
 
 export type ScopedTasks = {
   get(id: string): PluginTask | undefined;
   list(filter?: PluginTaskFilter): PluginTask[];
+  lineage(id: string, opts?: PluginTaskLineageOptions): PluginTaskLineage | undefined;
   create(input: PluginTaskInput): PluginTask;
   /** Create, or return the task already tied to one of `links`. */
   ensure(input: PluginTaskInput, links: readonly PluginTaskLinkInput[]): { task: PluginTask; created: boolean };
@@ -138,7 +158,7 @@ function stringList(name: string, v: unknown): string[] | undefined {
 /** A row as a plugin reads it, with its links. Used by the facade and the events. */
 export function toPluginTask(t: TaskRow): PluginTask {
   return {
-    ...t, mirror: isMirrorTask(t), links: dbApi.listTaskExternalRefs([t.id]).map(toLink),
+    ...withoutAsker(t), mirror: isMirrorTask(t), links: dbApi.listTaskExternalRefs([t.id]).map(toLink),
     attachment_count: countTaskAttachments([t]).get(t.id) ?? 0,
   } as PluginTask;
 }
@@ -178,19 +198,49 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
   };
 
   /** A task the caller may WRITE: the one it owns or, in a request, the one its user sees. */
-  const writable = (id: unknown): TaskRow => {
+  const writable = (id: unknown, action: ProjectAction = 'edit'): TaskRow => {
     const row = readable(id);
     if (!row) throw new PluginTaskError('not_found', `task \`${String(id)}\` not found`);
     if (!scoped.getTask(row.id)) {
       throw new PluginTaskError('forbidden', `task \`${row.id}\` is readable by this plugin but was not created by it`);
     }
+    mustAct(taskProjectOf(row), action);
     return row;
   };
 
-  /** Writes that only an account can answer for are refused to an anonymous request. */
+  /**
+   * The user's role on a project, once its board is shared: a card seen through
+   * the project is not the user's to write unless the role allows it, as on the
+   * routes (`kanban/project-role.ts`). A job has no user: unbounded.
+   */
+  const mustAct = (project: string | null, action: ProjectAction): void => {
+    const denial = projectRoleDenial(scope.viewer, project, action);
+    if (denial === 'not_found') throw new PluginTaskError('not_found', 'project not found');
+    if (denial) throw new PluginTaskError('forbidden', 'the user\'s role on this project does not allow this action');
+  };
+
+  /** Starting a card: `launch` on the project it names and on its agent's, where it runs. */
+  const mustLaunch = (project: string | null, agentName: string): void => {
+    for (const slug of taskLaunchSlugs(project, agentName)) mustAct(slug, 'launch');
+  };
+
+  /**
+   * Every write of a request needs `kanban:write` on the caller's account, the
+   * right `POST`/`PUT`/`DELETE /api/tasks` check: the manifest says the plugin
+   * may write, never that its caller may. A job acts as the plugin.
+   */
+  const requireWriter = (what: string): void => {
+    if (scope.job) return;
+    if (!scope.viewer) throw new PluginTaskError('forbidden', `${what} needs an authenticated account`);
+    if (!pluginCallerAllows(scope.viewer, 'kanban:write')) {
+      throw new PluginTaskError('forbidden', `${what} needs \`kanban:write\` on the caller's account`);
+    }
+  };
+
+  /** Writes that only an account can answer for are refused to a request without one. */
   const requireOwner = (what: string): void => {
-    if (scope.job || scope.ownerUserId) return;
-    throw new PluginTaskError('forbidden', `${what} needs an authenticated account`);
+    if (!scope.job && !scope.ownerUserId) throw new PluginTaskError('forbidden', `${what} needs an authenticated account`);
+    requireWriter(what);
   };
 
   const agentConfig = (name: string) => { try { return loadConfig(name); } catch { return null; } };
@@ -209,7 +259,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
   /** Every refusal of an input's fields, thrown before any write. */
   const checked = (input: PluginTaskInput): {
     title: string; agent: string; type: TaskType | undefined; scheduledAt: number | null; base: string | null;
-    overrides: Record<string, string | null | undefined>;
+    overrides: Record<string, string | null | undefined>; remote: RemoteOrigin | null;
   } => {
     if (typeof input !== 'object' || input === null) throw new PluginTaskError('invalid', '`title` and `agent` are required');
     const mirror = input.mirror === true;
@@ -222,6 +272,9 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
     }
     if (input.priority !== undefined && !Number.isFinite(input.priority)) {
       throw new PluginTaskError('invalid', '`priority` must be a number');
+    }
+    if (input.strictAgent != null && typeof input.strictAgent !== 'boolean') {
+      throw new PluginTaskError('invalid', '`strictAgent` must be a boolean');
     }
     stringList('deps', input.deps);
     stringList('extraSkills', input.extraSkills);
@@ -250,7 +303,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
     if (mirror) {
       const refused = [
         ['groupId', input.groupId], ['planGroup', input.planGroup], ['todoId', input.todoId], ['pipeline', input.pipeline], ['base', input.base],
-        ['silentReturn', input.silentReturn], ['fallbackBackend', input.fallbackBackend],
+        ['silentReturn', input.silentReturn], ['strictAgent', input.strictAgent === true], ['fallbackBackend', input.fallbackBackend], ['remote', input.remote],
         ['fallbackModel', input.fallbackModel], ['extraSkills', input.extraSkills?.length],
       ].find(([, v]) => v != null && v !== false && v !== 0)
         ?? (powerful ? ['model, backend, permissionMode, extraMcp or extraAllowedTools', true] : undefined);
@@ -258,7 +311,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
         throw new PluginTaskError('invalid', `a mirror task is never run: \`${String(refused[0])}\` has no meaning on it`);
       }
     } else {
-      const refusal = pipelineRefusal(input.pipeline) ?? backendRefusal(overrides) ?? projectRefusal(input.project)
+      const refusal = pipelineRefusal(input.pipeline) ?? backendRefusal(overrides) ?? projectRefusal(input.project, scope.viewer)
         ?? planGroupRefusal(input.planGroup);
       if (refusal) throw new PluginTaskError('invalid', refusal);
       if (input.model != null && !text(input.model)) throw new PluginTaskError('invalid', '`model` must be a string');
@@ -283,7 +336,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       if (git) throw new PluginTaskError('invalid', git);
     }
     if (mirror) {
-      const refusal = projectRefusal(input.project);
+      const refusal = projectRefusal(input.project, scope.viewer);
       if (refusal) throw new PluginTaskError('invalid', refusal);
     }
     let base: string | null = null;
@@ -291,19 +344,34 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       base = String(input.base).trim();
       if (!isPlausibleGitRef(base)) throw new PluginTaskError('invalid', `base "${input.base}" is not a plausible git ref`);
     }
+    // Only tightens: its missions run as remote ones, refused where this machine cannot fence them fully.
+    const remote = input.remote === undefined ? null : parseRemoteOrigin(input.remote);
+    if (input.remote !== undefined && !remote) {
+      throw new PluginTaskError('invalid', `\`remote\` must be { machine } with a printable machine name of at most ${REMOTE_MACHINE_MAX_CHARS} characters`);
+    }
     // The dispatcher hands this value to whichever dialect runs the task: store
     // the name they all understand.
     canonicalizePermissionMode(overrides as Record<string, unknown>, 'permission_mode_override');
-    return { title: input.title.trim(), agent, type, scheduledAt: sched.value ?? null, base, overrides };
+    return { title: input.title.trim(), agent, type, scheduledAt: sched.value ?? null, base, overrides, remote };
   };
 
   const insert = (input: PluginTaskInput, via: string): string => {
     const f = checked(input);
+    // A card is work started on its project (`launch`), as on `POST /api/tasks`.
+    if (input.mirror !== true) mustLaunch(input.project || null, f.agent);
+    if (f.base) {
+      const refusal = taskIntegrationBaseRefusal({
+        project: input.project ?? null, agent_name: f.agent, title: f.title, deps: input.deps,
+      }, f.base, readable);
+      if (refusal) throw new PluginTaskError('invalid', refusal);
+    }
     if (input.todoId !== undefined) {
       // Same rule as a trigger's task after its idea: one account only, so a
       // task cannot close someone else's notebook entry.
       const idea = Number.isSafeInteger(input.todoId) && input.todoId > 0 ? dbApi.getProjectTodo(input.todoId, scope.viewer) : undefined;
       if (!idea || idea.owner_user_id !== (scope.viewer?.id ?? null)) throw new PluginTaskError('not_found', 'idea not found');
+      // The card closes the idea when it lands: an edit of it, as on `POST /api/tasks`.
+      mustAct(idea.project, 'edit');
     }
     if (input.mirror !== true) spawnGate(via);
     const id = randomUUID();
@@ -316,7 +384,12 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       groupId: input.groupId ?? null,
       planGroup: typeof input.planGroup === 'string' && input.planGroup.trim() ? input.planGroup.trim() : null,
       project: input.project || null,
+      baseBranch: f.base,
       silentReturn: input.silentReturn === true,
+      // A job's task was judged against the agent it names, with nobody in
+      // front to see it run elsewhere: it runs there or not at all (TODO #1383).
+      // An account's call may ask for the same with `strictAgent`.
+      strictAgent: input.mirror !== true && (scope.job || input.strictAgent === true),
       extraSkills: input.extraSkills,
       extraMcpServers: input.extraMcp,
       extraAllowedTools: input.extraAllowedTools,
@@ -328,7 +401,9 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       pipeline: input.pipeline ?? null,
       mirror: input.mirror === true,
     });
-    if (f.base) dbApi.setTaskBaseBranch(id, f.base);
+    // Same tick as the insert: the dispatcher never sees the task without its mark.
+    if (f.remote) dbApi.setTaskRemoteOrigin(id, f.remote);
+    if (scope.accountLink) dbApi.setTaskSourceMeta(id, { account_link: scope.accountLink, plugin: scope.pluginId });
     if (input.todoId !== undefined) dbApi.setTaskTodoId(id, input.todoId);
     return id;
   };
@@ -396,11 +471,25 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       }
       const attachments = countTaskAttachments(page);
       return page.map((t) => ({
-        ...t, mirror: isMirrorTask(t), links: links.get(t.id) ?? [], attachment_count: attachments.get(t.id) ?? 0,
+        ...withoutAsker(t), mirror: isMirrorTask(t), links: links.get(t.id) ?? [], attachment_count: attachments.get(t.id) ?? 0,
       }) as PluginTask);
     },
 
-    create: (input) => asPlugin(() => view(scoped.getTask(insert(input, 'ctx.kanban.add'))!)),
+    lineage(id, opts) {
+      if (!scope.viewer) throw new PluginTaskError('forbidden', 'the lineage of a task needs an authenticated account');
+      if (!text(id) || !TASK_ID.test(id)) return undefined;
+      try {
+        return taskLineage({ viewer: scope.viewer, projects: [...granted], transcript: scope.transcript === true }, id, opts);
+      } catch (err) {
+        if (err instanceof LineageInputError) throw new PluginTaskError('invalid', err.message);
+        throw err;
+      }
+    },
+
+    create: (input) => {
+      requireWriter('add');
+      return asPlugin(() => view(scoped.getTask(insert(input, 'ctx.kanban.add'))!));
+    },
 
     ensure(input, links) {
       requireOwner('ensure');
@@ -425,6 +514,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
     },
 
     update(id, patch) {
+      requireWriter('update');
       const task = writable(id);
       if (typeof patch !== 'object' || patch === null) throw new PluginTaskError('invalid', 'a patch object is expected');
       const mirror = isMirrorTask(task);
@@ -460,6 +550,9 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
         }
         status = wanted as TaskRow['status'];
       }
+      // A person's step closes through its assignee's form alone.
+      const personOnly = status === 'DONE' ? humanStepCloseRefusal(task) : null;
+      if (personOnly) throw new PluginTaskError('forbidden', personOnly, 'human_step_form_only');
       // Putting a RUNNING task back in the queue would dispatch it a second time
       // on the same worktree while its mission is still alive.
       if (!mirror && status === 'PENDING' && task.status === 'IN_PROGRESS') {
@@ -488,6 +581,12 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
         if (detail) throw new PluginTaskError('invalid', detail);
       }
       const requeue = status === 'PENDING' && task.status !== 'PENDING' && task.status !== 'IN_PROGRESS' && !mirror;
+      // Back in the queue or to another agent: a start, on the card's project
+      // and on the project of the agent that will run it.
+      if (requeue || (agent !== undefined && agent !== task.agent_name)) {
+        mustAct(taskProjectOf(task), 'launch');
+        mustLaunch(task.project, agent ?? task.agent_name);
+      }
       if (requeue) {
         // A plugin is no human: the rule that stops an agent from replaying a
         // task that keeps dying binds it too.
@@ -500,7 +599,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       return asPlugin(() => {
         if (status && status !== task.status) {
           if (status === 'DONE' || status === 'BLOCKED') {
-            closeTask(task.id, task, status, status === 'DONE'
+            closeTask(scoped.getTask, task, status, status === 'DONE'
               ? { doneComment: task.done_comment ?? 'closed from an external system' }
               : { blockedReason: task.blocked_reason ?? 'blocked from an external system' });
           } else {
@@ -527,7 +626,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
 
     done(id, input) {
       requireOwner('done');
-      const task = writable(id);
+      const task = writable(id, input && typeof input === 'object' && input.mergedSha !== undefined ? 'approve' : 'edit');
       if (typeof input !== 'object' || input === null || !nonBlank(input.comment)) {
         throw new PluginTaskError('invalid', 'a comment is required to mark a task as done');
       }
@@ -535,6 +634,10 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       if (input.mergedSha !== undefined && (!text(input.mergedSha) || !MERGED_SHA.test(input.mergedSha))) {
         throw new PluginTaskError('invalid', 'mergedSha must be 7-40 hex chars');
       }
+      // A person's step closes through its assignee's form alone: not through
+      // a plugin, whatever its write access to the task.
+      const personOnly = humanStepCloseRefusal(task);
+      if (personOnly) throw new PluginTaskError('forbidden', personOnly, 'human_step_form_only');
       const shaRefusal = input.mergedSha ? mergedShaRefusal(task, input.mergedSha) : null;
       if (shaRefusal) throw new PluginTaskError('invalid', shaRefusal);
       const prRefusal = pullRequestCloseRefusal(task);
@@ -549,7 +652,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
           dbApi.setTaskMergedSha(task.id, input.mergedSha);
           task.merged_commit_sha = input.mergedSha;
         }
-        closeTask(task.id, task, 'DONE', { doneComment: input.comment.trim(), summary: input.summary?.trim() || undefined });
+        closeTask(scoped.getTask, task, 'DONE', { doneComment: input.comment.trim(), summary: input.summary?.trim() || undefined });
         return view(scoped.getTask(task.id)!);
       });
     },
@@ -559,7 +662,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       const task = writable(id);
       if (!nonBlank(reason)) throw new PluginTaskError('invalid', 'a reason is required to mark a task as blocked');
       return asPlugin(() => {
-        closeTask(task.id, task, 'BLOCKED', { blockedReason: reason.trim() });
+        closeTask(scoped.getTask, task, 'BLOCKED', { blockedReason: reason.trim() });
         return view(scoped.getTask(task.id)!);
       });
     },
@@ -569,7 +672,8 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       writable(id);
       const outcome = asPlugin(() => dbApi.deleteTask(String(id), {
         chain: opts.chain === true,
-        canDelete: (t) => scoped.getTask(t.id) !== undefined,
+        // A chain reaching a card the user only reads stops there, as on the route.
+        canDelete: (t) => scoped.getTask(t.id) !== undefined && projectRoleDenial(scope.viewer, taskProjectOf(t), 'edit') === null,
       }));
       if (outcome.result === 'deleted') return { deleted: outcome.chain };
       if (outcome.result === 'not_found') throw new PluginTaskError('not_found', `task \`${String(id)}\` not found`);

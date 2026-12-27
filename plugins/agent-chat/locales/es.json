@@ -1,0 +1,64 @@
+{
+  "agentChat": {
+    "newCard": "Nuevo chat con agente",
+    "newCardHint": "Elige el agente que muestra esta tarjeta. Cuando se cree, añade otra tarjeta desde la paleta de widgets.",
+    "shortcuts": "Atajos de agentes",
+    "shortcut": "Cambiar a {name}",
+    "addAgent": "Añadir un agente a esta tarjeta",
+    "picker": {
+      "label": "Buscar un agente",
+      "placeholder": "Añadir un agente…",
+      "empty": "Ningún agente coincide",
+      "onCard": "En la tarjeta"
+    },
+    "config": {
+      "agent": "Agente",
+      "agentPlaceholder": "p. ej. alice.main",
+      "title": "Título de la tarjeta",
+      "titlePlaceholder": "Nombre del agente",
+      "subAgents": "Otros agentes de la tarjeta",
+      "subAgentsHint": "Ninguno por ahora. Busca uno más abajo o usa el + al final de la fila de avatares.",
+      "removeSubAgent": "Quitar a {name} de la tarjeta",
+      "moveUp": "Subir a {name}",
+      "moveDown": "Bajar a {name}",
+      "save": "Guardar",
+      "create": "Crear la tarjeta",
+      "cancel": "Cancelar",
+      "delete": "Quitar esta tarjeta",
+      "saveError": "No se pudo guardar la disposición. Vuelve a intentarlo."
+    },
+    "menu": {
+      "customize": "Personalizar agente",
+      "changeAvatar": "Cambiar el avatar",
+      "edit": "Editar agente",
+      "remove": "Quitar",
+      "stop": "Detener todo",
+      "makeMain": "Establecer como orquestador principal",
+      "makeMainDone": "{name} es ahora el orquestador principal: los resúmenes de reactivación y las notificaciones le llegan a él",
+      "makeMainFailed": "No se pudo establecer a {name} como orquestador principal: {error}",
+      "stopConfirm": "¿Detener a {name} de verdad? Sus misiones en curso se terminan, su bandeja de entrada se vacía, sus tareas pendientes se bloquean y se desactivan sus disparadores y los workflows que lo despertarían.",
+      "stopped": "{name} detenido: {missions, plural, one {# misión} other {# misiones}}, {messages, plural, one {# mensaje} other {# mensajes}}, {tasks, plural, one {# tarea} other {# tareas}}, {triggers, plural, one {# disparador} other {# disparadores}}, {runs, plural, one {# ejecución de workflow} other {# ejecuciones de workflow}}, {workflows, plural, one {# workflow} other {# workflows}} neutralizados",
+      "stopFailed": "No se pudo detener a {name}: {error}",
+      "duplicate": "Duplicar agente",
+      "stopNow": "Detener"
+    },
+    "customize": {
+      "title": "Personalizar agente",
+      "description": "Un apodo y una foto para {name}, solo en esta tarjeta. El agente en sí no cambia.",
+      "nickname": "Apodo",
+      "photo": "Foto",
+      "save": "Guardar",
+      "reset": "Restablecer"
+    }
+  },
+  "widgetCatalog": {
+    "newAgentChat": {
+      "title": "Chat con un agente nuevo",
+      "description": "Una tarjeta en blanco para iniciar una tarjeta de chat con un agente más."
+    },
+    "agentChat": {
+      "title": "Chat con el agente",
+      "description": "Chatea con {agent} desde el cockpit; añade arriba los avatares de otros agentes para alternar entre ellos."
+    }
+  }
+}

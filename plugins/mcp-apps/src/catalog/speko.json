@@ -1,0 +1,63 @@
+{
+  "slug": "speko",
+  "name": "Speko",
+  "publisher": "Speko",
+  "category": "automation",
+  "tagline": {
+    "en": "Build voice agents and follow their calls",
+    "fr": "Créer des agents vocaux et suivre leurs appels"
+  },
+  "description": {
+    "en": "Lets your agents create, deploy and roll back Speko voice agents, manage phone numbers and knowledge bases, and read calls, transcripts and usage. They can place calls and send text messages, which use your credits.",
+    "fr": "Vos agents créent, déploient et rétablissent des agents vocaux Speko, gèrent numéros et bases de connaissances et lisent appels, transcriptions et consommation. Ils peuvent passer des appels et envoyer des SMS, débités de vos crédits."
+  },
+  "examples": {
+    "en": [
+      "What is my remaining credit balance?",
+      "Show the transcript of the last failed call",
+      "Create an agent that answers booking calls"
+    ],
+    "fr": [
+      "Quel est mon solde de crédits ?",
+      "Montre la transcription du dernier appel raté",
+      "Crée un agent qui prend les réservations par téléphone"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.speko.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://speko.com",
+    "privacy": "https://speko.com/privacy-policy",
+    "terms": "https://speko.com/terms-of-service"
+  },
+  "registry": {
+    "name": "ai.speko/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Sp",
+    "color": "#2F6AD1",
+    "logo": {
+      "viewBox": "7 7 34 34",
+      "paths": [
+        {
+          "d": "M14 7h6v6h-6zM21 7h6v6h-6zM28 7h6v6h-6zM35 7h6v6h-6zM7 14h6v6h-6zM14 21h6v6h-6zM21 21h6v6h-6zM28 21h6v6h-6zM35 28h6v6h-6zM7 35h6v6h-6zM14 35h6v6h-6zM21 35h6v6h-6zM28 35h6v6h-6z"
+        }
+      ],
+      "source": "https://speko.com/brand/speko-mark.svg"
+    }
+  },
+  "palette": [
+    "#2F6AD1",
+    "#5B8DEF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic registration of client TIMON accepted (201)"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "extends": "../../app/tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "jsx": "react-jsx",
+    "plugins": [],
+    "typeRoots": ["../../app/node_modules/@types"],
+    "baseUrl": "../../app",
+    "paths": {
+      "@timon/system": ["src/lib/plugin-host/system-kit.ts"],
+      "@/*": ["src/*"],
+      "react": ["node_modules/@types/react"],
+      "react/jsx-runtime": ["node_modules/@types/react/jsx-runtime"],
+      "lucide-react": ["node_modules/lucide-react"],
+      "three": ["node_modules/@types/three"],
+      "three/*": ["node_modules/@types/three/*"]
+    }
+  },
+  "include": ["src/client.tsx", "src/d3-force-3d.d.ts", "../timon-styles.d.ts", "../timon-ui.d.ts"]
+}

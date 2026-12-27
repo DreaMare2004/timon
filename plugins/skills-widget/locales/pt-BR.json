@@ -1,0 +1,16 @@
+{
+  "panel": {
+    "empty": "Nenhuma skill instalada. Crie uma em",
+    "less": "menos",
+    "attached": "Anexada — clique para desanexar",
+    "attach": "Clique para anexar ao agente",
+    "native": "Carregada nativamente apenas por agentes do Claude Code, não por outros backends como o Codex (não pode ser anexada)",
+    "notAttachable": "Indisponível em missões: importe-a para o Timon em Marketplace → Skills para vinculá-la",
+    "manage": "Gerenciar",
+    "loading": "Carregando…"
+  },
+  "widget": {
+    "title": "Skills do agente",
+    "description": "As skills do agente aberto no chat, para ativar ou desativar."
+  }
+}

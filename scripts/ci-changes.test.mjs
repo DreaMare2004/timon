@@ -234,7 +234,7 @@ test('every guard test exists and reads inert content, not the workflows', () =>
 const ci = readWorkflow('ci.yml');
 
 test('ci.yml: the changes job runs the base\'s classifier on the merge commit, without credentials', () => {
-  assert.deepEqual([...ci.jobs().keys()], ['changes', 'test', 'docs', 'npm-packages']);
+  assert.deepEqual([...ci.jobs().keys()], ['changes', 'daemon', 'app', 'required', 'docs', 'npm-packages']);
   assert.equal(ci.keyOf('changes', 'needs'), undefined);
   assert.equal(ci.keyOf('changes', 'if'), undefined, 'it runs on every event, the script decides');
   assert.deepEqual(ci.blockOf('changes', 'permissions'), ['      contents: read', '      actions: read'], 'reads runs and artifacts, writes nothing');
@@ -325,55 +325,77 @@ test('ci.yml: with the classifier in the base, the step runs the base\'s copy, n
   }
 });
 
-test('ci.yml: the required checks keep their names, are never skipped, and guards needs a successful changes job', () => {
-  assert.equal(ci.keyOf('test', 'name'), "${{ matrix.os }} · ${{ matrix.part.suite }}${{ matrix.part.shard && format(' {0}', matrix.part.shard) || '' }}");
-  assert.match(ci.job('test').join('\n'), /- \{ suite: daemon, shard: 1\/2 \}\n\s+- \{ suite: daemon, shard: 2\/2 \}\n\s+- \{ suite: app, shard: '' \}/);
-  assert.equal(ci.keyOf('test', 'needs'), 'changes');
-  // A skipped job counts as passed: not on a failed `changes`, not on a cancelled run.
-  assert.equal(ci.keyOf('test', 'if'), '${{ always() }}');
-  assert.match(ci.blockOf('test', 'env').join('\n'), /^ {6}SUITES: \$\{\{ needs\.changes\.result == 'success' && needs\.changes\.outputs\.suites == 'guards' && 'guards' \|\| 'full' \}\}$/m);
-  // SUITES reads the raw output for the suites, the matrix for a tested push: no other reader.
-  const readers = ci.job('test').filter((line) => line.includes('needs.changes.outputs.suites'));
-  assert.equal(readers.length, 2, readers.join('\n'));
-  assert.match(readers[0], /^ {8}os: .*needs\.changes\.outputs\.suites == 'tested' && '\["macos-latest", "windows-latest"\]'/);
-  assert.match(readers[1], /^ {6}SUITES: /);
+const SUITE_JOBS = [
+  { job: 'daemon', linux: 4, other: 2, test: 'Test the daemon' },
+  { job: 'app', linux: 3, other: 1, test: 'Test the web app' },
+];
+
+test('ci.yml: the required checks keep their names, never skip, and pass only when every part of their suite did', () => {
+  assert.equal(ci.keyOf('required', 'name'), 'ubuntu-latest · ${{ matrix.check }}');
+  assert.match(ci.job('required').join('\n'), /^ {8}check: \[daemon 1\/2, daemon 2\/2, app\]$/m);
+  assert.equal(ci.keyOf('required', 'needs'), '[changes, daemon, app]');
+  // A skipped job counts as passed: not on a failed suite, not on a cancelled run.
+  assert.equal(ci.keyOf('required', 'if'), '${{ always() }}');
+  assert.equal(ci.keyOf('required', 'continue-on-error'), undefined);
+  assert.equal(ci.steps('required').length, 1);
+  const verdict = ci.stepNamed('required', 'Verdict');
+  assert.match(verdict, /DAEMON: \$\{\{ needs\.daemon\.result \}\}$/m);
+  assert.match(verdict, /APP: \$\{\{ needs\.app\.result \}\}$/m);
+  assert.doesNotMatch(verdict, /^\s+if: /m);
 });
 
-test('ci.yml: every heavy step stands down on guards, and every required job runs the guards instead', () => {
+test('ci.yml: the verdict refuses every result but a success, for its own suite', { skip: process.platform === 'win32' }, () => {
+  const lines = ci.steps('required')[0].join('\n').split('\n');
+  const script = lines.slice(lines.findIndex((line) => /^\s+run: \|$/.test(line)) + 1).join('\n');
+  const verdict = (CHECK, DAEMON, APP) => spawnSync('bash', ['-e', '-c', script], { env: { PATH: process.env.PATH, CHECK, DAEMON, APP }, encoding: 'utf8' }).status;
+  for (const check of ['daemon 1/2', 'daemon 2/2']) {
+    assert.equal(verdict(check, 'success', 'failure'), 0, check);
+    for (const result of ['failure', 'cancelled', 'skipped', '']) assert.equal(verdict(check, result, 'success'), 1, `${check} ${result}`);
+  }
+  assert.equal(verdict('app', 'failure', 'success'), 0);
+  for (const result of ['failure', 'cancelled', 'skipped', '']) assert.equal(verdict('app', 'success', result), 1, `app ${result}`);
+  assert.equal(verdict('other', 'success', 'success'), 1);
+});
+
+test('ci.yml: every part of a suite runs, a new push stops them, and guards needs a successful changes job', () => {
+  for (const { job, linux, other, test: name } of SUITE_JOBS) {
+    const body = ci.job(job).join('\n');
+    assert.equal(ci.keyOf(job, 'needs'), 'changes');
+    // `always()` would keep the parts of a cancelled run going, and the next run waiting.
+    assert.equal(ci.keyOf(job, 'if'), '${{ !cancelled() }}', job);
+    assert.equal(ci.keyOf(job, 'continue-on-error'), "${{ matrix.os != 'ubuntu-latest' }}", job);
+    assert.match(body, /^ {6}SUITES: \$\{\{ needs\.changes\.result == 'success' && needs\.changes\.outputs\.suites == 'guards' && 'guards' \|\| 'full' \}\}$/m);
+    // The parts asked for are 1..n, and the command divides by the same n.
+    const parts = /^ {8}shard: \$\{\{ fromJSON\(needs\.changes\.result == 'success' && needs\.changes\.outputs\.suites == 'guards' && '\[1\]' \|\| '(\[[\d, ]+\])'\) \}\}$/m.exec(body);
+    assert.ok(parts, `${job}: the parts were read`);
+    assert.deepEqual(JSON.parse(parts[1]), Array.from({ length: linux }, (_, i) => i + 1), job);
+    const step = ci.stepNamed(job, name);
+    assert.ok(step.includes(`--test-shard=\${{ matrix.shard }}/\${{ matrix.os == 'ubuntu-latest' && ${linux} || ${other} }}`), step);
+    const excluded = [...body.matchAll(/^ {10}- \{ os: (\S+), shard: (\d+) \}$/gm)].map((m) => `${m[1]} ${m[2]}`);
+    const expected = ['macos-latest', 'windows-latest'].flatMap((os) => Array.from({ length: linux - other }, (_, i) => `${os} ${other + 1 + i}`));
+    assert.deepEqual(excluded, expected, job);
+  }
+});
+
+test('ci.yml: every heavy step stands down on guards, and each suite runs the guards instead', () => {
   const ifOf = (step) => /^\s+if: (.*)$/m.exec(step.join('\n'))?.[1];
   const nameOf = (step) => /name: (.*)$/m.exec(step.join('\n'))?.[1] ?? /uses: (\S+)/.exec(step.join('\n'))?.[1];
   const always = ['actions/checkout@v4', 'Temporary Timon home', 'actions/setup-node@v4', 'Install the daemon'];
   const guardsOnly = ['Suites skipped', 'Test what the changed paths can break'];
-  const steps = ci.steps('test');
-  for (const step of steps.slice(0, -1)) {
-    const name = nameOf(step);
-    const cond = ifOf(step);
-    if (always.includes(name)) assert.equal(cond, undefined, name);
-    else if (guardsOnly.includes(name)) assert.equal(cond, "env.SUITES == 'guards'", name);
-    else assert.match(cond ?? '', /^env\.SUITES != 'guards'( && |$)/, `${name} must stand down on guards`);
+  for (const { job, test: name } of SUITE_JOBS) {
+    for (const step of ci.steps(job)) {
+      const cond = ifOf(step);
+      if (always.includes(nameOf(step))) assert.equal(cond, undefined, nameOf(step));
+      else if (guardsOnly.includes(nameOf(step))) assert.equal(cond, "env.SUITES == 'guards'", nameOf(step));
+      else assert.match(cond ?? '', /^env\.SUITES != 'guards'( && matrix\.shard == 1)?$/, `${nameOf(step)} must stand down on guards`);
+    }
+    // One of the two runs whatever the mode: a part never passes without a test run.
+    assert.match(ci.stepNamed(job, name), /if: env\.SUITES != 'guards'$/m);
+    const guards = ci.stepNamed(job, 'Test what the changed paths can break');
+    assert.match(guards, /working-directory: orchestrator/);
+    assert.match(guards, /GUARDS: \$\{\{ needs\.changes\.outputs\.guards \}\}/);
+    assert.match(guards, /run: npm test -- \$GUARDS$/m);
   }
-  const guards = ci.stepNamed('test', 'Test what the changed paths can break');
-  assert.match(guards, /id: guards$/m);
-  assert.match(guards, /working-directory: orchestrator/);
-  assert.match(guards, /GUARDS: \$\{\{ needs\.changes\.outputs\.guards \}\}/);
-  assert.match(guards, /run: npm test -- \$GUARDS$/m);
-  assert.match(ci.stepNamed('test', 'Test the daemon'), /id: daemon$/m);
-  assert.match(ci.stepNamed('test', 'Test the web app'), /id: app$/m);
-});
-
-test('ci.yml: the last step fails the check unless the suites or the guards passed', () => {
-  const last = ci.steps('test').at(-1).join('\n');
-  assert.match(last, /name: Verdict$/m);
-  assert.match(last, /if: \$\{\{ always\(\) \}\}$/m);
-  for (const [key, id] of [['DAEMON', 'daemon'], ['APP', 'app'], ['GUARDS', 'guards']]) {
-    assert.match(last, new RegExp(`${key}: \\$\\{\\{ steps\\.${id}\\.outcome \\}\\}$`, 'm'));
-  }
-  assert.match(last, /guards\/\*\) outcome="\$GUARDS" ;;/);
-  assert.match(last, /full\/daemon\) outcome="\$DAEMON" ;;/);
-  assert.match(last, /full\/app\) outcome="\$APP" ;;/);
-  assert.match(last, /\*\) outcome="" ;;/);
-  assert.match(last, /if \[ "\$outcome" != success \]; then/);
-  assert.match(last, /exit 1/);
 });
 
 /** A throwaway main with one pull request merged by a merge commit, as GitHub's merge button writes it. */
@@ -504,7 +526,7 @@ test('ci.yml: a pull request run leaves the tree it tested, under the name the p
 
 test('ci.yml: a tested push drops Linux and the docs build, never macOS or Windows, and a pull request keeps both', () => {
   const tested = "github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested'";
-  assert.match(ci.job('test').join('\n'), new RegExp(`os: \\$\\{\\{ fromJSON\\(github\\.event_name == 'pull_request' && '\\["ubuntu-latest"\\]' \\|\\| ${tested.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} && '\\["macos-latest", "windows-latest"\\]' \\|\\| '\\["ubuntu-latest", "macos-latest", "windows-latest"\\]'\\) \\}\\}`));
+  for (const { job } of SUITE_JOBS) assert.match(ci.job(job).join('\n'), new RegExp(`os: \\$\\{\\{ fromJSON\\(github\\.event_name == 'pull_request' && '\\["ubuntu-latest"\\]' \\|\\| ${tested.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} && '\\["macos-latest", "windows-latest"\\]' \\|\\| '\\["ubuntu-latest", "macos-latest", "windows-latest"\\]'\\) \\}\\}`));
   assert.equal(ci.keyOf('docs', 'name'), 'public docs policy', 'a required check keeps its name');
   assert.equal(ci.keyOf('docs', 'needs'), 'changes');
   assert.equal(ci.keyOf('docs', 'if'), `\${{ !cancelled() && !(${tested}) }}`, 'skipped on a tested push only, even when changes fails');

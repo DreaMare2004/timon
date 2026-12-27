@@ -24,10 +24,12 @@ import { auditRequest } from './audit-actor.js';
 import { isPersonAuth, requestHasPermission, forbidden } from './identity.js';
 import { isDeveloperAccount } from './agent-permissions.js';
 import { userAllows } from './permissions.js';
-import { catalogBackend, catalogClaimsModel, resolvedPermissionModeFor } from '../backends/catalog.js';
+import { catalogBackend, catalogClaimsModel, catalogListIsDiscovered, isPlausibleModelId, modelIsHidden, resolvedPermissionModeFor } from '../backends/catalog.js';
 import { implicitBackendName, defaultBackendName } from '../backends/index.js';
 import { accountInstanceRefusal } from '../backends/account-launch.js';
-import { loadConfig, storedComputerUseApps, storedComputerUseExcludedApps, type AgentConfig } from '../agent-config.js';
+import {
+  computerUseModeRank, isComputerUseMode, loadConfig, storedComputerUseApps, storedComputerUseExcludedApps, type AgentConfig, type ComputerUseMode,
+} from '../agent-config.js';
 import { delegationRefusal } from '../delegation-guard.js';
 import { getMcp, isGoogleMcpServer } from '../mcp.js';
 import { isInjectedMcpServer } from '../injected-mcp.js';
@@ -190,11 +192,23 @@ function callerCeiling(req: Request): string | null {
  * for a task a mission created, TIM-0082). Same answer `overrideAuthority`
  * gives the mission's own token: an open install has no account to restrict, a
  * developer account is unrestricted, any other account is relaxed only when it
- * holds `agents:privileged-config`, and a mission nobody owns holds nothing.
+ * holds `agents:privileged-config`, and a mission nobody owns holds nothing. A
+ * plugin's mission acts for the person who allowed the plugin, while they do.
  */
 export function missionOverrideAuthority(missionId: string): OverrideAuthority {
+  return accountOverrideAuthority(dbApi.missionAccount(missionId)?.id ?? null);
+}
+
+/**
+ * The authority of an account, read from the data, for a decision taken
+ * after its request is gone (a task the dispatcher launches for its owner).
+ * Same grid as `missionOverrideAuthority`: an open install restricts nobody,
+ * an inactive or vanished account holds nothing, a superadmin or developer
+ * account is unrestricted, any other is relaxed with
+ * `agents:privileged-config`. `null` is no account, which holds nothing.
+ */
+export function accountOverrideAuthority(ownerId: string | null): OverrideAuthority {
   if (dbApi.countUsers() === 0) return { relaxed: true, ceiling: null };
-  const ownerId = dbApi.missionOwnerId(missionId);
   const owner = ownerId ? dbApi.getUserById(ownerId) : undefined;
   if (!owner || owner.status !== 'active') return RESTRICTED;
   if (owner.is_superadmin) return { relaxed: true, ceiling: null };
@@ -337,6 +351,13 @@ function backendRefusal(backend: string, authority: OverrideAuthority): string |
 
 function modelRefusal(backend: string, model: string): string | null {
   if (!catalogClaimsModel(backend, model)) {
+    // A discovered list (ACP) is one profile's answer at one moment, so a
+    // well-formed id it lacks may still be served: it is let through, with a
+    // warning. A model the user hid stays refused; fixed catalogues are untouched.
+    if (catalogListIsDiscovered(backend) && isPlausibleModelId(model) && !modelIsHidden(backend, model)) {
+      console.warn(`[models] ${model} is not in the discovered list of backend ${backend}; accepted, the agent decides whether it serves it`);
+      return null;
+    }
     return `model ${model} is not in the catalogue of backend ${backend}`;
   }
   return null;
@@ -599,6 +620,12 @@ export type WideningGrant = {
   computer_use_machine?: string | null;
 } | null;
 
+/** The default mode the agent holds, read as the config reads it: anything unknown is the foreground. */
+function heldMode(granted: WideningGrant): ComputerUseMode {
+  const mode = granted?.computer_use_mode;
+  return isComputerUseMode(mode) ? mode : 'foreground';
+}
+
 /**
  * A malformed screen control field, refused whoever calls: a grant lets a
  * widening through, never a value the config cannot hold.
@@ -617,8 +644,8 @@ function screenShapeRefusal(
     return `${label('computer_use_apps')} must be an array of strings or { app, mode } objects`;
   }
   const mode = wanted.computer_use_mode;
-  if (mode !== undefined && mode !== null && mode !== 'foreground' && mode !== 'background') {
-    return `${label('computer_use_mode')} must be 'foreground' or 'background'`;
+  if (mode !== undefined && mode !== null && !isComputerUseMode(mode)) {
+    return `${label('computer_use_mode')} must be 'foreground', 'virtual' or 'background'`;
   }
   return null;
 }
@@ -664,10 +691,11 @@ export function agentWideningRefusal(
   }
 
   // The applications the agent may act in: an agent's token can keep or narrow the list, never add to it,
-  // and never move an application from background to foreground (foreground takes the user's screen).
+  // and never move an application to a wider mode (background < virtual < foreground: the free pointer
+  // posts events to the application, the foreground takes the user's screen).
   const apps = wanted.computer_use_apps;
   if (Array.isArray(apps)) {
-    const grantedMode = granted?.computer_use_mode === 'background' ? 'background' : 'foreground';
+    const grantedMode = heldMode(granted);
     const held = new Map(storedComputerUseApps({ computer_use_apps: granted?.computer_use_apps as never, computer_use_mode: grantedMode })
       .map((entry) => [entry.app.toLowerCase(), entry.mode]));
     // A bare name inherits the default mode, which an agent cannot change either.
@@ -677,16 +705,16 @@ export function agentWideningRefusal(
         return `${label('computer_use_apps')} adds ${entry.app}: an agent's token cannot widen the applications an agent may control, whatever its account holds, unless its mission runs in bypassPermissions. `
           + 'A person edits the list from the Agents page of the app. Removing entries, or sending the list unchanged, is accepted';
       }
-      if (mode === 'background' && entry.mode === 'foreground') {
-        return `${label('computer_use_apps')} moves ${entry.app} from background to foreground: an agent's token cannot widen how an application is driven, whatever its account holds, unless its mission runs in bypassPermissions. `
-          + 'A person sets the mode from the Agents page of the app. Sending it unchanged, or moving it to background, is accepted';
+      if (computerUseModeRank(entry.mode) > computerUseModeRank(mode)) {
+        return `${label('computer_use_apps')} moves ${entry.app} from ${mode} to ${entry.mode}: an agent's token cannot widen how an application is driven, whatever its account holds, unless its mission runs in bypassPermissions. `
+          + 'A person sets the mode from the Agents page of the app. Sending it unchanged, or moving it to a stricter mode (background), is accepted';
       }
     }
   }
 
   // The mode decides whether the agent may take the user's screen, mouse and keyboard: a person changes it, or a mission in bypassPermissions.
   if (wanted.computer_use_mode !== undefined && wanted.computer_use_mode !== null) {
-    const current = granted?.computer_use_mode === 'background' ? 'background' : 'foreground';
+    const current = heldMode(granted);
     if (wanted.computer_use_mode !== current) {
       return `${label('computer_use_mode')} changes how the agent drives the screen: an agent's token cannot change it, whatever its account holds, unless its mission runs in bypassPermissions. `
         + 'A person sets it from the Agents page of the app. Sending it unchanged is accepted';
@@ -914,7 +942,7 @@ export function skillWideningRefusal(
       if (toolCovered(tool, granted)) continue;
       const whom = opts.reach ? `the agents ${opts.reach}` : 'an agent';
       return `${label} adds skill ${id}, which pre-authorises ${tool}: an agent's token cannot give ${whom} a tool through a skill, `
-        + 'whatever its account holds, unless its mission runs in bypassPermissions. A person attaches it from the Agents or Skills page of the app. '
+        + 'whatever its account holds, unless its mission runs in bypassPermissions. A person attaches it from the Agents page or from Marketplace → Skills in the app. '
         + 'A skill that declares no allowed-tools can be attached; removing a skill, or sending the list unchanged, is accepted';
     }
   }
@@ -1097,6 +1125,28 @@ export function llmChoiceRefusal(
     if (typeof model !== 'string') return `${label} model must be a string`;
     const modelError = modelRefusal(backend, model);
     if (modelError) return `${label}: ${modelError}`;
+  }
+  return null;
+}
+
+/**
+ * The backends a Kanban pipeline's steps select (`backend`, `fallbackBackend`,
+ * each with its model), judged like a task's own overrides (`llmChoiceRefusal`):
+ * a step runs unattended on what it names, exactly as a task created with
+ * that `backend_override` or `fallback_backend_override` would, so a caller
+ * the task route would refuse a backend must not get it through a pipeline.
+ * Judged when a pipeline is written (the writer), when a task or a series
+ * plan selects it (the creator), and when the dispatcher freezes it for a
+ * chain (the task's owner). The refusal names the step and the field.
+ */
+export function pipelineLlmRefusal(
+  steps: readonly { id: string; backend?: string; model?: string; fallbackBackend?: string; fallbackModel?: string }[],
+  authority: OverrideAuthority,
+): string | null {
+  for (const step of steps) {
+    const refusal = llmChoiceRefusal({ backend: step.backend, model: step.model }, authority, `step ${step.id} backend`)
+      ?? llmChoiceRefusal({ backend: step.fallbackBackend, model: step.fallbackModel }, authority, `step ${step.id} fallbackBackend`);
+    if (refusal) return refusal;
   }
   return null;
 }

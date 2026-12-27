@@ -1,0 +1,42 @@
+{
+  "panel": {
+    "unreachable": "Docker 데몬에 연결할 수 없음 — 컨테이너 상태를 읽을 수 없습니다.",
+    "stack": "스택",
+    "state": "상태",
+    "upCount": "{up}/{total} 실행 중",
+    "url": "URL",
+    "building": "빌드 중…",
+    "rebuildContainer": "{name} 다시 빌드",
+    "rebuildFailed": "다시 빌드: {error}",
+    "restartContainer": "{name} 다시 시작",
+    "startContainer": "{name} 시작",
+    "start": "시작",
+    "starting": "시작하는 중…",
+    "stop": "중지",
+    "stopping": "중지하는 중…",
+    "restart": "다시 시작",
+    "rebuilding": "다시 빌드 중…",
+    "rebuildStack": "다시 빌드 (docker compose up -d --build, 스택 전체)"
+  },
+  "widget": {
+    "title": "Docker 컨테이너",
+    "description": "프로젝트 스택의 실행 여부, 로컬 URL, 중단된 서비스. 시작, 다시 시작, 중지할 수 있습니다."
+  },
+  "signal": {
+    "daemonUnreachable": "데몬에 연결할 수 없음",
+    "containerCount": "컨테이너 {count}개",
+    "dockerRunning": "{host} · 실행 중",
+    "dockerPartial": "{up}/{total} 실행 중",
+    "dockerStopped": "중지됨 · 컨테이너 {count}개",
+    "startProjectContainers": "프로젝트 컨테이너 시작",
+    "restartContainers": "컨테이너 다시 시작",
+    "stopContainers": "컨테이너 중지",
+    "openUrl": "{url} 열기",
+    "problem": {
+      "dockerStopped": "{count, plural, other {중지된 컨테이너 #개}}"
+    },
+    "startAll": "모두 시작({count})",
+    "dockerProjects": "{count, plural, other {컨테이너가 중지된 프로젝트}}",
+    "containers": "컨테이너"
+  }
+}

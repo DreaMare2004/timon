@@ -7,11 +7,12 @@
  * at the module boundary, in the CommonJS module cache tsx compiles the card
  * into (no test-runner flag needed), with a stub that records the props the
  * card gives it. Everything else — the card, the shortcut row, `Tile`,
- * the instance helpers — is the real code.
+ * the instance helpers — is the real code, built from the package's sources.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import type { ComponentType } from 'react';
 
 type ChatProps = { forcedAgent?: string };
 
@@ -50,7 +51,8 @@ async function mount(instance: unknown) {
   replace('next/dynamic', { __esModule: true, default: () => (props: ChatProps) => (globalThis as never as { __cardStubs: { ChatClient: (p: ChatProps) => unknown } }).__cardStubs.ChatClient(props) });
 
   const { createRoot } = await import('react-dom/client');
-  const { AgentChatCard } = await import('../plugins-client/agent-chat/agent-chat-card');
+  const { packagePart } = await import('@/lib/package-client-test-dom');
+  const { AgentChatCard } = await packagePart<{ AgentChatCard: ComponentType }>('agent-chat', ['agent-chat-card.tsx']);
   const saved: { subAgents: { agent: string }[] }[] = [];
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => {

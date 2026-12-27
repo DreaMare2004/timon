@@ -3,10 +3,19 @@
  * The agent search of the cockpit chat card: the one way to add an agent to a
  * card, from its config or from the "+" of its avatar row.
  */
-import { test } from 'node:test';
+import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { filterAgents } from '@/plugins-client/agent-chat/agent-picker';
+import type { ComponentType } from 'react';
+import type { KnownProject, PickableAgent } from '@/lib/installed-agents';
+import { packagePart } from '@/lib/package-client-test-dom';
+
+type Picker = {
+  AgentPicker: ComponentType<Record<string, unknown>>;
+  filterAgents: (agents: readonly PickableAgent[], projects: readonly KnownProject[], query: string) => PickableAgent[];
+};
+let filterAgents: Picker['filterAgents'];
+before(async () => { ({ filterAgents } = await packagePart<Picker>('agent-chat', ['agent-picker.tsx'])); });
 
 const AGENTS = [
   { name: 'timon.coder', role: 'coder', project: 'timon' },
@@ -47,7 +56,7 @@ async function mount(excluded: string[]) {
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { AgentPicker } = await import('../plugins-client/agent-chat/agent-picker');
+  const { AgentPicker } = await packagePart<Picker>('agent-chat', ['agent-picker.tsx']);
 
   const picked: string[] = [];
   let submits = 0;

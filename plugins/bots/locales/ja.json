@@ -1,0 +1,46 @@
+{
+  "bots": {
+    "back": "戻る",
+    "botMenu": "{name} のメニュー",
+    "teamMenu": "チーム {team} のメニュー",
+    "noTeamYet": "チームはまだありません。下のバーから作成してください。",
+    "teamEmpty": "TIMはまだいません。TIMのメニューからここに移動してください。",
+    "noMatch": "一致するTIMはありません。",
+    "search": "検索",
+    "clearSearch": "検索をクリア",
+    "noTeam": "チームなし",
+    "newTeam": "新しいチーム",
+    "renameTeam": "チーム名を変更",
+    "deleteTeam": "チームを削除",
+    "teamName": "名前",
+    "create": "作成",
+    "save": "保存",
+    "teamCreated": "チームを作成しました",
+    "teamRenamed": "チームを保存しました",
+    "teamDeleted": "チーム「{team}」を削除しました — TIMは残り、チームなしになりました",
+    "teamsExplain": "同じチームのTIM同士は会話できますが、異なるチームのTIM同士は会話できません。",
+    "moveToTeam": "チームに移動",
+    "leaveTeam": "チームから外す",
+    "forbidden": "あなたのアカウントではチームを変更できません。",
+    "daemonUnreachable": "Timon に接続できません。",
+    "writeFailed": "変更が拒否されました。",
+    "newBot": "新しいTIM",
+    "emptyNoBots": "TIMはまだいません。作成してから、ここで会話してください。",
+    "talksWithTeam": "{bot} はチーム {team} に属しています。そのチームのTIMとだけ会話します。",
+    "talksWithAll": "{bot} はどのチームにも属していません。すべてのTIMと会話できます。",
+    "crossTeamRefused": "拒否: {from} と {to} は同じチームではありません。",
+    "emptyTitle": "会話するTIMを左から選んでください。",
+    "showRail": "TIM一覧を表示",
+    "expandProject": "{project}のエージェントを表示",
+    "collapseProject": "{project}のエージェントを折りたたむ"
+  },
+  "nav": {
+    "bots": "TIMs"
+  },
+  "widgetCatalog": {
+    "botsRail": {
+      "title": "TIMs",
+      "description": "チーム別・プロジェクト別にまとめたTIMとプロジェクトのエージェント。選ぶとチャットが開きます。"
+    }
+  }
+}

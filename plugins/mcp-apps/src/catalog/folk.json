@@ -1,0 +1,67 @@
+{
+  "slug": "folk",
+  "name": "folk",
+  "publisher": "folk",
+  "category": "marketing",
+  "tagline": {
+    "en": "CRM contacts, companies and pipelines",
+    "fr": "Contacts, entreprises et pipelines du CRM"
+  },
+  "description": {
+    "en": "Lets your agents search, create and update people, companies, deals, notes and tasks in your folk workspace, manage groups and views, and enrich contacts. Enrichment and research can use your folk credits.",
+    "fr": "Vos agents cherchent, créent et mettent à jour les personnes, entreprises, affaires, notes et tâches de votre espace folk, gèrent groupes et vues, et enrichissent des contacts. L’enrichissement et la recherche peuvent consommer vos crédits folk."
+  },
+  "examples": {
+    "en": [
+      "Who have I not contacted in three months?",
+      "Add the people of this list to the prospects group",
+      "Log a note on this deal after our call"
+    ],
+    "fr": [
+      "Qui n’ai-je pas contacté depuis trois mois ?",
+      "Ajoute les personnes de cette liste au groupe des prospects",
+      "Ajoute à cette affaire une note sur notre appel"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.folk.app/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.folk.app",
+    "privacy": "https://www.folk.app/privacy-policy",
+    "terms": "https://www.folk.app/terms-of-use"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developer.folk.app/mcp/connect.md"
+  },
+  "icon": {
+    "monogram": "Fo",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "2.93 2.44 27 27",
+      "paths": [
+        {
+          "d": "M3 15.944A13.434 13.5 0 1 1 29.867 15.944A13.434 13.5 0 1 1 3 15.944ZM4.6 15.944A11.834 11.9 0 1 0 28.267 15.944A11.834 11.9 0 1 0 4.6 15.944Z"
+        },
+        {
+          "d": "M16.266 24.222H16.711C21.029 24.222 24.56 20.87 24.67 16.446C24.676 16.202 24.484 16 24.246 16H8.731C8.492 16 8.301 16.202 8.307 16.446C8.417 20.87 11.948 24.222 16.266 24.222Z"
+        }
+      ],
+      "source": "https://www.folk.app"
+    }
+  },
+  "palette": [
+    "#111111",
+    "#5F5F5F",
+    "#E4E4E4"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

@@ -36,25 +36,6 @@
   "pluginsPage": {
     "galleryRole": "carousel"
   },
-  "dreamsPage": {
-    "heading": "Dreams"
-  },
-  "vault": {
-    "heading": "Vault"
-  },
-  "memoryPage": {
-    "scopeOf": "scope {scope}",
-    "kind": {
-      "decision": "decision",
-      "pitfall": "pitfall",
-      "preference": "preference"
-    },
-    "kinds": {
-      "decision": "decisions",
-      "pitfall": "pitfalls",
-      "preference": "preferences"
-    }
-  },
   "agentsGrid": {
     "age": {
       "seconds": "{n} s",

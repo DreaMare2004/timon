@@ -75,6 +75,7 @@ test('a spoken GPT-Live turn is indexed under its speaker', () => {
     extractSearchFragments('voice_transcript', { type: 'voice_transcript', role: 'voice', text: 'Bien sûr.' }),
     [{ role: 'assistant', text: 'Bien sûr.' }],
   );
+  assert.deepEqual(extractSearchFragments('voice_transcript', { role: 'voice', text: 'Bien sûr.', relay: true }), [], 'not in the thread');
   assert.deepEqual(extractSearchFragments('voice_transcript', null), []);
 });
 

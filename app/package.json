@@ -1,26 +1,28 @@
 {
   "name": "timon-app",
-  "version": "0.1.14",
+  "version": "0.1.18",
   "license": "AGPL-3.0-only",
   "private": true,
   "scripts": {
     "predev": "node scripts/build-locales.mjs --pseudo",
-    "dev": "tsx src/server.ts",
+    "dev": "tsx --require ./scripts/development-env.cjs src/server.ts",
     "prebuild": "node scripts/build-locales.mjs",
     "build": "next build --webpack && node scripts/build-server.mjs",
     "start": "tsx --require ./scripts/production-env.cjs src/server.ts",
     "pretypecheck": "node scripts/build-locales.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "pretest": "node scripts/build-locales.mjs",
     "test": "node ../scripts/run-tests.mjs",
-    "worker:telegram": "tsx src/workers/telegram-poll.ts",
+    "preconnectors:sheet": "node scripts/build-locales.mjs",
+    "connectors:sheet": "tsx --import ./scripts/test-locale-preload.mjs scripts/connector-contact-sheet.tsx",
     "worker:reply": "tsx src/workers/mission-watcher.ts"
   },
   "timonTests": {
     "imports": [
       "tsx",
       "../scripts/test-tmp-preload.mjs",
-      "./scripts/test-codemirror-preload.mjs"
+      "./scripts/test-codemirror-preload.mjs",
+      "./scripts/test-locale-preload.mjs"
     ],
     "files": [
       "src/**/*.test.{ts,tsx}"

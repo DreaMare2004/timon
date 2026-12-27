@@ -4,12 +4,14 @@ import { FolderPlus, Layers, ListTodo, ListTree, MessageSquare, UserPlus, Users,
 import { AGENTS_ACTION_SLOT, useAgentsActionMenu, type AgentsAction } from '@/lib/agents-actions';
 import { MenuActionItem } from '@/components/ui/menu-action-item';
 import { renderSlotEntries, useSlotEntries } from '@/lib/plugin-host/render';
+import { useBoardOn } from '@/components/kanban/board-link';
 import { t } from '@/lib/i18n';
 
 export function ProductAgentsActionMenu() {
   const menu = useAgentsActionMenu();
   const actions = useSlotEntries(AGENTS_ACTION_SLOT);
   const toolbar = useSlotEntries('agents.toolbar');
+  const boardOn = useBoardOn();
   if (!menu) return null;
   const legacy = toolbar.filter((entry) => !actions.some((action) => action.pluginId === entry.pluginId));
   const item = (action: AgentsAction, label: string, Icon: LucideIcon, className?: string) =>
@@ -17,7 +19,7 @@ export function ProductAgentsActionMenu() {
 
   return <div className="space-y-1.5">
     <div role="group">
-      {item('task', 'agentsPage.graph.newTask', ListTodo)}
+      {boardOn && item('task', 'agentsPage.graph.newTask', ListTodo)}
       {item('agent', 'agentsPage.graph.newAgent', UserPlus)}
       {item('project', 'agentsActions.createProject', FolderPlus)}
       {item('workspace', 'agentsActions.createWorkspace', Layers)}

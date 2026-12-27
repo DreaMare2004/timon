@@ -1,0 +1,59 @@
+{
+  "slug": "wix",
+  "name": "Wix",
+  "publisher": "Wix",
+  "category": "design",
+  "tagline": {
+    "en": "Manage and publish your Wix sites",
+    "fr": "Gérer et publier vos sites Wix"
+  },
+  "description": {
+    "en": "Lets your agents search the Wix documentation and act on your account: create sites from templates, manage their content and business data, upload media and publish a site.",
+    "fr": "Vos agents cherchent dans la documentation Wix et agissent sur votre compte : créer des sites à partir de modèles, gérer leurs contenus et leurs données, envoyer des médias et publier un site."
+  },
+  "examples": {
+    "en": [
+      "List my sites",
+      "Create a site from a template for my bakery",
+      "Publish the latest changes of this site"
+    ],
+    "fr": [
+      "Liste mes sites",
+      "Crée un site pour ma boulangerie à partir d’un modèle",
+      "Publie les dernières modifications de ce site"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.wix.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.wix.com",
+    "privacy": "https://www.wix.com/about/privacy",
+    "terms": "https://www.wix.com/about/terms-of-use"
+  },
+  "registry": {
+    "name": "com.wix/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Wx",
+    "color": "#0C6EFC",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "m0 7.354 2.113 9.292h.801a1.54 1.54 0 0 0 1.506-1.218l1.351-6.34a.171.171 0 0 1 .167-.137c.08 0 .15.058.167.137l1.352 6.34a1.54 1.54 0 0 0 1.506 1.218h.805l2.113-9.292h-.565c-.62 0-1.159.43-1.296 1.035l-1.26 5.545-1.106-5.176a1.76 1.76 0 0 0-2.19-1.324c-.639.176-1.113.716-1.251 1.365l-1.094 5.127-1.26-5.537A1.33 1.33 0 0 0 .563 7.354H0zm13.992 0a.951.951 0 0 0-.951.95v8.342h.635a.952.952 0 0 0 .951-.95V7.353h-.635zm1.778 0 3.158 4.66-3.14 4.632h1.325c.368 0 .712-.181.918-.486l1.756-2.59a.12.12 0 0 1 .197 0l1.754 2.59c.206.305.55.486.918.486h1.326l-3.14-4.632L24 7.354h-1.326c-.368 0-.712.181-.918.486l-1.772 2.617a.12.12 0 0 1-.197 0L18.014 7.84a1.108 1.108 0 0 0-.918-.486H15.77z"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=wix"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; one dynamic client registration as TIMON accepted (201)"
+  }
+}

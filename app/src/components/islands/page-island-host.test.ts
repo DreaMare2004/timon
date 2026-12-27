@@ -14,7 +14,6 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** Each page, and the file where its TopBar and its body meet. */
 const HOSTS: readonly string[] = [
   join('app', 'events', 'page.tsx'),
-  join('app', 'notifications', 'page.tsx'),
   join('app', 'agents', 'agents-route.tsx'),
   join('app', 'multichat', 'multichat-client.tsx'),
 ];
@@ -22,7 +21,8 @@ const HOSTS: readonly string[] = [
 /** Bodies that live in the route's island from another file: the island's height, the island's width. */
 const BODIES: readonly string[] = [
   join('app', 'agents', 'agents-client.tsx'),
-  join('app', 'agents-grid', 'agents-grid-client.tsx'),
+  join('..', '..', 'plugins', 'agents-projects', 'src', 'agents-grid-client.tsx'),
+  join('..', '..', 'plugins', 'notifications', 'src', 'notifications-page.tsx'),
   join('app', 'agents', 'agents-view-selector.tsx'),
 ];
 
@@ -62,9 +62,7 @@ test('alone, the workspace adds no box between the page column and its body', as
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { PageIslandBody, PageIslandHost } = await import('./page-island-host');
-  const { IslandWorkspaceView } = await import('./island-workspace');
-  const tree = await import('@/lib/island-tree');
+  const { PageIslandHost } = await import('./page-island-host');
   const root = createRoot(document.getElementById('root')!);
   t.after(async () => {
     await React.act(async () => { root.unmount(); });
@@ -85,15 +83,4 @@ test('alone, the workspace adds no box between the page column and its body', as
   // The only other thing it adds is the screen readers' announcer, out of the flow.
   const extra = Array.from(workspace.children).filter((el) => !el.contains(body));
   assert.deepEqual(extra.map((el) => el.className), ['sr-only']);
-
-  // A body that lets the document scroll while alone scrolls itself in an island.
-  const base = tree.defaultIslandTree();
-  const view = (t2: import('@/lib/island-tree').IslandTree) => React.createElement(IslandWorkspaceView, {
-    tree: t2, onTree: () => {}, className: 'contents',
-    route: React.createElement(PageIslandBody, { className: 'flex h-full flex-col', children: React.createElement('p', { id: 'archive' }) }),
-  });
-  await React.act(async () => { root.render(view(base)); });
-  assert.equal(document.getElementById('archive')!.parentElement!.className, 'flex h-full flex-col', 'alone: the document scrolls, as before');
-  await React.act(async () => { root.render(view(tree.addTab(base, base.root.id, { type: 'fixture:gone', params: {} }).tree)); });
-  assert.match(document.getElementById('archive')!.parentElement!.className, /overflow-y-auto/, 'in an island: it scrolls itself');
 });

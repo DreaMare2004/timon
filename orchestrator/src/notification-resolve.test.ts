@@ -161,6 +161,12 @@ test('an agent card closes on the human reply in its mission, never on an agent 
 
     user({ type: 'user', message: { role: 'user', content: 'digest' }, origin: { kind: 'agent', from: 'timon.reviewer' } });
     assert.equal(active(card.id), true, 'a relayed agent message is not an answer');
+    // The CLI streams every tool result back as an origin-less `user` event: the
+    // result of the `notify` call itself must not close the card it just made.
+    user({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] } });
+    assert.equal(active(card.id), true, 'a tool result is not an answer');
+    user({ type: 'user', session_id: 's', parent_tool_use_id: null, message: { role: 'user', content: 'sub-agent prompt' } });
+    assert.equal(active(card.id), true, 'a streamed-back user event is not an answer');
     user({ type: 'user', message: { role: 'user', content: 'done' }, origin: { presentation: { sections: [] } } });
     assert.equal(active(card.id), false, 'the human typed: the card closes');
     assert.equal(active(plain.id), true, 'a card without dismiss_on stays');
@@ -214,7 +220,10 @@ test('a new permission clears stale permission cards, not an agent card of the s
 
 test('the lifecycle of an agent card: defaults, TTL fallback and refusals', async () => {
   const now = 1_000_000;
-  const { notifyLifecycle, NOTIFY_DEFAULT_TTL_MIN, NOTIFY_BACKSTOP_TTL_MIN } = await import('./plugins-bundled/notifications/routes.js');
+  const { systemApi } = await import('../tests/helpers/system-api.js');
+  const { useTimon: useCentre } = await import('../../plugins/notifications/src/timon.js');
+  useCentre(await systemApi('notifications'));
+  const { notifyLifecycle, NOTIFY_DEFAULT_TTL_MIN, NOTIFY_BACKSTOP_TTL_MIN } = await import('../../plugins/notifications/src/routes.js');
   const backstop = now + NOTIFY_BACKSTOP_TTL_MIN * 60_000;
   const link = { taskId: null, missionId: 'm1' };
   assert.deepEqual(

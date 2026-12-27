@@ -1,0 +1,10 @@
+{
+  "panel": {
+    "remaining": "约剩 {duration}",
+    "stalledFor": "已停滞 {duration}"
+  },
+  "widget": {
+    "title": "视频工厂",
+    "description": "查看每项视频作业在当前步骤的进度。"
+  }
+}

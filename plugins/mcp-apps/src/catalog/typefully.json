@@ -1,0 +1,61 @@
+{
+  "slug": "typefully",
+  "name": "Typefully",
+  "publisher": "Typefully",
+  "category": "marketing",
+  "tagline": {
+    "en": "Write and schedule social media posts",
+    "fr": "Rédigez et programmez vos posts sur les réseaux"
+  },
+  "description": {
+    "en": "Lets your agents write, edit and schedule drafts for X, LinkedIn, Threads, Bluesky and Mastodon, upload media, tag content and review your queue and published posts. A scheduled post is published on your accounts, and drafts can be deleted.",
+    "fr": "Vos agents rédigent, modifient et programment des brouillons pour X, LinkedIn, Threads, Bluesky et Mastodon, ajoutent des médias, étiquettent et consultent file d’attente et posts publiés. Un post programmé est publié sur vos comptes, et des brouillons peuvent être supprimés."
+  },
+  "examples": {
+    "en": [
+      "Turn these release notes into a thread",
+      "Schedule this post for Tuesday at 9 am on LinkedIn",
+      "What is in my queue this week?"
+    ],
+    "fr": [
+      "Transforme ces notes de version en fil",
+      "Programme ce post mardi à 9 h sur LinkedIn",
+      "Qu’y a-t-il dans ma file d’attente cette semaine ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.typefully.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://typefully.com",
+    "privacy": "https://typefully.com/privacy",
+    "terms": "https://typefully.com/terms"
+  },
+  "registry": {
+    "name": "com.typefully/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Ty",
+    "color": "#1880F5",
+    "logo": {
+      "viewBox": "2.49 2.99 26.02 26.02",
+      "paths": [
+        {
+          "d": "m22.0781 28.9919c1.3619 0 2.4613-1.0884 2.4613-2.4368 0-1.3483-1.0994-2.4367-2.4613-2.4367-1.362 0-2.4613 1.0884-2.4613 2.4367 0 1.3484 1.0993 2.4368 2.4613 2.4368zm-3.0356-11.5745c.3117-.0894.402 0 .2871.3086-.5825 1.6326-1.9855 3.647-4.7175 4.3699-1.2963.3412-2.5516.3087-3.5607.5767-.599.1543-1.08302.4549-1.56708 1.0965-1.21426 1.6002-2.65823 5.2228-4.0858 5.2309-.28715 0-.42663-.1949-.39381-.4305.04923-.3817.40202-.9828.7466-1.7138 7.00659-14.7667 9.41869-23.8557 19.08349-23.8557 1.8624 0 1.0173.60106.6727.99094-3.3802 3.87441-3.1505 8.37426-5.4969 10.75416-1.7886 1.8275-5.5134 2.2824-7.0722 2.388-.3364.0244-.3774.2355-.0575.3655 1.9855.8122 4.8078.2924 6.1616-.0894z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://typefully.com"
+    }
+  },
+  "palette": ["#1880F5", "#32B2F6"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

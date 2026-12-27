@@ -1,0 +1,16 @@
+{
+  "panel": {
+    "empty": "Brak zainstalowanych umiejętności. Utwórz je w",
+    "less": "mniej",
+    "attached": "Dołączona — kliknij, aby odłączyć",
+    "attach": "Kliknij, aby dołączyć do agenta",
+    "native": "Wczytywana natywnie tylko przez agentów Claude Code, nie przez inne backendy, jak Codex (nie można dołączyć)",
+    "notAttachable": "Niedostępna w misjach: zaimportuj ją do Timon z Marketplace → Umiejętności, aby ją dołączyć",
+    "manage": "Zarządzaj",
+    "loading": "Wczytywanie…"
+  },
+  "widget": {
+    "title": "Umiejętności agenta",
+    "description": "Umiejętności agenta otwartego w czacie, do włączania i wyłączania."
+  }
+}

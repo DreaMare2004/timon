@@ -1,51 +1,10 @@
 {
   "terminal": {
-    "title": "Terminale",
-    "tabs": "Sessioni del terminale",
-    "state": {
-      "connecting": "Connessione…",
-      "retrying": "Connessione persa, riconnessione…",
-      "unauthorized": "Sessione scaduta: accedi di nuovo.",
-      "ended": "Sessione terminata.",
-      "exited": "Shell terminata (codice {code})."
-    },
-    "actions": {
-      "new": "Nuovo terminale",
-      "kill": "Chiudi {name} (ferma la sua shell)",
-      "reconnect": "Riconnetti ora",
-      "popOut": "Apri in una finestra flottante"
-    },
-    "keys": {
-      "toolbar": "Tasti aggiuntivi",
-      "up": "Su",
-      "down": "Giù",
-      "left": "Sinistra",
-      "right": "Destra",
-      "copy": "Copia"
-    },
     "clipboard": {
-      "menu": "Appunti del terminale",
-      "copy": "Copia",
-      "paste": "Incolla",
-      "copied": "Copiato negli appunti.",
-      "copyFailed": "Impossibile copiare: il browser ha negato l’accesso agli appunti.",
-      "pasteFailed": "Impossibile leggere gli appunti: consenti l’accesso, oppure incolla con Ctrl+Shift+V (Cmd+V su Mac)."
-    },
-    "errors": {
-      "create": "Impossibile avviare un terminale: {error}",
-      "kill": "Impossibile chiudere il terminale: {error}",
-      "load": "Impossibile raggiungere il servizio del terminale: {error}"
-    },
-    "unavailable": {
-      "disabled": "Il terminale integrato è disattivato. Un amministratore può attivarlo in {settingsPath}.",
-      "forbidden": "Il tuo account non può aprire un terminale (permesso \"terminal:open\").",
-      "session_required": "Accedi dal browser per aprire un terminale.",
-      "unauthorized": "Accedi per aprire un terminale.",
-      "pty_unavailable": "Questa macchina non può avviare un terminale: il componente di pseudo-terminale non si è caricato. Controlla il log del daemon."
+      "copyFailed": "Impossibile copiare: il browser ha negato l’accesso agli appunti."
     },
     "scopes": {
-      "none": "Nessun progetto",
-      "label": "Progetti"
+      "none": "Nessun progetto"
     },
     "request": {
       "title": "{agent} ti chiede di eseguire un comando",

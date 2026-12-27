@@ -5,6 +5,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { ComponentType } from 'react';
+import { packagePart } from '@/lib/package-client-test-dom';
 
 async function mount(instance: unknown) {
   const { JSDOM } = await import('jsdom');
@@ -28,7 +30,7 @@ async function mount(instance: unknown) {
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { InstanceConfig } = await import('../plugins-client/agent-chat/instance-config');
+  const { InstanceConfig } = await packagePart<{ InstanceConfig: ComponentType<Record<string, unknown>> }>('agent-chat', ['instance-config.tsx']);
 
   const saved: unknown[] = [];
   const root = createRoot(document.getElementById('root')!);

@@ -1,0 +1,6 @@
+{
+  "loadFailed": "Não foi possível carregar os conectores. Verifique se o Timon está em execução e recarregue a página.",
+  "seeAll": "Ver tudo",
+  "seeAllNamed": "Ver todos os conectores de {name}",
+  "footer": "Cada conector é um servidor MCP remoto hospedado pelo seu editor, que recebe o que seus agentes enviam. Só os agentes que você escolher o recebem. Agentes em um backend que só carrega servidores MCP locais ignoram conectores remotos."
+}

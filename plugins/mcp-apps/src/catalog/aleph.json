@@ -1,0 +1,64 @@
+{
+  "slug": "aleph",
+  "name": "Aleph",
+  "publisher": "Aleph",
+  "category": "business",
+  "tagline": {
+    "en": "Budgets, forecasts and actuals from your FP&A",
+    "fr": "Budgets, prévisions et réalisé de votre FP&A"
+  },
+  "description": {
+    "en": "Lets your agents query your company’s financial data in Aleph, compare actuals with budget and build reports. They can also change models, tables, mappings and access rights; Aleph has sensitive actions previewed and confirmed.",
+    "fr": "Vos agents interrogent les données financières de votre entreprise dans Aleph, comparent le réalisé au budget et construisent des rapports. Ils peuvent aussi modifier modèles, tables, correspondances et droits d’accès ; Aleph fait confirmer les actions sensibles."
+  },
+  "examples": {
+    "en": [
+      "How much of the engineering budget is left for Q2?",
+      "List last week’s largest budget variances",
+      "Draft the month-end commentary for each department"
+    ],
+    "fr": [
+      "Combien reste-t-il sur le budget ingénierie du deuxième trimestre ?",
+      "Liste les plus gros écarts budgétaires de la semaine dernière",
+      "Rédige le commentaire de clôture mensuelle de chaque service"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.getaleph.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.getaleph.com",
+    "privacy": "https://www.getaleph.com/privacy-policy",
+    "terms": "https://www.getaleph.com/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://www.getaleph.com/answers/fpa-platforms-claude"
+  },
+  "icon": {
+    "monogram": "Al",
+    "color": "#F8F8F8",
+    "logo": {
+      "viewBox": "34.1 33.3 111.7 111.7",
+      "paths": [
+        {
+          "d": "M88.8 37.2L91.5 37.3 94.7 39.4 98 42.1 102.9 46.8 106.8 51.6 109.9 56.3 112 60.2 114.9 67.4 117 76.9 117.4 85.3 117 93.6 114.9 102 113.9 104.7 112 108.7 110.5 110 108.2 110.3 106.1 110 102.3 107.8 98.5 104.8 94.3 99.7 93.9 97.8 94.1 96.1 95 93.6 95.9 88.7 95.9 81 95 75.8 93.9 73 92.3 71.5 91 71.1 85.7 71.2 77.4 72.2 73 73.2 71.7 73.9 66.9 75.3 64.8 76.2 63.5 76.3 62.9 75.7 63.3 72.2 65.3 65.5 68.2 58.8 70.3 55.3 75.3 48.4 78.2 45.3 85 39.4ZM83.5 78.1L85.3 78.1 86.4 78.4 87.9 79.4 88.9 80.5 89.1 81.3 89.3 84.8 88.9 91 88 94.2 86.7 97 85.7 98.5 83.8 99.9 77.8 101.3 73.4 103.3 70.2 105.3 66.4 108.3 63.4 111.4 62.9 113.3 63.3 115.2 65.3 118.7 70.4 125.6 75.4 130.9 81.1 135.4 81.7 136.5 80.9 137.7 73.6 139.9 68.6 140.8 63.7 141.1 55.3 140.9 49.3 139.9 47.9 139.3 42.5 138 41.4 137.3 37.5 135.9 36.1 134.9 34.4 132.8 34.1 131.4 34.2 125.9 35.2 120.1 35.9 118.8 37.3 113.6 40.2 107.5 43.3 102.3 47.2 97.2 54.2 90.4 61.6 85.3 67.6 82.3 71.8 81 73 80.2ZM124.4 91L125.9 91 127.7 92.4 130.9 95.5 135.8 101.5 139.9 108.4 142.9 115.2 144.2 121.1 145 123 145.8 131 144.8 133.7 141.8 135.8 133.6 138.8 130.7 139.3 128.8 139.9 122.4 140.9 114.2 140.7 108.2 140 103.1 138.8 100.1 137.9 98.9 137.2 95.2 135.9 89.4 132.9 86.4 131 82.3 127.9 78.1 124 75.2 120.8 72.3 116.8 72 115 72.2 112.9 73.2 111.3 74.6 110.3 78.1 108.3 83.8 106.3 88.9 105.9 90.8 106.3 96.4 111.7 101 114.9 104.9 116.8 108 117.9 111.6 118.9 113.1 118.8 114.9 117.6 116.8 114.5 119 110 121.8 102.2 123.4 94.3Z",
+          "fill": "#333333"
+        }
+      ],
+      "source": "https://cdn.prod.website-files.com/6778d1207e03199a243dafef/6ababa65cb4c65e204c52e53_aleph-icon-512.png"
+    }
+  },
+  "palette": [
+    "#1E52BA",
+    "#A6C4FF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic client registration accepted (201) for the local redirect address"
+  }
+}

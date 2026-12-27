@@ -1,0 +1,65 @@
+{
+  "slug": "searchatlas",
+  "name": "Search Atlas",
+  "publisher": "Search Atlas",
+  "category": "marketing",
+  "tagline": {
+    "en": "SEO audits, fixes and content from your account",
+    "fr": "Audits SEO, correctifs et contenus depuis votre compte"
+  },
+  "description": {
+    "en": "Lets your agents work in your Search Atlas account: analyse traffic and rankings, audit sites, write content briefs, build reports and queue OTTO fixes. They can change your site and publish content; Search Atlas asks you to confirm first.",
+    "fr": "Vos agents travaillent dans votre compte Search Atlas : analyse du trafic et des positions, audits, briefs de contenu, rapports et correctifs OTTO. Ils peuvent modifier votre site et publier du contenu ; Search Atlas vous demande d’abord de confirmer."
+  },
+  "examples": {
+    "en": [
+      "Why did my traffic drop last week?",
+      "Audit my site and queue fixes for the broken links",
+      "Which article should we refresh first?"
+    ],
+    "fr": [
+      "Pourquoi mon trafic a-t-il baissé la semaine dernière ?",
+      "Audite mon site et prépare les correctifs des liens cassés",
+      "Quel article devons-nous actualiser en premier ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.searchatlas.com/mcp/",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://searchatlas.com",
+    "privacy": "https://searchatlas.com/privacy-policy/",
+    "terms": "https://searchatlas.com/terms-of-use/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://chat.labs.searchatlas.com/hc/searchatlas-help/articles/1786754954-how-to-connect-mcp-overview"
+  },
+  "icon": {
+    "monogram": "SA",
+    "color": "#101114",
+    "logo": {
+      "viewBox": "5.1 5.8 37.9 37.9",
+      "paths": [
+        {
+          "d": "M23.9 6.8L24.3 6.9 24.5 7.1 24.8 7.9 25.2 12.7 25.8 16.3 25.9 17.5 26.1 18.1 26.4 18.4 26.7 18.4 27.7 17.7 29 16.3 29.8 15.8 30.2 15.2 30.8 14.8 31.3 14.2 31.8 13.8 32.3 13.3 32.8 12.9 33.3 12.3 33.9 11.9 34.3 11.3 35 10.9 35.4 10.4 35.7 10.4 35.9 10.5 35.9 10.8 35.7 11.4 35.2 12.1 34.8 13 34.3 13.5 33.8 14.6 33.2 15.3 32.8 16 32.3 16.6 31.8 17.7 31.3 18.3 30.8 19.4 30.2 20.1 29.8 21.3 29.9 21.6 30.7 21.7 36 21.3 41 21.1 42.5 21.2 42.8 21.3 43 21.5 42.9 21.7 42.6 21.8 40.7 22.2 39.2 22.8 37.2 23.2 36 23.8 34.3 24.3 33.1 24.9 31.3 25.2 31 25.4 30.8 25.6 31 26.3 31.3 26.8 31.9 27.2 32.4 27.7 33.3 28.2 33.9 28.8 34.7 29.2 35.2 29.8 36 30.3 36.4 30.8 37 31.2 37.7 31.7 38.7 32.3 39.1 32.8 39.8 33.2 40 33.4 40 33.7 39.8 34 39.3 34 38.5 33.8 37.8 33.3 36.4 32.8 35.6 32.3 34 31.8 32.7 31.2 31.4 30.9 30.6 30.3 30.1 30.1 28.6 29.7 28.3 29.9 28.2 30.5 28.2 30.8 28.8 33.4 29.2 35.8 29.9 37.9 30.3 40.7 30.7 41.3 30.8 41.6 30.8 42.4 30.7 42.7 30.6 42.7 30.5 42.7 30.3 42.6 29.9 41.4 29.4 41.1 29.2 40.8 28.7 39.6 28.3 38.8 27.8 37.6 27.2 36.9 26.8 36 26.2 35 25.8 34 25.2 33.1 24.8 31.9 24.5 31.6 24 31.5 23.6 31.5 23.3 31.8 22.8 33 22.3 33.9 21.8 35 21.2 35.9 20.8 36.9 20.3 37.6 19.8 38.8 19.3 39.5 18.9 40.8 18.7 41 18.1 41.4 17.7 42.6 17.5 42.7 17.4 42.7 17.2 42.2 17.3 41.5 17.4 41.2 17.8 40.7 18.2 37.8 18.9 35.9 19.3 33 19.9 30.8 19.9 30.3 19.8 30 19.7 29.8 19.5 29.7 17.9 30.1 17.4 30.3 16.7 30.9 15.3 31.2 14.2 31.8 12.5 32.3 11.6 32.8 10.2 33.3 9.5 33.8 8.7 34 8.2 34 8 33.7 8.1 33.4 8.3 33.2 8.9 32.9 9.4 32.2 10.2 31.8 11 31.2 11.7 30.8 12.2 30.2 12.9 29.8 13.4 29.2 14 28.8 14.7 28.3 15.6 27.7 16.2 27.2 16.8 26.8 17 26.4 17.2 25.6 17.1 25.4 16.8 25.2 14.8 24.8 13.8 24.3 12 23.9 10.8 23.2 9 22.9 7.4 22.2 5.5 21.9 5.2 21.7 5.1 21.5 5.2 21.3 5.6 21.2 7 21.1 12 21.3 17.3 21.7 18.1 21.6 18.2 21.5 18.2 21.3 17.9 20.2 17.2 19.3 16.8 18.3 16.3 17.8 15.7 16.7 15.2 16 14.8 15.3 14.2 14.6 13.7 13.5 13.2 12.9 12.9 12.1 12.4 11.5 12.2 10.9 12.1 10.5 12.3 10.4 12.7 10.4 13.1 11 13.7 11.3 14.2 11.9 14.7 12.3 15.2 12.9 15.8 13.3 16.3 13.8 16.7 14.2 17.2 14.8 17.9 15.2 18.3 15.8 19 16.3 20.4 17.7 21.4 18.4 21.7 18.4 22 18.1 22.2 17.5 22.3 16.3 22.9 12.7 23.3 7.9 23.5 7.2Z",
+          "fill": "#946BDB"
+        }
+      ],
+      "source": "https://searchatlas.com/favicon.ico"
+    }
+  },
+  "palette": [
+    "#101114",
+    "#926BD9",
+    "#00FFD4"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic client registration accepted (201) for the local redirect address"
+  }
+}

@@ -28,6 +28,9 @@ explains why.
 an agent CLI), how to build and how to run the daemon and the web app from a
 checkout.
 
+See [Develop the web app](GETTING-STARTED.md#develop-the-web-app) for live
+reload on Linux, macOS and Windows, and for the fixed build used by Docker.
+
 ## Where things live
 
 | Area | Path |
@@ -43,6 +46,12 @@ checkout.
 Every feature is a plugin: the daemon side is a [Cordis](https://www.npmjs.com/package/@deepseek-ai/cordis)
 plugin, the screen side a slot occupant. A new surface registers in a slot; it
 is never wired into a component by hand.
+
+A module that can be switched off must also be removable, so nothing outside it
+imports its files: go through a service, an event, a slot or a shared contract.
+The imports and import cycles that predate this rule are listed in
+`scripts/module-boundaries.json`, a list that only shrinks. After a change of
+imports, `node scripts/module-boundaries.mjs` says what differs from it.
 
 ## Checks
 

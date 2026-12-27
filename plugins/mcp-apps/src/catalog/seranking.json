@@ -1,0 +1,66 @@
+{
+  "slug": "seranking",
+  "name": "SE Ranking",
+  "publisher": "SE Ranking",
+  "category": "research",
+  "tagline": {
+    "en": "SEO data, rank tracking and site audits",
+    "fr": "Données SEO, suivi de positions et audits"
+  },
+  "description": {
+    "en": "Lets your agents research keywords, backlinks, domains and AI search visibility in SE Ranking, and run your projects: rank tracking, audits, competitors. They can add, change and delete projects, keywords and audits; data calls use credits.",
+    "fr": "Vos agents étudient mots-clés, backlinks, domaines et visibilité dans la recherche IA avec SE Ranking, et gèrent vos projets : positions, audits, concurrents. Ils peuvent ajouter, modifier et supprimer projets, mots-clés et audits ; les données coûtent des crédits."
+  },
+  "examples": {
+    "en": [
+      "Which of our tracked keywords lost positions this week?",
+      "Run a site audit and list the most serious issues",
+      "Compare our backlink profile with this competitor"
+    ],
+    "fr": [
+      "Lesquels de nos mots-clés suivis ont perdu des places cette semaine ?",
+      "Lance un audit du site et liste les problèmes les plus graves",
+      "Compare notre profil de backlinks à celui de ce concurrent"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.seranking.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://seranking.com",
+    "privacy": "https://seranking.com/legal/privacy-statement.html",
+    "terms": "https://seranking.com/legal/terms-of-service.html"
+  },
+  "registry": {
+    "name": "com.seranking/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "SR",
+    "color": "#123AF8",
+    "logo": {
+      "viewBox": "3 3.5 10 10",
+      "paths": [
+        {
+          "d": "M8.50946 7.53797L10.1086 5.93888C10.1943 5.85313 10.2425 5.73683 10.2425 5.61546V3.86447C10.2425 3.66601 10.0816 3.50512 9.88316 3.50512H8.13215C8.01078 3.50512 7.89449 3.55331 7.80873 3.63906L3.4314 8.01639H7.35449C7.78766 8.01639 8.2032 7.84423 8.50946 7.53797Z"
+        },
+        {
+          "d": "M7.30938 11.5546V13.4951L12.5686 8.23586H8.64549C8.21232 8.23586 7.79679 8.40802 7.49052 8.71428L5.00956 11.1953H6.95004C7.14849 11.1953 7.30938 11.3561 7.30938 11.5546Z"
+        }
+      ],
+      "source": "https://seranking.com/wp-content/themes/se_theme/images/favicons/favicon_48x48.svg"
+    }
+  },
+  "palette": [
+    "#123AF8",
+    "#1B81F7"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic client registration accepted (201) for the local redirect address"
+  }
+}

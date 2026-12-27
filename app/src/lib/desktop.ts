@@ -11,6 +11,8 @@ declare global {
       /** Native picker for a backend CLI binary (TODO #413); absent from an older desktop. */
       selectExecutable?: (defaultPath?: string) => Promise<string | null>;
       revealPath?: (request: { agentId: string; path: string }) => Promise<unknown>;
+      /** Opens a previewed file with the system application (`lib/file-preview/open-file`); absent from an older desktop. */
+      openFile?: (request: { agentId: string; path: string }) => Promise<unknown>;
       /** Absent from a desktop older than 0.1.5. */
       appInfo?: () => Promise<{ version: string }>;
       /** Opens the logs folder of the data directory; absent before 0.1.5. Resolves to '' or an error. */
@@ -76,6 +78,38 @@ declare global {
         set: (icon: string) => Promise<{ icon: string }>;
       };
       /**
+       * The window of a standalone app (docs/PLUGINS.md, "Standalone apps"):
+       * the badge on its icon (Dock, taskbar, launcher; `0` clears it) and a
+       * notification of the system under the app's name and logo. The shell
+       * knows the app from the window that asks, and refuses what the plugin
+       * did not declare in `standalone.permissions`. Read through
+       * `components/standalone/standalone-app-context`. Absent from the main
+       * window and from an older desktop.
+       */
+      standaloneApp?: {
+        setBadge: (count: number) => Promise<unknown>;
+        notify: (notification: { title: string; body?: string; silent?: boolean }) => Promise<unknown>;
+        /** The app as this computer's email app: `set(true)` asks the person in the desktop's dialog. Resolves to `{ active }`. */
+        mailHandler?: {
+          get: () => Promise<unknown>;
+          set: (enabled: boolean) => Promise<unknown>;
+        };
+      };
+      /**
+       * "Install as app", in the main window of this computer's Timon (a page
+       * of another machine is refused): the launchers of an app on this system.
+       * An app is named by its id; the shell reads its name and logo with this
+       * page's session. `install` also updates and repairs. `state` resolves
+       * to `{ supported: false }` where this desktop writes no launcher yet
+       * (macOS). Absent from an older desktop.
+       */
+      standaloneApps?: {
+        state: (id: string) => Promise<StandaloneLauncherState>;
+        install: (id: string, options?: { desktopShortcut?: boolean }) => Promise<StandaloneInstallOutcome>;
+        uninstall: (id: string) => Promise<StandaloneUninstallOutcome>;
+        open: (id: string) => Promise<{ opened: boolean }>;
+      };
+      /**
        * The frame of a window without the system's title bar: its state
        * (`frameless`, who draws the buttons, maximized, full screen, the
        * machine name) and the three gestures of the buttons the top bar
@@ -105,10 +139,33 @@ declare global {
         attach: (input: { profileId: string; viewToken: string; bounds: { x: number; y: number; width: number; height: number };
           conversation?: { agent: string; mission: string | null; fresh?: boolean }; locale?: string; scheme?: 'light' | 'dark' }) => Promise<unknown>;
         detach: () => Promise<unknown>;
+        /** A link the person chose "Open in Timon's browser" on (right-click menu); absent from an older desktop. */
+        onOpenUrl?: (listener: (url: string) => void) => () => void;
       };
     };
   }
 }
+
+/** The launchers of a standalone app on this computer (`window.timonDesktop.standaloneApps.state`). */
+export type StandaloneLauncherState =
+  | { supported: false; windowOpen: boolean }
+  | { supported: true; installed: boolean; launcherMissing: boolean; desktopShortcut: boolean; windowOpen: boolean };
+
+/** Why an install did not happen: a file the person made stands where a launcher goes, or a path is unsafe. */
+export type StandaloneInstallErrorCode = 'invalid_app' | 'launcher_conflict' | 'unsafe_path';
+
+export type StandaloneInstallOutcome =
+  /** `iconSource`: the app's logo, or the initial badge drawn when the logo could not be. */
+  | { status: 'installed'; iconSource: 'logo' | 'badge' | 'disc' }
+  | { status: 'unsupported' }
+  /** Not an app of the person signed in, or Timon did not answer. */
+  | { status: 'unknown_app' }
+  | { status: 'failed'; code: StandaloneInstallErrorCode | null };
+
+export type StandaloneUninstallOutcome =
+  | { status: 'uninstalled'; removed: number; kept: number }
+  | { status: 'unsupported' }
+  | { status: 'failed'; code: StandaloneInstallErrorCode | null };
 
 /** A browser connected to a desktop daemon does not have shell privileges. */
 export function desktopBridge() {

@@ -11,7 +11,7 @@ Bring the agents you already have elsewhere into Timon: from **Grok Bot**, **Her
 - **Settings › Agent import**.
 - During the first-run setup, at the agent step: **I already have agents elsewhere: import them**.
 
-The import is a plugin that ships with Timon, on by default. If you do not see it, check that **Agent import** is on in **Plugins**.
+The import is a plugin that ships with Timon, on by default. If you do not see it, check that **Agent import** is on in **Marketplace**.
 
 ## Choose a source
 
@@ -20,6 +20,8 @@ The import is a plugin that ships with Timon, on by default. If you do not see i
 | **Hermes on the machine running Timon** | Nothing to export: tick the Hermes profiles to bring over, then **Import from Hermes**. Shown only when Timon finds Hermes on its machine. |
 | **Timon agent archive (.zip)** | A `.zip` downloaded through **Export** in an agent's menu or the **+** menu of the **Agents** page, or written with `timon agent export`. See [Copy agents to another Timon](agents.md#copy-agents-to-another-timon). |
 | **Grok Bot, Hermes or another agent** | The `.zip` that Timon's export skill writes in the other tool. Make it first, as below, then pick it here. |
+| **Agent files (Markdown)** | **Choose a folder** that holds agent files, or a `.zip` of it: one `.md` per agent with a header (`name`, `description`) and its instructions below. See [Agents kept as files](#agents-kept-as-files). |
+| **Agent definitions (YAML)** | **Choose a folder** that holds `agents.yaml` (one entry per agent: `role`, `goal`, `backstory`), and `tasks.yaml` if there is one, or a `.zip` of it. See [Agents kept as files](#agents-kept-as-files). |
 
 ### Get the export from Grok Bot or Hermes
 
@@ -44,6 +46,51 @@ Each Hermes profile becomes one agent, each Grok Bot Bot one agent, and each Gro
 **Hermes.** If Timon detects Hermes on the same machine, select the profiles under **Hermes on the machine running Timon**. On another machine, save the skill in the Hermes root (`~/.hermes` on Linux and macOS, `%LOCALAPPDATA%\hermes` on Windows): `skills/timon-export/SKILL.md` for the default profile, `profiles/work/skills/timon-export/SKILL.md` for a named profile such as `work`, then open that profile. If `HERMES_HOME` points to the profile's own folder, put it in `skills/timon-export/SKILL.md` inside that folder. Ask *Export my agents for Timon*, select the profiles to include, and bring the ZIP from that machine's Downloads folder to Timon. Run from any profile, the skill lists them all and keeps each one's name: importing a profile again, by ZIP or by the Hermes card, updates the same agent.
 
 An archive is 50 MiB at most. Plugins can add more sources to this list.
+
+### Agents kept as files
+
+Some tools keep each agent as a plain file. On the matching card, **Choose a folder** opens the folder browser of the machine running Timon: pick the folder that holds the files, or the project they belong to. You can also zip that folder and pick the zip with **Choose a .zip file**.
+
+**Who can choose a folder.** Reading a folder of the computer running Timon is reserved to an administrator of this Timon, as listing its files in the folder browser is. Any other account that may create agents is refused with that reason: zip the folder on your side and pick the zip instead.
+
+**Where to look.** Agent files are often in a hidden folder named `agents`, inside your project or inside your home folder. Pick the project, or that `agents` folder; turn on **Hidden folders** in the browser to see a hidden one.
+
+After you pick a folder, the assistant lists the files it **recognised** and those it **passed over**, with why (no agent header, a skill rather than an agent, a link, a secret file…), so a wrong folder shows at once. When it recognises nothing, it says what it looked for: pick another folder.
+
+Timon reads only that folder and its sub-folders, and in them only the files of the card: the `.md` files, or `agents.yaml` and `tasks.yaml`. It never follows a link out of the folder, never reads a secret file (`.env`, keys) nor a tool folder (`.git`, `node_modules`), never runs anything, and refuses a folder too large to be a set of agents (a whole disk). It names the agents `import.<name>`. Importing the same files again updates the same agents.
+
+The export skill can also gather these files for you: in a tool that keeps its agents as files, it lists them, asks which ones to bring, and zips them as they are, next to its usual archive, with the name of each secret and never its value. Pick that zip on the matching card.
+
+**Agent files (Markdown).** Each `.md` whose header holds a `name` and a `description` becomes an agent; a skill file (`SKILL.md`) is named in a warning and left out; any other `.md` (a README, notes) is passed over.
+
+```markdown
+---
+name: code-reviewer
+description: Reviews pull requests for correctness and security.
+model: large-model
+---
+
+You are a careful code reviewer. Read the whole diff before commenting.
+```
+
+- `description` becomes its identity (`SOUL.md`), the text below the header its system prompt.
+- `model` is shown in the preview, as for any source.
+- MCP servers written in the header come over like the others: reached over HTTP, without their keys.
+- Not imported, and named in the preview: the lists of allowed or denied tools, the permission mode, the skills list (it names the other tool's skills), turn limits, hooks and memory settings. A header setting whose name looks like a secret is named, its value never read.
+
+**Agent definitions (YAML).** Each top-level entry of `agents.yaml` with a `role`, a `goal` or a `backstory` becomes an agent, named after its key (`market_researcher` → **Market Researcher**).
+
+```yaml
+market_researcher:
+  role: Senior market researcher
+  goal: Find the five main trends about {topic}
+  backstory: You have read industry reports for ten years.
+  llm: provider/large-model
+```
+
+- Role, goal and backstory become its identity (`SOUL.md`); `llm` is shown as its model.
+- A placeholder such as `{topic}`, filled in when the other tool runs, stays in the text as it is.
+- Not imported, and named in the preview: the tools (code of the other tool), and the tasks of `tasks.yaml`, listed under the agent that runs them. You can make a pipeline for them on the **Pipelines** page.
 
 ### Hermes on the same machine
 
@@ -98,23 +145,23 @@ What your account may not write (skills, MCP servers, routines) is left out as w
 
 ## Add a team
 
-A team pack is a plugin that brings a whole team of agents. The **+** menu of the **Agents** page has two entries for it: **Install a team pack (.zip)** opens **Plugins** with the **Team** filter, where **Install** takes the file; **Teams already installed** lists the team packs turned on, and opens the assistant for the one you pick. Before you install a pack, its sheet names each agent's skills, MCP servers and routines, the project roles it fills and the pipelines it ships.
+A team pack is a plugin that brings a whole team of agents. The **+** menu of the **Agents** page has two entries for it: **Install a team pack (.zip)** opens **Marketplace** with the **Team** filter, where **Install** takes the file; **Teams already installed** lists the team packs turned on, and opens the assistant for the one you pick. Before you install a pack, its sheet names each agent's skills, MCP servers and routines, the project roles it fills and the pipelines it ships.
 
 When you turn a team pack on for the first time, its assistant opens on the **Agents** page, in three steps:
 
 1. **Where**: an existing project, a new project (its name, and a folder that already exists on this machine if you want one), or a workspace you name. The agents' names get the pack's prefix, so two installations of the same pack never collide. When the pack names project roles (who codes, who reviews…), a new project gets them while **Set the project's roles from the pack** stays ticked; an existing project or a workspace gets none, and the assistant says so.
 2. **Agents**: rename each agent, change its role (the pack proposes one), leave an agent or one of its parts out. One box brings or leaves every agent's memories; it starts as **Settings › Agent import › Import memories by default** says. MCP servers and routines are created **switched off**. A `{{…}}` the pack writes that Timon does not fill is named here and left as written.
-3. **Done**: how many agents were installed, the roles set, the pipelines created (they are yours, on your Pipelines page; they run only when you run them, **Open** shows each one), and what is left to do: the secrets to add to the vault, the MCP servers and routines to turn on in each agent once you have read them. **Show the team** opens the Agents page on the team's project.
+3. **Done**: how many agents were installed, the roles set, the pipelines created (legacy templates, which [Kanban pipelines](kanban.md#custom-pipelines) replace: they are yours, on your **Pipelines (legacy)** page; they run only when you run them, **Open** shows each one), and what is left to do: the secrets to add to the vault, the MCP servers and routines to turn on in each agent once you have read them. **Show the team** opens the Agents page on the team's project.
 
 Turning the pack on again installs nothing and opens nothing. An unsigned pack that holds only its team loads without developer mode, under an **Unsigned** badge; one that also brings code (a page, for instance) loads only in [developer mode](plugins-gallery.md#developer-mode-load-unsigned-plugins), and until then its assistant cannot open. To write a pack of your own, see [Team pack](../plugins/team.md).
 
 ### Install it in another project
 
-Pick the pack in **Teams already installed** (the assistant says the team is already there and offers **Install in another project**), or use **Install in another project** in the pack's details on the **Plugins** page. Each installation gets its own number and its own name prefix (`team-writing`, `team-writing-2`…), so its agents never meet another installation's. The pack's details list every project it is installed in, with its pipelines and **Show** to open the team there. An agent made by a pack says, on its card, **From** the pack and its version.
+Pick the pack in **Teams already installed** (the assistant says the team is already there and offers **Install in another project**), or use **Install in another project** on the **Settings** tab of the pack's page in **Marketplace**. Each installation gets its own number and its own name prefix (`team-writing`, `team-writing-2`…), so its agents never meet another installation's. The same tab lists every project it is installed in, with its pipelines and **Show** to open the team there. An agent made by a pack says, on its card, **From** the pack and its version.
 
 ### Update a team
 
-Updating the pack in **Plugins** changes no agent: what is installed stays as it is until you apply the new version yourself. From a terminal, `timon team install` with the installation's number shows the preview again, each agent marked **create**, **update** or **skip**, and asks before writing anything:
+Updating the pack in **Marketplace** changes no agent: what is installed stays as it is until you apply the new version yourself. From a terminal, `timon team install` with the installation's number shows the preview again, each agent marked **create**, **update** or **skip**, and asks before writing anything:
 
 ```bash
 timon team list team-writing
@@ -125,7 +172,7 @@ An agent you changed by hand since the installation is skipped, as for any impor
 
 ### Remove a team
 
-In the pack's details on the **Plugins** page, **Remove…** next to an installation removes it. Its agents stay, with their memories and conversations, unless you tick **Also remove the agents created by this pack**: they then go to the agent trash, where you can restore them, and on a project the pack created, the roles they held are cleared. The installation's pipelines are deleted either way. Removing the plugin itself leaves the agents too. From a terminal: `timon team remove team-writing --installation 1`, with `--remove-agents` to move them to the trash.
+On the **Settings** tab of the pack's page in **Marketplace**, **Remove…** next to an installation removes it. Its agents stay, with their memories and conversations, unless you tick **Also remove the agents created by this pack**: they then go to the agent trash, where you can restore them, and on a project the pack created, the roles they held are cleared. The installation's pipelines are deleted either way. Removing the plugin itself leaves the agents too. From a terminal: `timon team remove team-writing --installation 1`, with `--remove-agents` to move them to the trash.
 
 ### From a terminal
 
@@ -151,7 +198,7 @@ Each box can still be changed for one import or one export.
 
 ## From a terminal
 
-The same import runs from the command line. It accepts an archive from another Timon or one made by the export skill:
+The same import runs from the command line. It accepts an archive from another Timon, one made by the export skill, or a zip of [agent files](#agents-kept-as-files):
 
 ```bash
 timon agent import timon-agents-hermes-2026-11-03.zip
@@ -176,4 +223,4 @@ timon agent import --hermes --keep-routines-for default,coder
 
 ## Who can import
 
-Importing needs an account that can create agents. Attaching skills, MCP servers and routines also needs the matching rights; without them the agent is created and the preview says what was left out.
+Importing needs an account that can create agents. Attaching skills, MCP servers and routines also needs the matching rights; without them the agent is created and the preview says what was left out. Choosing a folder is for a person signed in to the app: an agent cannot point the import at a folder of the machine.

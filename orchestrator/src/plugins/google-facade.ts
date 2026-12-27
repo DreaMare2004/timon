@@ -1,7 +1,7 @@
 /**
  * `ctx.google` on the plugin host's side (API 22): the error a plugin
  * receives, the caller scope the host computes, and the seam between the
- * host and the `@timon/google-connector` module that implements it.
+ * host and the `google-connector` package that implements it.
  *
  * The module registers its implementation while it runs: switched off (or
  * absent from a composition), every member answers `unavailable` and no

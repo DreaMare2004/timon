@@ -1,0 +1,14 @@
+{
+  "extends": "../../orchestrator/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "typeRoots": ["../../orchestrator/node_modules/@types"],
+    "types": ["node"],
+    "paths": {
+      "express": ["../../orchestrator/node_modules/@types/express/index.d.ts"],
+      "zod": ["../../orchestrator/node_modules/zod/index.d.ts"]
+    }
+  },
+  "include": ["src/index.ts"]
+}

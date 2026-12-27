@@ -1,0 +1,60 @@
+{
+  "slug": "spacefast",
+  "name": "Spacefast",
+  "publisher": "Automattic",
+  "category": "code",
+  "tagline": {
+    "en": "Publish what you build as a website",
+    "fr": "Publiez en site web ce que vous créez"
+  },
+  "description": {
+    "en": "Lets your agents publish files as a website, manage your Spaces and their versions, and read domains, comments and build logs. They can also put content online for anyone to see, invite people, buy domain names, and delete Spaces and domains.",
+    "fr": "Vos agents publient des fichiers en site web, gèrent vos Spaces et leurs versions, et consultent domaines, commentaires et journaux de build. Ils peuvent aussi rendre un contenu visible de tous, inviter des personnes, acheter des noms de domaine et supprimer des Spaces et des domaines."
+  },
+  "examples": {
+    "en": [
+      "Publish this folder and give me the link",
+      "Which versions does this site have?",
+      "Show me the comments left on my latest page"
+    ],
+    "fr": [
+      "Publie ce dossier et donne-moi le lien",
+      "Quelles versions de ce site existent ?",
+      "Montre-moi les commentaires laissés sur ma dernière page"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.spacefast.com",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://spacefast.com",
+    "privacy": "https://automattic.com/privacy/",
+    "terms": "https://automattic.com/tos/"
+  },
+  "registry": {
+    "name": "io.github.spacefast/mcp",
+    "proof": "documented",
+    "evidence": "https://spacefast.com/docs/agents/mcp-server/"
+  },
+  "icon": {
+    "monogram": "Sf",
+    "color": "#1EFE57",
+    "logo": {
+      "viewBox": "37 36.7 207 207",
+      "paths": [
+        {
+          "d": "M144.237 162.275L78.975 156.525C50.225 153.938 37 144.45 37 115.7L37 92.125C37 63.0875 51.375 49 80.125 49L200.875 49C229.625 49 244 63.375 244 92.125V109.375H157.75V97.875L123.25 97.875V99.025C123.25 110.525 124.687 111.388 136.188 112.25L199.15 117.713C227.9 120.013 244 132.663 244 161.413V188.438C244 217.188 229.625 231.563 200.875 231.563L80.125 231.563C51.0875 231.563 37 217.188 37 188.438V165.438H123.25L123.25 182.688L157.75 182.688L157.75 176.075C157.75 164.575 155.738 163.138 144.237 162.275Z"
+        }
+      ],
+      "source": "https://spacefast.com"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

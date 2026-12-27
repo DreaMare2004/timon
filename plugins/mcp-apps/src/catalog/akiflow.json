@@ -1,0 +1,69 @@
+{
+  "slug": "akiflow",
+  "name": "Akiflow",
+  "publisher": "Akiflow",
+  "category": "productivity",
+  "tagline": {
+    "en": "Tasks, calendar and meetings",
+    "fr": "Tâches, agenda et réunions"
+  },
+  "description": {
+    "en": "Lets your agents read your Akiflow tasks, calendar and meeting notes, create and update tasks, plan them into time slots, and create or delete calendar events on your behalf.",
+    "fr": "Vos agents lisent vos tâches, votre agenda et vos notes de réunion Akiflow, créent et mettent à jour des tâches, les placent dans des créneaux, et créent ou suppriment des événements d’agenda en votre nom."
+  },
+  "examples": {
+    "en": [
+      "What needs my attention today?",
+      "Turn the action items of my last meeting into tasks",
+      "Find two hours this week to work on the proposal"
+    ],
+    "fr": [
+      "Qu’est-ce qui demande mon attention aujourd’hui ?",
+      "Transforme les actions de ma dernière réunion en tâches",
+      "Trouve deux heures cette semaine pour avancer la proposition"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.akiflow.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://akiflow.com",
+    "privacy": "https://akiflow.com/privacy-policy",
+    "terms": "https://akiflow.com/terms-of-service"
+  },
+  "registry": {
+    "name": "com.akiflow/akiflow",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Ak",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "-0.49 -2.03 36.05 36.05",
+      "paths": [
+        {
+          "d": "M22.73 0A2.84 2.84 0 0 1 25.39 1.87L34.89 28.22C35.55 30.06 34.19 32 32.23 32L21.77 32C20.58 32 19.51 31.24 19.11 30.11L17.53 25.6L15.95 30.11C15.56 31.24 14.49 32 13.29 32L2.83 32C0.87 32 -0.49 30.06 0.17 28.22L9.68 1.87C10.08 0.75 11.14 0 12.33 0L12.5 0ZM16.2 21.81L10.75 6.28L2.53 29.07C2.46 29.27 2.61 29.49 2.83 29.49L13.29 29.49C13.42 29.49 13.54 29.41 13.59 29.28L16.21 21.81ZM12.53 2.51C12.31 2.51 12.16 2.72 12.23 2.93L21.48 29.28C21.52 29.41 21.64 29.49 21.78 29.49L32.24 29.49C32.46 29.49 32.61 29.27 32.54 29.07L23.03 2.72A0.32 0.32 0 0 0 22.73 2.51Z",
+          "fill": "#9000FF"
+        },
+        {
+          "d": "M9.87 3.76C9.22 1.92 10.58 0 12.53 0L22.73 0C23.92 0 24.98 0.75 25.39 1.87L34.9 28.22C35.56 30.06 34.2 32 32.24 32L21.78 32C20.58 32 19.51 31.24 19.12 30.11ZM12.53 2.51C12.31 2.51 12.16 2.72 12.23 2.93L21.48 29.28C21.52 29.41 21.64 29.49 21.78 29.49L32.24 29.49C32.46 29.49 32.61 29.27 32.54 29.07L23.03 2.72A0.32 0.32 0 0 0 22.73 2.51Z",
+          "fill": "#9000FF"
+        }
+      ],
+      "source": "https://akiflow.com/favicon-light.svg"
+    }
+  },
+  "palette": [
+    "#4B0A8F",
+    "#9000FF",
+    "#C58CFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

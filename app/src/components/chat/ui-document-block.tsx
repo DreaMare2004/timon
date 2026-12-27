@@ -7,7 +7,7 @@
  * neither the app, nor its cookies, nor the daemon's API.
  *
  * The thread paints the SLOT `chat.document`, not this card: the product
- * occupies it by default (`fallback`, client half of `@timon/ui-documents`)
+ * occupies it by default (`fallback`, the package `plugins/ui-documents/`)
  * and a plugin that declares the slot takes its place. The slot is declared
  * at boot (`slots.ts`), not by the cards: a replacement registers when the
  * plugins load, before any document is on screen, and must outlive every
@@ -30,7 +30,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FileCode2, Maximize2, Minimize2 } from 'lucide-react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { CHAT_DOCUMENT_SLOT } from '@/lib/plugin-host/slots';
 import { isModuleOn, useCapabilities } from '@/lib/capabilities';
@@ -130,48 +130,13 @@ export function ChatUiDocumentSlot({ document, missionId }: { document: UiDocume
   );
 }
 
-function UiDocumentNote({ title, note }: { title: string; note: string }) {
+/** One line in place of a document: closed, or out of reach. */
+export function UiDocumentNote({ title, note }: { title: string; note: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-card px-3.5 py-2.5 text-[12.5px] shadow-elev-1 dark:bg-surface-2" role="note">
       <span className="truncate font-medium text-foreground">{title}</span>
       <span className="text-muted-foreground">{note}</span>
     </div>
-  );
-}
-
-/** The product's card: title, state, and the document itself. Its state
- *  comes from the mission's events, `ui_document_resolved` included: both are
- *  persisted, so a replay already ends on the last one. */
-export function UiDocumentCard() {
-  const value = useUiDocument();
-  if (!value) return null;
-  const shown = value.document;
-  const titleId = `ui-doc-title-${shown.id}`;
-  if (shown.status === 'dismissed') return <UiDocumentNote title={shown.title} note={t('uiDocument.dismissed')} />;
-
-  return (
-    <section
-      role="group"
-      aria-labelledby={titleId}
-      data-ui-document={shown.status}
-      className="flex w-full min-w-0 flex-col gap-2 rounded-xl bg-card px-3 py-2.5 shadow-elev-1 dark:bg-surface-2"
-    >
-      <header className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted-foreground">
-        <FileCode2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-        <span id={titleId} className="min-w-0 truncate font-medium text-foreground">{shown.title}</span>
-        {shown.status === 'answered' && (
-          <span className="shrink-0 rounded bg-[hsl(var(--success)/0.12)] px-1.5 py-0.5 text-[10px] text-[hsl(var(--success))]">
-            {t('uiDocument.answered')}
-          </span>
-        )}
-        {shown.status === 'pending' && (
-          <span className="shrink-0 rounded bg-[hsl(var(--info)/0.12)] px-1.5 py-0.5 text-[10px] text-[hsl(var(--info))]">
-            {t('uiDocument.pending')}
-          </span>
-        )}
-      </header>
-      <UiDocumentFrame />
-    </section>
   );
 }
 

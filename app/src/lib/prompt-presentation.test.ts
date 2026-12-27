@@ -211,6 +211,26 @@ test('adjacent instruction parts share one fold, titled by the first label', () 
   assert.match(html, /Agent message/);
 });
 
+test('a mission return says the outcome of the job, and only that one', () => {
+  setLocale('en');
+  const { text, origin } = digest();
+  const htmlFor = (outcome: unknown) => {
+    const segments = origin.presentation.segments.map((s) => ({
+      from: s.from, at: s.at, mission_id: 'm-9', card: { title: 'Audit', kind: 'mission', status: 'completed', summary: 'Two files left.', outcome },
+    }));
+    return renderPromptSegments(text, { ...origin, presentation: { ...origin.presentation, segments } })![0]!.html;
+  };
+  for (const [outcome, label] of [
+    ['done', 'Done'], ['blocked', 'Blocked'], ['needs_decision', 'Needs a decision'], ['no_conclusion', 'Stopped without a conclusion'],
+  ] as const) {
+    const html = htmlFor(outcome);
+    assert.ok(html.includes(`>${label}<`), `${outcome} reads "${label}"`);
+    assert.doesNotMatch(html, />Mission ended</, 'one badge, not two');
+    assert.match(html, /Two files left/);
+  }
+  for (const unknown of ['toString', 'other', 3, null]) assert.doesNotMatch(htmlFor(unknown), /undefined|native code/);
+});
+
 test('a blocked return reads its coded reason in the reader\'s language', () => {
   const { text, origin } = digest();
   const reason = 'Stopped by rom (timon stop agent worker)';

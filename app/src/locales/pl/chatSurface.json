@@ -2,7 +2,18 @@
   "chatSurface": {
     "permission": "uprawnienie",
     "permissionToUse": "Agent prosi o pozwolenie na użycie {tool}",
+    "waitingCard": {
+      "answer": "{agent} czeka na Twoją odpowiedź",
+      "decide": "{agent} potrzebuje Twojej decyzji",
+      "left": "{count, plural, one {zostało # pytanie} few {zostały # pytania} many {zostało # pytań} other {zostało # pytania}}",
+      "fold": "Zwiń",
+      "unfold": "Rozwiń",
+      "asked": "{agent} zadaje Ci pytanie. Odpowiedz nad polem wiadomości.",
+      "askedDecision": "{agent} potrzebuje Twojej decyzji. Odpowiedz nad polem wiadomości.",
+      "setAside": "odłożono: zamiast tego wysłano wiadomość"
+    },
     "permissionState": {
+      "set_aside": "odłożono",
       "pending": "oczekuje",
       "allowed": "zezwolono",
       "denied": "odmówiono",

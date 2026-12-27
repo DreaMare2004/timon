@@ -7,6 +7,31 @@
 
 ## Properties
 
+### accountLinks
+
+> **accountLinks**: [`PluginAccountLinks`](PluginAccountLinks.md)
+
+API 33 — act for ONE local account that accepted it, without that person
+being signed in: `accounts:act-for` (sensitive), signed plugins only.
+Errors of the link carry a `code` (`PluginAccountLinkErrorCode`).
+
+`request` asks; the link stays `pending` and acts on nothing until the
+account's holder accepts it in Timon's own screens, signed in from a
+browser session of this machine. Nobody accepts for someone else, an
+administrator included, and the plugin never accepts. A link lasts 1 to
+90 days from its acceptance and names the actions it allows
+(`PluginAccountLinkAction`); the holder, an administrator or the plugin
+(`revoke`) ends it, and removing the plugin revokes them all.
+
+`actFor(linkId)` returns those actions. The caller lends them nothing: a
+public route, a job or an event handler acts with the account's rights and
+on the account's own rows, never more. A request made by another person, a
+mission's token or the daemon token is `forbidden`. It is no session: the
+plugin's own code still sees its usual `user()` and `caller()`, and every
+write carries `origin: { kind: 'plugin', id }` and is audited.
+
+***
+
 ### accountProvider
 
 > **accountProvider**: [`PluginAccountProvider`](PluginAccountProvider.md)
@@ -281,6 +306,17 @@ The picture's URL, or `null` once removed.
 ##### Returns
 
 `Promise`\<[`PluginAgent`](PluginAgent.md)\>
+
+***
+
+### approvals
+
+> **approvals**: [`PluginApprovals`](PluginApprovals.md)
+
+The approvals waiting on the caller's chains (API 37), `approvals:read`.
+Deciding stays a person's gesture in the app: there is no `resolve`. The
+events are `approval_pending` / `approval_resolved` (`events:subscribe`
++ `approvals:read`).
 
 ***
 
@@ -757,6 +793,19 @@ Plugin options from `timon.config.json → plugins[<id>]`.
 
 ***
 
+### contracts
+
+> **contracts**: [`PluginContracts`](PluginContracts.md)
+
+Contracts between plugins (API 39): one plugin defines a contract
+(`contracts:define`), others implement it (`contracts:implement`, sensitive,
+signed plugins, listed in the manifest's `implements`), and only its owner
+lists them and calls the one it chose. A job acts for a named account with
+`contracts:call:users` (sensitive). Errors carry a `code`
+(`PluginContractErrorCode`).
+
+***
+
 ### docs
 
 > **docs**: `object`
@@ -818,7 +867,11 @@ idea, filtered by account like a read, with the `origin` of the write.
 The mission kinds (API 10) are filtered by the mission's owner the same
 way: `mission_started` (with its `origin`), `turn_complete` and
 `mission_title_changed` (title, its `source` rank, the `origin` of the
-write) need `missions:read`; the transcript stream `event` (a complete row) and
+write) need `missions:read`, and so do `mission_outcome` and `mission_quiet`
+(API 40: a delegated job says how it stands, or stops without a word).
+`job_settled` (API 40: a job a mission started, its chain included, is over
+or stuck) names a task too, so it needs `missions:read` and `kanban:read`;
+the transcript stream `event` (a complete row) and
 `event_delta` (a live fragment) need `missions:transcript`.
 Their handlers run one at a time per plugin, awaited, in event order.
 `memory_rule_added` / `memory_rule_removed` (API 10) also need
@@ -1031,6 +1084,8 @@ this plugin made carries `{ kind: 'plugin', id: ctx.id }`. Needs
 `events:subscribe` and a read permission of the entity (`routines:read`,
 `triggers:read`, `pipelines:read`, `workflows:read`; the write/run ones
 count). The final status of a workflow run is the `workflow_run` event.
+The four `pipeline_*` kinds are deprecated with `ctx.pipelines`: they
+still fire for the legacy templates, Kanban pipelines replace them.
 
 ###### Type Parameters
 
@@ -1137,13 +1192,71 @@ only for the accounts granted to this plugin. They run as the plugin itself.
 
 ##### Call Signature
 
+> **on**\<`K`\>(`kind`, `handler`): () => `void`
+
+API 37: `kanban_pipeline_created|updated|deleted` also need
+`kanban-pipelines:read` (or `:write`) and concern the pipelines THIS
+plugin owns, whoever writes them (`origin`). `approval_pending` /
+`approval_resolved` also need `approvals:read` and reach the plugin as a
+read of the chain's root task would.
+
+###### Type Parameters
+
+###### K
+
+`K` *extends* [`PluginKanbanPipelineEventKind`](PluginKanbanPipelineEventKind.md) \| [`PluginApprovalEventKind`](PluginApprovalEventKind.md)
+
+###### Parameters
+
+###### kind
+
+`K`
+
+###### handler
+
+(`ev`) => `void` \| `Promise`\<`void`\>
+
+###### Returns
+
+() => `void`
+
+##### Call Signature
+
+> **on**\<`K`\>(`kind`, `handler`): () => `void`
+
+API 33: `account_link_accepted|declined|revoked|suspended|resumed` also
+need `accounts:act-for`; only for this plugin's own links. They run as
+the plugin itself.
+
+###### Type Parameters
+
+###### K
+
+`K` *extends* [`PluginAccountLinkEventKind`](PluginAccountLinkEventKind.md)
+
+###### Parameters
+
+###### kind
+
+`K`
+
+###### handler
+
+(`ev`) => `void` \| `Promise`\<`void`\>
+
+###### Returns
+
+() => `void`
+
+##### Call Signature
+
 > **on**(`kind`, `handler`): () => `void`
 
 ###### Parameters
 
 ###### kind
 
-`"mission_complete"` \| `"task_done"` \| `"task_blocked"` \| `"mission_started"` \| `"turn_complete"` \| `"mission_title_changed"` \| `"notifications_changed"` \| `"workflow_run"` \| `"workflow_proposal"`
+`"mission_started"` \| `"turn_complete"` \| `"mission_title_changed"` \| `"mission_complete"` \| `"task_done"` \| `"task_blocked"` \| `"notifications_changed"` \| `"workflow_run"` \| `"workflow_proposal"`
 
 ###### handler
 
@@ -1471,6 +1584,21 @@ never dispatched, its closure starts nothing. Every write carries
 (`task_created`, `task_updated`, `task_assigned`, `task_deleted`,
 `task_unblocked` via `ctx.events.on`), so a sync drops its own echo.
 
+#### pipelines
+
+> **pipelines**: [`PluginKanbanPipelines`](PluginKanbanPipelines.md)
+
+Kanban pipelines (API 37), `kanban-pipelines:read` / `kanban-pipelines:write`
+/ `kanban-pipelines:extend` — never implied by the legacy `pipelines:*`.
+A plugin reads the built-ins and the pipelines it owns (owner
+`plugin:<id>`) and writes only those; in a request, writing also needs the
+account's `kanban-pipelines:manage`. A step's LLM is a person's choice:
+a definition that sets one is refused (`denied`). Errors carry a `code`
+and `issues` (path and step id, never a value) like the REST routes.
+`registerStepKind` / `registerProof` contribute a daemon-run job step and
+a proof, named `<plugin-id>:<id>`; both go when the plugin unloads, and a
+chain that needs them then waits (`plugin_missing`).
+
 #### refs
 
 > **refs**: `object`
@@ -1680,6 +1808,26 @@ One task; `undefined` when unknown or outside the caller's view.
 
 `Promise`\<[`PluginTask`](PluginTask.md) \| `undefined`\>
 
+#### lineage()
+
+> **lineage**(`id`, `opts?`): `Promise`\<`Readonly`\<\{ `chain`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageTask`](PluginLineageTask.md)\>; `creator`: [`PluginLineageMission`](PluginLineageMission.md) \| `null`; `series`: [`PluginLineageSeries`](PluginLineageSeries.md) \| `null`; `task`: [`PluginLineageTask`](PluginLineageTask.md); \}\> \| `undefined`\>
+
+API 40 — the mission that created the task, its chain and its series. Same rules as `ctx.missions.lineage`.
+
+##### Parameters
+
+###### id
+
+`string`
+
+###### opts?
+
+[`PluginTaskLineageOptions`](PluginTaskLineageOptions.md)
+
+##### Returns
+
+`Promise`\<`Readonly`\<\{ `chain`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageTask`](PluginLineageTask.md)\>; `creator`: [`PluginLineageMission`](PluginLineageMission.md) \| `null`; `series`: [`PluginLineageSeries`](PluginLineageSeries.md) \| `null`; `task`: [`PluginLineageTask`](PluginLineageTask.md); \}\> \| `undefined`\>
+
 #### list()
 
 > **list**(`filter?`): `Promise`\<[`PluginTask`](PluginTask.md)[]\>
@@ -1735,7 +1883,15 @@ cards only). Errors carry a `code` (`PluginLayoutErrorCode`).
 
 > **license**: `object`
 
-`license:read`. The edition and nothing else: licences are managed elsewhere.
+`license:read`. What the licence in force allows, and nothing of the
+licence itself: licences are managed elsewhere.
+
+`entitled` (API 32) is `true` only when a paid licence is in force and
+includes exactly this feature. It is `false` without a licence, on Free,
+and once a licence has expired or been revoked. It is read live at every
+call: ask it again rather than keep an earlier answer. A feature missing
+from the manifest's `license.features` is refused: the promise rejects
+with an error whose `code` is `invalid` (`PluginAdminErrorCode`).
 
 #### edition()
 
@@ -1744,6 +1900,20 @@ cards only). Errors carry a `code` (`PluginLayoutErrorCode`).
 ##### Returns
 
 `Promise`\<[`PluginEdition`](PluginEdition.md)\>
+
+#### entitled()
+
+> **entitled**(`feature`): `Promise`\<`boolean`\>
+
+##### Parameters
+
+###### feature
+
+`string`
+
+##### Returns
+
+`Promise`\<`boolean`\>
 
 ***
 
@@ -2015,6 +2185,31 @@ Terminates a running mission.
 
 `Promise`\<\{ `outcome`: `"killed"` \| `"closed"`; \}\>
 
+#### lineage()
+
+> **lineage**(`missionId`, `opts?`): `Promise`\<`Readonly`\<\{ `children`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageMission`](PluginLineageMission.md)\>; `mission`: [`PluginLineageMission`](PluginLineageMission.md); `parent`: [`PluginLineageMission`](PluginLineageMission.md) \| `null`; `series`: [`PluginLineageSeries`](PluginLineageSeries.md) \| `null`; `tasks`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageTask`](PluginLineageTask.md)\>; \}\> \| `undefined`\>
+
+API 40 — where the work of a mission comes from and where it goes: its
+parent, the missions it started, the tasks it created with their
+follow-ups, its series, each with its project, status, outcome and what
+it waits for. Needs `missions:read` and `kanban:read`, and an account or a
+job behind the call. `undefined` when the mission is out of the caller's
+view; the same goes for each part, which is then simply absent.
+
+##### Parameters
+
+###### missionId
+
+`string`
+
+###### opts?
+
+[`PluginMissionLineageOptions`](PluginMissionLineageOptions.md)
+
+##### Returns
+
+`Promise`\<`Readonly`\<\{ `children`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageMission`](PluginLineageMission.md)\>; `mission`: [`PluginLineageMission`](PluginLineageMission.md); `parent`: [`PluginLineageMission`](PluginLineageMission.md) \| `null`; `series`: [`PluginLineageSeries`](PluginLineageSeries.md) \| `null`; `tasks`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageTask`](PluginLineageTask.md)\>; \}\> \| `undefined`\>
+
 #### list()
 
 > **list**(`opts?`): `Promise`\<`unknown`[]\>
@@ -2252,9 +2447,9 @@ Durable, ordered, optionally signed outgoing calls.
 
 ### permissions
 
-> `readonly` **permissions**: readonly [`PluginPermission`](PluginPermission.md)[]
+> `readonly` **permissions**: [`PluginPermissions`](PluginPermissions.md)
 
-Permissions declared and validated by the manifest.
+Permissions declared and validated by the manifest, with `request` from API 26.
 
 ***
 
@@ -2266,7 +2461,7 @@ API 15 — answers which rights an account holds. Requires the sensitive `accoun
 
 ***
 
-### pipelines
+### ~~pipelines~~
 
 > **pipelines**: `object`
 
@@ -2283,7 +2478,7 @@ in a job, and `runStatus` reads only those runs. A run with nobody in front
 refused, `code: 'forbidden'` and no step opens. Errors carry a `code`
 (`PluginAutomationErrorCode`).
 
-#### create()
+#### ~~create()~~
 
 > **create**(`input`): `Promise`\<[`PluginOwnPipeline`](PluginOwnPipeline.md)\>
 
@@ -2297,7 +2492,11 @@ refused, `code: 'forbidden'` and no step opens. Errors carry a `code`
 
 `Promise`\<[`PluginOwnPipeline`](PluginOwnPipeline.md)\>
 
-#### delete()
+##### Deprecated
+
+Write Kanban pipelines instead (`ctx.kanban.pipelines`).
+
+#### ~~delete()~~
 
 > **delete**(`pipelineId`): `Promise`\<`boolean`\>
 
@@ -2313,7 +2512,11 @@ refused, `code: 'forbidden'` and no step opens. Errors carry a `code`
 
 `Promise`\<`boolean`\>
 
-#### get()
+##### Deprecated
+
+Write Kanban pipelines instead (`ctx.kanban.pipelines`).
+
+#### ~~get()~~
 
 > **get**(`pipelineId`): `Promise`\<[`PluginPipeline`](PluginPipeline.md) \| [`PluginOwnPipeline`](PluginOwnPipeline.md) \| `undefined`\>
 
@@ -2327,7 +2530,11 @@ refused, `code: 'forbidden'` and no step opens. Errors carry a `code`
 
 `Promise`\<[`PluginPipeline`](PluginPipeline.md) \| [`PluginOwnPipeline`](PluginOwnPipeline.md) \| `undefined`\>
 
-#### list()
+##### Deprecated
+
+Read Kanban pipelines instead (`ctx.kanban.pipelines`).
+
+#### ~~list()~~
 
 > **list**(): `Promise`\<([`PluginPipeline`](PluginPipeline.md) \| [`PluginOwnPipeline`](PluginOwnPipeline.md))[]\>
 
@@ -2335,7 +2542,11 @@ refused, `code: 'forbidden'` and no step opens. Errors carry a `code`
 
 `Promise`\<([`PluginPipeline`](PluginPipeline.md) \| [`PluginOwnPipeline`](PluginOwnPipeline.md))[]\>
 
-#### run()
+##### Deprecated
+
+Read Kanban pipelines instead (`ctx.kanban.pipelines`).
+
+#### ~~run()~~
 
 > **run**(`pipelineId`, `input?`): `Promise`\<[`PluginPipelineRun`](PluginPipelineRun.md)\>
 
@@ -2353,7 +2564,11 @@ refused, `code: 'forbidden'` and no step opens. Errors carry a `code`
 
 `Promise`\<[`PluginPipelineRun`](PluginPipelineRun.md)\>
 
-#### runStatus()
+##### Deprecated
+
+A task follows its Kanban pipeline on its own (`ctx.kanban.pipelines`).
+
+#### ~~runStatus()~~
 
 > **runStatus**(`runId`): `Promise`\<[`PluginPipelineRunStatus`](PluginPipelineRunStatus.md) \| `undefined`\>
 
@@ -2368,6 +2583,16 @@ refused, `code: 'forbidden'` and no step opens. Errors carry a `code`
 ##### Returns
 
 `Promise`\<[`PluginPipelineRunStatus`](PluginPipelineRunStatus.md) \| `undefined`\>
+
+##### Deprecated
+
+A task follows its Kanban pipeline on its own (`ctx.kanban.pipelines`).
+
+#### Deprecated
+
+Legacy templates, kept working unchanged. Kanban pipelines
+replace them (https://docs.timon-ai.com/usage/kanban#custom-pipelines);
+their plugin facade is `ctx.kanban.pipelines`.
 
 ***
 
@@ -2409,6 +2634,16 @@ with the operator.
 
 ***
 
+### projectMembership
+
+> **projectMembership**: [`PluginProjectMembershipSource`](PluginProjectMembershipSource.md)
+
+API 31 — names the members of each project, by account or by group, and reads
+how the core decides. Requires the sensitive `projects:membership-source`;
+signed plugins only. A daemon older than 31 has no `projectMembership`.
+
+***
+
 ### projects
 
 > **projects**: `object`
@@ -2421,7 +2656,11 @@ role pins) only the projects it registered, unless the caller is a
 superadmin; a path the daemon cannot use is refused for anyone else. A
 workspace named in a write must exist unless `createWorkspace` is passed.
 Errors carry a `code` (`PluginProjectErrorCode`). Writes emit
-`project_created` / `project_updated`.
+`project_created` / `project_updated`. On a members-only install, a request
+sees only the projects its account reaches (`projectMembership`): the others
+are absent from `list` and `workspaces`, `get` answers `undefined` and the
+other methods `not_found`; `update` and `setRole` also need `administer`. A
+job is not scoped.
 
 #### create()
 
@@ -2439,7 +2678,7 @@ Errors carry a `code` (`PluginProjectErrorCode`). Writes emit
 
 #### get()
 
-> **get**(`slug`): `Promise`\<`Readonly`\<\{ `color`: `string` \| `null`; `createdBy`: `string` \| `null`; `cwd`: `string` \| `null`; `icon`: `string` \| `null`; `kind`: `string` \| `null`; `lastActivity`: `number` \| `null`; `mine`: `boolean`; `name`: `string` \| `null`; `slug`: `string`; `speech`: `string` \| `null`; `status`: `string`; `workspace`: `string` \| `null`; \}\> \| `undefined`\>
+> **get**(`slug`): `Promise`\<`Readonly`\<\{ `color`: `string` \| `null`; `createdBy`: `string` \| `null`; `cwd`: `string` \| `null`; `icon`: `string` \| `null`; `kind`: `string` \| `null`; `lastActivity`: `number` \| `null`; `mine`: `boolean`; `name`: `string` \| `null`; `ownerUserId?`: `string` \| `null`; `slug`: `string`; `speech`: `string` \| `null`; `status`: `string`; `workspace`: `string` \| `null`; \}\> \| `undefined`\>
 
 ##### Parameters
 
@@ -2449,15 +2688,15 @@ Errors carry a `code` (`PluginProjectErrorCode`). Writes emit
 
 ##### Returns
 
-`Promise`\<`Readonly`\<\{ `color`: `string` \| `null`; `createdBy`: `string` \| `null`; `cwd`: `string` \| `null`; `icon`: `string` \| `null`; `kind`: `string` \| `null`; `lastActivity`: `number` \| `null`; `mine`: `boolean`; `name`: `string` \| `null`; `slug`: `string`; `speech`: `string` \| `null`; `status`: `string`; `workspace`: `string` \| `null`; \}\> \| `undefined`\>
+`Promise`\<`Readonly`\<\{ `color`: `string` \| `null`; `createdBy`: `string` \| `null`; `cwd`: `string` \| `null`; `icon`: `string` \| `null`; `kind`: `string` \| `null`; `lastActivity`: `number` \| `null`; `mine`: `boolean`; `name`: `string` \| `null`; `ownerUserId?`: `string` \| `null`; `slug`: `string`; `speech`: `string` \| `null`; `status`: `string`; `workspace`: `string` \| `null`; \}\> \| `undefined`\>
 
 #### list()
 
-> **list**(): `Promise`\<`Readonly`\<\{ `color`: `string` \| `null`; `createdBy`: `string` \| `null`; `cwd`: `string` \| `null`; `icon`: `string` \| `null`; `kind`: `string` \| `null`; `lastActivity`: `number` \| `null`; `mine`: `boolean`; `name`: `string` \| `null`; `slug`: `string`; `speech`: `string` \| `null`; `status`: `string`; `workspace`: `string` \| `null`; \}\>[]\>
+> **list**(): `Promise`\<`Readonly`\<\{ `color`: `string` \| `null`; `createdBy`: `string` \| `null`; `cwd`: `string` \| `null`; `icon`: `string` \| `null`; `kind`: `string` \| `null`; `lastActivity`: `number` \| `null`; `mine`: `boolean`; `name`: `string` \| `null`; `ownerUserId?`: `string` \| `null`; `slug`: `string`; `speech`: `string` \| `null`; `status`: `string`; `workspace`: `string` \| `null`; \}\>[]\>
 
 ##### Returns
 
-`Promise`\<`Readonly`\<\{ `color`: `string` \| `null`; `createdBy`: `string` \| `null`; `cwd`: `string` \| `null`; `icon`: `string` \| `null`; `kind`: `string` \| `null`; `lastActivity`: `number` \| `null`; `mine`: `boolean`; `name`: `string` \| `null`; `slug`: `string`; `speech`: `string` \| `null`; `status`: `string`; `workspace`: `string` \| `null`; \}\>[]\>
+`Promise`\<`Readonly`\<\{ `color`: `string` \| `null`; `createdBy`: `string` \| `null`; `cwd`: `string` \| `null`; `icon`: `string` \| `null`; `kind`: `string` \| `null`; `lastActivity`: `number` \| `null`; `mine`: `boolean`; `name`: `string` \| `null`; `ownerUserId?`: `string` \| `null`; `slug`: `string`; `speech`: `string` \| `null`; `status`: `string`; `workspace`: `string` \| `null`; \}\>[]\>
 
 #### roles()
 
@@ -2859,6 +3098,19 @@ vault values masked, newest first.
 
 `Promise`\<`string`[]\>
 
+#### remoteExecution()
+
+> **remoteExecution**(): `Promise`\<[`PluginRemoteExecution`](PluginRemoteExecution.md)\>
+
+API 32 — the `remote-execution` capability of this machine, read live:
+the light part of `doctor` a fleet publishes to its peers. `system:read`;
+a job or an authenticated request, never an anonymous one: publish it
+from a job rather than from a peer's public route.
+
+##### Returns
+
+`Promise`\<[`PluginRemoteExecution`](PluginRemoteExecution.md)\>
+
 ***
 
 ### traces
@@ -3171,6 +3423,14 @@ Roles and groups are not the core's: the plugin that serves the accounts
 ### version
 
 > `readonly` **version**: `string`
+
+***
+
+### voice
+
+> **voice**: [`VoiceHostApi`](VoiceHostApi.md)
+
+API 40. Only the engine serving a call can handle its answers.
 
 ***
 

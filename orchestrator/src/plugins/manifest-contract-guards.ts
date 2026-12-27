@@ -9,10 +9,14 @@
  */
 import type { Assert, Equals } from '../type-equality.js';
 import type {
+  PluginVoiceDecl, PluginSpeechDecl,
   PLUGIN_API_VERSION, PLUGIN_GOOGLE_SCOPES, PluginDictationDecl, PluginGoogleDecl, PluginDictationEngineDecl, PluginHttpDecl, PluginHttpHostDecl, PluginKind,
-  PluginManifest, PluginMascotDecl, PluginProviderDecl, PluginSecretDecl, PluginSetting, PluginWebhookDecl,
+  PluginManifest, PluginMascotDecl, PluginMcpServerDecl, PluginProviderDecl, PluginSecretDecl, PluginSetting, PluginStandaloneDecl,
+  PluginWebhookDecl,
 } from './manifest.js';
+import type { StandalonePermission } from '../standalone-apps/format.js';
 import type {
+  PluginVoiceDecl as ContractVoice, PluginSpeechDecl as ContractSpeech,
   PLUGIN_API_VERSION as CONTRACT_PLUGIN_API_VERSION,
   PluginDictationDecl as ContractPluginDictationDecl,
   PluginDictationEngineDecl as ContractPluginDictationEngineDecl,
@@ -21,14 +25,21 @@ import type {
   PluginKind as ContractPluginKind,
   PluginManifest as ContractPluginManifest,
   PluginMascotDecl as ContractPluginMascotDecl,
+  PluginMcpServerDecl as ContractPluginMcpServerDecl,
   PluginProviderDecl as ContractPluginProviderDecl,
   PluginSecretDecl as ContractPluginSecretDecl,
   PluginSetting as ContractPluginSetting,
+  PluginStandaloneDecl as ContractPluginStandaloneDecl,
+  PluginStandalonePermission as ContractPluginStandalonePermission,
   PluginWebhookDecl as ContractPluginWebhookDecl,
 } from './sdk-contract/manifest.js';
 import type {
   PluginGoogleDecl as ContractPluginGoogleDecl, PluginGoogleScope as ContractPluginGoogleScope,
 } from './sdk-contract/google.js';
+import type { PluginPresentation as ContractPluginPresentation } from './sdk-contract/manifest.js';
+import type { PluginSkipReason as ContractPluginSkipReason } from './sdk-contract/plugins.js';
+import type { PluginPresentationField } from './manifest.js';
+import type { PluginSkipCode } from './loader.js';
 
 type _ApiVersionMatchesContract = Assert<Equals<typeof PLUGIN_API_VERSION, typeof CONTRACT_PLUGIN_API_VERSION>>;
 type _PluginKindMatchesContract = Assert<Equals<PluginKind, ContractPluginKind>>;
@@ -36,13 +47,25 @@ type _PluginSettingMatchesContract = Assert<Equals<PluginSetting, ContractPlugin
 type _PluginWebhookDeclMatchesContract = Assert<Equals<PluginWebhookDecl, ContractPluginWebhookDecl>>;
 type _PluginProviderDeclMatchesContract = Assert<Equals<PluginProviderDecl, ContractPluginProviderDecl>>;
 type _PluginDictationEngineDeclMatchesContract = Assert<Equals<PluginDictationEngineDecl, ContractPluginDictationEngineDecl>>;
+type _Voice = Assert<Equals<PluginVoiceDecl, ContractVoice>>;
+type _Speech = Assert<Equals<PluginSpeechDecl, ContractSpeech>>;
 type _PluginDictationDeclMatchesContract = Assert<Equals<PluginDictationDecl, ContractPluginDictationDecl>>;
 type _PluginSecretDeclMatchesContract = Assert<Equals<PluginSecretDecl, ContractPluginSecretDecl>>;
 type _PluginHttpHostDeclMatchesContract = Assert<Equals<PluginHttpHostDecl, ContractPluginHttpHostDecl>>;
 type _PluginMascotDeclMatchesContract = Assert<Equals<PluginMascotDecl, ContractPluginMascotDecl>>;
+type _PluginMcpServerDeclMatchesContract = Assert<Equals<PluginMcpServerDecl, ContractPluginMcpServerDecl>>;
 type _PluginGoogleDeclMatchesContract = Assert<Equals<PluginGoogleDecl, ContractPluginGoogleDecl>>;
 type _PluginGoogleScopesMatchContract = Assert<Equals<(typeof PLUGIN_GOOGLE_SCOPES)[number], ContractPluginGoogleScope>>;
 type _PluginHttpDeclMatchesContract = Assert<Equals<PluginHttpDecl, ContractPluginHttpDecl>>;
+type _PluginStandaloneDeclMatchesContract = Assert<Equals<PluginStandaloneDecl, ContractPluginStandaloneDecl>>;
+type _StandalonePermissionsMatchContract = Assert<Equals<StandalonePermission, ContractPluginStandalonePermission>>;
 /** The daemon's `Omit<…> & { kind }` as one object: the contract spells the manifest out flat (TODO #578). */
 type Flatten<T> = { [K in keyof T]: T[K] };
 type _PluginManifestMatchesContract = Assert<Equals<Flatten<PluginManifest>, ContractPluginManifest>>;
+/** The presentation the SDK publishes is the gallery's older fields plus exactly the ones the daemon validates since 29. */
+type _PresentationFieldsMatchContract = Assert<Equals<
+  Exclude<keyof ContractPluginPresentation, 'label' | 'description' | 'author' | 'cover' | 'icon' | 'screenshots'>,
+  PluginPresentationField
+>>;
+/** A refusal code renamed or added on one side only would change what `/api/capabilities` says without the SDK knowing. */
+type _SkipReasonsMatchContract = Assert<Equals<`skipped:${PluginSkipCode}`, ContractPluginSkipReason>>;

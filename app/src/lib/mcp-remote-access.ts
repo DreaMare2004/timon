@@ -10,10 +10,8 @@ const BASE = '/api/ui/remote-access';
 export type RemoteAccessAddress = {
   /** The address to paste, `null` when nothing reaches this machine from outside. */
   url: string | null;
-  /** `funnel`: on the internet, so Claude's and ChatGPT's servers reach it too. */
-  source: 'funnel' | 'tailnet' | 'public' | null;
-  /** The tailnet address, still valid for the devices of the tailnet when the endpoint is funnelled. */
-  tailnetUrl: string | null;
+  /** `internet`: the tailnet address, open to the internet too, so Claude's and ChatGPT's servers reach it. */
+  source: 'internet' | 'tailnet' | 'public' | null;
   /** The daemon on this machine, for an app running here. */
   localUrl: string;
   /** Whether this person may publish the machine (the administrator). */
@@ -53,11 +51,10 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 export function readAddress(body: unknown): RemoteAccessAddress | null {
   if (!isRecord(body) || typeof body.localUrl !== 'string') return null;
-  const source = body.source === 'funnel' || body.source === 'tailnet' || body.source === 'public' ? body.source : null;
+  const source = body.source === 'internet' || body.source === 'tailnet' || body.source === 'public' ? body.source : null;
   return {
     url: typeof body.url === 'string' && body.url ? body.url : null,
     source: typeof body.url === 'string' && body.url ? source : null,
-    tailnetUrl: typeof body.tailnetUrl === 'string' && body.tailnetUrl ? body.tailnetUrl : null,
     localUrl: body.localUrl,
     canPublish: body.canPublish === true,
   };

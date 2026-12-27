@@ -27,6 +27,7 @@ async function clickTerminal(ctx: TestContext, scene: Scene): Promise<Seen> {
   const { WorkspaceLayoutProvider } = await import('@/components/workspace-layout-provider');
   const { announceIslandWorkspace, publishIslandTabs } = await import('@/lib/island-bus');
   const { workspaceRoute } = await import('@/lib/workspace-route');
+  const slots = await import('@/lib/plugin-host/slots');
   const { PathnameContext, SearchParamsContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
   resetCapabilitiesCacheForTests();
   resetTerminalEnabledCacheForTests();
@@ -84,6 +85,12 @@ async function clickTerminal(ctx: TestContext, scene: Scene): Promise<Seen> {
     route: workspaceRoute(at.pathname, at.searchParams).route,
     key: 'workspace', sharedKey: 'shared', project: scene.viewProject, view: at.pathname, owner: 'rom',
   };
+  // The other half of the open: the package, from the `lib/` it ships.
+  slots.resetSlotsForTests();
+  for (const [slot, kind] of [['page', 'keyed'], ['nav.item', 'list'], ['island.content', 'list']] as const) slots.declareSlot(slot, kind);
+  const { mountBundledClients } = await import('@/plugins-client/mount');
+  const { packageClient } = await import('@/lib/package-client-test-dom');
+  const unmountPackage = mountBundledClients(null, [await packageClient('terminal-web')]);
   const settle = () => React.act(async () => { await new Promise((done) => setTimeout(done, 0)); });
   const root = createRoot(document.getElementById('root')!);
   try {
@@ -107,6 +114,7 @@ async function clickTerminal(ctx: TestContext, scene: Scene): Promise<Seen> {
     return seen;
   } finally {
     await React.act(async () => root.unmount());
+    unmountPackage();
     withdraw();
     dom.window.close();
     for (const [key, descriptor] of saved) {

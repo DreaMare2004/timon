@@ -462,7 +462,7 @@ test('codes normalise the way a person types them', () => {
 });
 
 test('a device passes the gestures reserved to a person, a mission token does not', async () => {
-  const { decideAccess, upgradeAuth } = await import('../plugins-bundled/terminal-web/access.js');
+  const { decideAccess, upgradeAuth } = await import('../command-requests/terminal-access.js');
   const { delegatingAgent } = await import('../delegation-guard.js');
   const { isPersonAuth } = await import('./identity.js');
   resetThrottle();
@@ -486,7 +486,7 @@ test('a device passes the gestures reserved to a person, a mission token does no
 });
 
 test('a terminal upgrade audits a device coming back, and a dead one knocking, like the middleware', async () => {
-  const { upgradeAuth } = await import('../plugins-bundled/terminal-web/access.js');
+  const { upgradeAuth } = await import('../command-requests/terminal-access.js');
   const { db } = await import('../db.js');
   resetThrottle();
   const device = await pair(romCookie, 'Robin terminal audit');

@@ -1,0 +1,39 @@
+{
+  "name": "@timon-ai/plugin-bots",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "bots",
+    "apiVersion": 38,
+    "categories": ["agents"],
+    "kind": ["page", "widget"],
+    "label": "TIMs",
+    "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "route": "/bots",
+    "requires": {
+      "@timon/agents": "0.1.18"
+    },
+    "system": ["kit"],
+    "client": {
+      "slots": ["nav.item", "page", "cockpit.widget"],
+      "external": ["react", "react-dom", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

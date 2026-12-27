@@ -1,0 +1,68 @@
+{
+  "slug": "ahrefs",
+  "name": "Ahrefs",
+  "publisher": "Ahrefs",
+  "category": "research",
+  "tagline": {
+    "en": "SEO data: backlinks, keywords and competitors",
+    "fr": "Données SEO : liens entrants, mots-clés et concurrents"
+  },
+  "description": {
+    "en": "Lets your agents query Ahrefs: backlinks, organic keywords and competitors, keyword research, search results, rank tracking, site audit, web analytics and Search Console data. Needs a paid plan, and queries use its API units.",
+    "fr": "Vos agents interrogent Ahrefs : liens entrants, mots-clés et concurrents, recherche de mots-clés, résultats de recherche, suivi de positions, audit de site, statistiques web et Search Console. Offre payante requise ; les requêtes consomment ses unités API."
+  },
+  "examples": {
+    "en": [
+      "Which pages bring the most organic traffic to my site?",
+      "Find keyword gaps between my site and this competitor",
+      "What errors did the last site audit find?"
+    ],
+    "fr": [
+      "Quelles pages apportent le plus de trafic naturel à mon site ?",
+      "Quels mots-clés ce concurrent a-t-il que je n’ai pas ?",
+      "Quelles erreurs le dernier audit du site a-t-il relevées ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.ahrefs.com/mcp/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://ahrefs.com",
+    "privacy": "https://ahrefs.com/legal/privacy-policy",
+    "terms": "https://ahrefs.com/legal/terms"
+  },
+  "registry": {
+    "name": "com.ahrefs/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Ah",
+    "color": "#3A57FC",
+    "logo": {
+      "viewBox": "24.75 31 130 130",
+      "paths": [
+        {
+          "d": "M103 31H127V56.25H103ZM127 56.25H149.5V160H127Z",
+          "fill": "#FF8D00"
+        },
+        {
+          "d": "M41 31H103V56.25H127V160H103V147C95 155 85 161 70 161H62C43 161 30 145 30 122C30 98 45 81.25 68 81.25H103V56.25H41ZM103 105H75C65 105 60 112 60 122C60 132.5 66 138.75 77.5 138.75C92.5 138.75 103 124 103 107.5Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://static.ahrefs.com/apple-touch-icon-192x192.png"
+    }
+  },
+  "palette": [
+    "#3A57FC",
+    "#FF8D00"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic registration of client TIMON accepted (200)"
+  }
+}

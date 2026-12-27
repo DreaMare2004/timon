@@ -135,13 +135,13 @@ test('a superadmin passes the gate and reaches the loader lookup', async () => {
 // `plugins:manage` the same way the gallery lists it, without being
 // superadmin-only (bundled modules run no third-party code in-process).
 test('a user without plugins:manage cannot toggle a bundled module', async () => {
-  const enable = await call('POST', `/api/plugins/${encodeURIComponent('@timon/vault')}/enabled`, {
+  const enable = await call('POST', `/api/plugins/${encodeURIComponent('@timon/updates')}/enabled`, {
     cookie: erinCookie,
     body: { enabled: true },
   });
   assert.equal(enable.status, 403);
 
-  const disable = await call('POST', `/api/plugins/${encodeURIComponent('@timon/vault')}/enabled`, {
+  const disable = await call('POST', `/api/plugins/${encodeURIComponent('@timon/updates')}/enabled`, {
     cookie: erinCookie,
     body: { enabled: false },
   });
@@ -149,7 +149,7 @@ test('a user without plugins:manage cannot toggle a bundled module', async () =>
 });
 
 test('plugins:manage opens the bundled-module toggle', async () => {
-  const r = await call('POST', `/api/plugins/${encodeURIComponent('@timon/vault')}/enabled`, {
+  const r = await call('POST', `/api/plugins/${encodeURIComponent('@timon/updates')}/enabled`, {
     cookie,
     body: { enabled: true },
   });
@@ -157,7 +157,7 @@ test('plugins:manage opens the bundled-module toggle', async () => {
 });
 
 test('a superadmin toggles a bundled module', async () => {
-  const r = await call('POST', `/api/plugins/${encodeURIComponent('@timon/vault')}/enabled`, {
+  const r = await call('POST', `/api/plugins/${encodeURIComponent('@timon/updates')}/enabled`, {
     bearer: TOKEN,
     body: { enabled: false },
   });

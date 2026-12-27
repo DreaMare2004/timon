@@ -1,35 +1,16 @@
 {
   "apps": {
-    "title": "Offizielle Konnektoren",
-    "subtitle": "Die MCP-Server der Dienste, mit denen deine Agenten arbeiten, mit einem Klick verbunden.",
-    "loadFailed": "Die Konnektoren konnten nicht geladen werden. Prüfe, ob Timon läuft, und lade die Seite neu.",
-    "footer": "Jeder Konnektor ist ein entfernter MCP-Server, den sein Anbieter betreibt und der empfängt, was deine Agenten ihm senden. Ein verbundener Konnektor steht noch keinem Agenten zur Verfügung: Füge ihn bei den MCP-Servern des Agenten hinzu. Agenten auf einem Backend, das nur lokale MCP-Server lädt, überspringen entfernte Konnektoren.",
-    "category": {
-      "code": "Code",
-      "data": "Daten",
-      "design": "Design",
-      "productivity": "Produktivität",
-      "business": "Zahlungen"
-    },
     "status": {
       "connected": "Verbunden",
       "blocked": "Name vergeben"
     },
     "action": {
       "connect": "Verbinden",
-      "finishSignIn": "Anmeldung abschließen",
       "disconnect": "Trennen"
-    },
-    "card": {
-      "open": "{name} öffnen"
     },
     "details": {
       "status": {
-        "available": "Nicht verbunden",
-        "connecting": "Wird verbunden…",
-        "consent": "Wartet auf deine Anmeldung",
-        "connected": "Verbunden",
-        "blocked": "Ein MCP-Server mit gleichem Namen existiert"
+        "available": "Nicht verbunden"
       },
       "examples": "Was du fragen kannst",
       "keyKept": "Der Schlüssel liegt im Geheimnistresor von Timon und wird nur an diesen Konnektor gesendet.",
@@ -37,27 +18,21 @@
       "getKey": "Schlüssel holen",
       "consentPending": "Melde dich auf der geöffneten Seite an und komm dann hierher zurück.",
       "openConsent": "Anmeldeseite erneut öffnen",
-      "attachHint": "Als MCP-Server {id} verbunden: Füge ihn einem Agenten bei dessen MCP-Servern hinzu.",
-      "blockedHint": "Ein MCP-Server namens {id} wurde von Hand hinzugefügt. Benenne ihn unter Deine MCP-Server um oder lösche ihn, um diesen Konnektor zu nutzen.",
       "remoteOnly": "Agenten auf einem Backend, das nur lokale MCP-Server lädt, erhalten diesen Konnektor nicht.",
       "website": "Website",
       "privacy": "Datenschutzerklärung",
       "terms": "Nutzungsbedingungen",
-      "endpoint": "MCP-Endpunkt:",
       "connection": "Verbindung",
       "info": "Informationen",
       "developer": "Entwickler",
       "category": "Kategorie",
       "signInWith": "Melde dich im Browser mit deinem {name}-Konto an.",
-      "noAccount": "Kein Konto nötig.",
-      "read": "Lesen"
+      "noAccount": "Kein Konto nötig."
     },
     "confirm": {
-      "disconnect": "{name} trennen?",
-      "disconnectDetail": "Sein MCP-Server wird entfernt, samt Schlüssel, falls vorhanden. Agenten, die ihn nutzten, verlieren seine Tools beim nächsten Start."
+      "disconnect": "{name} trennen?"
     },
     "toast": {
-      "connected": "{name} verbunden",
       "consentOpened": "{name}: Schließe die Anmeldung auf der geöffneten Seite ab.",
       "connectFailed": "{name} konnte nicht verbunden werden: {error}",
       "disconnected": "{name} getrennt",
@@ -105,13 +80,16 @@
     "copyFailed": "Der Pfad konnte nicht kopiert werden.",
     "copyPath": "Pfad kopieren",
     "delete": "Skill löschen",
-    "deleteConfirm": "/{id} löschen?\n{path}",
+    "deleteConfirm": "„{name}“ löschen?",
     "deleted": "/{id} gelöscht",
     "deleteFailed": "Der Skill konnte nicht gelöscht werden.",
     "command": "Befehl",
     "skill": "Skill",
     "readOnly": "schreibgeschützt",
-    "storedAt": "Gespeichert unter {path}"
+    "storedAt": "Gespeichert unter {path}",
+    "deleteHolders": "Diese Agenten verlieren ihn ({count}): {agents}.",
+    "deleteNoHolder": "Kein Agent hat ihn.",
+    "deleteHoldersUnknown": "Welche Agenten ihn haben, konnte nicht gelesen werden."
   },
   "skillAttach": {
     "title": "Wer diesen Skill erhält",
@@ -165,7 +143,7 @@
   "skillMission": {
     "unavailable": "In Missionen nicht verfügbar",
     "unavailableHint": "Missionen laden ~/.claude nicht. Importiere diesen Skill in {brand}, um ihn einem Agenten zuzuordnen.",
-    "notAttachable": "In Missionen nicht verfügbar: Importiere ihn auf der Skills-Seite in {brand}, um ihn zuzuordnen",
+    "notAttachable": "In Missionen nicht verfügbar: Importiere ihn unter Marketplace → Skills in {brand}, um ihn zuzuordnen",
     "import": "In {brand} importieren",
     "importTitle": "/{id} in {brand} importieren",
     "importHint": "Kopiert den Ordner des Skills nach {path}. Die Kopie ist ein {brand}-Skill, den du einem Agenten zuordnen kannst; das Original bleibt, wo es ist.",
@@ -198,10 +176,6 @@
     "sectionProjectHint": "<project>/.claude — nur von einem Claude-Code-Agenten nativ geladen, der in diesem Projekt arbeitet",
     "sectionPlugin": "Plugins",
     "sectionPluginHint": "von installierten Plugins bereitgestellt — schreibgeschützt, von Missionen nicht geladen",
-    "search": "Nach ID, Titel oder Beschreibung suchen…",
-    "count": "{count, plural, one {# Skill} other {# Skills}} verfügbar",
-    "newSkill": "Neuer {brand}-Skill",
-    "empty": "Noch keine Skills. Erstelle einen mit „Neuer {brand}-Skill“: Er wird unter {path} gespeichert.",
     "shadowed": "verdeckt",
     "readOnly": "Schreibgeschützt",
     "createTitle": "Neuer {brand}-Skill",
@@ -211,10 +185,7 @@
     "creating": "Wird erstellt…",
     "exists": "Ein {brand}-Skill mit dieser ID existiert bereits.",
     "noWorkspace": "Öffne eine Seite mit Arbeitsbereich, um diesen Skill anzuzeigen.",
-    "template": "# {id}\n\nSchreibe die Anweisungen, denen der Agent folgen muss, wenn dieser Skill aktiv ist.\n",
-    "title": "Skill-Katalog",
-    "lead": "Wiederverwendbare Anweisungsdateien. Ordne sie einem Agenten zu über",
-    "leadLink": "Agentenkonfiguration bearbeiten"
+    "template": "# {id}\n\nSchreibe die Anweisungen, denen der Agent folgen muss, wenn dieser Skill aktiv ist.\n"
   },
   "kanbanDelete": {
     "confirm": "Diese Aufgabe löschen? Das lässt sich nicht rückgängig machen.",
@@ -255,45 +226,71 @@
     "workspaceSaved": "Arbeitsbereich {name} gespeichert",
     "workspaceDeleted": "Arbeitsbereich {name} gelöscht"
   },
-  "agentsActions": {"createWorkspace": "Arbeitsbereich erstellen"},
-  "agentsWheel": {"label": "Arbeitsbereich wählen", "all": "Alle Arbeitsbereiche", "card": "{name}: {projects, plural, one {# Projekt} other {# Projekte}}, {agents, plural, one {# Agent} other {# Agenten}}", "projects": "{count, plural, one {# Projekt} other {# Projekte}}", "agents": "{count, plural, one {# Agent} other {# Agenten}}", "edit": "{name} bearbeiten", "fold": "Arbeitsbereich-Karten einklappen", "unfold": "Arbeitsbereich-Karten anzeigen", "unfoldNamed": "{name}: Arbeitsbereich-Karten anzeigen"},
-  "agentsArrangement": {"label": "Canvas-Anordnung", "free": "Freie Konstellation", "circle": "Kreis", "line": "Linie", "orgChart": "Organigramm", "back": "{name}: erneut auswählen, um zu {fallback} zurückzukehren"},
-  "agentsMobile": {"all": "Alle", "menu": "Optionen", "help": "Hilfe", "workspace": "Arbeitsbereich: {name}. Einen anderen wählen", "close": "Schließen", "expandWorkspaces": "Seite Arbeitsbereiche öffnen", "collapseWorkspaces": "Zurück zum Rad der Arbeitsbereiche", "carousel": "Karussell", "slide": "Karte", "slidePosition": "{index} von {count}"},
-  "agentsSearch": {"label": "Agent finden", "placeholder": "Name, Projekt oder Workspace", "results": "Passende Agenten", "empty": "Kein Agent passt", "working": "Bei der Arbeit", "needsYou": "Braucht dich", "resting": "In Ruhe"},
-  "agentsHelp": {"searchCanvas": "F3, Strg+F, Strg+K oder / sucht einen Agenten (Cmd auf dem Mac).", "searchProjects": "F3, Strg+F, Strg+K oder / durchsucht die Projekte (Cmd auf dem Mac).", "workspaceWheel": "Wähl einen Arbeitsbereich, indem du die Karten unten drehst (Mausrad, Ziehen, Pfeiltasten) oder eine anklickst; ihr Pfeil klappt sie ein.", "workspaceMenu": "Rechtsklick auf einen Arbeitsbereich, um seine Farbe zu ändern, ihn umzubenennen oder nur ihn anzuzeigen.", "emptyWorkspace": "Ein leerer Arbeitsbereich erscheint als drehender Globus.", "label": "Hilfe zur Agenten-Seite", "title": "So funktioniert diese Seite", "workspace": "Ein Arbeitsbereich fasst Projekte zusammen.", "workspaceLead": "Der leitende Agent eines Arbeitsbereichs koordiniert dessen Projekte.", "project": "Ein Projekt hat einen oder mehrere Agenten.", "projectLead": "Der Orchestrator eines Projekts koordiniert dessen Agenten.", "free": "Ein Agent kann frei sein, ohne Projekt.", "main": "Ein Agent ohne Vorgesetzten berichtet an den Haupt-Orchestrator.", "drag": "Zieh einen Agenten auf einen anderen Knoten, um ihn dort anzuhängen.", "menuCanvas": "Rechtsklick auf einen Knoten oder den Hintergrund für Aktionen.", "menu": "Rechtsklick auf den Hintergrund oder + für Aktionen.", "diagram": "Ein Arbeitsbereich enthält zwei Projekte und ihre Agenten; ein freier Agent steht außerhalb.", "diagramWorkspace": "Arbeitsbereich", "diagramProject": "Projekt", "diagramAgents": "Agenten", "diagramFree": "Freier Agent"},
-  "vaultNotConfigured": "Wähle deinen Vault in den Einstellungen, um deine Notizen anzuzeigen.",
-  "bots": {
-    "back": "Zurück",
-    "botMenu": "Menü von {name}",
-    "teamMenu": "Menü des Teams {team}",
-    "noTeamYet": "Noch kein Team: Erstelle eines über die Leiste unten.",
-    "teamEmpty": "Noch kein TIM: Verschiebe einen über sein Menü hierher.",
-    "noMatch": "Kein passender TIM.",
-    "search": "Suchen",
-    "clearSearch": "Suche löschen",
-    "noTeam": "Kein Team",
-    "newTeam": "Neues Team",
-    "renameTeam": "Team umbenennen",
-    "deleteTeam": "Team löschen",
-    "teamName": "Name",
-    "create": "Erstellen",
-    "save": "Speichern",
-    "teamCreated": "Team erstellt",
-    "teamRenamed": "Team gespeichert",
-    "teamDeleted": "Team „{team}“ gelöscht — seine TIMs bleiben, jetzt ohne Team",
-    "teamsExplain": "TIMs desselben Teams dürfen miteinander sprechen; TIMs verschiedener Teams nicht.",
-    "moveToTeam": "In ein Team verschieben",
-    "leaveTeam": "Team verlassen",
-    "forbidden": "Dein Konto darf Teams nicht ändern.",
-    "daemonUnreachable": "Timon ist nicht erreichbar.",
-    "writeFailed": "Die Änderung wurde abgelehnt.",
-    "newBot": "Neuer TIM",
-    "emptyNoBots": "Noch kein TIM. Erstelle einen und sprich dann hier mit ihm.",
-    "talksWithTeam": "{bot} ist im Team {team}: Er spricht nur mit TIMs dieses Teams.",
-    "talksWithAll": "{bot} ist in keinem Team: Er kann mit allen TIMs sprechen.",
-    "crossTeamRefused": "Abgelehnt: {from} und {to} sind nicht im selben Team.",
-    "emptyTitle": "Wähle links einen TIM, um mit ihm zu sprechen.",
-    "showRail": "TIM-Liste anzeigen"
+  "agentsActions": {
+    "createWorkspace": "Arbeitsbereich erstellen"
+  },
+  "agentsWheel": {
+    "label": "Arbeitsbereich wählen",
+    "all": "Alle Arbeitsbereiche",
+    "card": "{name}: {projects, plural, one {# Projekt} other {# Projekte}}, {agents, plural, one {# Agent} other {# Agenten}}",
+    "projects": "{count, plural, one {# Projekt} other {# Projekte}}",
+    "agents": "{count, plural, one {# Agent} other {# Agenten}}",
+    "edit": "{name} bearbeiten",
+    "fold": "Arbeitsbereich-Karten einklappen",
+    "unfold": "Arbeitsbereich-Karten anzeigen",
+    "unfoldNamed": "{name}: Arbeitsbereich-Karten anzeigen"
+  },
+  "agentsArrangement": {
+    "label": "Canvas-Anordnung",
+    "free": "Freie Konstellation",
+    "circle": "Kreis",
+    "line": "Linie",
+    "orgChart": "Organigramm",
+    "back": "{name}: erneut auswählen, um zu {fallback} zurückzukehren"
+  },
+  "agentsMobile": {
+    "all": "Alle",
+    "menu": "Optionen",
+    "help": "Hilfe",
+    "workspace": "Arbeitsbereich: {name}. Einen anderen wählen",
+    "close": "Schließen",
+    "expandWorkspaces": "Seite Arbeitsbereiche öffnen",
+    "collapseWorkspaces": "Zurück zum Rad der Arbeitsbereiche",
+    "carousel": "Karussell",
+    "slide": "Karte",
+    "slidePosition": "{index} von {count}"
+  },
+  "agentsSearch": {
+    "label": "Agent finden",
+    "placeholder": "Name, Projekt oder Workspace",
+    "results": "Passende Agenten",
+    "empty": "Kein Agent passt",
+    "working": "Bei der Arbeit",
+    "needsYou": "Braucht dich",
+    "resting": "In Ruhe"
+  },
+  "agentsHelp": {
+    "searchCanvas": "F3, Strg+F, Strg+K oder / sucht einen Agenten (Cmd auf dem Mac).",
+    "searchProjects": "F3, Strg+F, Strg+K oder / durchsucht die Projekte (Cmd auf dem Mac).",
+    "workspaceWheel": "Wähl einen Arbeitsbereich, indem du die Karten unten drehst (Mausrad, Ziehen, Pfeiltasten) oder eine anklickst; ihr Pfeil klappt sie ein.",
+    "workspaceMenu": "Rechtsklick auf einen Arbeitsbereich, um seine Farbe zu ändern, ihn umzubenennen oder nur ihn anzuzeigen.",
+    "emptyWorkspace": "Ein leerer Arbeitsbereich erscheint als drehender Globus.",
+    "label": "Hilfe zur Agenten-Seite",
+    "title": "So funktioniert diese Seite",
+    "workspace": "Ein Arbeitsbereich fasst Projekte zusammen.",
+    "workspaceLead": "Der leitende Agent eines Arbeitsbereichs koordiniert dessen Projekte.",
+    "project": "Ein Projekt hat einen oder mehrere Agenten.",
+    "projectLead": "Der Orchestrator eines Projekts koordiniert dessen Agenten.",
+    "free": "Ein Agent kann frei sein, ohne Projekt.",
+    "main": "Ein Agent ohne Vorgesetzten berichtet an den Haupt-Orchestrator.",
+    "drag": "Zieh einen Agenten auf einen anderen Knoten, um ihn dort anzuhängen.",
+    "menuCanvas": "Rechtsklick auf einen Knoten oder den Hintergrund für Aktionen.",
+    "menu": "Rechtsklick auf den Hintergrund oder + für Aktionen.",
+    "diagram": "Ein Arbeitsbereich enthält zwei Projekte und ihre Agenten; ein freier Agent steht außerhalb.",
+    "diagramWorkspace": "Arbeitsbereich",
+    "diagramProject": "Projekt",
+    "diagramAgents": "Agenten",
+    "diagramFree": "Freier Agent"
   },
   "workingAgents": {
     "options": "Optionen für arbeitende Agenten",
@@ -322,23 +319,18 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agenten",
-    "bots": "TIMs",
     "multichat": "Multichat",
-    "projects": "Projekte",
     "kanban": "Kanban",
     "git": "Git",
     "routines": "Routinen",
     "triggers": "Trigger",
     "workflows": "Workflows",
     "memory": "Gedächtnis",
-    "dreams": "Träume",
     "settings": "Einstellungen",
     "stats": "Statistik",
     "missions": "Missionen",
     "inbox": "Posteingang",
-    "capabilities": "Fähigkeiten",
     "terminal": "Terminal",
     "activity": "Aktivität",
     "skills": "Skills",
@@ -353,7 +345,7 @@
     "browser": "Browser",
     "darkTheme": "Dunkles Design",
     "lightTheme": "Helles Design",
-    "plugins": "Plugins",
+    "plugins": "Marketplace",
     "customize": "Menü anpassen",
     "customizeDone": "Fertig",
     "reorder": "{page} verschieben: ziehen oder Leertaste drücken und Pfeiltasten verwenden",
@@ -373,161 +365,18 @@
     }
   },
   "workflows": {
-    "agent": "Steuernder Agent",
-    "agentHint": "Ein bestehender Agent: Er antwortet im Chat der Arbeitsfläche und wird bei jedem Lauf geweckt.",
-    "agentRequired": "Wähle den Agenten, der diesen Workflow steuert.",
-    "noAgent": "Kein Agent zugewiesen",
-    "agentSaveError": "Der Agent konnte nicht geändert werden.",
-    "runNeedsAgent": "Weise vor dem Ausführen in den Einstellungen einen steuernden Agenten zu.",
-    "runNeedsPublish": "Veröffentliche den Workflow, um eine Version auszuführen.",
-    "issuesTitle": "Der Workflow kann noch nicht laufen.",
-    "issuesHint": "Korrigiere die Knoten unten und veröffentliche oder starte erneut.",
-    "triggerNativeHint": "Dieser Knoten ist ein nativer Trigger: Sein Protokoll, sein Ratenlimit und sein Filter liegen auf der Seite Trigger.",
-    "regenerateSecret": "Signaturgeheimnis neu erzeugen",
-    "secretShownOnce": "Signaturgeheimnis, nur einmal angezeigt: Gib es dem Absender.",
-    "secretError": "Das Geheimnis konnte nicht neu erzeugt werden.",
-    "title": "Workflows",
-    "description": "Autonome Agentenabläufe bauen, ausführen und untersuchen.",
-    "new": "Neuer Workflow",
-    "createTitle": "Neuer Workflow",
-    "create": "Erstellen",
-    "name": "Name",
-    "slug": "Workflow-Slug",
-    "slugHint": "Kleinbuchstaben, Ziffern, Punkte, Bindestriche und Unterstriche.",
-    "creating": "Wird erstellt…",
-    "createError": "Der Workflow konnte nicht erstellt werden.",
-    "notFound": "Dieser Workflow existiert nicht.",
-    "backToList": "Zurück zu den Workflows",
-    "emptyTitle": "Noch kein Workflow",
-    "emptyHint": "Ein Workflow ist ein Graph aus Triggern, Agenten und Bedingungen. Zeichne einen, veröffentliche ihn, und jeder Lauf zeigt, was jeder Agent getan hat.",
-    "neverRun": "Nie ausgeführt",
-    "runCount": "{n, plural, one {# Lauf} other {# Läufe}}",
-    "draftOnly": "Entwurf",
-    "enabled": "Aktiviert",
-    "disabled": "Deaktiviert",
-    "add": "Hinzufügen",
-    "nodeCount": "{n} Knoten",
-    "label": "Bezeichnung",
-    "deleteNode": "Knoten löschen",
-    "identityRef": "Bestehender Agent",
-    "identityInline": "Eingebettete Identität",
-    "agentRef": "Agent",
-    "agentRefHint": "Seine config.json und sein System-Prompt werden zur Laufzeit gelesen; die Einstellungen unten überschreiben sie.",
-    "inline": "Eingebettete Identität",
-    "instructions": "Anweisungen",
-    "instructionsHint": "System-Prompt des kurzlebigen Agenten, der beim Veröffentlichen erstellt wird.",
-    "model": "Modell",
-    "modelInheritRef": "Das Modell des referenzierten Agenten",
-    "modelInheritPilot": "Das Modell der Mission, die den Workflow ausführt",
-    "reasoning": "Reasoning",
-    "permissionMode": "Berechtigungsmodus",
-    "inherit": "Erben",
-    "skills": "Skills",
-    "mcpServers": "MCP-Server",
-    "allowedTools": "Tools",
-    "allowedToolsHint": "Kommagetrennte Toolnamen oder Muster, zusammengeführt mit der eigenen Liste des Agenten.",
-    "noCatalogue": "Noch nichts im Katalog.",
-    "filter": "Filtern…",
-    "execution": "Ausführung",
-    "inputHint": "Briefing an den Agenten. Vorlagen: '{{input.x}}', '{{vars.x}}', '{{nodes.<id>.output}}'.",
-    "routesHint": "Zusätzliche Ausgabeports, die der Agent mit einem ```json timon:output-Block wählen kann ('{ \"route\": \"…\" }').",
-    "headersHint": "Ein Tresor-Geheimnis gehört als '{{secrets.NAME}}' in einen Header-Wert, nie in die URL oder den Body.",
-    "allowPrivateNetworkHint": "Lässt die Anfrage diesen Rechner, das lokale Netz oder Tailscale erreichen. Nur der Workflow eines Administrators darf das einschalten.",
-    "completionHint": "turn: Der Knoten endet mit dem ersten Turn-Ergebnis. explicit: Der Agent ruft `timon workflow node done` auf.",
-    "triggerState": "Trigger",
-    "triggerNotArmed": "Wird beim Veröffentlichen erstellt. Veröffentliche den Workflow, um seinen nativen Trigger zu erhalten.",
-    "webhookHint": "Sende per POST einen JSON-Body an diese native Route, signiert mit ihrem Geheimnis (standardmäßig Standard Webhooks).",
-    "copied": "Kopiert",
-    "nextRun": "Nächster Lauf",
-    "lastRun": "Letzter Lauf",
-    "nativeStartedBy": "Gestartet von diesen nativen Triggern:",
-    "nativeNone": "Kein nativer Trigger startet diesen Knoten. Füge einem Trigger die Aktion „Workflow ausführen“ hinzu:",
-    "nativeOpen": "Trigger öffnen",
-    "nativeDisabled": "aus",
-    "connections": "Verbindungen",
-    "noConnections": "Noch nicht verbunden. Ziehe von einem Port zu einem anderen Knoten.",
-    "incoming": "Eingehend",
-    "outgoing": "Ausgehend",
-    "removeEdge": "Verbindung entfernen",
-    "ports": "Ports",
-    "edge": "Verbindung",
-    "condition": "Bedingung",
-    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
-    "conditionHint": "Optional. Pfade, Literale, == != < <= > >= contains matches exists, and / or / not.",
-    "loopEdge": "Schleifenkante",
-    "loopHint": "Jedes Mal, wenn diese Kante genommen wird, laufen ihr Ziel und die folgenden Knoten erneut, bis zur maximalen Iterationszahl (höchstens 100).",
-    "maxIterations": "Max. Iterationen",
-    "invalidJson": "Ungültiges JSON.",
-    "tidy": "Aufräumen",
-    "variables": "Variablen",
-    "variablesHint": "Als '{{vars.name}}' in jeder Vorlage und Bedingung verfügbar.",
-    "noVariables": "Noch keine Variable.",
-    "addVariable": "Variable hinzufügen",
-    "settings": "Einstellungen",
-    "settingsHint": "onError: fail stoppt den Lauf beim ersten fehlgeschlagenen Knoten; continue lässt die anderen Zweige fertig laufen. overlap: was ein Trigger tut, solange ein Lauf noch aktiv ist.",
-    "runs": "Läufe",
-    "noRuns": "Noch kein Lauf.",
-    "runVersion": "v{n} ausführen",
-    "neverPublished": "Nicht veröffentlicht",
-    "runDraft": "Entwurf ausführen",
-    "publish": "Veröffentlichen",
-    "published": "v{n} veröffentlicht",
-    "publishError": "Der Workflow konnte nicht veröffentlicht werden.",
-    "runError": "Der Lauf konnte nicht gestartet werden.",
-    "deleteWorkflow": "Workflow löschen",
-    "deleteConfirm": "„{name}“ mit allen Versionen und Läufen löschen? Das lässt sich nicht rückgängig machen.",
-    "deleteError": "Der Workflow konnte nicht gelöscht werden.",
-    "save": {
-      "dirty": "Nicht gespeichert",
-      "saving": "Wird gespeichert…",
-      "saved": "Gespeichert",
-      "error": "Speichern fehlgeschlagen"
-    },
     "trace": "Trace",
     "allKinds": "Alle",
     "openChat": "Chat öffnen",
     "openTrace": "Trace öffnen",
-    "openRun": "Lauf öffnen",
-    "wholeRun": "Ganzer Lauf",
     "loadOlder": "Ältere Spans laden ({count} weitere)",
-    "spansTruncated": "Angezeigt werden die letzten {shown} von {total} Spans. Wähle eine Mission, um alle ihre Spans zu durchsuchen.",
-    "runSpansTruncated": "Angezeigt werden {shown} der {total} Spans dieses Laufs: seine Workflow-Schritte und die neuesten anderen.",
     "spansPruned": "Die Zeitleiste dieser Mission ({count, plural, one {# Span} other {# Spans}}) wurde durch die Aufbewahrungsregel entfernt. Tools, Fehler und Dauer werden weiter gezählt, ihre Ereignisse sind intakt.",
     "rebuildSpans": "Zeitleiste neu aufbauen",
     "rebuildFailed": "Die Zeitleiste konnte nicht neu aufgebaut werden.",
-    "tracePruned": "{count, plural, one {# älterer Span dieses Traces wurde} other {# ältere Spans dieses Traces wurden}} durch die Aufbewahrungsregel entfernt. Wähle eine Mission, um ihre Zeitleiste neu aufzubauen.",
     "noSpans": "Kein Span aufgezeichnet.",
-    "traceWaiting": "Warte auf den ersten Span…",
     "noPayload": "Keine Nutzdaten.",
     "input": "Eingabe",
     "output": "Ausgabe",
-    "run": "Lauf",
-    "draft": "Entwurf",
-    "runNotFound": "Dieser Lauf existiert nicht.",
-    "backToBuilder": "Zurück zum Editor",
-    "cancelRun": "Lauf abbrechen",
-    "cancelConfirm": "Abbruch bestätigen",
-    "cancelError": "Der Lauf konnte nicht abgebrochen werden.",
-    "openInBuilder": "Im Editor öffnen",
-    "noAgentNode": "Dieser Workflow hat keinen Agentenknoten.",
-    "traceNotFound": "Dieser Trace existiert nicht.",
-    "backToMissions": "Missionen",
-    "allMissions": "Alle Missionen",
-    "tasks": "Aufgaben",
-    "messages": "Nachrichten",
-    "mode": {
-      "graph": "Graph",
-      "agent": "Agent"
-    },
-    "status": {
-      "ok": "Abgeschlossen",
-      "running": "Läuft",
-      "waiting": "Wartet",
-      "error": "Fehlgeschlagen",
-      "cancelled": "Abgebrochen",
-      "skipped": "Übersprungen",
-      "idle": "Untätig"
-    },
     "runStatus": {
       "pending": "Eingereiht",
       "running": "Läuft",
@@ -556,224 +405,7 @@
       "node": "Knoten",
       "workflow": "Workflow"
     },
-    "human": {
-      "title": "Wartet auf dich",
-      "stale": "Diese Frage wartet nicht mehr."
-    },
-    "kpi": {
-      "missions": "Missionen",
-      "tools": "Tools",
-      "errors": "Fehler",
-      "duration": "Dauer",
-      "tokens": "Tokens",
-      "cost": "Kosten"
-    },
-    "facets": {
-      "agent": "Agent",
-      "instructions": "Anweisungen",
-      "noInstructions": "Noch keine Anweisungen.",
-      "refInstructions": "System-Prompt von @{agent} (system-prompt.md).",
-      "schedule": "Zeitplan",
-      "noSchedule": "Kein Zeitplan-Trigger.",
-      "triggers": "Trigger",
-      "noTriggers": "Kein Trigger verbunden.",
-      "channels": "Kanäle",
-      "channelWorkflow": "Von der Workflow-Engine gestartet",
-      "channelChat": "Nach dem Lauf im Chat fortsetzbar",
-      "setIdentity": "Identität festlegen",
-      "memory": "Gedächtnis",
-      "noMemory": "Kein Gedächtnisknoten in der Nähe.",
-      "memoryScope": "Gedächtnisbereich",
-      "tools": "Tools",
-      "inherited": "Aus der Agentenkonfiguration geerbt.",
-      "subagents": "Sub-Agenten",
-      "noSubagents": "Kein Sub-Agent.",
-      "observed": "im Lauf beobachtet",
-      "skills": "Skills",
-      "noSkills": "Kein Skill."
-    },
-    "buildWithAi": "Mit KI bauen",
-    "resizeChat": "Größe des Workflow-Chats ändern",
-    "chatAgentError": "Der Workflow-Agent konnte nicht geladen werden.",
-    "retryChatAgent": "Wiederholen",
-    "architectError": "Der Architekt ist nicht erreichbar.",
-    "proposal": "Vorschlag",
-    "accept": "Annehmen",
-    "reject": "Ablehnen",
-    "noDiff": "Keine Änderung vorgeschlagen.",
-    "nodesAdded": "Hinzugefügt",
-    "nodesRemoved": "Entfernt",
-    "nodesModified": "Geändert",
-    "openInCanvas": "Auf der Arbeitsfläche öffnen",
-    "convertToWorkflow": "In Workflow umwandeln",
-    "convertConfirm": "Diese Routine in einen Workflow umwandeln? Die Routine wird deaktiviert, nicht gelöscht.",
-    "widget": {
-      "title": "Workflow-Läufe",
-      "all": "Alle Workflows",
-      "empty": "Noch kein Lauf."
-    },
-    "palette": {
-      "search": "Knoten suchen…",
-      "hint": "Auf die Arbeitsfläche ziehen oder klicken, um neben der Auswahl hinzuzufügen.",
-      "noMatch": "Kein passender Knoten."
-    },
-    "cat": {
-      "trigger": "Trigger",
-      "agent": "Agenten",
-      "logic": "Logik",
-      "action": "Aktionen",
-      "human": "Mensch",
-      "memory": "Gedächtnis",
-      "end": "Ausgabe"
-    },
-    "cron": {
-      "hourly": "Stündlich",
-      "daily": "Täglich 9 Uhr",
-      "night": "Nachts 2 Uhr",
-      "weekly": "Montag 9 Uhr",
-      "monthly": "Monatserster"
-    },
-    "summary": {
-      "manual": "Startknopf, CLI oder API",
-      "noCron": "Kein Zeitplan gesetzt",
-      "webhook": "POST /api/triggers/hooks/…",
-      "noEvent": "Keine Ereignisart",
-      "explicit": "expliziter Abschluss",
-      "noSkill": "Kein Skill gesetzt",
-      "noExpr": "Kein Ausdruck",
-      "cases": "{n, plural, one {# Fall} other {# Fälle}}",
-      "noBin": "Kein Befehl",
-      "noUrl": "Keine URL",
-      "parallel": "Verteilung auf jede ausgehende Kante",
-      "noQuestion": "Keine Frage",
-      "noDelay": "Keine Verzögerung",
-      "noTemplate": "Keine Vorlage"
-    },
-    "fields": {
-      "slug": "Route",
-      "auth": "Signatur",
-      "cron": "Cron",
-      "tz": "Zeitzone",
-      "kind": "Art",
-      "filter": "Filter",
-      "input": "Briefing",
-      "completion": "Abschluss",
-      "routes": "Ausgaberouten",
-      "timeoutMs": "Timeout (ms)",
-      "retries": "Wiederholungen",
-      "skillId": "Skill",
-      "expr": "Ausdruck",
-      "on": "Wertpfad",
-      "cases": "Fälle",
-      "bin": "Befehl",
-      "url": "URL",
-      "method": "Methode",
-      "headers": "Header",
-      "allowPrivateNetwork": "Privates Netz (Administratoren)",
-      "args": "Argumente",
-      "cwd": "Arbeitsverzeichnis",
-      "env": "Geheimnisse (Namen)",
-      "mode": "Modus",
-      "n": "N",
-      "question": "Frage",
-      "options": "Optionen",
-      "type": "Typ",
-      "title": "Titel",
-      "body": "Inhalt",
-      "scope": "Bereich",
-      "query": "Abfrage",
-      "text": "Text",
-      "agent": "Agent",
-      "project": "Projekt",
-      "role": "Rolle",
-      "ms": "Verzögerung (ms)",
-      "template": "Vorlage",
-      "name": "Name",
-      "default": "Standard",
-      "description": "Beschreibung"
-    },
-    "settingsKeys": {
-      "maxParallel": "Max. parallele Knoten",
-      "onError": "Bei Fehler",
-      "overlap": "Überlappung",
-      "timeoutMs": "Lauf-Timeout (ms)",
-      "maxCostUsd": "Max. Kosten (USD)"
-    },
-    "node": {
-      "trigger_manual": {
-        "label": "Manueller Start",
-        "desc": "Startknopf, CLI oder API."
-      },
-      "trigger_schedule": {
-        "label": "Zeitplan",
-        "desc": "Ein nativer Zeitplan: Cron-Ausdruck mit Zeitzone."
-      },
-      "trigger_webhook": {
-        "label": "Webhook",
-        "desc": "Eine native, signierte Webhook-Route mit JSON-Body als Eingabe."
-      },
-      "trigger_event": {
-        "label": "Ereignis",
-        "desc": "Ein nativer Ereignis-Trigger: Mission beendet, Aufgabe erledigt, TO DO…"
-      },
-      "agent": {
-        "label": "Agent",
-        "desc": "Eine Mission auf einem bestehenden oder eingebetteten Agenten."
-      },
-      "skill": {
-        "label": "Skill",
-        "desc": "Ein Agent, der einen Skill auf die Eingabe anwendet."
-      },
-      "condition": {
-        "label": "Bedingung",
-        "desc": "true / false für einen Ausdruck."
-      },
-      "switch": {
-        "label": "Switch",
-        "desc": "Ein Port pro passendem Fall."
-      },
-      "script": {
-        "label": "Skript",
-        "desc": "Ein begrenzter Befehl; stdout wird zur Ausgabe."
-      },
-      "http": {
-        "label": "HTTP-Anfrage",
-        "desc": "Ein begrenzter Aufruf eines Webdienstes; die Antwort wird zur Ausgabe."
-      },
-      "parallel": {
-        "label": "Parallel",
-        "desc": "Verteilung auf jede ausgehende Kante."
-      },
-      "join": {
-        "label": "Zusammenführen",
-        "desc": "Zusammenführung: alle, beliebige oder n Zweige."
-      },
-      "human": {
-        "label": "Mensch",
-        "desc": "Eine Frage stellen und auf die Antwort warten."
-      },
-      "notify": {
-        "label": "Benachrichtigen",
-        "desc": "Ein Bericht oder eine Warnung im Benachrichtigungscenter."
-      },
-      "memory_read": {
-        "label": "Gedächtnis lesen",
-        "desc": "Die Gedächtnisregeln durchsuchen."
-      },
-      "memory_write": {
-        "label": "Gedächtnis schreiben",
-        "desc": "Eine Erkenntnis oder eine Regel festhalten."
-      },
-      "wait": {
-        "label": "Warten",
-        "desc": "Pause für eine Verzögerung, übersteht Neustarts."
-      },
-      "output": {
-        "label": "Ausgabe",
-        "desc": "Den Lauf mit einer Ausgabe aus einer Vorlage beenden."
-      }
-    },
-    "noMission": "Keine Mission geöffnet."
+    "openInCanvas": "Auf der Arbeitsfläche öffnen"
   },
   "session": {
     "logout": "Abmelden",
@@ -789,7 +421,8 @@
     "passwordSaving": "Wird gespeichert…",
     "account": "Konto",
     "profile": "Profil",
-    "license": "Lizenz"
+    "license": "Lizenz",
+    "pluginLinksWaiting": "{count, plural, one {# Anfrage wartet} other {# Anfragen warten}}"
   },
   "profile": {
     "eyebrow": "Konto",
@@ -907,83 +540,10 @@
       "report": "Bericht"
     },
     "urgent": "Dringend",
-    "dismissed": "Verworfen",
     "copy": "Kopieren",
     "copied": "Kopiert",
     "copyFailed": "Kopieren nicht möglich (Zwischenablage vom Browser verweigert)",
-    "archiveTitle": "Benachrichtigungen — Archiv",
-    "loading": "Wird geladen…",
-    "empty": "Keine Benachrichtigungen.",
-    "emptyFiltered": "Keine Benachrichtigungen der hier angezeigten Arten.",
-    "prefs": {
-      "title": "Glockenmenü",
-      "hint": "Was das Glockenmenü und das Benachrichtigungs-Widget für dieses Konto auflisten.",
-      "types": "Angezeigte Arten",
-      "type": {
-        "action_required": "Brauchen dich",
-        "alert": "Warnungen",
-        "report": "Berichte"
-      },
-      "lastType": "Mindestens eine Art bleibt sichtbar.",
-      "max": "Höchstens anzeigen",
-      "maxRange": "Benachrichtigungen ({min}–{max})"
-    },
-    "sounds": {
-      "title": "Töne",
-      "hint": "Ein Ton, wenn etwas passiert, für dieses Konto. Ein geöffneter Tab oder ein Fenster spielt ihn ab, sobald du hineingeklickt hast.",
-      "volume": "Lautstärke",
-      "muted": "Stumm",
-      "sound": "Ton",
-      "listen": "{sound} anhören",
-      "enable": "Ton für „{event}“",
-      "event": {
-        "taskStarted": {
-          "label": "Aufgabe gestartet",
-          "description": "Eine deiner Kanban-Aufgaben beginnt zu laufen: einmal pro Aufgabe, nicht erneut bei einem neuen Versuch. Folgeschritte für Review, Merge und Doku bleiben stumm.",
-          "toast": "Auch eine Benachrichtigung zeigen",
-          "toastDescription": "Ein Hinweis auf dem Bildschirm mit dem Titel der Aufgabe, auch bei ausgeschaltetem Ton."
-        },
-        "taskDone": {
-          "label": "Aufgabe erledigt",
-          "description": "Eine Kanban-Aufgabe wird als erledigt markiert."
-        },
-        "taskBlocked": {
-          "label": "Aufgabe blockiert oder fehlgeschlagen",
-          "description": "Eine Kanban-Aufgabe hält an: blockiert, fehlgeschlagen oder ohne Kontingent."
-        },
-        "missionDone": {
-          "label": "Mission beendet",
-          "description": "Ein Agent beendet seinen Turn in einer Unterhaltung, die du begonnen hast — nicht die Missionen von Kanban-Aufgaben, die eigene Töne haben."
-        },
-        "approval": {
-          "label": "Freigabe nötig",
-          "description": "Ein Agent wartet auf dich: eine Berechtigungs- oder Fragekarte."
-        }
-      },
-      "toast": {
-        "taskStarted": "Aufgabe gestartet"
-      },
-      "custom": {
-        "option": "Meine Datei",
-        "browse": "Tondatei für „{event}“ wählen",
-        "clear": "{name} entfernen",
-        "error": {
-          "too_large": "Diese Datei ist größer als {kib} KiB.",
-          "too_long": "Dieser Ton ist länger als {seconds} Sekunden.",
-          "unsupported": "Dieser Browser kann die Datei nicht abspielen. Versuche WAV, MP3, OGG, FLAC oder M4A.",
-          "no_audio": "Keine Audioausgabe verfügbar.",
-          "failed": "Der Ton konnte nicht gespeichert werden. Versuche es erneut."
-        }
-      },
-      "name": {
-        "chime": "Glockenspiel",
-        "bell": "Glocke",
-        "pop": "Plopp",
-        "ping": "Ping",
-        "rise": "Aufstieg",
-        "fall": "Abstieg"
-      }
-    }
+    "empty": "Keine Benachrichtigungen."
   },
   "settings": {
     "title": "Einstellungen",
@@ -1213,44 +773,11 @@
       }
     }
   },
-  "orchestratorSelf": {
-    "state": "Status",
-    "rebuilding": "Rebuild…",
-    "since": "seit",
-    "mem": "Speicher",
-    "build": "Build",
-    "restartTitle": "Startet den Orchestrator-Prozess neu — beendet alle laufenden Missionen. Bestätigung nötig.",
-    "rebuildTitle": "npm run build, dann Neustart, wenn der Build gelingt — beendet alle laufenden Missionen. Bestätigung nötig.",
-    "confirm": "Bestätigen?",
-    "restarting": "Neustart…",
-    "restart": "Neu starten",
-    "building": "Build…",
-    "rebuild": "Neu bauen"
-  },
   "common": {
     "cancel": "Abbrechen",
     "loading": "Wird geladen…",
     "close": "Schließen",
     "save": "Speichern"
-  },
-  "gitRemoteCreate": {
-    "title": "Remote-Repository erstellen",
-    "repoName": "Name des Repositorys",
-    "charsReplaced": "unzulässige Zeichen durch „-“ ersetzt",
-    "visibility": "Sichtbarkeit",
-    "private": "Privat",
-    "public": "Öffentlich",
-    "publicWarning": "Öffentlich = sofort für alle indexierbar und klonbar. Prüfe",
-    "publicWarningEnd": "und dass der Verlauf keine Geheimnisse enthält.",
-    "description": "Beschreibung",
-    "optional": "optional",
-    "branchPushed": "Gepushter Branch",
-    "becomesDefault": "er wird der Standard-Branch des Repositorys.",
-    "commitsWillLeave": "{count, plural, one {# Commit geht} other {# Commits gehen}} beim ersten Push raus.",
-    "account": "Konto",
-    "unknown": "unbekannt",
-    "creating": "Wird erstellt…",
-    "createAndPush": "Erstellen und pushen"
   },
   "browserToggle": {
     "close": "Browser einklappen",
@@ -1322,9 +849,9 @@
       "title": "Code eines anderen Rechners eingeben",
       "lead": "Der Code, den ein anderer Rechner anzeigt, wird unter {path} → Rechner hinzufügen eingegeben, einem Bereich des Plugins Rechner.",
       "licence": "Rechner ist nicht in deiner Lizenz enthalten und läuft daher nicht auf diesem Computer.",
-      "off": "Rechner ist auf diesem Computer ausgeschaltet: Schalte es über seine Karte unter Plugins ein.",
+      "off": "Rechner ist auf diesem Computer ausgeschaltet: Schalte es über seine Karte im Marketplace ein.",
       "other": "Rechner läuft nicht auf diesem Computer: {reason}",
-      "open": "Rechner unter Plugins öffnen"
+      "open": "Rechner im Marketplace öffnen"
     },
     "codeTitle": "Kopplungscode",
     "codeHint": "Öffne auf dem Computer, der diesen Rechner steuern soll, {path} → Rechner hinzufügen (das Plugin Rechner muss dort eingeschaltet sein) und gib diesen Code mit der Adresse dieses Rechners ein. Er gilt einmal.",
@@ -1444,6 +971,11 @@
     "countFailed": "{count} fehlgeschlagen",
     "countRetrying": "{count} in Wiederholung",
     "countQueued": "{count} wartend",
+    "listener": {
+      "connecting": "Verbindung wird aufgebaut",
+      "online": "Online",
+      "error": "Nicht verbunden"
+    },
     "disabled": "Deaktiviert",
     "handledBy": "Bearbeitet von {agent}",
     "ownedBy": "Gehört {name}",
@@ -1574,7 +1106,7 @@
         "appearance": "Darstellung",
         "language": "Sprache",
         "notifications": "Benachrichtigungen",
-        "voice": "Diktat",
+        "voice": "Sprache",
         "terminal": "Terminal"
       },
       "models": {
@@ -1634,7 +1166,7 @@
         "appearance": "design dunkel hell modus farben palette aussehen theme dark light",
         "language": "sprache gebietsschema deutsch englisch übersetzung language locale",
         "notifications": "push warnungen browser ton badge benachrichtigung",
-        "voice": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen",
+        "voice": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen anruf anrufe",
         "terminal": "shell konsole pty schrift"
       },
       "models": {
@@ -1693,6 +1225,7 @@
       "TIMON_ALLOW_HTTP": "unsicher reines http https tls",
       "TIMON_LOG_SYSTEM_PROMPT": "debug prompt log ausführlich",
       "TIMON_GPT_LIVE_ENABLED": "sprache unterhaltung openai realtime",
+      "TIMON_GPT_LIVE_PACE": "sprache unterhaltung sprechtempo geschwindigkeit langsam schnell",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "formular frage ablauf timeout countdown autonom"
     }
   },
@@ -1709,45 +1242,6 @@
     "backendDefault": "{backend} · Standardmodell",
     "clear": "Entfernen",
     "saveFailed": "Das Ausweichmodell konnte nicht gespeichert werden"
-  },
-  "dreamsPage": {
-    "improve": "Verbesserung",
-    "opportunity": "Chance",
-    "loadInstrError": "Anweisungen konnten nicht geladen werden",
-    "instrSaved": "Anweisungen gespeichert — gelten beim nächsten Traum",
-    "loadError": "Träume konnten nicht geladen werden",
-    "kept": "behalten",
-    "rejected": "abgelehnt",
-    "snoozed": "zurückgestellt",
-    "dreamStatus": "Traum {label}",
-    "dreamingToast": "Träumt… (bis zu einige Min.)",
-    "failed": "fehlgeschlagen",
-    "dreamDone": "Traum fertig: {improve, plural, one {# Verbesserung} other {# Verbesserungen}} + {opportunity, plural, one {# Chance} other {# Chancen}}",
-    "dreamingEnabled": "Träumen aktiviert — heute Nacht läuft ein Durchgang",
-    "dreamingDisabled": "Träumen deaktiviert (z. B. Urlaub) — kein nächtlicher Durchgang",
-    "tabActive": "Zu prüfen",
-    "tabAccepted": "Behalten",
-    "tabSnoozed": "Zurückgestellt",
-    "tabRejected": "Abgelehnt",
-    "toggleOnTitle": "Träumen aktiv — klicken zum Deaktivieren (z. B. Urlaub)",
-    "toggleOffTitle": "Träumen deaktiviert — klicken zum Reaktivieren",
-    "dreamingOn": "Träumen AN",
-    "dreamingOff": "Träumen AUS",
-    "instructions": "Anweisungen",
-    "dreaming": "Träumt…",
-    "dreamNow": "Jetzt träumen",
-    "instrHelp1": "Jede Nacht gelesene Anweisungen — sie lenken den Inhalt der Träume (aktueller Fokus, Blickwinkel, was zu meiden ist). Abschnitte",
-    "instrHelp2": "Das Ausgabeformat bleibt fest.",
-    "saving": "Wird gespeichert…",
-    "activeHelp": "Jede Nacht erträumte Ideen. Behalten = selbst in eine Aufgabe verwandeln (nichts läuft von allein). Zurückstellen = kommt in 14 T. wieder. Ablehnen = wird nicht erneut vorgeschlagen.",
-    "noneActive": "Keine Idee zu prüfen. Das Träumen läuft heute Nacht (oder klicke auf „Jetzt träumen“).",
-    "nothingHere": "Hier ist nichts.",
-    "effort": "Aufwand",
-    "conviction": "Überzeugung",
-    "source": "Quelle",
-    "keep": "Behalten",
-    "snooze": "Zurückstellen",
-    "reject": "Ablehnen"
   },
   "llmDialog": {
     "missingModel": "Modell fehlt",
@@ -1982,6 +1476,8 @@
       "inProgress": "In Arbeit",
       "missionEnded": "Mission beendet",
       "missionFailed": "Mission fehlgeschlagen",
+      "needsDecision": "Entscheidung nötig",
+      "noConclusion": "Ohne Ergebnis beendet",
       "verdictPass": "Freigegeben",
       "verdictChanges": "Änderungen angefordert",
       "verdictUnknown": "Kein Urteil",
@@ -2144,6 +1640,8 @@
       "nextMessage": "Gilt ab deiner nächsten Nachricht",
       "changed": "Berechtigungsmodus: {mode}, ab deiner nächsten Nachricht",
       "changeFailed": "Der Berechtigungsmodus konnte nicht geändert werden",
+      "agentKept": "Der Agent hat nicht gewechselt: Er läuft weiter in seinem eigenen Modus „{agentMode}“.",
+      "agentKeptUnknown": "Der Agent hat nicht gewechselt: Er läuft weiter in seinem eigenen Modus.",
       "bypassTitle": "Berechtigungen umgehen?",
       "bypassConfirm": "Der Agent führt jedes Tool ohne Rückfrage aus, ohne Erlauben/Ablehnen-Karte und ohne Klassifikator, bis du einen anderen Modus wählst.",
       "bypassCancel": "Abbrechen",
@@ -2203,11 +1701,9 @@
     "openRootInExplorer": "Stammordner im Dateimanager öffnen",
     "revealNoDesktop": "Diese Datei liegt auf dem Computer, auf dem der Timon-Daemon läuft, und der hat keine Desktop-Sitzung, um sie anzuzeigen. Öffne sie in der Timon-Desktop-App auf diesem Computer.",
     "refreshFiles": "Dateien aktualisieren",
-    "cannotOpen": "{path} konnte nicht geöffnet werden",
     "dirtyWorkingTreeConfirm": "Arbeitsverzeichnis mit Änderungen ({count, plural, one {# Datei} other {# Dateien}}). Trotzdem zu „{branch}“ wechseln?",
     "checkoutFailed": "Checkout fehlgeschlagen",
     "refresh": "Aktualisieren",
-    "clean": "Sauber",
     "occupiedByWorktree": "von einem Worktree belegt",
     "currentBranch": "aktueller Branch",
     "openInSystemExplorer": "Im Dateimanager öffnen — {name}",
@@ -2224,10 +1720,6 @@
       "pathCopied": "Pfad kopiert",
       "pathCopyFailed": "Der Pfad konnte nicht kopiert werden (Zwischenablage vom Browser verweigert)"
     },
-    "less": "weniger",
-    "attachedClickToDetach": "Zugeordnet — klicken zum Lösen",
-    "clickToAttach": "Klicken, um dem Agenten zuzuordnen",
-    "availableNatively": "Nur von Claude-Code-Agenten nativ geladen, nicht von anderen Backends wie Codex (nicht zuordenbar)",
     "stepIndex": "Schritt {n}",
     "editAgent": "{name} bearbeiten",
     "thinkingLabel": "Reasoning",
@@ -2240,6 +1732,7 @@
     "originMissionReturn": "Missionsrückmeldung",
     "originDispatcher": "Aufgabenbriefing",
     "originFork": "Abzweigung",
+    "originChannel": "Messenger",
     "originSystem": "System",
     "handover": {
       "titleRecovery": "Native Sitzung nicht verfügbar",
@@ -2264,6 +1757,7 @@
       "title": "Chat-Darstellung",
       "flatBubbles": "Flache Blasen (ohne Rahmen)",
       "flatInput": "Flaches Eingabefeld (ohne Rahmen)",
+      "showTitle": "Titel der Unterhaltung",
       "toolCalls": "Tool-Aufrufe",
       "enterWhileWorking": "Enter, während der Agent arbeitet",
       "enterWhileWorkingMode": {
@@ -2400,8 +1894,6 @@
     "deactivate": "Deaktivieren",
     "restore": "Wiederherstellen",
     "switch": "Trotzdem wechseln",
-    "convert": "Umwandeln",
-    "renew": "Erneuern",
     "detach": "Lösen",
     "cut": "Trotzdem abbrechen",
     "discardChanges": "Ungespeicherte Änderungen verwerfen?",
@@ -2453,6 +1945,7 @@
     }
   },
   "editPage": {
+    "mcpAccountConnectorsBlocked": "Die Konto-Konnektoren sind für alle Agenten gesperrt. Ändern Sie das unten auf Marketplace → Konnektoren.",
     "name": "Name",
     "nameHint": "angezeigt im Graphen + in der Konsole",
     "directoryPickerUnavailable": "Um Ordner zu durchsuchen, nutze eine aktuelle Timon-Desktop-App. Du kannst den Pfad auch direkt eingeben.",
@@ -2533,9 +2026,6 @@
   "route": {
     "unknown": "Für {path} ist keine Seite registriert.",
     "loading": "Plugins werden geladen…",
-    "pluginOff": "Dieses Plugin ist aus.",
-    "pluginOffHint": "Schalte es in der Plugin-Galerie ein, um {path} zu nutzen.",
-    "openPlugins": "Plugins öffnen",
     "forbiddenTitle": "Zugriff verweigert",
     "forbidden": "Du hast keine Berechtigung, diese Seite zu sehen."
   },
@@ -2547,21 +2037,9 @@
     "topbarCenterWidgets": "Mitte der oberen Leiste"
   },
   "widgetCatalog": {
-    "botsRail": {
-      "title": "TIMs",
-      "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert: Wähle einen, um seinen Chat zu öffnen."
-    },
     "clock": {
       "title": "Uhr",
       "description": "Uhrzeit und Datum."
-    },
-    "dreams": {
-      "title": "Träume",
-      "description": "Was die Agenten über Nacht erträumt haben: Verbesserungen und Chancen, die auf deine Prüfung warten."
-    },
-    "vault": {
-      "title": "Vault-Graph",
-      "description": "Die Notizen deines Wissens-Vaults und ihre Verknüpfungen als Graph."
     },
     "recentMissions": {
       "title": "Letzte Missionen",
@@ -2583,14 +2061,6 @@
       "title": "TO DO des Projekts",
       "description": "Das TO-DO-Notizbuch eines Projekts: Ideen zum Sortieren, zum Umwandeln in Aufgaben oder zum Schließen."
     },
-    "workflowRuns": {
-      "title": "Workflow-Läufe",
-      "description": "Die letzten Läufe deiner Workflows und wie jeder geendet hat."
-    },
-    "projects": {
-      "title": "Projektübersicht",
-      "description": "Deine Projekte; ein Klick öffnet das Projekt unter Agenten."
-    },
     "workingAgents": {
       "title": "Arbeitende Agenten",
       "description": "Deine Agenten bei der Arbeit, angeheftete zuerst; ein Klick öffnet den Chat des Agenten. Optionen: alle Agenten, nur Orchestratoren, nach Projekt gruppiert."
@@ -2607,69 +2077,17 @@
       "title": "Agenten-Injektionen",
       "description": "Alles, was Timon einem Agenten beim Start mitgibt (Regeln, Gedächtnis, Skills), um einen abdriftenden zu verstehen."
     },
-    "bell": {
-      "title": "Benachrichtigungsglocke",
-      "description": "Eine Glocke mit der Zahl aktiver Benachrichtigungen; die Liste öffnet sich per Klick."
-    },
-    "newAgentChat": {
-      "title": "Neuer Agenten-Chat",
-      "description": "Eine leere Karte, um eine Chatkarte für einen weiteren Agenten zu beginnen."
-    },
-    "agentChat": {
-      "title": "Agenten-Chat",
-      "description": "Chatte mit {agent} aus dem Cockpit; füge oben Avatare anderer Agenten hinzu, um zwischen ihnen zu wechseln."
-    },
     "missionsList": {
       "title": "Missionsliste",
       "description": "Die Missionen des im Chat geöffneten Agenten; wähle eine, starte eine neue oder stoppe eine."
-    },
-    "files": {
-      "title": "Dateien",
-      "description": "Dateien im Arbeitsordner des Projekts durchsuchen und bearbeiten."
-    },
-    "gitBranches": {
-      "title": "Branches",
-      "description": "Arbeitsverzeichnis und Branches des Repositorys: Änderungen ansehen, Branch wechseln."
-    },
-    "gitGraph": {
-      "title": "Graph",
-      "description": "Der Commit-Graph des Repositorys mit seinen Branches und Worktrees."
-    },
-    "gitPublish": {
-      "title": "Veröffentlichen",
-      "description": "Stand der Veröffentlichung des Repositorys: Remote, zu pushende Commits, Push und Fetch."
     },
     "agentTasks": {
       "title": "Aufgabenliste des Agenten",
       "description": "Die Checkliste, die der Agent für die laufende Mission führt."
     },
-    "videoFactory": {
-      "title": "Videofabrik",
-      "description": "Der Fortschritt jedes Videojobs innerhalb seines aktuellen Schritts."
-    },
-    "docker": {
-      "title": "Docker-Container",
-      "description": "Ob der Stack des Projekts läuft, unter welcher lokalen URL und welcher Dienst ausgefallen ist; starten, neu starten oder stoppen."
-    },
-    "timonDaemon": {
-      "title": "Timon-Daemon",
-      "description": "Der Zustand von Timon selbst, für das Projekt timon."
-    },
     "missionDetails": {
       "title": "Missionsdetails",
       "description": "Die im Chat geöffnete Mission: Zustand, Modell und Kosten."
-    },
-    "agentSkills": {
-      "title": "Agenten-Skills",
-      "description": "Die Skills des im Chat geöffneten Agenten, zum Ein- oder Ausschalten."
-    },
-    "mcpServers": {
-      "title": "MCP-Server",
-      "description": "Die MCP-Server des im Chat geöffneten Agenten, zum Ein- oder Ausschalten."
-    },
-    "trace": {
-      "title": "Missions-Trace",
-      "description": "Der Schritt-für-Schritt-Trace der im Chat geöffneten Mission: ihre Turns und Tool-Aufrufe."
     }
   },
   "widgets": {
@@ -2727,7 +2145,6 @@
     "transparent": "Transparenter Hintergrund",
     "untitled": "Titel ausblenden",
     "detach": "Tab lösen",
-    "manage": "Verwalten",
     "tabs": "Widgets",
     "insert": "Hier einfügen",
     "append": "Darunter hinzufügen",
@@ -2755,22 +2172,20 @@
   },
   "secretsPage": {
     "title": "Geheimnisse",
-    "subtitle": "API-Schlüssel und Tokens, verschlüsselt gespeichert, nur dort an Agenten übergeben, wo du es erlaubst.",
-    "writeOnlyNotice": "Ein gespeicherter Wert wird standardmäßig nie angezeigt. Zum erneuten Lesen nutze Anzeigen (Kontopasswort nötig); zum Ändern ersetze ihn.",
-    "new": "Neues Geheimnis",
-    "refresh": "Aktualisieren",
-    "empty": "Noch kein Geheimnis. Der Daemon liest weiterhin ~/.timon/secrets.env, aber nichts ist einem Agenten zugeordnet.",
+    "new": "Neu",
+    "empty": "Noch kein Geheimnis. Legen Sie eines an und öffnen Sie es für die Agenten, die es brauchen.",
+    "noMatch": "Kein passendes Geheimnis.",
+    "gone": "Es gibt kein Geheimnis namens {name}.",
     "saved": "Geheimnis gespeichert.",
     "confirmDelete": "{name} löschen? Agenten, die darauf angewiesen sind, verlieren den Zugriff.",
-    "configured": "konfiguriert",
+    "confirmDeleteValue": "Diesen Wert von {name} löschen?",
     "notConfigured": "nicht konfiguriert",
-    "daemonOnly": "nur Daemon",
-    "updatedAt": "aktualisiert {date}",
-    "edit": "Bearbeiten",
-    "delete": "Löschen",
-    "editTitle": "Geheimnis bearbeiten",
     "newTitle": "Neues Geheimnis",
-    "keepValue": "Gespeicherten Wert behalten",
+    "newHint": "Niemand erhält es, bis Sie es für ein Projekt, einen Agenten oder ein Plugin öffnen.",
+    "create": "Anlegen",
+    "replace": "Ersetzen",
+    "replaceValue": "Wert ersetzen",
+    "replaceTitle": "Wert von {name} ersetzen",
     "reveal": {
       "title": "{name} anzeigen",
       "askPassword": "Bestätige dein Kontopasswort, um dieses Geheimnis anzuzeigen.",
@@ -2789,60 +2204,31 @@
       "close": "Schließen",
       "button": "Anzeigen"
     },
-    "search": "Geheimnis suchen",
-    "filterProject": "Nach Projekt filtern",
-    "filterProjectHint": "Nur die Geheimnisse, auf die dieses Projekt zugreifen kann: globale und die dem Projekt gewährten.",
-    "allProjects": "Alle Projekte",
-    "noMatch": "Kein passendes Geheimnis.",
-    "valueHidden": "Gespeichert, nie angezeigt.",
-    "replace": "Ersetzen",
-    "grantsHint": "Geltungsbereiche addieren sich. Ohne Geltungsbereich bleibt das Geheimnis beim Daemon, und kein Agent erhält es je. Global erreicht jeden Agenten, aber kein Plugin: Ein Plugin erhält nur ein Geheimnis, das ihm namentlich gewährt wurde.",
-    "backendReservationHint": "Nur Backend ist kein weiteres Publikum, es engt den Schlüssel ein: Er gelangt in den Prozess dieses Backends und nirgendwo sonst hin, kein anderes Backend, kein Agenten-Tool, kein Plugin. Die anderen Geltungsbereiche sagen dann, welche seiner Missionen ihn erhalten; ohne sie alle. Entfernst du es, öffnet sich der Schlüssel für jede von diesen Bereichen genannte Mission, auf jedem Backend.",
-    "removeGrant": "Diesen Geltungsbereich entfernen",
-    "addGrant": "Geltungsbereich hinzufügen",
-    "noScopeRef": "keiner verfügbar",
-    "pluginGrant": {
-      "title": "Einem Plugin ein Geheimnis gewähren",
-      "ask": "Dem Plugin {plugin} das Geheimnis {name} geben?",
-      "inject": "Das Plugin kann seinen Wert lesen. Nur dieses Plugin erhält es: Globale Freigabe erreicht nie Plugins.",
-      "broker": "Das Plugin kann damit {hosts} aufrufen, ohne den Wert je zu sehen. Der Aufruf braucht außerdem die Berechtigung http:outbound in seinem Manifest und den für es freigegebenen Host in pluginPolicy.http.allow oder pluginPolicy.http.byPlugin.",
-      "revoke": "Du kannst es jederzeit im Editor des Geheimnisses zurückziehen.",
-      "missing": "Im Tresor gibt es kein Geheimnis namens {name}. Erstelle es und gewähre es dem Plugin dann in seinem Editor.",
-      "already": "Das Plugin {plugin} erhält {name} bereits.",
-      "choose": "Mehrere Geheimnisse heißen {name}. Wähle das zu gewährende:",
-      "grant": "Gewähren",
-      "done": "{name} an {plugin} gewährt."
-    },
     "field": {
       "name": "Name",
       "nameHint": "Bezeichner einer Umgebungsvariable: Großbuchstaben, Ziffern und Unterstriche, beginnend mit einem Buchstaben.",
       "value": "Wert",
       "valuePlaceholder": "Wert einfügen",
-      "mode": "Modus",
-      "grants": "Geltungsbereiche",
       "note": "Notiz",
-      "brokerPreset": "Wie der Daemon dieses Geheimnis nutzt",
+      "brokerPreset": "Wie Timon dieses Geheimnis nutzt",
       "brokerHosts": "Erlaubte Hosts",
-      "brokerHostsHint": "Ein Hostname pro Zeile. Pflicht: Ohne Positivliste könnte jeder Agent den Daemon den Schlüssel überallhin senden lassen. Exakter Hostname oder Suffix .domain, ohne Schema und ohne Pfad.",
+      "brokerHostsHint": "Ein Hostname pro Zeile. Pflicht: Ohne Positivliste könnte jeder Agent Timon den Schlüssel überallhin senden lassen. Exakter Hostname oder Suffix .domain, ohne Schema und ohne Pfad.",
       "brokerHeader": "Header-Name",
-      "brokerQuery": "Name des Query-Parameters",
-      "brokerTemplate": "Header-Wert",
-      "brokerTemplateHint": "'{{value}}' ist die Stelle, an der das gespeicherte Geheimnis im Daemon eingesetzt wird."
+      "brokerJson": "Spezifikation (JSON)"
     },
-    "scope": {
-      "global": "global",
-      "project": "Projekt",
-      "agent": "Agent",
-      "plugin": "Plugin",
-      "backend": "nur Backend"
+    "brokerSpecKept": "Broker-Konfiguration wie gespeichert behalten.",
+    "brokerSpecEdit": "Ändern",
+    "brokerPreset": {
+      "bearer": "Bearer-Token",
+      "header": "Eigener Header",
+      "git": "GitHub (git)",
+      "advanced": "Eigene Vorlage"
     },
-    "mode": {
-      "inject": "injizieren",
-      "broker": "Broker"
-    },
-    "modeHint": {
-      "inject": "Der Agent erhält den Schlüssel in seiner Umgebung.",
-      "broker": "Der Agent erhält nur das Ergebnis des Aufrufs, nie den Schlüssel."
+    "brokerPresetHint": {
+      "bearer": "Als Authorization-Header gesendet: Bearer plus gespeicherter Wert.",
+      "header": "Als von dir benannter Header gesendet, mit dem gespeicherten Wert als einzigem Inhalt.",
+      "git": "Timon beantwortet das Credential-Protokoll von git in den Worktrees der Missionen.",
+      "advanced": "Bearbeiten Sie die Spezifikation direkt: Typ, Hosts und wie der Wert eingefügt wird."
     },
     "error": {
       "name": "Ungültiger Name: nur Großbuchstaben, Ziffern und Unterstriche, beginnend mit einem Buchstaben.",
@@ -2850,25 +2236,103 @@
       "brokerHosts": "Ein Broker braucht mindestens einen erlaubten Host.",
       "brokerHostFormat": "Ein Host ist nur ein Hostname: kein Schema, kein Port, kein Pfad, kein Platzhalter.",
       "brokerHeader": "Der Header-Name ist erforderlich.",
-      "brokerQuery": "Der Name des Query-Parameters ist erforderlich.",
       "brokerTemplate": "Der Header-Wert muss '{{value}}' enthalten.",
-      "brokerReserved": "Ein Broker-Geheimnis kann nicht für ein Backend reserviert werden: Keine Anfrage könnte es nutzen. Entferne den Backend-Bereich oder wechsle zur Injektion."
+      "brokerJson": "Dieses JSON ist keine gültige Broker-Spezifikation."
     },
-    "brokerSpecKept": "Broker-Konfiguration wie gespeichert behalten.",
-    "brokerSpecEdit": "Ändern",
-    "brokerPreset": {
-      "bearer": "Bearer-Token",
-      "header": "Eigener Header",
-      "query": "Query-Parameter",
-      "git": "Git-Zugangsdaten",
-      "advanced": "Eigene Vorlage"
+    "pluginGrant": {
+      "title": "Einem Plugin ein Geheimnis gewähren",
+      "broker": "Das Plugin kann damit {hosts} aufrufen, ohne den Wert je zu sehen. Der Aufruf braucht außerdem die Berechtigung http:outbound in seinem Manifest und den für es freigegebenen Host in pluginPolicy.http.allow oder pluginPolicy.http.byPlugin.",
+      "choose": "Mehrere Geheimnisse heißen {name}. Wähle das zu gewährende:",
+      "grant": "Gewähren",
+      "ask": "{name} für {plugin} öffnen?",
+      "already": "{plugin} erhält {name} bereits.",
+      "done": "{name} für {plugin} geöffnet.",
+      "inject": "Das Plugin kann den Wert lesen. Nur dieses Plugin erhält ihn: Ein für alle Agenten geöffnetes Geheimnis erreicht nie Plugins.",
+      "revoke": "Sie können dies jederzeit in der Detailansicht des Geheimnisses zurücknehmen.",
+      "missing": "Im Tresor gibt es kein Geheimnis namens {name}. Legen Sie es an und öffnen Sie es dann in seiner Detailansicht für das Plugin."
     },
-    "brokerPresetHint": {
-      "bearer": "Als Authorization-Header gesendet: Bearer plus gespeicherter Wert.",
-      "header": "Als von dir benannter Header gesendet, mit dem gespeicherten Wert als einzigem Inhalt.",
-      "query": "Als von dir benannter Query-Parameter gesendet. Der Agent sieht den Wert trotzdem nie.",
-      "git": "Der Daemon beantwortet das Credential-Protokoll von git in den Worktrees der Missionen.",
-      "advanced": "Header-Name und Ersetzungsvorlage selbst schreiben."
+    "phrase": {
+      "everyone": "Alle Agenten",
+      "daemonOnly": "Nur Timon",
+      "theAgents": "die Agenten",
+      "withOwnValue": "{base} · ein eigener Wert für {who}",
+      "withOwnValues": "{base} · {count} eigene Werte",
+      "usedByTimonFor": "Von Timon verwendet für {who}",
+      "reservedFor": "Für die Zugangsdaten des Backends {backend} reserviert (nicht in der Umgebung der Agenten)",
+      "unusable": "Nicht nutzbar: über den Broker, aber für die Zugangsdaten des Backends {backend} reserviert",
+      "neverShown": "wird nie angezeigt",
+      "until": "Bis {date}",
+      "expiredOn": "Abgelaufen am {date}"
+    },
+    "summary": {
+      "general": "Jeder Agent erhält den allgemeinen Wert.",
+      "apartAndGeneral": "Einen eigenen Wert erhalten: {who}. Alle anderen Agenten erhalten den allgemeinen Wert.",
+      "apartOnly": "Erhalten von: {who}. Kein anderer Agent erhält es.",
+      "nobody": "Niemand erhält es: Nur Timon hält es.",
+      "onBackend": "Für die Zugangsdaten des Backends {backend} reserviert. Es gelangt nicht in die Umgebung der Agenten.",
+      "unusable": "Nicht nutzbar: Timon ruft über den Broker auf, der ein für ein Backend reserviertes Secret nie ausliefert ({backend}). Entferne die Backend-Bedingung oder nutze es als Umgebungsvariable.",
+      "until": "Bis {date}.",
+      "expired": "Seit {date} nicht mehr ausgeliefert."
+    },
+    "usage": {
+      "inject": "Umgebungsvariable",
+      "injectHint": "Der Agent erhält den Wert in seiner Umgebung.",
+      "broker": "Von Timon verwendet, nie angezeigt",
+      "brokerHint": "Timon führt den Aufruf anstelle des Agenten aus, nur an diese Hosts.",
+      "variable": "Die Variable heißt"
+    },
+    "brokerAdvanced": "Erweiterter Modus (JSON)",
+    "brokerSimple": "Zurück zu den Vorlagen",
+    "recipient": {
+      "everyone": "Alle Agenten",
+      "project": "Projekt",
+      "agent": "Agent",
+      "plugin": "Plugin",
+      "projectNamed": "Projekt {name}",
+      "agentNamed": "Agent {name}",
+      "pluginNamed": "Plugin {name}",
+      "theProject": "das Projekt {name}",
+      "theAgent": "den Agenten {name}",
+      "thePlugin": "das Plugin {name}",
+      "kindLabel": "Empfänger",
+      "refLabel": "Welcher",
+      "none": "keiner verfügbar"
+    },
+    "access": {
+      "receivedBy": "Erhalten von",
+      "remove": "Entfernen",
+      "addRecipient": "Hinzufügen",
+      "deleteValue": "Diesen Wert löschen"
+    },
+    "apart": {
+      "title": "Ein eigener Wert",
+      "hint": "Gleicher Name, {name}, aber ein eigener Wert für einen Empfänger.",
+      "add": "Wert hinzufügen"
+    },
+    "condition": {
+      "addTitle": "Bedingung hinzufügen",
+      "extendTitle": "Verlängern",
+      "backendKind": "Für die Zugangsdaten eines Backends reserviert",
+      "expiryKind": "Bis zu einem Datum",
+      "backendHint": "Nur der eigene Prozess dieses Backends erhält es, über die Zugangsdaten eines Profils. Es gelangt nicht in die Umgebung der Agenten, und der Broker liefert es nie aus.",
+      "expiryHint": "Nach diesem Tag erhält es niemand mehr.",
+      "forValue": "Für welchen Wert",
+      "add": "Hinzufügen",
+      "extend": "Verlängern"
+    },
+    "history": {
+      "empty": "Dieses Geheimnis wurde noch nicht erhalten oder verwendet.",
+      "denied": "abgelehnt",
+      "mission": "Mission",
+      "kind": {
+        "inject": "In der Umgebung erhalten",
+        "broker": "Aufruf durch Timon",
+        "reveal": "Wert angezeigt",
+        "create": "Angelegt",
+        "request": "Angefragt",
+        "erase": "Gelöscht",
+        "fill": "Im Browser eingegeben"
+      }
     }
   },
   "pluginsPage": {
@@ -2876,12 +2340,11 @@
     "title": "Auf diesem Rechner installierte Plugins",
     "subtitle": "Alles, was hier installiert ist, eingesteckt oder nicht. Ausschalten behält es samt Einstellungen auf der Festplatte.",
     "inserts": "Steckt sich ein in",
-    "insertsNone": "nichts (nur Host-Hälfte)",
     "modifies": "Ändert",
     "contains": "Installiert",
-    "enable": "{name} aktivieren",
-    "disable": "{name} deaktivieren",
     "notInLicence": "Nicht in deiner Lizenz enthalten",
+    "revoked": "Von Timon widerrufen: Es läuft nicht mehr, seine Daten bleiben erhalten.",
+    "revokedReason": "Von Timon widerrufen ({reason}): Es läuft nicht mehr, seine Daten bleiben erhalten.",
     "coreLocked": "Kernmodul — der Daemon läuft nicht ohne es.",
     "themeLocked": "Trägt alle Farbtokens — ohne es hätte die App keine Palette. Ändere das Design unter Darstellung.",
     "layoutLocked": "Zeichnet die gesamte Oberfläche — ohne es bliebe die App leer. Ändere das Layout unter Darstellung.",
@@ -3172,28 +2635,6 @@
     "transfer_pending": "Das Token des vorherigen Rechners ist noch nicht abgelaufen. Warte, bevor du diesen Rechner aktivierst.",
     "transfer_pending_until": "Das Token des vorherigen Rechners ist noch nicht abgelaufen: Dieser Rechner kann ab {until} aktiviert werden."
   },
-  "todoOutcomes": {
-    "fieldResolution": "Ergebnis",
-    "resolutionHint": "Jede Änderung wird dem Autor in seinem Kanal mit der öffentlichen Notiz mitgeteilt. Klicke auf das aktive Ergebnis, um es zu löschen.",
-    "resolutionClosesHint": "Dieses Ergebnis schließt auch die Idee. Es wird dem Autor in seinem Kanal mit der öffentlichen Notiz mitgeteilt.",
-    "fieldDuplicateOf": "Duplikat von",
-    "duplicateOfInvalid": "Erwartet: TIM-0001 oder SUG-0001.",
-    "fieldPublicNote": "öffentliche Notiz",
-    "publicNotePlaceholder": "Ein kurzes Wort an den Autor: was sich geändert hat, was fehlt…",
-    "publicNoteWarning": "Für den Autor sichtbar, egal woher die Idee kam. Private Details gehören in die Beschreibung.",
-    "noteOnlyWarning": "Die Notiz wird gespeichert, aber dem Autor nicht mitgeteilt — um ihn zu benachrichtigen, setze gleichzeitig das Ergebnis.",
-    "resolution": {
-      "fixed": "Behoben",
-      "declined": "Abgelehnt",
-      "duplicate": "Duplikat",
-      "needs_info": "Infos nötig",
-      "in_progress": "In Arbeit",
-      "planned": "Geplant"
-    },
-    "save": "Ergebnis speichern",
-    "saved": "Ergebnis gespeichert",
-    "saveError": "Das Ergebnis konnte nicht gespeichert werden"
-  },
   "projectTodo": {
     "detail": {
       "title": "Idee #{id}",
@@ -3311,10 +2752,8 @@
       "close": "Schließen"
     },
     "choice": {
-      "title": "Diktat-Engine",
-      "intro": "Welche Engine im Chat und im Sprachmodus des Cockpits auf {machine} diktiert.",
+      "title": "Engine",
       "auto": "Automatisch",
-      "autoHint": "Zuerst die eigene Engine von Timon; im Browser die Spracherkennung des Browsers vor jedem Plugin.",
       "webSpeech": "Browser (Web Speech)",
       "webSpeechHint": "Die Spracherkennung deines Browsers. Chrome und Edge senden die Stimme an den Dienst ihres Herstellers.",
       "unavailableOption": "{engine} (nicht verfügbar)",
@@ -3371,15 +2810,15 @@
       }
     },
     "settings": {
-      "title": "Lokales Diktat (Desktop-App)",
+      "models": "Modelle",
+      "manage": "Verwalten",
       "description": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Es nutzt ein Sprachmodell von {size}, einmalig heruntergeladen.",
       "descriptionNoSize": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Es nutzt ein einmalig heruntergeladenes Sprachmodell.",
       "notDownloaded": "Das Sprachmodell ist nicht heruntergeladen.",
       "delete": "Sprachmodell löschen"
     },
     "voice": {
-      "intro": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Sprachmodelle werden einmalig heruntergeladen und auf diesem Computer behalten.",
-      "language": "Diktatsprache",
+      "language": "Sprache",
       "auto": "Auto",
       "languageHint": "Das Diktat ist auf {language}. Das Modell, das die Sprache am besten kennt, wird verwendet, wenn es installiert ist.",
       "languageAutoHint": "Auto lässt das Modell die Sprache erraten; bei einem kurzen Satz kann es zu Englisch wechseln.",
@@ -3471,10 +2910,8 @@
   },
   "voiceSettings": {
     "title": "Diktat",
-    "graceHint": "Das Diktat bleibt bei einem Zögern offen: Es endet von selbst nach {seconds} Sekunden Stille oder sobald du es stoppst.",
     "pushToTalk": "Zum Sprechen eine Taste halten",
     "pushToTalkDescription": "Das Diktat öffnet sich, solange die Taste gedrückt ist, und schließt sich beim Loslassen. Ohne diese Option schaltet die Mikrofon-Schaltfläche es um.",
-    "key": "Taste",
     "keyDescription": "Drücke die Taste, die du halten willst. Escape bricht ab. Tasten, die Text schreiben, werden abgelehnt — sie würden das Tippen einer Nachricht stören.",
     "changeKey": "Taste ändern",
     "capturing": "Drücke eine Taste…",
@@ -3612,148 +3049,18 @@
       "tasks": "Ausstehende Aufgaben"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live-Unterhaltung",
-    "description": "Sprich laut mit einer Mission, mit natürlichem Sprecherwechsel und Unterbrechungen. OpenAI GPT-Live trägt die Stimme; der eigene Agent der Mission erledigt weiter die Arbeit und schreibt die Antwort in den Chat.",
-    "enable": "Unterhaltungsmodus aktivieren",
-    "enableDescription": "Fügt neben dem Mikrofon im Chat eine Unterhaltungsschaltfläche hinzu. OpenAI berechnet die Sprechzeit auf deinen Schlüssel, etwa 0,05 $ pro Minute.",
-    "key": "OpenAI-API-Schlüssel",
-    "keyPresent": "im Tresor gespeichert",
-    "keyMissing": "fehlt",
-    "keyDescription": "Im Geheimnistresor als {name} abgelegt, nur für den Daemon lesbar: Kein Agent erhält ihn. Nach dem Speichern wird er nie wieder angezeigt.",
-    "keyReplacePlaceholder": "Neuer Schlüssel, der den gespeicherten ersetzt",
-    "saveKey": "Im Tresor speichern",
-    "replaceKey": "Ersetzen",
-    "keySaved": "Schlüssel im Tresor gespeichert.",
-    "keyFailed": "Der Schlüssel konnte nicht gespeichert werden.",
-    "keyForbidden": "Dein Konto kann nicht in den Geheimnistresor schreiben.",
-    "toggleFailed": "Die Einstellung konnte nicht geändert werden.",
-    "needsKey": "Der Unterhaltungsmodus bleibt verborgen, bis ein Schlüssel gespeichert ist."
-  },
-  "gptLive": {
-    "start": "Sprachunterhaltung starten (GPT-Live)",
+  "voiceCall": {
+    "start": "Sprachunterhaltung starten",
     "stop": "Sprachunterhaltung beenden",
     "connecting": "Sprachunterhaltung wird verbunden…",
     "live": "Sprachunterhaltung läuft",
-    "errorDisabled": "GPT-Live ist unter {settingsPath} deaktiviert.",
-    "errorNoKey": "Kein GPT-Live-API-Schlüssel im Tresor: Füge einen unter {settingsPath} hinzu.",
-    "errorBadKey": "OpenAI hat den GPT-Live-API-Schlüssel abgelehnt.",
-    "errorRateLimited": "OpenAI begrenzt GPT-Live-Sitzungen gerade. Versuche es gleich erneut.",
-    "errorMic": "Der Mikrofonzugriff wurde verweigert.",
-    "errorGeneric": "Die Sprachunterhaltung konnte nicht starten: {detail}",
-    "errorDropped": "Die Sprachunterhaltung wurde unterbrochen.",
-    "closing": "Sprachunterhaltung wird beendet…",
-    "voiceTag": "Stimme",
-    "voiceUserHint": "Während einer GPT-Live-Unterhaltung gesprochen (Transkription)",
-    "voiceAgentHint": "Von GPT-Live laut gesagt"
-  },
-  "routinesPage": {
-    "edit": "Routine bearbeiten",
-    "new": "Neue Routine",
-    "close": "Schließen",
-    "name": "Name *",
-    "namePlaceholder": "Tägliches Backup, wöchentliches Audit…",
-    "prompt": "Prompt / Aufgabenbeschreibung *",
-    "promptPlaceholder": "Was der Agent bei jedem Takt tun soll",
-    "agent": "Agent *",
-    "taskType": "Aufgabentyp",
-    "cron": "Cron-Ausdruck *",
-    "project": "Projekt (Slug, optional)",
-    "enabled": "Aktiviert",
-    "mcpServers": "MCP-Server für jede Aufgabe",
-    "mcpServersHint": "Eine Aufgabe startet ohne MCP-Server: Wähle die aus, die der Agent bei jedem Lauf braucht.",
-    "noMcpServers": "Kein MCP-Server konfiguriert",
-    "cancel": "Abbrechen",
-    "saving": "Wird gespeichert…",
-    "creating": "Wird erstellt…",
-    "save": "Speichern",
-    "create": "Routine erstellen",
-    "updated": "Routine aktualisiert",
-    "created": "Routine erstellt",
-    "failed": "Fehlgeschlagen: {status}",
-    "toggleFailed": "Die Routine konnte nicht ein- oder ausgeschaltet werden",
-    "deleteConfirm": "Diese Routine löschen?",
-    "deleted": "Routine gelöscht",
-    "deleteFailed": "Die Routine konnte nicht gelöscht werden",
-    "conversionFailed": "Umwandlung fehlgeschlagen",
-    "workflowCreated": "Workflow erstellt",
-    "newButton": "+ Neue Routine",
-    "count": "{count, plural, one {# Routine} other {# Routinen}}",
-    "empty": "Keine Routinen konfiguriert. Erstelle eine, damit ein Cron regelmäßig eine Aufgabe ins Kanban schiebt.",
-    "disable": "Klicken zum Deaktivieren",
-    "enable": "Klicken zum Aktivieren",
-    "next": "nächster: {date}",
-    "last": "letzter: {date}",
-    "delete": "löschen",
-    "presets": {
-      "every5": "Alle 5 Min.",
-      "hourly": "Stündlich",
-      "daily9": "Täglich 9 Uhr",
-      "daily2": "Täglich 2 Uhr (nachts)",
-      "monday9": "Montag 9 Uhr",
-      "monthly": "Monatserster 9 Uhr"
-    }
+    "dictationStopped": "Diktat beendet: Ein Sprachanruf nutzt das Mikrofon.",
+    "dictationBlocked": "Ein Sprachanruf nutzt das Mikrofon. Beenden Sie ihn, um zu diktieren.",
+    "tag": "Stimme",
+    "userHint": "Während einer Sprachunterhaltung gesprochen (Transkription)",
+    "agentHint": "Während einer Sprachunterhaltung laut gesagt"
   },
   "triggersPage": {
-    "eventUnavailable": {
-      "event_not_registered": "Dieses Plugin-Ereignis ist derzeit nicht registriert.",
-      "owner_not_an_account": "Dieser Auslöser gehört keinem Konto für Plugin-Ereignisse.",
-      "owner_cannot_use_plugin": "Der Besitzer des Auslösers kann dieses Plugin nicht verwenden."
-    },
-    "title": "Trigger",
-    "subtitle": "Eine Quelle — ein Zeitplan, ein Webhook oder ein internes Ereignis — führt Aktionen aus: eine TO-DO-Idee, eine Aufgabe für einen Agenten, eine Benachrichtigung.",
-    "tabsLabel": "Trigger-Quellen",
-    "tabs": {
-      "routines": "Routinen",
-      "webhooks": "Webhooks",
-      "events": "Ereignisse"
-    },
-    "tabHints": {
-      "routines": "Zeitpläne (Cron): Jeder Takt führt seine Aktionen zu einer festen Zeit aus.",
-      "webhooks": "Ein externer Dienst ruft eine mit einem Geheimnis signierte Adresse von Timon auf.",
-      "events": "In Timon passiert etwas: Eine Aufgabe wird geschlossen, eine Mission endet, ein Agent schreibt, eine Benachrichtigung kommt an."
-    },
-    "redirecting": "Die Seite Routinen ist jetzt der Tab Routinen unter Trigger…",
-    "loopback": {
-      "body": "Der Daemon lauscht nur auf diesem Rechner (Loopback). Ein Webhook ist von außen nur über einen Tunnel oder Reverse Proxy erreichbar, den du selbst einrichtest: Timon öffnet nichts von sich aus.",
-      "none": "Eine Route ohne Authentifizierung beantwortet nur Aufrufe, die auf diesem Rechner direkt an den Daemon gehen: Stelle sie nie über einen Tunnel bereit."
-    },
-    "scheduleTriggers": "Zeitplan-Trigger",
-    "scheduleTriggersHint": "Ein Zeitplan, der eine TO-DO-Idee anlegt, eine Benachrichtigung sendet oder einem Agenten eine Aufgabe aus einer Vorlage übergibt.",
-    "loading": "Wird geladen…",
-    "forbidden": "Dein Konto kann keine Trigger verwalten (Berechtigung triggers:manage).",
-    "loadFailed": "Die Trigger konnten nicht geladen werden: {error}",
-    "count": "{count} Trigger",
-    "empty": {
-      "schedule": "Noch kein Zeitplan-Trigger.",
-      "webhook": "Noch kein Webhook. Erstelle einen, damit ein Dienst (GitHub, GitLab, ein Bot…) Arbeit in Timon ablegen kann.",
-      "event": "Noch kein Ereignis-Trigger."
-    },
-    "enable": "Klicken zum Aktivieren",
-    "disable": "Klicken zum Deaktivieren",
-    "delete": "löschen",
-    "deleteConfirm": "Den Trigger „{name}“ löschen? Sein Protokoll geht mit.",
-    "deleted": "Trigger gelöscht",
-    "copyUrl": "Webhook-Adresse kopieren",
-    "urlCopied": "Adresse kopiert",
-    "copyFailed": "Kopieren fehlgeschlagen: Die Zwischenablage hat abgelehnt.",
-    "byAgent": "von {agent}",
-    "auth": {
-      "github": "GitHub-Signatur",
-      "gitlab": "GitLab-Token",
-      "standard": "Standard Webhooks",
-      "generic": "Timon-Signatur",
-      "none": "Keine Authentifizierung"
-    },
-    "events": {
-      "task_done": "Aufgabe erledigt",
-      "task_blocked": "Aufgabe blockiert",
-      "mission_complete": "Mission beendet",
-      "agent_message": "Agentennachricht",
-      "notification": "Benachrichtigung",
-      "todo_done": "TO-DO-Idee erledigt",
-      "todo_resolved": "Ergebnis einer TO-DO-Idee"
-    },
     "actions": {
       "todo": "TO-DO-Idee",
       "task": "Agentenaufgabe",
@@ -3761,226 +3068,6 @@
       "workflow": "Workflow ausführen",
       "webhook": "Webhook (senden)",
       "script": "Skript (ausführen)"
-    },
-    "sources": {
-      "schedule": "Zeitplan",
-      "webhook": "Webhook",
-      "event": "Ereignis"
-    },
-    "new": {
-      "schedule": "+ Neuer Zeitplan-Trigger",
-      "webhook": "+ Neuer Webhook",
-      "event": "+ Neuer Ereignis-Trigger"
-    },
-    "saved": "Trigger gespeichert",
-    "rotate": "neues Geheimnis",
-    "rotateConfirm": "„{name}“ ein neues Geheimnis geben? Das aktuelle funktioniert sofort nicht mehr: Der Absender muss aktualisiert werden.",
-    "rotateFailed": "Der Daemon hat kein Geheimnis zurückgegeben",
-    "rotateOutbound": "neues Signaturgeheimnis",
-    "rotateOutboundConfirm": "„{name}“ ein neues Signaturgeheimnis geben? Der Empfänger lehnt seine Aufrufe ab, bis er das neue hat.",
-    "scriptApproval": {
-      "unapproved": "Skript nicht genehmigt",
-      "changed": "Skript seit der Genehmigung geändert",
-      "reapprove": "Erneut genehmigen",
-      "confirm": "Das Skript von „{name}“ im jetzigen Zustand genehmigen? Die nächsten Ausführungen verwenden diese Dateien.",
-      "done": "Skript genehmigt"
-    },
-    "secret": {
-      "title": "Webhook-Geheimnis",
-      "outboundTitle": "Signaturgeheimnis der gesendeten Aufrufe",
-      "howtoOutbound": "Füge es im empfangenden Dienst ein: Jeder Aufruf trägt webhook-id, webhook-timestamp und webhook-signature (Standard Webhooks, HMAC-SHA256 von „id.timestamp.body“ mit diesem whsec_-Geheimnis). Es ist nicht das Geheimnis eines Webhooks, den Timon empfängt.",
-      "once": "Kopiere es jetzt: Es wird nicht noch einmal angezeigt. Geht es verloren, gib dem Webhook ein neues.",
-      "label": "Geheimnis (maskiert)",
-      "copy": "Geheimnis kopieren",
-      "copied": "Geheimnis kopiert",
-      "copyFailed": "Kopieren fehlgeschlagen: Das Geheimnis wird hier markiert angezeigt — kopiere es vor dem Schließen von Hand (Strg+C / ⌘C).",
-      "revealedLabel": "Geheimnis (angezeigt, weil das Kopieren fehlschlug)",
-      "done": "Ich habe es kopiert",
-      "howto": {
-        "github": "GitHub: Repository-Settings → Webhooks → Add webhook. Payload URL: die Adresse unten, Content type application/json, Secret: dieses hier.",
-        "gitlab": "GitLab: Settings → Webhooks. URL: die Adresse unten, Secret token: dieses hier. GitLab sendet es unverändert, ein abgefangener Aufruf lässt sich also wiederholen: Bevorzuge ein signiertes Verfahren, wenn der Absender eines anbietet.",
-        "standard": "Standard Webhooks (Svix, Clerk, Resend…): Füge dieses Signaturgeheimnis (whsec_…) in den Endpunkt-Einstellungen des Anbieters ein.",
-        "generic": "Dein eigener Absender: sende X-Timon-Timestamp (Unix-Sekunden) und X-Timon-Signature: sha256=<hex HMAC-SHA256 von „timestamp.body“ mit diesem Geheimnis>. Aufrufe, die älter als 5 Minuten sind, werden abgelehnt.",
-        "none": "Kein Geheimnis: Diese Route beantwortet nur Aufrufe von diesem Rechner."
-      }
-    },
-    "editor": {
-      "newTitle": "Neuer Trigger: {source}",
-      "editTitle": "Trigger bearbeiten: {source}",
-      "steps": {
-        "source": "Quelle",
-        "filter": "Filter",
-        "action": "Aktion"
-      },
-      "stepN": "{n}. {label}",
-      "next": "Weiter",
-      "back": "Zurück",
-      "create": "Trigger erstellen",
-      "refused": "Vom Daemon abgelehnt: {error}",
-      "discardPrompt": "Deine Änderungen an diesem Trigger verwerfen?",
-      "keepEditing": "Weiter bearbeiten",
-      "discard": "Verwerfen",
-      "name": "Name *",
-      "namePlaceholder": {
-        "schedule": "Wöchentliche Übersicht",
-        "webhook": "GitHub-Issues",
-        "event": "Warnung bei blockierten Aufgaben"
-      },
-      "cron": "Cron-Ausdruck *",
-      "tz": "Zeitzone (optional)",
-      "tzHint": "IANA-Name. Leer: die Zeitzone des Daemons.",
-      "slug": "Routenname *",
-      "slugHint": "Kleinbuchstaben, Ziffern und Bindestriche. Er beendet die Adresse, die der Absender aufruft.",
-      "auth": "Authentifizierung",
-      "authHint": {
-        "github": "X-Hub-Signature-256: HMAC des Bodys. Das Geheimnis wird beim Erstellen erzeugt.",
-        "gitlab": "X-Gitlab-Token: das Geheimnis selbst, bei jedem Aufruf gesendet.",
-        "standard": "Header webhook-id, webhook-timestamp und webhook-signature, ±5 Minuten.",
-        "generic": "X-Timon-Timestamp und X-Timon-Signature, ±5 Minuten.",
-        "none": "Kein Herkunftsnachweis: Nur Aufrufe, die auf diesem Rechner direkt an den Daemon gehen, werden angenommen."
-      },
-      "event": "Ereignis",
-      "advanced": "Ratenlimit und Zusammenfassung",
-      "rateLimit": "Aufrufe pro Minute (Standard 30)",
-      "coalesceKey": "Zusammenfassen nach (Pfad)",
-      "coalesceQuiet": "Ruhephase (Sekunden)",
-      "coalesceMax": "Obergrenze (Sekunden, optional)",
-      "coalesceHint": "Eine Welle von Aufrufen zur selben Entität führt die Aktionen einmal aus, nach der Ruhephase; eine Welle, die nie abebbt, läuft trotzdem einmal, sobald die Obergrenze erreicht ist.",
-      "enabled": "Aktiviert",
-      "noFilterForSchedule": "Ein Zeitplan erhält keine Nutzdaten: Es gibt nichts zu filtern. Weiter zu den Aktionen.",
-      "filterMode": "Filter",
-      "filterModes": {
-        "none": "Jeder Aufruf",
-        "simple": "Bedingungen",
-        "json": "JSON (fortgeschritten)"
-      },
-      "combine": "Ausführen, wenn",
-      "combineAll": "alle Bedingungen zutreffen",
-      "combineAny": "eine Bedingung zutrifft",
-      "conditionPath": "Pfad von Bedingung {n}",
-      "conditionOp": "Operator von Bedingung {n}",
-      "conditionValue": "Wert von Bedingung {n}",
-      "removeCondition": "Bedingung {n} entfernen",
-      "caseInsensitive": "Groß-/Kleinschreibung ignorieren",
-      "addCondition": "+ Bedingung",
-      "ops": {
-        "equals": "ist gleich",
-        "not_equals": "unterscheidet sich von",
-        "contains": "enthält",
-        "in": "ist einer von",
-        "regex": "passt auf (Regex)",
-        "exists": "ist vorhanden",
-        "missing": "fehlt"
-      },
-      "pathHint": "Pfade mit Punkten in die Nutzdaten: issue.title, commits.0.id; headers.X-GitHub-Event liest einen Header. „ist einer von“ nimmt durch Kommas getrennte Werte.",
-      "filterJson": "Filter (JSON)",
-      "filterJsonHint": "Blätter '{\"op\", \"path\", …}', kombiniert mit '{\"all\": […]}', '{\"any\": […]}' oder '{\"not\": …}'.",
-      "filterIgnored": "Ein vom Filter abgewiesener Aufruf wird mit „ignored“ beantwortet und protokolliert, ohne etwas auszuführen.",
-      "templateHint": "Füge einen Wert der Nutzdaten mit '{field.path}' ein, z. B. '{issue.title}'.",
-      "variables": "Hier verfügbar:",
-      "untrusted": "Werte der Nutzdaten sind nicht vertrauenswürdige Eingaben: Ein Aufgaben-Prompt erhält sie hinter einer Warnung, und der Agent wird hier gewählt, nie von den Nutzdaten.",
-      "actionN": "Aktion {n}",
-      "actionType": "Typ der Aktion {n}",
-      "webhookUrl": "Adresse (https) *",
-      "webhookHint": "Timon sendet per POST '{type, timestamp, data}' hierhin, wobei data die Nutzdaten wie empfangen sind, signiert mit einem beim Speichern einmal angezeigten Geheimnis. Bis zu 10 Versuche mit Backoff. Alles, was der Filter durchlässt, verlässt diesen Rechner.",
-      "removeAction": "entfernen",
-      "addAction": "+ Aktion",
-      "todoText": "Idee *",
-      "todoNotes": "Notizen",
-      "project": "Projekt (Slug)",
-      "urgency": "Dringlichkeit",
-      "urgencyHint": "Nur behalten, wenn das Ergebnis einer von diesen ist: {list}.",
-      "agent": "Agent *",
-      "agentHint": "Der Agent, der die Aufgabe erhält.",
-      "taskType": "Aufgabentyp",
-      "taskTitle": "Aufgabentitel",
-      "taskPrompt": "Prompt *",
-      "rawPrompt": "Dieser Prompt wird so gesendet, wie er geschrieben ist, Vorlagen eingeschlossen.",
-      "priority": "Priorität",
-      "notifyTitle": "Titel *",
-      "notifyBody": "Inhalt",
-      "levelReport": "Bericht",
-      "levelAlert": "Warnung",
-      "urgent": "Dringend",
-      "silentReturn": "Stille Rückmeldung",
-      "silentReturnHint": "Der Bericht des Agenten bleibt, wo die Aufgabe ihn ablegt (Notizen einer Idee, eine Benachrichtigung); seine Rückmeldung geht nie an den Orchestrator.",
-      "workflow": "Workflow",
-      "workflowHint": "Seine veröffentlichte Version läuft; die Nutzdaten werden zur Eingabe des Laufs.",
-      "workflowUnpublished": "{name} (nicht veröffentlicht)",
-      "workflowNode": "Starten bei",
-      "workflowNoEntry": "Dieser Workflow hat keinen Einstiegsknoten (manuell, Zeitplan, Webhook oder Ereignis), bei dem er starten könnte.",
-      "workflowsOff": "Das Modul Workflows ist aus: Diese Aktion tut nichts, bis es wieder eingeschaltet ist.",
-      "scriptNote": "Führt ein Programm auf diesem Rechner aus, ohne Agent und ohne Modell: Ein Takt kostet keinen Token. Nur du kannst das einrichten — ein Agent nie.",
-      "scriptCommand": "Programm *",
-      "scriptCommandHint": "Ein Name im PATH, ein absoluter Pfad oder ein Pfad relativ zum Ordner. Keine Shell: Um eine zu nutzen, schreibe sie aus (bash, dann -c und die Zeile als Argumente).",
-      "scriptArgs": "Argumente",
-      "scriptArgsHint": "Eines pro Zeile, unverändert übergeben. Nichts aus den Nutzdaten wird je eingefügt.",
-      "scriptCwd": "Ordner *",
-      "scriptCwdHint": "Absoluter Pfad in einem registrierten Projekt. Das Programm läuft dort.",
-      "scriptEnv": "Zu injizierende Geheimnisse",
-      "scriptEnvHint": "Namen von Tresor-Geheimnissen, durch Kommas getrennt (Modus injizieren, global oder für dieses Projekt gewährt). Ihre Werte erscheinen nie im Protokoll.",
-      "scriptTimeout": "Zeitlimit (s)",
-      "scriptNotify": "Mich warnen, wenn es fehlschlägt",
-      "scriptOverlap": "Einen Lauf starten lassen, während der vorherige noch läuft"
-    },
-    "errors": {
-      "name": "Gib dem Trigger einen Namen.",
-      "cron": "Gib einen Cron-Ausdruck ein.",
-      "slug": "Routenname: Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben oder einer Ziffer.",
-      "rateLimit": "Aufrufe pro Minute: eine ganze Zahl über null.",
-      "coalesceQuiet": "Ruhephase: zwischen 0,5 und 3600 Sekunden.",
-      "coalesceMax": "Obergrenze: zwischen 0,5 und 86400 Sekunden, oder leer.",
-      "path": "Ungültiger Pfad: {path}",
-      "value": "Bedingung auf {path}: Gib einen Wert ein.",
-      "filterJson": "Der Filter ist kein gültiges JSON-Objekt.",
-      "noAction": "Füge mindestens eine Aktion hinzu.",
-      "todoText": "Aktion {n}: Die Idee braucht einen Text.",
-      "webhookUrl": "Aktion {n}: eine https-Adresse, ohne Benutzername oder Passwort.",
-      "taskAgent": "Aktion {n}: Wähle einen Agenten.",
-      "taskPrompt": "Aktion {n}: Die Aufgabe braucht einen Prompt.",
-      "notifyTitle": "Aktion {n}: Die Benachrichtigung braucht einen Titel.",
-      "workflowTarget": "Aktion {n}: Wähle einen Workflow und den Knoten, bei dem er startet.",
-      "scriptCommand": "Aktion {n}: Nenne das auszuführende Programm.",
-      "scriptCwd": "Aktion {n}: Der Ordner muss ein absoluter Pfad sein.",
-      "scriptEnv": "Aktion {n}: „{name}“ ist kein Geheimnisname (A-Z, 0-9, _).",
-      "scriptTimeout": "Aktion {n}: Das Zeitlimit ist eine ganze Zahl von Sekunden, 1 bis {max}."
-    },
-    "status": {
-      "received": "empfangen",
-      "ignored": "ignoriert",
-      "duplicate": "Duplikat",
-      "coalesced": "zusammengefasst",
-      "error": "Fehler",
-      "rejected": "abgelehnt",
-      "test": "Test",
-      "dry_run": "Probelauf"
-    },
-    "test": {
-      "open": "Beispiel senden",
-      "title": "Beispiel senden — {name}",
-      "payload": "Nutzdaten (JSON, eingefügt)",
-      "headers": "Header (JSON, optional)",
-      "schedule": "Ein Zeitplan hat keine Nutzdaten: Das Beispiel nutzt den Zeitpunkt des Klicks.",
-      "execute": "Aktionen wirklich ausführen",
-      "dryRunHint": "Probelauf: zeigt, was die Aktionen anlegen würden, ohne etwas anzulegen.",
-      "executeHint": "Die Aktionen laufen wirklich, und der Aufruf wird im Protokoll als Test vermerkt.",
-      "send": "Beispiel senden",
-      "badPayload": "Die Nutzdaten sind kein gültiges JSON.",
-      "badHeaders": "Header: ein JSON-Objekt mit Textwerten, z. B. '{\"X-GitHub-Event\": \"issues\"}'.",
-      "ignored": "Der Filter weist diese Nutzdaten ab: Nichts würde laufen.",
-      "done": "angelegt ({id})"
-    },
-    "journal": {
-      "open": "Protokoll",
-      "title": "Protokoll — {name}",
-      "hint": "Die letzten Aufrufe: empfangen, vom Filter ignoriert, Fehler, Duplikat (bereits gesehene Wiederholung oder neuer Versuch)…",
-      "refresh": "Aktualisieren",
-      "empty": "Noch kein Aufruf.",
-      "payload": "Empfangene Nutzdaten",
-      "scriptExit": "Exit-Code {code}",
-      "scriptTimedOut": "am Zeitlimit gestoppt",
-      "scriptNotStarted": "nicht gestartet",
-      "scriptDuration": "{s} s"
     }
   },
   "backendAccounts": {
@@ -4061,12 +3148,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connector aus deinem claude.ai-Konto — schreibgeschützt",
         "hint": "Von claude aus deinem claude.ai-Konto geladen — pro Agent in der Chat-Seitenleiste umschalten"
       },
       "claudeCli": {
-        "badge": "claude (lokale Konfiguration)",
         "readOnly": "Server aus deiner lokalen claude-Konfiguration — schreibgeschützt",
         "hint": "Von claude aus seiner eigenen Konfiguration auf diesem Rechner geladen (~/.claude.json, .mcp.json eines Projekts, ein Plugin) — pro Agent in der Chat-Seitenleiste umschalten"
       }
@@ -4331,8 +3416,6 @@
   "uiDocument": {
     "unavailable": "Dokumente sind in diesem Timon ausgeschaltet: Dieses kann nicht angezeigt werden.",
     "expired": "Dieses Dokument wird nicht mehr aufbewahrt: Seine Unterhaltung ist schon eine Weile vorbei.",
-    "dismissed": "Dieses Dokument wurde geschlossen.",
-    "answered": "beantwortet",
     "enter": "Mit dem Dokument interagieren",
     "arm": "Klicken, um das Dokument zu nutzen",
     "neutralized": "Dieses Dokument hat versucht, den Fokus zu übernehmen. Es wird weiter angezeigt, lässt sich aber nicht mehr nutzen.",
@@ -4340,7 +3423,6 @@
     "focusTaken": "Dieses Dokument hat versucht, den Fokus zu übernehmen.",
     "loadFailed": "Dieses Dokument konnte nicht geladen werden.",
     "left": "Dieses Dokument hat seine Seite verlassen: Es wird nicht mehr angezeigt.",
-    "pending": "Antwort erwartet",
     "fullscreen": "Vollbild",
     "exitFullscreen": "Vollbild beenden",
     "dismissPending": "Ohne Antwort schließen",
@@ -4414,22 +3496,6 @@
     "nudgeBody": "Kompaktiere jetzt, um mit kürzerem Kontext weiterzumachen.",
     "nudgeAction": "Kompaktieren"
   },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push ist hier nicht verfügbar: Es braucht einen HTTPS-Ursprung (zum Beispiel eine Tailscale-Adresse) oder localhost.",
-    "disabled": "Push ist auf dem Server nicht konfiguriert: Die VAPID-Schlüssel fehlen (TIMON_VAPID_PUBLIC_KEY und TIMON_VAPID_PRIVATE_KEY im Tresor). Starte den Dienst neu, sobald sie gesetzt sind.",
-    "denied": "Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Browsereinstellungen wieder und lade die Seite neu.",
-    "serverRefused": "Der Server hat das Abonnement abgelehnt.",
-    "enabled": "Benachrichtigungen für dieses Gerät eingeschaltet.",
-    "disabledHere": "Benachrichtigungen für dieses Gerät ausgeschaltet.",
-    "sent": "An {count, plural, one {# Gerät} other {# Geräte}} gesendet.",
-    "failed": "fehlgeschlagen",
-    "on": "Benachrichtigungen sind für dieses Gerät an",
-    "off": "Benachrichtigungen sind für dieses Gerät aus",
-    "test": "Testen",
-    "turnOff": "Ausschalten",
-    "turnOn": "Benachrichtigungen für dieses Gerät einschalten"
-  },
   "telemetrySettings": {
     "tab": "Datenschutz",
     "title": "Anonyme Nutzungsstatistik",
@@ -4439,31 +3505,9 @@
     "lockedConfig": "Durch telemetry.enabled in timon.config.json festgelegt: Ändere es dort.",
     "lockedConfigMalformed": "telemetry.enabled in timon.config.json ist weder true noch false: Das Teilen ist aus.",
     "inactiveBuild": "Dieser Build von Timon sendet nichts, egal was diese Einstellung sagt.",
-    "sentTitle": "Was gesendet wird",
-    "neverTitle": "Was nie gesendet wird",
     "learnMore": "Datenschutzhinweis lesen",
-    "loadFailed": "Diese Einstellung konnte nicht gelesen werden.",
     "saveFailed": "Diese Einstellung konnte nicht gespeichert werden.",
     "forbidden": "Nur ein Administrator dieses Timon kann diese Einstellung ändern."
-  },
-  "dockerPanel": {
-    "unreachable": "Docker-Daemon nicht erreichbar — der Zustand der Container kann nicht gelesen werden.",
-    "stack": "Stack",
-    "state": "Zustand",
-    "upCount": "{up}/{total} laufen",
-    "url": "URL",
-    "building": "Build…",
-    "rebuildContainer": "{name} neu bauen",
-    "rebuildFailed": "Neu bauen: {error}",
-    "restartContainer": "{name} neu starten",
-    "startContainer": "{name} starten",
-    "start": "Starten",
-    "starting": "Wird gestartet…",
-    "stop": "Stoppen",
-    "stopping": "Wird gestoppt…",
-    "restart": "Neu starten",
-    "rebuilding": "Neu bauen…",
-    "rebuildStack": "Neu bauen (docker compose up -d --build, ganzer Stack)"
   },
   "mobileAgentList": {
     "open": "Agentenliste",
@@ -4527,14 +3571,59 @@
       "install": "Neu starten und installieren",
       "verified": "Heruntergeladen und geprüft",
       "verifiedWindows": "Heruntergeladen und geprüft. Die Installation dauert einige Minuten: Timon schließt sich und öffnet sich danach von selbst.",
-      "installer": "Installationsprogramm herunterladen",
+      "installer": "Für diesen Computer herunterladen",
       "allInstallers": "Alle Installationsprogramme",
       "progress": "Downloadfortschritt"
     }
   },
-  "mcpTab": {
-    "yourServers": "Deine MCP-Server"
+  "agencyOffer": {
+    "label": "Partner",
+    "title": "Partnerprogramm",
+    "status": {
+      "none": "Noch nicht beworben",
+      "sent": "Bewerbung gesendet",
+      "sentOn": "Bewerbung gesendet am {date}",
+      "pending": "Bewerbung wartet auf den Versand",
+      "withdrawing": "Rückzug wartet auf den Versand",
+      "invalid": "Bewerbung abgelehnt: prüfe sie und bewirb dich erneut",
+      "refused": "Bewerbung nicht gesendet: bewirb dich erneut"
+    },
+    "apply": "Bewerben",
+    "update": "Bewerbung aktualisieren",
+    "withdraw": "Bewerbung zurückziehen",
+    "more": "Mehr",
+    "loadFailed": "Die Bewerbung für das Partnerprogramm konnte nicht gelesen werden.",
+    "failed": "Die Anfrage konnte nicht gespeichert werden. Versuche es noch einmal.",
+    "withdrawn": "Bewerbung zurückgezogen.",
+    "recorded": "Bewerbung gespeichert."
   },
-  "agencyOffer": {"label": "Partner", "title": "Partnerprogramm", "status": {"none": "Noch nicht beworben", "sent": "Bewerbung gesendet", "sentOn": "Bewerbung gesendet am {date}", "pending": "Bewerbung wartet auf den Versand", "withdrawing": "Rückzug wartet auf den Versand", "invalid": "Bewerbung abgelehnt: prüfe sie und bewirb dich erneut", "refused": "Bewerbung nicht gesendet: bewirb dich erneut"}, "apply": "Bewerben", "update": "Bewerbung aktualisieren", "withdraw": "Bewerbung zurückziehen", "more": "Mehr", "loadFailed": "Die Bewerbung für das Partnerprogramm konnte nicht gelesen werden.", "failed": "Die Anfrage konnte nicht gespeichert werden. Versuche es noch einmal.", "withdrawn": "Bewerbung zurückgezogen.", "recorded": "Bewerbung gespeichert."},
-  "agencyApplication": {"title": "Für das Partnerprogramm bewerben", "description": "Erzähl uns von deiner Agentur. Das Timon-Team antwortet per E-Mail.", "agencyName": "Name der Agentur", "firstName": "Vorname", "lastName": "Nachname", "email": "E-Mail-Adresse", "phone": "Telefon", "country": "Land", "countryPlaceholder": "Land wählen", "message": "Nachricht", "optional": "Optional", "consent": "Ich bin einverstanden, dass Timon diese Angaben zur Bearbeitung meiner Bewerbung verwendet.", "privacyLink": "Datenschutzerklärung", "submit": "Bewerbung senden", "sending": "Wird gesendet…", "cancel": "Abbrechen", "failed": "Die Bewerbung konnte nicht gespeichert werden. Versuche es noch einmal.", "rejected": "Die Bewerbung wurde abgelehnt. Prüfe die Felder und versuche es noch einmal.", "error": {"required": "Pflichtfeld.", "tooLong": "Höchstens {max} Zeichen.", "singleLine": "Nur eine Zeile.", "email": "Gib eine gültige E-Mail-Adresse ein.", "phone": "Nur Ziffern, Leerzeichen und + ( ) . -", "country": "Wähle ein Land.", "consent": "Setze das Häkchen, um dich zu bewerben."}}
+  "agencyApplication": {
+    "title": "Für das Partnerprogramm bewerben",
+    "description": "Erzähl uns von deiner Agentur. Das Timon-Team antwortet per E-Mail.",
+    "agencyName": "Name der Agentur",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "email": "E-Mail-Adresse",
+    "phone": "Telefon",
+    "country": "Land",
+    "countryPlaceholder": "Land wählen",
+    "message": "Nachricht",
+    "optional": "Optional",
+    "consent": "Ich bin einverstanden, dass Timon diese Angaben zur Bearbeitung meiner Bewerbung verwendet.",
+    "privacyLink": "Datenschutzerklärung",
+    "submit": "Bewerbung senden",
+    "sending": "Wird gesendet…",
+    "cancel": "Abbrechen",
+    "failed": "Die Bewerbung konnte nicht gespeichert werden. Versuche es noch einmal.",
+    "rejected": "Die Bewerbung wurde abgelehnt. Prüfe die Felder und versuche es noch einmal.",
+    "error": {
+      "required": "Pflichtfeld.",
+      "tooLong": "Höchstens {max} Zeichen.",
+      "singleLine": "Nur eine Zeile.",
+      "email": "Gib eine gültige E-Mail-Adresse ein.",
+      "phone": "Nur Ziffern, Leerzeichen und + ( ) . -",
+      "country": "Wähle ein Land.",
+      "consent": "Setze das Häkchen, um dich zu bewerben."
+    }
+  }
 }

@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Picto } from '@/components/picto';
 import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
 import { t } from '@/lib/i18n';
+import { NativeViewCover } from '@/lib/native-view-cover';
 import { useWidgetHost } from './widget-host';
 import { widgetOrigin, widgetPage, WIDGET_PAGES, type WidgetPage } from './widget-catalog';
 import type { WidgetLayout } from './widget-layout';
@@ -112,6 +113,8 @@ export function WidgetPalette() {
             dragging !== null && 'pointer-events-none opacity-30',
           )}
         >
+          {/* Fixed above every island: the native browser view would hide it (TIM-0130). */}
+          <NativeViewCover />
           <div
             onPointerDown={(e) => {
               if (e.button !== 0 || (e.target as Element).closest('button')) return;
@@ -160,7 +163,7 @@ export function WidgetPalette() {
               {(['all', ...presentPages] as const).map((p) => (
                 <button key={p} type="button" role="tab" aria-selected={activePage === p} onClick={() => setPage(p)}
                   className={cn('h-7 min-w-0 flex-1 truncate rounded-md px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
-                    activePage === p ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                    activePage === p ? 'bg-field-page text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
                   {t(`widgets.palette.page.${p}`)}
                 </button>
               ))}

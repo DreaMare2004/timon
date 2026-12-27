@@ -35,6 +35,7 @@ import { pullRequestSetting, runPrChecks, type PrCheck } from './pr-open.js';
 import { readProjectIntegration } from './project-integration.js';
 import type { DbViewer } from './users/owned.js';
 import { integrationVisibleTo } from './integration-visibility.js';
+import { integrationProject } from './integration-project.js';
 
 export { integrationVisibleTo };
 
@@ -74,6 +75,11 @@ const StoredChecksSchema = z.object({
   closing_issues: z.array(z.object({ repo: z.string().nullable(), number: z.number(), url: z.string().nullable() })).default([]),
   /** Review threads nobody resolved; null when the forge could not say. */
   unresolved_threads: z.number().nullable().default(null),
+  /** The pull request read, and the commit the forge said it ends on: what
+   *  the reading describes. A copy stored before they were kept has neither,
+   *  and never stands for the current head (`checksOfCurrentHead`). */
+  pr_number: z.number().nullable().default(null),
+  head_sha: z.string().nullable().default(null),
   /** The pull request's fields the account or gh could not read (`OPTIONAL_PULL_FIELDS`). */
   unreadable: z.array(z.string()).default([]),
 });
@@ -93,13 +99,27 @@ export function parseStoredChecks(raw: string | null): StoredChecks | null {
   }
 }
 
+/**
+ * The stored reading, only when it describes the job's open pull request as
+ * it stands: the same pull request, ending on the head Timon recorded for it.
+ * What releases dependents or asks an automatic repair reads this, never a
+ * reading of an earlier head (one a repair has since replaced).
+ */
+export function checksOfCurrentHead(
+  row: Pick<IntegrationRow, 'state' | 'pr_number' | 'head_sha' | 'checks'>,
+): StoredChecks | null {
+  const stored = parseStoredChecks(row.checks);
+  if (!stored || row.state !== 'open' || row.pr_number === null || row.head_sha === null) return null;
+  return stored.pr_number === row.pr_number && stored.head_sha === row.head_sha ? stored : null;
+}
+
 function countChecks(items: readonly PullRequestCheck[]): ChecksCounts {
   const counts: ChecksCounts = { pass: 0, fail: 0, pending: 0, skipped: 0 };
   for (const item of items) counts[item.status] += 1;
   return counts;
 }
 
-function storedFrom(view: PullRequestChecks, unresolvedThreads: number | null, now: number): StoredChecks {
+function storedFrom(view: PullRequestChecks, prNumber: number, unresolvedThreads: number | null, now: number): StoredChecks {
   return {
     read_at: now,
     state: view.state,
@@ -113,6 +133,8 @@ function storedFrom(view: PullRequestChecks, unresolvedThreads: number | null, n
     labels: view.labels,
     closing_issues: view.closingIssues,
     unresolved_threads: unresolvedThreads,
+    pr_number: prNumber,
+    head_sha: view.headSha,
     unreadable: view.unreadable ?? [],
   };
 }
@@ -182,7 +204,7 @@ export function integrationView(row: IntegrationRow): IntegrationView {
   const open = row.state === 'open';
   return {
     id: row.id,
-    project: row.project,
+    project: integrationProject(row),
     series_id: row.series_id,
     branch: row.branch,
     remote: row.remote,
@@ -220,9 +242,18 @@ export function listIntegrationViews(filter: IntegrationFilter, viewer: DbViewer
     rows = integrationsOfTodo(filter.todo, viewer);
     if (filter.series) rows = rows.filter((r) => r.series_id === filter.series);
   } else if (filter.series) rows = dbApi.listIntegrationsBySeries(filter.series);
-  else if (filter.project) rows = dbApi.listIntegrationsByProject(filter.project);
-  else rows = dbApi.listRecentIntegrations();
-  if (filter.project) rows = rows.filter((r) => r.project === filter.project);
+  else if (filter.project) {
+    // Keep the project's page full even if newer, unscoped jobs belong elsewhere.
+    const limit = 100;
+    rows = dbApi.listIntegrationsByProject(filter.project, limit);
+    const since = rows.length === limit ? rows[limit - 1]!.created_at : 0;
+    const legacy = dbApi.listUnscopedPrIntegrations(since)
+      .filter((r) => integrationProject(r) === filter.project);
+    if (legacy.length) rows = rows.concat(legacy).sort((a, b) => b.created_at - a.created_at).slice(0, limit);
+  } else rows = dbApi.listRecentIntegrations();
+  if (filter.project && (filter.series || filter.todo !== undefined)) {
+    rows = rows.filter((r) => integrationProject(r) === filter.project);
+  }
   return rows.filter((r) => integrationVisibleTo(viewer, r)).map(integrationView);
 }
 
@@ -259,13 +290,18 @@ async function readChecks(row: IntegrationRow, deps: PreviewDeps): Promise<Check
   if (row.state !== 'open' || row.pr_number === null) {
     return { ok: false, code: 'checks_not_applicable', reason: 'the job has no open pull request' };
   }
+  // A recent copy of this pull request answers. A repair's push or a new
+  // pull request clears the copy, so a recent one was read since; its head
+  // may still differ from the recorded one (a person pushed), which keeps it
+  // from releasing anything (`checksOfCurrentHead`), not from being shown.
   const stored = parseStoredChecks(row.checks);
-  if (stored && now - stored.read_at < CHECKS_MIN_INTERVAL_MS) {
+  if (stored && stored.pr_number === row.pr_number && now - stored.read_at < CHECKS_MIN_INTERVAL_MS) {
     return { ok: true, integration: integrationView(row), fresh: false };
   }
-  if (!row.project) return { ok: false, code: 'checks_unavailable', reason: 'the job belongs to no project' };
+  const project = integrationProject(row);
+  if (!project) return { ok: false, code: 'checks_unavailable', reason: 'the job belongs to no project' };
   let read;
-  try { read = readProjectIntegration(row.project); } catch (err) {
+  try { read = readProjectIntegration(project); } catch (err) {
     return { ok: false, code: 'checks_unavailable', reason: (err as Error).message };
   }
   if (read.invalid) return { ok: false, code: 'checks_unavailable', reason: 'the project\'s integration setting is invalid' };
@@ -280,8 +316,15 @@ async function readChecks(row: IntegrationRow, deps: PreviewDeps): Promise<Check
   // The threads are a second call: their failure leaves the checks readable.
   const threads = out.view.state === 'open' ? await forge.pullRequestReviewThreads(repository, row.pr_number) : null;
   const unresolved = threads?.ok ? threads.unresolved : null;
-  dbApi.setIntegrationChecks(row.id, JSON.stringify(storedFrom(out.view, unresolved, now)));
+  // Written only while the job still records the pull request and the head
+  // it had when the reading started: a repair pushed meanwhile cleared the
+  // copy, and this reading describes the commit it replaced.
+  const pr = row.pr_number;
+  const written = dbApi.setIntegrationChecksForHead(row.id, JSON.stringify(storedFrom(out.view, pr, unresolved, now)), {
+    prNumber: pr, headSha: row.head_sha,
+  });
   const fresh = dbApi.getIntegrationById(row.id) ?? row;
+  if (!written) return { ok: true, integration: integrationView(fresh), fresh: false };
   return { ok: true, integration: integrationView(fresh), fresh: true };
 }
 
@@ -466,7 +509,7 @@ async function dryRun(row: IntegrationRow, title: string, body: string, deps: Pr
     return { ran: false, reason: `${row.branch} is under embargo or lands by hand: Timon never pushes it` };
   }
   if (row.state !== 'branch') return { ran: false, reason: `the pull request is already ${row.state}` };
-  const resolved = pullRequestSetting(row, row.project);
+  const resolved = pullRequestSetting(row, integrationProject(row));
   if ('refusal' in resolved) return { ran: false, reason: resolved.refusal };
   const forge = (deps.forge ?? ((dir) => githubForge(dir, deps.runners)))(resolved.setting.gh_config_dir);
   const transport = (deps.transport ?? ((r) => gitTransport(r, deps.runners)))(row.repo);

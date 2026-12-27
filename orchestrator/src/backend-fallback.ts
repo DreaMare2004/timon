@@ -38,16 +38,18 @@
  */
 import { db, dbApi, type FallbackScope, type TaskType } from './db.js';
 import { settingBool, settingInt, settingStr } from './settings.js';
-import { asBackendName, type BackendName } from './backends/index.js';
+import { asBackendName, getBackend, type BackendName } from './backends/index.js';
+import { quotaGroupOf } from './backends/quota-groups.js';
 import { catalogBackend } from './backends/catalog.js';
 import { defaultEquivalentFallback } from './backends/equivalence.js';
 import { isAccountInstanceId, splitBackendInstance } from './backends/instance-id.js';
 import { getBackendAccount, setBackendAccountStatus } from './backends/accounts.js';
-import { launchBackendName, ownConnections, replaceMissionLaunch } from './backends/account-launch.js';
+import { launchBackendName, launchObstacle, ownConnections, replaceMissionLaunch } from './backends/account-launch.js';
 import type { RateLimitHit } from './rate-limit.js';
 import { hasProvenTurn, type BreakerTrip } from './backend-breaker.js';
 import { notifyUser } from './notify.js';
 import { backendStillDry } from './backend-recheck.js';
+import { hasPoolMiss, llmPool, pickFromPool, refreshPoolQuota } from './backend-pool.js';
 import { backendBinaryAvailable } from './backends/binary-check.js';
 import { providerSignedOut } from './backends/sign-in-state.js';
 import { messageDateTime, messageTime } from './message-dates.js';
@@ -61,7 +63,16 @@ export type FallbackTarget = { backend: BackendName; model: string | null };
  *  more specific than a series rule. `backend: 'none'` means "I want no
  *  fallback at all for this task", a refusal that must win over everything
  *  else — same symmetry as the `--backend none` sentinel of series rules. */
-export type TaskFallbackOverride = { backend: string | null; model: string | null };
+export type TaskFallbackOverride = {
+  backend: string | null;
+  model: string | null;
+  /** The fallback the user pipeline step the task runs declares, if any
+   *  (`user-pipeline-step.ts`): a level of its own, under the task's own
+   *  fallback AND the series plan's rules (group, then series), which the
+   *  person chose for this job, over the automatic levels. Its `'none'` is a
+   *  stop like the task's, but only once nothing above it decided. */
+  step?: { backend: string | null; model: string | null } | null;
+};
 
 /**
  * Records that a backend has no quota left.
@@ -84,12 +95,26 @@ export type TaskFallbackOverride = { backend: string | null; model: string | nul
  * `pending` is ignored: the request is queued, not rejected — the turn may
  * still succeed, and sidelining the backend would be premature.
  */
-export function noteBackendRateLimit(backend: string | null | undefined, hit: RateLimitHit): void {
+export function noteBackendRateLimit(
+  backend: string | null | undefined,
+  hit: RateLimitHit,
+  model?: string | null,
+): void {
   const name = asBackendName(backend);
   if (!name || hit.pending) return;
   const known = dbApi.getBackendCooldown(name);
   if (hit.kind === 'exhausted') {
     noteBackendExhausted(name, known);
+    return;
+  }
+  // A usage limit on a model whose quota group is known blocks that group only:
+  // the account's other reserves keep serving. An access refusal and a balance
+  // refusal are always the whole account and stay on the backend row (`exhausted`
+  // above, `noteBackendUnavailable`). A model with no known group keeps the
+  // account-wide behaviour below, exactly as before groups existed.
+  const group = quotaGroupOf(name, model);
+  if (group) {
+    noteGroupRateLimit(name, group, hit);
     return;
   }
   // An account with no credit left is not shortened by a full window announced
@@ -113,6 +138,27 @@ export function noteBackendRateLimit(backend: string | null | undefined, hit: Ra
   dbApi.setBackendCooldown(name, until, hit.window, exact, 'rate_limit');
   console.warn(
     `[fallback] backend ${name} is dry (${hit.window ?? 'unknown window'}, source ${hit.source}) ` +
+    `— sidelined until ${messageTime(until)}`,
+  );
+}
+
+/** The per-group twin of `noteBackendRateLimit`'s quota branch: same precedence
+ *  (an exact provider figure wins, an estimate never shortens or extends one),
+ *  but the exclusion is keyed by `(backend, quota_group)` so the account's other
+ *  reserves keep serving. */
+function noteGroupRateLimit(name: BackendName, group: string, hit: RateLimitHit): void {
+  const known = dbApi.getBackendGroupCooldown(name, group);
+  const exact = Boolean(hit.resetsAt && hit.resetsAt > Date.now());
+  const until = exact
+    ? hit.resetsAt!
+    : Date.now() + Math.max(60_000, settingInt('TIMON_FALLBACK_COOLDOWN_MS'));
+  if (known) {
+    if (!exact && known.exact === 1) return;
+    if (exact === (known.exact === 1) && known.until >= until) return;
+  }
+  dbApi.setBackendGroupCooldown(name, group, until, hit.window, exact);
+  console.warn(
+    `[fallback] backend ${name} group ${group} is dry (${hit.window ?? 'unknown window'}, source ${hit.source}) ` +
     `— sidelined until ${messageTime(until)}`,
   );
 }
@@ -321,10 +367,20 @@ function notifyAccountSignedOut(backend: string, accountId: string): void {
 }
 
 /** Quota reopened: we lift the exclusion. Called as soon as a turn succeeds on
- *  this backend — empirical proof wins over the announced time. */
-export function clearBackendCooldown(backend: string | null | undefined): void {
+ *  this backend — empirical proof wins over the announced time. With a `model`,
+ *  only its group's exclusion is lifted; without one (a sign-in, a manual
+ *  reset), every group exclusion and the whole-backend one go together. */
+export function clearBackendCooldown(backend: string | null | undefined, model?: string | null): void {
   const name = asBackendName(backend);
-  if (!name || !dbApi.getBackendCooldown(name)) return;
+  if (!name) return;
+  const group = quotaGroupOf(name, model);
+  if (group) {
+    dbApi.clearBackendGroupCooldown(name, group);
+    console.log(`[fallback] backend ${name} group ${group} available again`);
+  } else {
+    dbApi.clearBackendGroupCooldowns(name);
+  }
+  if (!dbApi.getBackendCooldown(name)) return;
   dbApi.clearBackendCooldown(name);
   console.log(`[fallback] backend ${name} available again`);
 }
@@ -357,6 +413,11 @@ export function interruptionForCooldown(
  * for a quota that was never measured (TIM-0111).
  */
 export function cooldownReason(backend: string | null | undefined): string {
+  const name = asBackendName(backend);
+  if (!name || !dbApi.getBackendCooldown(name)) {
+    const obstacle = launchObstacle(backend, undefined);
+    if (obstacle) return obstacle.code === 'missing' ? 'on an account that no longer exists' : 'signed out';
+  }
   const cause = cooldownCause(backend);
   if (cause === 'quota') return 'out of quota';
   const by = cause === 'auth' ? 'after an authentication failure' : 'by the circuit breaker';
@@ -385,6 +446,24 @@ export function isBackendCoolingDown(backend: string | null | undefined): boolea
   if (!row) return false;
   if (row.until <= Date.now()) {
     dbApi.clearBackendCooldown(name);
+    return false;
+  }
+  return true;
+}
+
+/** `isBackendCoolingDown` narrowed to a model: a whole-backend exclusion still
+ *  counts, then the model's quota group. A model with no known group reads as
+ *  the backend alone — the account-wide behaviour before groups existed. */
+export function isBackendCoolingDownFor(backend: string | null | undefined, model?: string | null): boolean {
+  const name = asBackendName(backend);
+  if (!name) return false;
+  if (isBackendCoolingDown(name)) return true;
+  const group = quotaGroupOf(name, model);
+  if (!group) return false;
+  const row = dbApi.getBackendGroupCooldown(name, group);
+  if (!row) return false;
+  if (row.until <= Date.now()) {
+    dbApi.clearBackendGroupCooldown(name, group);
     return false;
   }
   return true;
@@ -436,7 +515,37 @@ type FallbackScopeArg = {
   /** The task's group of volets (`tasks.plan_group`): its rules are read
    *  before the series-wide ones. Absent or null = no group. */
   planGroup?: string | null;
+  /** A `strict_agent` task: only a fallback someone declared (levels 1-2)
+   *  may move it, as for an account instance (TODO #1383). */
+  declaredOnly?: boolean;
+  /** The task this launch is for: what already failed on it is not tried again. */
+  taskId?: string | null;
+  /** Critical work never moves to a weaker model (the pool only). */
+  critical?: boolean;
 };
+
+const scopeOwner = (scope: FallbackScopeArg | undefined): string | null | undefined =>
+  scope?.missionOwnerUserId !== undefined ? scope.missionOwnerUserId : scope?.ownerUserId;
+
+/**
+ * Whether the planned connection cannot take this launch: sidelined, or its
+ * account refuses it (signed out, deleted, no longer assigned), or this very
+ * pair already died on this task and a pool can offer another.
+ */
+function plannedUnusable(source: string | null | undefined, scope?: FallbackScopeArg): boolean {
+  if (isBackendCoolingDownFor(source, scope?.fromModel)) return true;
+  if (launchObstacle(source, scopeOwner(scope))) return true;
+  return !!source && llmPool(scope?.scope).length > 0 && hasPoolMiss(scope?.taskId, source, scope?.fromModel);
+}
+
+/**
+ * An account problem alone never opens the AUTOMATIC levels: moving off a chosen
+ * subscription takes a fallback someone declared, or the pool.
+ */
+function cascadeScope(source: string | null | undefined, scope?: FallbackScopeArg): FallbackScopeArg | undefined {
+  if (!scope || llmPool(scope.scope).length > 0 || isBackendCoolingDownFor(source, scope.fromModel)) return scope;
+  return { ...scope, declaredOnly: true };
+}
 
 /**
  * Backup backend usable in place of `from`, or null.
@@ -455,7 +564,10 @@ type FallbackScopeArg = {
  *   2. SERIES RULE (`timon series fallback set`) — the orchestrator's decision,
  *      since it knows its job: what calibre for the code, which small model for
  *      the reviews, what for itself;
- *   2 bis. THE PILOT ONLY (`orchestrator` scope): another connection of the
+ *   2 bis. USER PIPELINE STEP (`taskOverride.step`) — the fallback the
+ *      pipeline the task runs declares for its step: a decision too, made when
+ *      the pipeline was written, so under the job's own plan above;
+ *   2 ter. THE PILOT ONLY (`orchestrator` scope): another connection of the
  *      same provider its owner holds — the host's sign-in, one of their
  *      accounts, one granted to them — same model;
  *   3. EQUIVALENCE MATRIX (`equivalence.ts`) — absent any decision, the model
@@ -466,20 +578,28 @@ type FallbackScopeArg = {
  *   4. FIXED SETTING (`TIMON_FALLBACK_BACKEND`) — last resort, when equivalence
  *      finds nothing (model unknown to the matrix, all equivalents dry).
  *
+ *   OPT-IN ORDER (`TIMON_FALLBACK_GLOBAL_FIRST`, off by default, issue #186):
+ *   when on AND the fixed setting is set, level 4 moves up between 2 bis and
+ *   3, for operators who chose a backup on purpose and want it honoured even
+ *   when another provider has an equivalent model. If that target is dry,
+ *   signed out or missing, the matrix takes over exactly as before. The
+ *   default order above is unchanged.
+ *
  * The two refusal sentinels stay hard stops, never an "otherwise":
  * `taskOverride.backend === 'none'` and a series rule with a null backend both
- * say "I would rather it stopped than continued somewhere else".
+ * say "I would rather it stopped than continued somewhere else"; a step's
+ * `'none'` says it too, once neither of them decided.
  *
  * ACCOUNTS (TODO #52, amended by TODO #701 on 31/10/2026). A subscription
  * account is a choice of subscription: for a TASK, only a fallback someone
- * declared (levels 1-2) may move it, never the automatic levels. The PILOT is
+ * declared (levels 1 to 2 bis) may move it, never the automatic levels. The PILOT is
  * the exception. On 31/10/2026 `timon.main` ran dry on `claude@aeeca8b0ac`,
  * its series rule named that same account, and the guard stopped the cascade
  * there: pilot not swapped, every wake refused, while the host's `claude` and
  * `codex` still had quota. The pilot holds the plan of the whole job and
  * receives every return; leaving it dead stops the job, which is worse than
  * moving it to another subscription its owner holds. So for the `orchestrator`
- * scope the cascade goes on: level 2 bis first (same provider, so the same
+ * scope the cascade goes on: level 2 ter first (same provider, so the same
  * model and a transcript the CLI reads natively), then 3 and 4. Never to
  * another user's account (`ownConnections`). A pilot that still finds nothing
  * stays stopped, and its owner gets one urgent alert saying what to do.
@@ -500,7 +620,8 @@ export function fallbackFor(
   const usable = (backend: string | null | undefined, model: string | null | undefined) => {
     const target = asBackendName(backend);
     if (!target || target === asBackendName(from)) return null;
-    if (isBackendCoolingDown(target)) return null;
+    if (isBackendCoolingDownFor(target, model)) return null;
+    if (launchObstacle(target, scopeOwner(scope))) return null;
     // A target whose CLI is not on this machine dies at spawn: switching onto
     // it turns a dry backend into a dead mission.
     if (!backendBinaryAvailable(target)) return null;
@@ -527,12 +648,43 @@ export function fallbackFor(
     if (target) return target;
   }
 
+  const step = taskOverride?.step;
+  if (step?.backend === 'none') return null;
+  if (step?.backend) {
+    const target = usable(step.backend, step.model);
+    if (target) return target;
+  }
+
+  // A strict task's author chose its agent and LLM: nothing it did not declare moves it.
+  if (scope?.declaredOnly) return null;
+  // An agent that runs on another machine (a Hermes gateway) has its own
+  // memory, tools and accounts: a local backend answering under its name is a
+  // different agent, with other tools, on this machine (issue #598). Only a
+  // fallback someone declared above may move it.
+  if (runsRemotely(from)) return null;
   const pilot = scope?.scope === 'orchestrator';
+  // The pool replaces every automatic level, accounts included: being listed is
+  // the consent the account guard below asks for. Never anything outside it.
+  if (llmPool(scope?.scope).length > 0) {
+    const picked = pickFromPool({
+      scope: scope?.scope,
+      from,
+      fromModel: scope?.fromModel,
+      critical: scope?.critical,
+      taskId: scope?.taskId,
+      available: (backend, model) => !isBackendCoolingDownFor(backend, model)
+        && backendBinaryAvailable(backend)
+        && !providerSignedOut(backend)
+        && !launchObstacle(backend, scopeOwner(scope)),
+    });
+    if (!picked && pilot && scope) alertPilotStranded(from, scope.seriesId, scopeOwner(scope) ?? null);
+    return picked;
+  }
   // An account is a choice of subscription (TODO #52): for a task, only a
   // fallback someone declared above may move it, never the levels below.
   if (isAccountInstanceId(from) && !pilot) return null;
 
-  const owner = scope?.missionOwnerUserId !== undefined ? scope.missionOwnerUserId : scope?.ownerUserId;
+  const owner = scopeOwner(scope);
   if (pilot && from) {
     if (owner !== undefined) {
       for (const connection of ownConnections(from, owner)) {
@@ -543,6 +695,15 @@ export function fallbackFor(
     }
   }
 
+  // Opt-in (TIMON_FALLBACK_GLOBAL_FIRST, off by default): an operator who set
+  // a global fallback on purpose gets it before the matrix. Unset or unusable
+  // (cooling down, signed out, CLI missing), it falls through to the matrix.
+  const globalTarget = () => usable(settingStr('TIMON_FALLBACK_BACKEND').trim(), settingStr('TIMON_FALLBACK_MODEL'));
+  if (settingBool('TIMON_FALLBACK_GLOBAL_FIRST')) {
+    const first = globalTarget();
+    if (first) return first;
+  }
+
   // No applicable decision: the nearest neighbour of the model being left.
   const equivalent = defaultEquivalentFallback(
     from,
@@ -551,14 +712,28 @@ export function fallbackFor(
   );
   if (equivalent) return equivalent;
 
-  const global = usable(settingStr('TIMON_FALLBACK_BACKEND').trim(), settingStr('TIMON_FALLBACK_MODEL'));
+  const global = globalTarget();
   if (global) return global;
   if (pilot && scope) alertPilotStranded(from, scope.seriesId, owner ?? null);
   return null;
 }
 
-/** Last alert raised per dry backend, keyed to the end of its exclusion: one
- *  alert per outage, however many wakes, chats and tasks ask in between. */
+/** Whether `name` is a backend with no local process (a `RemoteDialect`). An
+ *  unknown or switched-off name is not: it has no session to protect. */
+function runsRemotely(name: string | null | undefined): boolean {
+  const backend = asBackendName(name);
+  if (!backend) return false;
+  try {
+    return !!getBackend(backend).openRemoteSession;
+  } catch {
+    return false;
+  }
+}
+
+/** Last alert raised per dry backend and recipient, keyed to the end of its
+ *  exclusion: one alert per outage and per owner, however many wakes, chats and
+ *  tasks ask in between. Per owner because one account can be assigned to
+ *  several users, each with a pilot of their own stranded on it. */
 const strandedAlerts = new Map<string, number>();
 
 /**
@@ -572,8 +747,9 @@ function alertPilotStranded(from: string | null | undefined, seriesId: string | 
   const name = asBackendName(from) ?? from;
   if (!name || !isBackendCoolingDown(name)) return;
   const until = dbApi.getBackendCooldown(name)?.until ?? 0;
-  if (strandedAlerts.get(name) === until) return;
-  strandedAlerts.set(name, until);
+  const key = `${name}\u0000${ownerUserId ?? ''}`;
+  if (strandedAlerts.get(key) === until) return;
+  strandedAlerts.set(key, until);
   const { backend } = splitBackendInstance(name);
   const series = seriesId ? ` --series ${seriesId}` : '';
   console.warn(`[fallback] pilot on ${name} stranded: no usable fallback, owner alerted`);
@@ -656,8 +832,9 @@ export function redirectIfExhausted(
   scope?: FallbackScopeArg,
   taskOverride?: TaskFallbackOverride | null,
 ): FallbackTarget | null {
-  if (!isBackendCoolingDown(fallbackSource(backend, scope))) return null;
-  return fallbackFor(backend, scope, taskOverride);
+  const source = fallbackSource(backend, scope);
+  if (!plannedUnusable(source, scope)) return null;
+  return fallbackFor(backend, cascadeScope(source, scope), taskOverride);
 }
 
 /**
@@ -672,9 +849,12 @@ export async function redirectIfStillDry(
   scope?: FallbackScopeArg,
   taskOverride?: TaskFallbackOverride | null,
 ): Promise<FallbackTarget | null> {
-  if (!(await backendStillDry(fallbackSource(backend, scope), { claimTrial: false }))) return null;
-  const target = fallbackFor(backend, scope, taskOverride);
-  if (target) announceFallback(fallbackSource(backend, scope), target.backend);
+  const source = fallbackSource(backend, scope);
+  const dry = await backendStillDry(source, { claimTrial: false }, scope?.fromModel);
+  if (!dry && !launchObstacle(source, scopeOwner(scope))) return null;
+  await refreshPoolQuota(scope?.scope);
+  const target = fallbackFor(backend, dry ? scope : cascadeScope(source, scope), taskOverride);
+  if (target) announceFallback(source, target.backend);
   return target;
 }
 
@@ -707,7 +887,8 @@ export async function redirectTaskSpawn(
   scope: FallbackScopeArg,
   taskOverride?: TaskFallbackOverride | null,
 ): Promise<FallbackTarget | null> {
-  await backendStillDry(fallbackSource(backend, scope), { claimTrial: false });
+  await backendStillDry(fallbackSource(backend, scope), { claimTrial: false }, scope.fromModel);
+  if (plannedUnusable(fallbackSource(backend, scope), scope)) await refreshPoolQuota(scope.scope);
   const target = redirectIfExhausted(backend, scope, taskOverride);
   if (target) announceFallback(fallbackSource(backend, scope), target.backend);
   return target;
@@ -737,11 +918,12 @@ export function backendResumeRoute(
   reopenedAt?: number | null,
 ): 'reopened' | 'fallback' | null {
   const source = fallbackSource(backend, scope);
-  if (!isBackendCoolingDown(source)) return 'reopened';
+  const obstacle = launchObstacle(source, scopeOwner(scope));
+  if (!isBackendCoolingDownFor(source, scope?.fromModel) && !obstacle) return 'reopened';
   // Before the estimate below: `redirectTaskSpawn` reads the same row, and a
   // workable fallback is where that spawn goes.
-  if (fallbackFor(backend, scope, taskOverride)) return 'fallback';
-  if (reopenedAt != null) {
+  if (fallbackFor(backend, cascadeScope(source, scope), taskOverride)) return 'fallback';
+  if (reopenedAt != null && !obstacle) {
     const name = asBackendName(source);
     const row = name ? dbApi.getBackendCooldown(name) : undefined;
     if (row?.kind === 'rate_limit' && row.exact !== 1 && row.noted_at <= reopenedAt) return 'reopened';
@@ -868,6 +1050,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     pilot ? isBackendCoolingDown(effective(pilot.backend_override, pilot.agent_name)) : false,
   );
 
+  if (pilotGoverned) await refreshPoolQuota('orchestrator');
   const pilotTarget = pilot && pilotGoverned
     ? fallbackFor(effective(pilot.backend_override, pilot.agent_name), {
         seriesId,
@@ -970,7 +1153,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   // its own rules: that is the whole point of a series plan. A type whose scope
   // says "no fallback" (or whose backup is dry itself) is simply left in place.
   const moved: string[] = [];
-  const movedKeys: { type: TaskType; planGroup: string | null }[] = [];
+  const movedKeys: { type: TaskType; planGroup: string | null; strict?: boolean }[] = [];
   let firstTaskTarget: FallbackTarget | null = null;
   let changed = 0;
   /** Types a hot-posted rule governs: the exact type it names, or — for the
@@ -1009,18 +1192,30 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     const sample = ofKey.find((t) => (t.status === 'PENDING' || t.status === 'BLOCKED') && isDry(t)) ?? ofKey[0]!;
     const already = movesOfSeries.get(key);
     if (!opts.ruleScope && already && !isDry(sample) && effective(sample.backend_override, sample.agent_name) === already) continue;
-    const target = fallbackFor(
+    const fallbackArgs = [
       effective(sample.backend_override, sample.agent_name),
       { seriesId, scope: type, planGroup, fromModel: effectiveModel(sample.model_override, sample.agent_name), ownerUserId: sample.owner_user_id ?? null },
       { backend: sample.fallback_backend_override, model: sample.fallback_model_override },
-    );
+    ] as const;
+    const target = fallbackFor(...fallbackArgs);
     if (!target) continue;
-    const n = dbApi.setSeriesLlmOverride(seriesId, type, target.backend, target.model, planGroup);
+    // `strict_agent` tasks only follow a declared fallback: the cascade's
+    // automatic levels leave them where they are (TODO #1383).
+    const declared = fallbackFor(fallbackArgs[0], { ...fallbackArgs[1], declaredOnly: true }, fallbackArgs[2]) !== null;
+    // With a pool the choice is made again at every launch: writing one here would
+    // keep the task on it long after its planned model is back. Only the block goes.
+    if (!opts.ruleScope && llmPool(type).length > 0) {
+      movedKeys.push(declared ? { type, planGroup } : { type, planGroup, strict: false });
+      continue;
+    }
+    const n = declared
+      ? dbApi.setSeriesLlmOverride(seriesId, type, target.backend, target.model, planGroup)
+      : dbApi.setSeriesLlmOverride(seriesId, type, target.backend, target.model, planGroup, false);
     if (n === 0) continue;
     changed += n;
     announceFallback(effective(sample.backend_override, sample.agent_name), target.backend);
     if (!opts.ruleScope) movesOfSeries.set(key, target.backend);
-    movedKeys.push({ type, planGroup });
+    movedKeys.push(declared ? { type, planGroup } : { type, planGroup, strict: false });
     firstTaskTarget ??= target;
     moved.push(`${type}${planGroup ? `@${planGroup}` : ''} → ${target.backend}${target.model ? `/${target.model}` : ''} (${n})`);
   }

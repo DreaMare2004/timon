@@ -15,7 +15,8 @@ import express from 'express';
 import type { RequestAuth } from '../users/identity.js';
 
 const { db, dbApi } = await import('../db.js');
-const { registerRoutes } = await import('../plugins-bundled/triggers/routes.js');
+const { registerRoutes } = await import('../../../plugins/triggers/src/routes.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
 const { registerTriggerWebhook } = await import('../triggers/webhook.js');
 const { createEventDispatcher } = await import('../triggers/events.js');
 const { SCHEDULE_PROVIDER_GRACE_MS, tickSchedules } = await import('../triggers/engine.js');

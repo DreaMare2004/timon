@@ -19,8 +19,7 @@
  * (unlimited) — restricts nothing on paid plans. Local Free allows one owner.
  */
 import { dbApi } from '../db.js';
-import { licenseState } from '../license/runtime.js';
-import type { LicenseState } from '../license/license.js';
+import { licenseState, type LicenseState } from '../license/index.js';
 
 export type QuotaVerdict =
   | { allowed: true }

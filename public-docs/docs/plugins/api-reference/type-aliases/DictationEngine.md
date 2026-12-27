@@ -39,6 +39,14 @@ the voice goes (`egress`), and `id` must be one of its engine ids.
 
 > `readonly` **languages**: [`DictationLanguages`](DictationLanguages.md)
 
+***
+
+### settingsPageTitle?
+
+> `readonly` `optional` **settingsPageTitle?**: `string`
+
+Opt into a detail page under Voice, opened by the panel with useDictationSettingsPage() from @timon/ui.
+
 ## Methods
 
 ### availability()

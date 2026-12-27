@@ -1,0 +1,64 @@
+{
+  "slug": "openart",
+  "name": "OpenArt",
+  "publisher": "OpenArt",
+  "category": "design",
+  "tagline": {
+    "en": "AI images and videos",
+    "fr": "Images et vidéos par IA"
+  },
+  "description": {
+    "en": "Lets your agents generate images, videos and audio with the models OpenArt offers, find your past creations, and follow ready-made skills for ad videos. Generations spend the credits of your OpenArt account.",
+    "fr": "Vos agents génèrent des images, des vidéos et de l’audio avec les modèles proposés par OpenArt, retrouvent vos créations et suivent des scénarios prêts à l’emploi pour les vidéos publicitaires. Les générations consomment les crédits de votre compte OpenArt."
+  },
+  "examples": {
+    "en": [
+      "Create a 30-second ad video for my product",
+      "Make several versions of this ad that differ only in the opening",
+      "Find the images I generated last week"
+    ],
+    "fr": [
+      "Crée une vidéo publicitaire de 30 secondes pour mon produit",
+      "Fais plusieurs versions de cette publicité qui ne changent que l’accroche",
+      "Retrouve les images que j’ai générées la semaine dernière"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.openart.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://openart.ai",
+    "privacy": "https://openart.ai/privacy/",
+    "terms": "https://openart.ai/terms/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://openart.ai/mcp/"
+  },
+  "icon": {
+    "monogram": "OA",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 -6.27 31.24 31.24",
+      "paths": [
+        {
+          "d": "M22.3954 3.8838e-06C24.7301 0.00180874 26.9693 0.984863 28.6241 2.73453C30.279 4.48423 31.215 6.85846 31.2278 9.33878C31.2216 11.1585 30.7176 12.937 29.7773 14.458C28.837 15.9789 27.5008 17.1768 25.9314 17.9056C24.3619 18.6345 22.6268 18.8631 20.9373 18.5635C19.2479 18.2639 17.6767 17.449 16.4153 16.2181C14.8633 14.8422 13.3037 13.4859 11.7367 12.1489L13.9805 10.2469C16.1692 12.1112 18.0664 13.7588 18.8143 14.3986C19.8426 15.2154 21.092 15.6569 22.3759 15.6574C25.5844 15.6574 28.427 12.8128 28.372 9.33878C28.3611 8.16598 28.0455 7.01913 27.46 6.02487C26.8745 5.0306 26.0416 4.22742 25.0536 3.70405C24.0657 3.18071 22.9609 2.95756 21.8611 3.05899C20.7612 3.16042 19.7091 3.58257 18.8208 4.27896C14.0614 8.47538 9.15308 12.5342 4.30624 16.6068C2.34419 18.0756 0.0194258 16.6308 0.0194258 14.199C-0.00647521 10.9657 -0.00647529 7.73473 0.0194258 4.50605C0.0259012 2.06388 2.34747 0.601992 4.31274 2.06386L9.59987 6.61442L7.41434 8.49267L2.85897 4.67458C2.83523 7.78861 2.83523 10.8981 2.85897 14.003C7.4274 10.2193 11.9699 6.39085 16.4282 2.46964C18.0547 0.879501 20.185 -0.00213532 22.3954 3.8838e-06Z"
+        }
+      ],
+      "source": "https://openart.ai/mcp/"
+    }
+  },
+  "palette": [
+    "#0B090C",
+    "#FB23C2",
+    "#FF82DB"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

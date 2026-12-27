@@ -1,0 +1,22 @@
+{
+  "fieldResolution": "esito",
+  "resolutionHint": "Ogni modifica viene comunicata all’autore nel suo canale, con la nota pubblica. Clicca sull’esito attivo per cancellarlo.",
+  "resolutionClosesHint": "Questo esito chiude anche l’idea. Viene comunicato all’autore nel suo canale, con la nota pubblica.",
+  "fieldDuplicateOf": "duplicato di",
+  "duplicateOfInvalid": "Atteso TIM-0001 o SUG-0001.",
+  "fieldPublicNote": "nota pubblica",
+  "publicNotePlaceholder": "Due parole per l’autore: cosa è cambiato, cosa manca…",
+  "publicNoteWarning": "Visibile all’autore, da qualunque parte provenga l’idea. Tieni i dettagli privati nella descrizione.",
+  "noteOnlyWarning": "La nota verrà salvata ma non comunicata all’autore: per avvisarlo, imposta anche l’esito.",
+  "resolution": {
+    "fixed": "Risolto",
+    "declined": "Rifiutato",
+    "duplicate": "Duplicato",
+    "needs_info": "Servono info",
+    "in_progress": "In corso",
+    "planned": "Pianificato"
+  },
+  "save": "Salva l’esito",
+  "saved": "Esito salvato",
+  "saveError": "Impossibile salvare l’esito"
+}

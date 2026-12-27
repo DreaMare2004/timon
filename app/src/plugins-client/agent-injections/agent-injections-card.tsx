@@ -9,7 +9,7 @@ import { useChatRail } from '@/components/chat/chat-rails';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import { formatTokens, tokensByOrigin, type InjectionBlock, type SkillReads } from '@/lib/agent-injections';
 import { t } from '@/lib/i18n';
-import { useAgents } from '../agent-chat/use-agents';
+import { useAgents } from '@/lib/installed-agents';
 import { BlockBadges, BlockDetail, OnDemandNote, OriginBar, tokensLabel } from './injection-detail';
 import { useAgentInjections } from './use-agent-injections';
 
@@ -17,7 +17,7 @@ function Row({ block, share, reads, onOpen }: { block: InjectionBlock; share: nu
   return (
     <li>
       <button type="button" onClick={onOpen} aria-haspopup="dialog"
-        className="flex w-full flex-col gap-1 rounded-lg border border-border bg-card/60 px-2.5 py-2 text-left hover:border-primary/50">
+        className="flex w-full flex-col gap-1 rounded-lg border border-border bg-panel-card/60 px-2.5 py-2 text-left hover:border-primary/50">
         <span className="flex items-center gap-2">
           {block.injected_by === 'timon' && (
             <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary/15 text-[10px] tabular-nums text-primary">{block.order}</span>

@@ -6,9 +6,10 @@ import Link from 'next/link';
 import { Bot, Pencil } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useCan } from '@/hooks/use-me';
+import { BOTS_PAGE, botsPageAvailable } from '@/lib/bots-page';
+import { useCapabilities } from '@/lib/capabilities';
 import { t } from '@/lib/i18n';
-import { AgentMenuSlot, type AgentMenuItem } from '@/plugins-client/bots/agent-menu-slot';
-import { BOTS_ROUTE } from '@/plugins-client/bots/bots-islands';
+import { AgentMenuSlot, type AgentMenuItem } from './agent-menu-slot';
 
 /** A right-click or a keyboard menu button supplies the anchor in window coordinates. */
 export function AgentPointerMenu({ x, y, label, onClose, children }: {
@@ -58,6 +59,7 @@ export function AgentMenuActions({ agent, onRename }: {
   onRename?: (name: string) => void;
 }) {
   const canManage = useCan('agents:manage') === true;
+  const onTims = botsPageAvailable(useCapabilities());
   return (
     <>
       {canManage && onRename && (
@@ -66,11 +68,13 @@ export function AgentMenuActions({ agent, onRename }: {
         </DropdownMenuItem>
       )}
       <AgentMenuSlot agent={agent} />
-      <DropdownMenuItem asChild>
-        <Link href={`${BOTS_ROUTE}?agent=${encodeURIComponent(agent.name)}`} prefetch={false}>
-          <Bot aria-hidden />{t('agentsPage.menuShowInTims')}
-        </Link>
-      </DropdownMenuItem>
+      {onTims && (
+        <DropdownMenuItem asChild>
+          <Link href={`${BOTS_PAGE}?agent=${encodeURIComponent(agent.name)}`} prefetch={false}>
+            <Bot aria-hidden />{t('agentsPage.menuShowInTims')}
+          </Link>
+        </DropdownMenuItem>
+      )}
     </>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * First-run wizard steps as the rest of the daemon hears them: a closed list
  * of step names and outcomes, published on the bus by the routes that answer
- * them. Product analytics (`@timon/telemetry`) counts where people stop; any
+ * them. Product analytics (the `telemetry` package) counts where people stop; any
  * other listener gets the same closed words and nothing the person typed.
  */
 import { bus } from './bus.js';

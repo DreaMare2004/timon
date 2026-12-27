@@ -6,7 +6,7 @@
  * Neither existing id fits, on purpose:
  * - the licence `device-id` (`license/device.ts`) is rotated when the licence
  *   server reports a binding conflict — the verified pair would be lost with it;
- * - the telemetry `installId` (`plugins-bundled/telemetry/state.ts`) is
+ * - the telemetry `installId` (`plugins/telemetry/src/state.ts`) is
  *   promised to be unlinkable to a person: sending it next to an email would
  *   break that promise.
  * So it is a third one, drawn once, kept in its own file next to `device-id`

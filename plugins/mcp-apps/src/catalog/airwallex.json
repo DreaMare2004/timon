@@ -1,0 +1,61 @@
+{
+  "slug": "airwallex",
+  "name": "Airwallex",
+  "publisher": "Airwallex",
+  "category": "business",
+  "tagline": {
+    "en": "Balances, payments and cards of your business account",
+    "fr": "Soldes, paiements et cartes de votre compte pro"
+  },
+  "description": {
+    "en": "Lets your agents work on your live Airwallex account: read balances, add beneficiaries, issue cards, build cash-flow reports and search the product documentation. By default the server does not send money out; US companies enrolled in the early-access agent card issuing can let agents pay by card.",
+    "fr": "Vos agents travaillent sur votre compte Airwallex réel : ils lisent les soldes, ajoutent des bénéficiaires, émettent des cartes, préparent des états de trésorerie et cherchent dans la documentation. Par défaut le serveur ne fait sortir aucun argent ; les sociétés américaines inscrites à l’accès anticipé aux cartes pour agents peuvent les laisser payer par carte."
+  },
+  "examples": {
+    "en": [
+      "What are my balances in each currency?",
+      "Build a cash-flow report for last month",
+      "Add this supplier as a beneficiary"
+    ],
+    "fr": [
+      "Quels sont mes soldes dans chaque devise ?",
+      "Prépare un état de trésorerie du mois dernier",
+      "Ajoute ce fournisseur comme bénéficiaire"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.airwallex.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.airwallex.com",
+    "privacy": "https://www.airwallex.com/global/terms/privacy-policy",
+    "terms": "https://www.airwallex.com/global/terms/sign-up-terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://www.airwallex.com/docs/developer-tools/ai/agentos.md"
+  },
+  "icon": {
+    "monogram": "Aw",
+    "color": "#FF4F42",
+    "logo": {
+      "viewBox": "0 0 800 800",
+      "paths": [
+        {
+          "d": "M227.8 126.5c-0.2 0.2 -3.9 0.5 -8.2 0.9c-4.4 0.4 -8.2 0.9 -8.6 1.1c-0.4 0.2 -2.2 0.7 -4.1 1c-5.6 1 -17.9 5.5 -25.9 9.5c-15.6 7.8 -32.4 22.8 -42.3 37.7c-6 9.1 -10 17.8 -17.2 37.3c-3.1 8.5 -6 16.4 -6.5 17.5c-0.5 1.1 -5.7 15 -11.6 31c-11 30.2 -15.1 41 -35.4 96c-6.8 18.1 -13.5 36.4 -15 40.5c-1.5 4.1 -6 16.3 -10 27c-6.9 18.5 -10.8 29.1 -12.4 33.5c-0.4 1.1 -1.4 3.6 -2.1 5.5c-0.8 1.9 -4.8 12.9 -9 24.5c-4.2 11.5 -8.8 23.9 -10.2 27.5c-7.6 19.8 -9.4 29.1 -8.9 46.4c0.4 14.2 0.6 15.7 3.7 26.1c10.6 35.6 39.7 61.5 76.9 68.4c9.1 1.7 31.2 0.7 40.8 -1.9c6.8 -1.8 31.4 -11.1 39.7 -15c1.1 -0.5 6.7 -2.8 12.5 -5c5.8 -2.3 11.9 -4.7 13.5 -5.4c1.7 -0.8 23.7 -9.8 49 -20.1c25.3 -10.4 51 -20.8 57 -23.3c6.1 -2.5 12.8 -5.6 15 -7c12.5 -7.8 21.9 -20.6 25.6 -35.1c8.5 -33.3 -15.4 -66.4 -49.8 -68.8c-10.8 -0.8 -20.6 1.6 -37.8 9.2c-1.6 0.7 -6.4 2.7 -10.5 4.3c-4.1 1.6 -16.3 6.6 -27 10.9c-10.7 4.4 -28 11.5 -38.5 15.7c-10.4 4.2 -19.9 8.1 -21 8.6c-9.6 4.5 -17 6.7 -19.5 5.8c-2.8 -0.9 -4.9 -4.2 -4.4 -6.8c0.1 -0.8 3 -8.9 6.4 -18c3.4 -9.1 7.2 -19.4 8.4 -23c1.3 -3.6 4.9 -13.3 8.1 -21.5c3.1 -8.3 5.8 -15.7 6 -16.5c0.2 -0.8 4.2 -11.6 8.8 -24c4.7 -12.4 13.5 -36.2 19.7 -53c6.1 -16.8 11.5 -31.4 12 -32.5c2.8 -7.1 4.8 -12.6 13 -34.5c5 -13.5 9.3 -25.2 9.5 -26c0.3 -1.2 8.6 -23.3 11 -29.1c1.2 -3 4.9 -3.9 8.4 -2.1c1.7 1 22 24.5 47.2 54.7c24.2 29.1 45.1 54.1 46.2 55.5c2.9 3.4 11.8 14 13.7 16.3c0.8 1 2.3 2.8 3.3 4c1.1 1.2 3.5 4.2 5.5 6.6c2.1 2.4 11.1 13.2 20.1 24c9 10.8 18 21.6 20 24c2 2.4 4.1 4.9 4.6 5.5c1.1 1.2 34.9 41.7 37.5 45c0.8 1 2 2.3 2.5 3c0.6 0.6 6.6 7.8 13.5 16.1c6.9 8.2 12.7 15.2 13 15.5c0.5 0.5 17.7 21.1 51.4 61.5c8.7 10.4 16.8 20.1 18 21.5c1.1 1.4 5.2 6.3 9.1 11c13.8 16.7 19.3 22.4 29.3 30c10.5 8 29 16.7 39.6 18.6c1.6 0.3 3.3 0.7 3.7 0.9c0.4 0.3 4 0.8 8.1 1.2c44.7 4.4 83.8 -14.8 107.6 -52.7c5.8 -9.3 9.2 -17.1 17.5 -40c1.9 -5.2 6 -16.3 9.1 -24.6c3.1 -8.4 5.6 -15.5 5.6 -15.9c0 -0.4 0.6 -2.1 1.4 -3.8c0.8 -1.8 2.6 -6.6 4.1 -10.7c1.4 -4.1 3.3 -9.1 4.1 -11c4.7 -11.9 21.1 -57.1 23.6 -65.5c2.7 -8.9 3.1 -11.7 3.4 -25c0.2 -10.7 -0.1 -17 -1.2 -22c-10.9 -51.1 -57.2 -85 -107.9 -79.2c-12.1 1.4 -15.6 2.5 -39.5 12.2c-11.3 4.6 -26.8 10.8 -34.5 13.9c-7.7 3.1 -14.9 6.1 -16 6.5c-1.1 0.5 -3.1 1.3 -4.5 1.9c-1.4 0.5 -4.1 1.7 -6 2.5c-1.9 0.8 -12.9 5.4 -24.5 10c-11.5 4.7 -30.4 12.5 -42 17.2c-11.5 4.8 -21.7 8.9 -22.7 9.2c-1.2 0.3 -6.4 -5.2 -18.9 -20.4c-9.6 -11.4 -17.6 -21 -17.9 -21.3c-0.3 -0.3 -16.5 -19.6 -36 -43c-46.5 -55.7 -61.3 -73.5 -65.9 -79c-3.8 -4.5 -18.4 -21.9 -36 -43c-11.5 -13.7 -18 -20.3 -26.8 -27c-12.1 -9.3 -34.2 -18.3 -50.6 -20.5c-4.3 -0.6 -20.5 -1.3 -20.9 -1zm445 310.5c1.2 1.2 2.2 2.9 2.2 4c0 1.7 -3.7 12.5 -13.7 39.5c-1.4 3.8 -2.9 7.9 -3.4 9c-0.5 1.1 -2.7 7.2 -5 13.5c-2.2 6.3 -5.1 14.2 -6.4 17.5c-1.2 3.3 -3.1 8.2 -4 11c-1 2.7 -2.6 5.8 -3.6 6.9c-2.6 2.8 -6.7 2.3 -9.8 -1c-2.1 -2.3 -33.8 -40 -45.6 -54.3c-1.1 -1.4 -3.5 -4.2 -5.4 -6.3c-1.9 -2.1 -3.2 -4 -3 -4.2c0.2 -0.2 6.7 -2.9 14.4 -6.1c7.7 -3.1 14.9 -6 16 -6.5c1.1 -0.5 6.1 -2.6 11 -4.5c5 -2 10.1 -4.1 11.5 -4.7c23.7 -10 38 -15.6 40.1 -15.7c1.4 0 3.5 0.8 4.7 1.9z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://www.airwallex.com/static/favicons/safari-pinned-tab.svg"
+    }
+  },
+  "palette": ["#FF4F42", "#FF8E3C"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic registration 201 with the localhost callback"
+  }
+}

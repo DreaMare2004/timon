@@ -1,0 +1,666 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Request, Response, Router } from 'express';
+import type { ApiErrorBody } from '../../../orchestrator/src/api-error.js';
+import type { BrowserAnnotationOrigin } from '../../../orchestrator/src/browser-annotations.js';
+import type { BrowserProfile } from '../../../orchestrator/src/browser-profiles.js';
+import type { BrowserRecordingMetadata, BrowserRecordingOrigin } from '../../../orchestrator/src/browser-recordings.js';
+import type { DbViewer } from '../../../orchestrator/src/db.js';
+import type { ChromeDetection } from '../../../orchestrator/src/host/chrome-binary.js';
+import { browserControls, type BrowserActor } from './control.js';
+import { registerBrowserCredentialRoutes } from './credential-routes.js';
+import { browserLaneMode, browserMaxLanes, MAIN_BROWSER_LANE, missionLaneId, missionLanes, type BrowserLaneMode } from './lanes.js';
+import { chooseNavigation, type PilotDependencies } from './navigation-pilot.js';
+import { pilotSettings } from './pilot-model.js';
+import { refused } from './refusal.js';
+import { timon, type Timon } from './timon.js';
+
+// `annotateHighlight` shows a stored selector again: a rectangle comes back, never the page's words.
+// `annotateUnpin` drops the desktop bubble's pins of annotations sent or deleted elsewhere.
+// `annotatePins` reports where the PWA's pins' elements are now: rectangles, never words.
+const annotationCommands = ['annotateStart', 'annotateStop', 'annotatePick', 'annotateCollect', 'annotateHighlight', 'annotateUnpin', 'annotatePins'] as const;
+const commands = new Set(['start', 'status', 'stop', 'navigate', 'back', 'forward', 'reload', 'resize', 'input',
+  'screenshot', 'newTab', 'activateTab', 'closeTab', 'evaluate', 'snapshot', 'target', 'wait', 'presentation', 'claimControl', 'releaseControl',
+  'dialogRespond', 'permissionRespond', 'audio', 'clipboardRead', 'clipboardPaste', 'contextMenuDismiss',
+  'fileUploadBegin', 'fileUploadChunk', 'fileUploadCommit', 'fileUploadCancel',
+  'downloadRead', 'downloadCancel', 'downloadDelete', 'listCredentials', 'fillCredential', 'saveCredentialFromPage',
+  'mediaStart', 'mediaOffer', 'mediaRead', 'mediaStop', 'mediaRenew',
+  'consoleList', 'consoleGet', 'networkList', 'networkGet', 'emulate', 'performanceStart', 'performanceStop',
+  'chromeSigninStart', 'chromeSigninStatus', 'chromeSigninFinish', 'chromeSigninCancel',
+  'recordStart', 'recordStop', 'recordStatus', ...annotationCommands]);
+const reads = new Set(['start', 'status', 'screenshot', 'listCredentials', 'downloadRead',
+  'consoleList', 'consoleGet', 'networkList', 'networkGet', 'chromeSigninStatus', 'recordStatus']);
+const mediaCommands = new Set(['mediaStart', 'mediaOffer', 'mediaRead', 'mediaStop', 'mediaRenew']);
+// Signing in is the user's act: an agent is never handed the window where a password is typed.
+const humanOnly = new Set(['presentation', 'claimControl', 'releaseControl', 'permissionRespond', 'audio', 'saveCredentialFromPage',
+  'chromeSigninStart', 'chromeSigninStatus', 'chromeSigninFinish', 'chromeSigninCancel', ...mediaCommands,
+  // Recording is the user showing a flow: an agent neither starts it nor collects what was typed.
+  'recordStart', 'recordStop',
+  // Annotating is the user pointing at the page: an agent's input would make a pick they never made.
+  ...annotationCommands]);
+// What the profile's owner alone may do, like its saved passwords.
+const ownerOnly = new Set(['listCredentials', 'fillCredential', 'saveCredentialFromPage', 'recordStart', 'recordStop', ...annotationCommands]);
+/**
+ * What the profile's owner may do in a mission's lane from the panel: watch it (live, by the
+ * stream, which never resizes the agent's page) and lend a hand. The rest (starting the profile,
+ * passwords, recording, annotating) stays on `main`. `browser.ts` repeats this list.
+ */
+const ownerLaneCommands = new Set(['status', 'screenshot', 'presentation', 'claimControl', 'releaseControl',
+  'navigate', 'back', 'forward', 'reload', 'resize', 'input', 'newTab', 'activateTab', 'closeTab',
+  'dialogRespond', 'permissionRespond', 'contextMenuDismiss', 'clipboardRead', 'clipboardPaste', 'audio',
+  'fileUploadBegin', 'fileUploadChunk', 'fileUploadCommit', 'fileUploadCancel',
+  'mediaStart', 'mediaOffer', 'mediaRead', 'mediaStop', 'mediaRenew']);
+/** The lanes a person may name: the main lane, or one the daemon derived for a mission. */
+const ownerLaneId = /^(?:main|m-[a-f0-9]{32})$/;
+
+/** Built at the first command: the kit is there once the package runs, not when its files are read. */
+const schemas = () => (built ??= buildSchemas(timon.kit.z));
+let built: ReturnType<typeof buildSchemas> | undefined;
+function buildSchemas(z: Timon['kit']['z']) {
+  const uid = z.string().regex(/^\d{1,14}$/);
+  const snapshotCommand = z.object({
+    role: z.string().trim().min(1).max(64).optional(),
+    name: z.string().trim().min(1).max(160).optional(),
+    limit: z.number().int().min(1).max(250).optional(),
+    since: z.string().min(1).max(128).optional(),
+  });
+  const waitCommand = z.object({
+    condition: z.enum(['text', 'visible', 'enabled', 'gone', 'url', 'stable', 'upload']),
+    timeout: z.number().int().min(1).max(60_000).default(10_000),
+    stableMs: z.number().int().min(50).max(5000).optional(),
+    uid: uid.optional(),
+    selector: z.string().trim().min(1).max(1024).optional(),
+    text: z.string().min(1).max(4096).optional(),
+    url: z.string().min(1).max(2048).optional(),
+  }).refine(({ condition, uid, selector, text, url, stableMs }) => {
+    if ((condition === 'text') !== !!text || (condition === 'url') !== !!url) return false;
+    if (stableMs !== undefined && condition !== 'stable') return false;
+    return ['visible', 'enabled', 'gone', 'upload'].includes(condition) ? !!uid !== !!selector : !uid && !selector;
+  });
+  const targetCommand = z.discriminatedUnion('operation', [
+    z.object({ operation: z.literal('click'), uid }),
+    z.object({ operation: z.literal('hover'), uid }),
+    z.object({ operation: z.literal('drag'), uid, toUid: uid }),
+    z.object({ operation: z.literal('fill'), uid, value: z.string().max(32_768) }),
+  ]);
+  /** The page a Chrome sign-in window opens on: it becomes a command-line argument of the launched browser. */
+  const chromeSigninUrl = z.string().max(16_384).refine((value) => {
+    try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
+  }).optional();
+  return { snapshotCommand, waitCommand, targetCommand, chromeSigninUrl };
+}
+
+/**
+ * Who the desktop sees behind a command. It trusts `commandActor: 'human'` to let a command
+ * through while the user records, so the value is the daemon's, from the
+ * authentication, never the caller's: a person's session is human, anything else is an agent.
+ */
+export function commandActorOf(req: Request): 'human' | 'agent' {
+  return timon.identity.isPersonAuth(req.auth) ? 'human' : 'agent';
+}
+
+export function recordingOriginOf(req: Request): BrowserRecordingOrigin {
+  if (timon.identity.isPersonAuth(req.auth)) return { kind: 'user', id: req.auth.user?.id ?? null };
+  if (req.auth?.missionId) return { kind: 'agent', id: timon.missions.get(timon.identity.viewerFromRequest(req), req.auth.missionId)?.agent_name ?? null };
+  return { kind: 'system', id: null };
+}
+
+/** For the parity test with the desktop's recording rules. */
+export const NATIVE_COMMAND_SETS = Object.freeze({ commands, reads, humanOnly, ownerOnly, ownerLaneCommands });
+
+function operatorOnly(req: Request): void {
+  if (!req.auth || req.auth.kind === 'api-token') throw refused(timon.kit.apiError('browser_sign_in_required', 'This operation requires a signed-in user.'), 403);
+}
+
+function missionProfile(req: Request): BrowserProfile {
+  if (req.auth?.kind !== 'api-token' || !req.auth.missionId) {
+    throw refused(timon.kit.apiError('browser_mission_token_required', 'A mission-bound token is required to use the agent browser.'), 403);
+  }
+  const mission = timon.missions.get(timon.identity.viewerFromRequest(req), req.auth.missionId);
+  if (!mission || mission.status !== 'running' || !mission.browser_profile_resolved || !mission.browser_profile_id) {
+    throw refused(timon.kit.apiError('browser_mission_no_profile', 'No browser profile is authorized for this mission.'), 403);
+  }
+  const profile = timon.browser.getBrowserProfile(mission.browser_profile_id);
+  if (!profile || profile.owner_user_id !== mission.owner_user_id) throw refused(timon.kit.apiError('browser_profile_unavailable', 'Browser profile is unavailable.'), 403);
+  const authorized = timon.browser.missionProfile(mission);
+  if (!authorized) throw refused(timon.kit.apiError('browser_access_disabled', 'Browser access is disabled.'), 403);
+  return authorized;
+}
+
+/** Whose sign-ins a profile holds, as the panel names it: a superadmin lists every account's profiles. */
+export type BrowserProfileOwner = { kind: 'you' | 'user' | 'plugin' | 'system'; name: string | null };
+
+export function browserProfileOwner(profile: BrowserProfile, viewer: DbViewer | null): BrowserProfileOwner {
+  const owner = profile.owner_user_id;
+  if (owner === (viewer?.id ?? null)) return { kind: 'you', name: null };
+  if (owner === null) return { kind: 'system', name: null };
+  if (owner.startsWith('plugin:')) return { kind: 'plugin', name: owner.slice('plugin:'.length) || null };
+  return { kind: 'user', name: timon.identity.userName(owner) };
+}
+
+function withOwner(profile: BrowserProfile, viewer: DbViewer | null): BrowserProfile & { owner: BrowserProfileOwner } {
+  return { ...profile, owner: browserProfileOwner(profile, viewer) };
+}
+
+/** The viewer's own profile for an agent (its project, or the one asked), as the agent's next mission gets it. */
+function agentProfile(req: Request, agentQuery: string | undefined): BrowserProfile | null {
+  const agentName = agentQuery !== undefined ? timon.agents.normalizeAgentName(agentQuery) : undefined;
+  if (agentName && !timon.agents.isValidAgentName(agentName)) throw refused(timon.kit.apiError('browser_agent_invalid', 'Invalid agent.'));
+  const cfg = agentName ? timon.agents.loadConfig(agentName) : undefined;
+  const project = timon.browser.resolveBrowserProject({ agentProject: cfg?.project, agentCwd: cfg?.cwd,
+    requested: typeof req.query.project === 'string' ? req.query.project : null });
+  return timon.browser.resolveBrowserProfile({ ownerUserId: timon.identity.viewerFromRequest(req)?.id ?? null, agentName, project });
+}
+
+export type NativeBrowserRoutes = {
+  /** Closes the browser lane a finished mission opened, if any. Never rejects. */
+  endMission(missionId: string): Promise<void>;
+};
+
+/** A finished mission's tabs go with it: its lane is closed on `mission_complete`. */
+export function watchMissionBrowserLanes(routes: NativeBrowserRoutes): () => void {
+  return timon.events.on((ev) => {
+    if (ev.kind === 'mission_complete') void routes.endMission(ev.missionId);
+  });
+}
+
+/** Dependencies are injected in HTTP tests; production never accepts a caller-selected endpoint. */
+export function registerNativeBrowserRoutes(app: Router, deps: {
+  pilot?: PilotDependencies;
+  call?: Timon['browser']['callNativeBrowser'];
+  capabilities?: Timon['browser']['nativeBrowserCapabilities'];
+  detectChrome?: () => ChromeDetection;
+  /** Why no provider answers, coded: the server's browser host, or the desktop app (`built-in-browser.ts`). */
+  unavailable?: () => Promise<ApiErrorBody>;
+  /** The TIMON_BROWSER_LANES setting by default. */
+  laneMode?: () => BrowserLaneMode;
+  /** The TIMON_BROWSER_MAX_LANES setting by default. */
+  maxLanes?: () => number;
+} = {}): NativeBrowserRoutes {
+  const provider = deps.call ?? timon.browser.callNativeBrowser;
+  // A single MCP click spans several requests, and start can itself open a lane.
+  const timings = new AsyncLocalStorage<{
+    clickId: string; queueMs: number; calls: { action: string; ms: number }[];
+  }>();
+  /**
+   * `barrier` is set when what the agent knows of the page can no longer be trusted (an unconfirmed
+   * gesture, the user driving): it changes nothing until it has observed the page again.
+   */
+  type MissionState = { active: Set<AbortController>; barrier?: ApiErrorBody };
+  const missions = new Map<string, MissionState>();
+  const requests = new AsyncLocalStorage<{ state: MissionState; signal: AbortSignal; deadlineMs?: number; dispatched: boolean }>();
+  const expired = () => refused(timon.browser.browserCommandTimeout(), 504);
+  const unknown = () => refused(timon.browser.browserResultUnknown(), 409);
+  const call: Timon['browser']['callNativeBrowser'] = async (profile, command, options) => {
+    const request = requests.getStore();
+    if (request) {
+      const { signal, deadlineMs } = request;
+      if (signal.aborted || (deadlineMs !== undefined && Date.now() >= deadlineMs)) throw expired();
+      // A wait brings its own cancellation: keep it alongside the request's.
+      options = { ...options, signal: options?.signal ? AbortSignal.any([options.signal, signal]) : signal, deadlineMs };
+      if (timon.browser.isBrowserGesture(command)) request.dispatched = true;
+    }
+    const timing = timings.getStore();
+    const started = timing ? performance.now() : 0;
+    try {
+      const result = await provider(profile, timing ? { ...command, clickTimingId: timing.clickId } : command, options);
+      if (request?.signal.aborted && timon.browser.isBrowserGesture(command)) throw unknown();
+      return result;
+    } catch (error) {
+      // Set the barrier before the next queued operation can start, even for another MCP client.
+      if (request && error instanceof timon.browser.NativeBrowserError) {
+        if (error.body.code === 'browser_result_unknown') request.state.barrier = error.body;
+        // An unconfirmed gesture stays the stronger warning: it must never be repeated.
+        else if (error.body.code === 'browser_user_driving') request.state.barrier ??= error.body;
+      }
+      throw error;
+    } finally {
+      timing?.calls.push({ action: String(command.action), ms: performance.now() - started });
+    }
+  };
+  const laneMode = deps.laneMode ?? browserLaneMode;
+  const maxLanes = deps.maxLanes ?? browserMaxLanes;
+  const unavailable = deps.unavailable ?? (() => timon.browser.browserUnavailableRefusal());
+  // The provider layer only knows that nobody answered; this one says who should have, and how to repair it.
+  const explained = async (body: ApiErrorBody): Promise<ApiErrorBody> => (body.code === 'browser_desktop_unavailable' ? unavailable() : body);
+  const detectChrome = deps.detectChrome ?? timon.browser.detectChrome;
+  const controls = browserControls();
+  const profileForRequest = (req: Request, profileId: string): BrowserProfile => {
+    const profile = req.auth?.kind === 'api-token' ? missionProfile(req) : timon.browser.getBrowserProfile(profileId, timon.identity.viewerFromRequest(req));
+    if (!profile || profile.id !== profileId) throw refused(timon.kit.apiError('browser_profile_not_found', 'Browser profile not found.'), 404);
+    return profile;
+  };
+  registerBrowserCredentialRoutes(app, { profileForRequest });
+  /**
+   * One command at a time, keyed by `profile:lane`: a slow page in one mission's lane does not hold
+   * up another's. A person's command goes ahead of the agents' waiting ones, never the running one.
+   * The desktop only ever holds one of these at a time, so the order is decided here.
+   */
+  const queues = new Map<string, { person: (() => void)[]; agent: (() => void)[] }>();
+  const serial = async <T>(key: string, person: boolean, work: () => Promise<T>): Promise<T> => {
+    const timing = timings.getStore();
+    const started = timing ? performance.now() : 0;
+    let queue = queues.get(key);
+    if (queue) {
+      const waiting = person ? queue.person : queue.agent;
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    } else queues.set(key, queue = { person: [], agent: [] });
+    try {
+      if (timing) timing.queueMs += performance.now() - started;
+      return await work();
+    } finally {
+      const next = queue.person.shift() ?? queue.agent.shift();
+      if (next) next();
+      else queues.delete(key);
+    }
+  };
+  const lanes = missionLanes();
+  const waits = new Map<string, Set<AbortController>>();
+  const decisions = new Set<{ missionId: string; profileId: string; controller: AbortController }>();
+  const opening = new Map<string, Promise<unknown>>();
+  /** The lane of the mission behind the token; null for a person, or for every mission in `shared` mode. */
+  const laneOf = (req: Request): string | null => (req.auth?.kind === 'api-token' && req.auth.missionId && laneMode() === 'per-mission'
+    ? missionLaneId(req.auth.missionId) : null);
+  /**
+   * Opens the mission's lane, starting the profile first (a no-op when it runs). Sent again
+   * on every `start`: the desktop answers an open lane with its status, and reopens one it
+   * reclaimed after inactivity or lost when the profile stopped.
+   */
+  const openLane = (profile: BrowserProfile, missionId: string, laneId: string): Promise<unknown> => {
+    const pending = opening.get(missionId);
+    if (pending) return pending;
+    const work = (async () => {
+      await call(profile.id, { action: 'start', commandActor: 'agent' });
+      const result = await call(profile.id, { action: 'laneOpen', laneId, maxLanes: maxLanes(), commandActor: 'agent' }).catch(error => {
+        // A cancelled response can leave the lane open. Keep it reachable for endMission.
+        if (requests.getStore()?.signal.aborted) lanes.remember(missionId, { profileId: profile.id, laneId });
+        throw error;
+      });
+      lanes.remember(missionId, { profileId: profile.id, laneId });
+      return result;
+    })();
+    opening.set(missionId, work);
+    void work.finally(() => { if (opening.get(missionId) === work) opening.delete(missionId); }).catch(() => {});
+    return work;
+  };
+  const endMission = async (missionId: string): Promise<void> => {
+    const state = missions.get(missionId);
+    missions.delete(missionId);
+    for (const controller of state?.active ?? []) controller.abort();
+    for (const decision of decisions) if (decision.missionId === missionId) decision.controller.abort();
+    await opening.get(missionId)?.catch(() => {});
+    for (const controller of waits.get(missionId) ?? []) controller.abort();
+    const lane = lanes.forget(missionId);
+    if (!lane) return;
+    // Not queued: the desktop closes a lane at once and refuses the commands still waiting in it.
+    await call(lane.profileId, { action: 'laneClose', laneId: lane.laneId, commandActor: 'agent' }).catch((error: unknown) => {
+      console.warn(`[browser] the browser lane of mission ${missionId.slice(0, 8)} was not closed: ${timon.browser.browserErrorBody(error).error}`);
+    });
+  };
+  const actorOf = (req: Request): BrowserActor => {
+    if (req.auth?.missionId) return { id: `mission:${req.auth.missionId}`, kind: 'agent' };
+    const clientId = req.body?.clientId;
+    if (typeof clientId !== 'string' || !/^[a-zA-Z0-9_-]{8,128}$/.test(clientId)) {
+      throw refused(timon.kit.apiError('browser_client_id_required', 'A browser client identifier is required for control.'));
+    }
+    return { id: `user:${timon.identity.viewerFromRequest(req)?.id ?? 'operator'}:${clientId}`, kind: 'human' };
+  };
+  const isOwner = (req: Request, profile: BrowserProfile): boolean =>
+    timon.identity.isPersonAuth(req.auth) && profile.owner_user_id === (req.auth.user?.id ?? null);
+  /**
+   * The lane a person's panel watches: `null` for the main lane. Only the profile's owner may
+   * name another, and only one the daemon derived for a mission. A token's value is never read:
+   * a mission's lane comes from the token alone.
+   */
+  const watchedLane = (req: Request, profile: BrowserProfile, action: string): string | null => {
+    const requested: unknown = req.body?.laneId;
+    if (requested === undefined || requested === null || requested === MAIN_BROWSER_LANE || !timon.identity.isPersonAuth(req.auth)) return null;
+    if (!isOwner(req, profile)) throw refused(timon.kit.apiError('browser_lane_owner_only', 'Only the owner of this browser profile can watch an agent\'s tabs.'), 403);
+    if (typeof requested !== 'string' || !ownerLaneId.test(requested)) throw refused(timon.kit.apiError('browser_lane_invalid', 'Invalid browser lane.'));
+    if (!ownerLaneCommands.has(action)) throw refused(timon.kit.apiError('browser_lane_main_only', 'This browser operation is only available on your own tabs.'));
+    return requested;
+  };
+  /**
+   * Names the agent behind each lane for the profile's owner, and drops the list for anyone else:
+   * a mission never learns which sites the others have open.
+   */
+  const shapeLanes = (req: Request, profile: BrowserProfile, result: unknown): unknown => {
+    if (!result || typeof result !== 'object' || !('lanes' in result)) return result;
+    const { lanes: listed, ...rest } = result as Record<string, unknown>;
+    if (!isOwner(req, profile) || !Array.isArray(listed)) return rest;
+    const viewer = timon.identity.viewerFromRequest(req);
+    return { ...rest, lanes: listed.flatMap((lane: unknown) => {
+      if (!lane || typeof lane !== 'object') return [];
+      const { id, tabCount, origins } = lane as Record<string, unknown>;
+      if (typeof id !== 'string') return [];
+      const missionId = id === MAIN_BROWSER_LANE ? undefined : lanes.missionOf(profile.id, id);
+      const agent = missionId ? timon.missions.get(viewer, missionId)?.agent_name ?? null : null;
+      return [{ id, tabCount: typeof tabCount === 'number' ? tabCount : 0,
+        origins: Array.isArray(origins) ? origins.filter((origin): origin is string => typeof origin === 'string') : [], agent }];
+    }) };
+  };
+  const runCommand = async (req: Request, profile: BrowserProfile): Promise<unknown> => {
+    const id = req.auth?.missionId;
+    const run = async () => shapeLanes(req, profile, await runLaneCommand(req, profile));
+    if (!id) return run();
+    const header = timon.kit.z.string().regex(/^\d{1,15}$/).transform(Number).optional().safeParse(req.get('x-timon-deadline-ms'));
+    if (!header.success) throw refused('Invalid browser deadline.');
+    const deadlineMs = header.data !== undefined || timon.browser.isBrowserGesture(req.body ?? {})
+      ? Math.min(header.data ?? Infinity, Date.now() + timon.browser.NATIVE_BROWSER_COMMAND_TIMEOUT_MS) : undefined;
+    if (req.res?.destroyed || (deadlineMs !== undefined && deadlineMs <= Date.now())) throw expired();
+    const controller = new AbortController();
+    const state: MissionState = missions.get(id) ?? { active: new Set<AbortController>() };
+    missions.set(id, state);
+    state.active.add(controller);
+    const disconnect = () => controller.abort();
+    req.res?.once('close', disconnect);
+    // Bound a wait behind another command or a shared lane opening. The desktop has the
+    // original deadline and a shorter transport grace to tell us if it pressed the button.
+    const timer = deadlineMs === undefined ? undefined : setTimeout(disconnect, Math.max(0, deadlineMs - Date.now()) + 750);
+    const { signal } = controller;
+    const request = { state, signal, deadlineMs, dispatched: false };
+    const cancelled = new Promise<never>((_, reject) => {
+      signal.addEventListener('abort', () => {
+        if (request.dispatched) state.barrier = timon.browser.browserResultUnknown();
+        // A wait presses nothing: ending it is a cancellation, not an expiry.
+        reject(request.dispatched ? unknown()
+          : req.body?.action === 'wait' ? refused('Browser wait cancelled.', 409) : expired());
+      }, { once: true });
+    });
+    try {
+      return await Promise.race([requests.run(request, run), cancelled]);
+    } finally {
+      clearTimeout(timer);
+      req.res?.off('close', disconnect);
+      state.active.delete(controller);
+      if (!state.active.size && !state.barrier && missions.get(id) === state) missions.delete(id);
+    }
+  };
+  const runLaneCommand = async (req: Request, profile: BrowserProfile): Promise<unknown> => {
+    const action = req.body?.action;
+    if (typeof action !== 'string' || !commands.has(action)) throw refused(timon.kit.apiError('browser_command_unknown', 'Unknown browser command.'));
+    if (req.auth?.kind === 'api-token' && humanOnly.has(action)) {
+      throw refused(timon.kit.apiError('browser_command_user_only', 'This browser operation is reserved for the user.'), 403);
+    }
+    if (ownerOnly.has(action)
+      && req.auth?.kind !== 'api-token' && (!timon.identity.isPersonAuth(req.auth) || profile.owner_user_id !== req.auth.user?.id)) {
+      throw refused(timon.kit.apiError('browser_profile_not_found', 'Browser profile not found.'), 404);
+    }
+    // A mission also sees the values its own user typed for a page (`secret_request`); a human never does.
+    if (action === 'listCredentials') {
+      const requested = req.auth?.kind === 'api-token' ? timon.browser.listRequestedCredentials(req.auth.missionId) : [];
+      return { credentials: [...timon.browser.listBrowserCredentials(profile), ...requested] };
+    }
+    let actor: BrowserActor | null = null;
+    if (!reads.has(action) || req.auth?.missionId || req.body?.clientId) actor = actorOf(req);
+    let command = { ...req.body, action } as Record<string, unknown>;
+    if (action === 'snapshot' || action === 'target' || action === 'wait') {
+      if (req.auth?.kind !== 'api-token' || !req.auth.missionId) {
+        throw refused(timon.kit.apiError('browser_mission_token_required', 'A mission-bound token is required to use the agent browser.'), 403);
+      }
+      const { snapshotCommand, waitCommand, targetCommand } = schemas();
+      const schema = action === 'snapshot' ? snapshotCommand : action === 'wait' ? waitCommand : targetCommand;
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) throw refused(`Invalid browser ${action} parameters.`, 400);
+      // Even missions sharing the main lane must never share element references.
+      command = { action, ...parsed.data, snapshotOwner: missionLaneId(req.auth.missionId) };
+    }
+    delete command.clientId;
+    delete command.clickTimingId;
+    delete command.deadlineMs;
+    delete command.profileId;
+    delete command.mediaActor;
+    command.commandActor = commandActorOf(req);
+    delete command.pointerMode;
+    if (command.commandActor === 'agent' && (action === 'input' || action === 'target')) {
+      command.pointerMode = timon.settings.settingStr('TIMON_BROWSER_POINTER_MODE');
+    }
+    // The binary the desktop launches is named here, by the daemon, and by nobody else.
+    delete command.executable;
+    if (action === 'chromeSigninStart') {
+      if (!schemas().chromeSigninUrl.safeParse(command.url).success) throw refused(timon.kit.apiError('browser_signin_url_invalid', 'The sign-in page must be an http or https address.'), 400);
+      const detection = detectChrome();
+      if (!detection.found) throw refused(timon.browser.chromeMissingError(detection.reason), 409);
+      command.executable = detection.binary.path;
+    }
+    // The lane is the daemon's, from the token, like the profile: a caller's value is never read.
+    delete command.laneId;
+    const lane = laneOf(req);
+    const watched = lane ? null : watchedLane(req, profile, action);
+    if (watched) command.laneId = watched;
+    const target = lane ?? watched ?? MAIN_BROWSER_LANE;
+    const queue = `${profile.id}:${target}`;
+    // One human controller per lane: watching an agent's tabs leaves the user's own to their other device.
+    const lease = `${profile.id}:${target}`;
+    const revokeTarget = target === MAIN_BROWSER_LANE ? {} : { laneId: target };
+    if (lane) {
+      const missionId = req.auth!.missionId!;
+      // `start` and `stop` act on the profile's main lane: for a mission, they open and close its own.
+      if (action === 'start') {
+        const opened = await openLane(profile, missionId, lane);
+        return { ...(opened as Record<string, unknown>), control: controls.status(lease, actor) };
+      }
+      if (action === 'stop') {
+        for (const decision of decisions) if (decision.missionId === missionId) decision.controller.abort();
+        lanes.forget(missionId);
+        const closed = await call(profile.id, { action: 'laneClose', laneId: lane, commandActor: 'agent' });
+        return { ...(closed as Record<string, unknown>), control: controls.status(lease, actor) };
+      }
+      // The recording belongs to the profile, on the main lane; everything else to the mission's.
+      if (action !== 'recordStatus') {
+        if (lanes.get(missionId)?.profileId !== profile.id) await openLane(profile, missionId, lane);
+        command.laneId = lane;
+      }
+    }
+    // A wait cannot hold the queue needed to satisfy it. Shared lanes outlive individual missions.
+    if (action === 'wait') {
+      const missionId = req.auth!.missionId!;
+      const controller = new AbortController();
+      const active = waits.get(missionId) ?? new Set<AbortController>();
+      active.add(controller);
+      waits.set(missionId, active);
+      const cancel = () => controller.abort();
+      req.res?.once('close', cancel);
+      try {
+        if (req.res?.destroyed) throw refused('Browser wait cancelled.', 409);
+        return await call(profile.id, command, { signal: controller.signal, timeoutMs: Number(command.timeout) + 2000 });
+      } finally {
+        req.res?.off('close', cancel);
+        active.delete(controller);
+        if (!active.size) waits.delete(missionId);
+      }
+    }
+    // The credential helpers send their own commands (the page check, the fill): into the same lane.
+    const laneCall: typeof call = (id, sent, options) => call(id, command.laneId ? { ...sent, laneId: command.laneId } : sent, options);
+    if (mediaCommands.has(action)) {
+      return call(profile.id, { ...command, mediaActor: actor!.id });
+    }
+    // Agents never take the control lease: the user and the agent drive the same
+    // browser together, each command going through the per-profile queue. The lease
+    // only arbitrates between several human clients (a desktop and a phone).
+    const human = actor?.kind === 'human';
+    // A page can be waiting inside another command for its dialog answer.
+    // The established controller must be able to respond without waiting for that queue.
+    if (['dialogRespond', 'permissionRespond'].includes(action) && (!human || controls.status(lease, actor).holder === 'you')) {
+      if (human) controls.renew(lease, actor!);
+      const result = await call(profile.id, command);
+      return result && typeof result === 'object' && 'running' in result
+        ? { ...result, control: controls.status(lease, actor) } : result;
+    }
+    const request = requests.getStore();
+    if (reads.has(action) && !(request && action === 'screenshot')) {
+      if (human) controls.renew(lease, actor!);
+      const result = await call(profile.id, command);
+      if (action === 'status' || action === 'start') return { ...(result as Record<string, unknown>), control: controls.status(lease, actor) };
+      return result;
+    }
+    return serial(queue, command.commandActor === 'human', async () => {
+      if (request?.signal.aborted) throw expired();
+      if (request?.state.barrier && action !== 'snapshot' && action !== 'screenshot' && action !== 'stop') {
+        throw refused(request.state.barrier, 409);
+      }
+      if (action === 'releaseControl') {
+        controls.release(lease, actor!);
+        await call(profile.id, { action: 'revokePresentation', ...revokeTarget });
+        return { control: controls.status(lease, actor) };
+      }
+      if (human) {
+        const changed = controls.acquire(lease, actor!, action === 'claimControl');
+        if (changed) await call(profile.id, { action: 'revokePresentation', ...revokeTarget });
+      }
+      if (action === 'claimControl') return { control: controls.status(lease, actor) };
+      // Plaintext is read only inside these helpers. Caller-provided secrets or
+      // scripts never cross this public command boundary into the provider.
+      if (action === 'fillCredential' && timon.browser.isRequestedCredentialId(req.body?.credentialId)) {
+        // Bound to the mission behind the token: a person's session has no such value.
+        if (req.auth?.kind !== 'api-token') throw refused(timon.kit.apiError('browser_credential_not_found', 'Browser credential not found.'), 404);
+        return timon.browser.fillRequestedCredential(profile, req.auth.missionId, req.body?.credentialId, laneCall);
+      }
+      if (action === 'fillCredential') return timon.browser.fillBrowserCredential(profile, req.body?.credentialId, laneCall, commandActorOf(req));
+      if (action === 'saveCredentialFromPage') return timon.browser.saveBrowserCredentialFromPage(profile, req.body?.label, laneCall, commandActorOf(req));
+      // What was recorded leaves the desktop for the sealed store only, never in a response.
+      if (action === 'recordStop') return timon['browser-recordings'].stopBrowserRecording(profile, () => call(profile.id, command), recordingOriginOf(req));
+      // What was pointed at leaves the desktop for the sealed store only, like a recording.
+      if (action === 'annotateStop' || action === 'annotateCollect' || action === 'annotatePick') {
+        const result = await call(profile.id, command);
+        if (action === 'annotatePick' && command.preview === true) return { hover: (result as { hover?: unknown } | null)?.hover ?? null };
+        const saved = timon['browser-annotations'].saveBrowserAnnotations(profile, timon['browser-annotations'].picksOf(result), recordingOriginOf(req));
+        const answer = { annotations: saved.annotations, refused: saved.refused, thumbnailsDropped: saved.thumbnailsDropped };
+        if (action === 'annotatePick') return answer;
+        const { annotation: _annotation, ...rest } = (result && typeof result === 'object' ? result : {}) as Record<string, unknown>;
+        return { ...rest, annotation: timon['browser-annotations'].annotationStateOf(result), ...answer,
+          ...('running' in rest ? { control: controls.status(lease, actor) } : {}) };
+      }
+      if (action === 'stop') {
+        for (const decision of decisions) if (decision.profileId === profile.id) decision.controller.abort();
+        await collectPendingAnnotations(profile);
+      }
+      if (action === 'stop' && command.commandActor !== 'human') await collectFinishedRecording(profile, req);
+      const result = await call(profile.id, command);
+      if (request && !request.signal.aborted && (action === 'snapshot' || action === 'screenshot')) request.state.barrier = undefined;
+      if (action === 'stop' && result && typeof result === 'object' && 'recordingResult' in result) {
+        const { recordingResult, ...rest } = result as Record<string, unknown>;
+        const saved = recordingResult ? timon['browser-recordings'].saveBrowserRecording(profile, recordingResult, recordingOriginOf(req)) : null;
+        return { ...rest, ...(saved ? { recordingSaved: { id: saved.id } } : {}), control: controls.status(lease, actor) };
+      }
+      return result && typeof result === 'object' && 'running' in result
+        ? { ...result, control: controls.status(lease, actor) } : result;
+    });
+  };
+  /**
+   * An agent stopping the browser after the recording ended on its own (idle, step limit): the
+   * desktop only hands the steps to a human command, so the daemon collects them first, into the
+   * sealed store. The agent gets nothing of them.
+   */
+  const collectFinishedRecording = async (profile: BrowserProfile, req: Request): Promise<BrowserRecordingMetadata | null> => {
+    const state = await call(profile.id, { action: 'recordStatus', commandActor: 'agent' }).catch(() => null) as { recording?: { active?: unknown; stoppedReason?: unknown } } | null;
+    if (!state?.recording || state.recording.active !== false || !state.recording.stoppedReason) return null;
+    const stopped = await call(profile.id, { action: 'recordStop', commandActor: 'human' }).catch(() => null) as { recording?: unknown } | null;
+    if (!stopped?.recording) return null;
+    const saved = timon['browser-recordings'].saveBrowserRecording(profile, stopped.recording, recordingOriginOf(req));
+    timon['browser-recordings'].noteCollectedBrowserRecording(saved);
+    return saved;
+  };
+  /**
+   * Stopping the browser drops the picks still waiting on the desktop (the user's, or an agent's
+   * stop after the annotate mode ended on its own): the daemon collects them first, into the
+   * owner's sealed store. Whoever asked for the stop gets nothing of them.
+   */
+  const collectPendingAnnotations = async (profile: BrowserProfile): Promise<void> => {
+    const collected = await call(profile.id, { action: 'annotateCollect', commandActor: 'human' }).catch(() => null);
+    const picks = timon['browser-annotations'].picksOf(collected);
+    if (!picks.length) return;
+    const origin: BrowserAnnotationOrigin = { kind: 'user', id: profile.owner_user_id };
+    timon['browser-annotations'].saveBrowserAnnotations(profile, picks, origin);
+  };
+  const handle = (operation: (req: Request) => unknown | Promise<unknown>) => async (req: Request, res: Response) => {
+    if (!timon.identity.requireAuth(req, res)) return;
+    res.setHeader('Cache-Control', 'no-store');
+    try { res.json(await operation(req)); }
+    catch (error) {
+      res.status(error instanceof timon.browser.NativeBrowserError ? error.status : 400).json(await explained(timon.browser.browserErrorBody(error)));
+    }
+  };
+  app.get('/api/native-browser/pilot-model', handle(pilotSettings));
+  app.post('/api/native-browser/pilot-model', handle(pilotSettings));
+  app.get('/api/native-browser/capabilities', handle(async () => {
+    const capabilities = await (deps.capabilities ?? timon.browser.nativeBrowserCapabilities)(detectChrome);
+    if (capabilities.available || !capabilities.refusal) return capabilities;
+    const refusal = await explained(capabilities.refusal);
+    return { ...capabilities, reason: refusal.error, refusal };
+  }));
+  app.get('/api/native-browser/profiles', handle((req) => {
+    if (req.auth?.kind === 'api-token') return { profiles: [missionProfile(req)] };
+    const viewer = timon.identity.viewerFromRequest(req);
+    return { profiles: timon.browser.listBrowserProfiles(viewer).map((profile) => withOwner(profile, viewer)) };
+  }));
+  app.post('/api/native-browser/profiles', handle((req) => {
+    operatorOnly(req);
+    const { name, scope_kind, scope_ref, grants } = req.body ?? {};
+    return { profile: timon.browser.createBrowserProfile({ name, scope_kind, scope_ref, grants }, timon.identity.viewerFromRequest(req)) };
+  }));
+  app.get('/api/native-browser/resolve', handle((req) => {
+    if (req.auth?.kind === 'api-token') return { profile: missionProfile(req) };
+    const viewer = timon.identity.viewerFromRequest(req);
+    let agentQuery = typeof req.query.agent === 'string' ? req.query.agent : undefined;
+    if (typeof req.query.mission === 'string') {
+      const mission = timon.missions.get(viewer, req.query.mission);
+      if (!mission) throw refused(timon.kit.apiError('mission_not_found', 'Mission not found.'), 404);
+      // A superadmin reads every mission, a plugin's included, but its profile holds that owner's
+      // sign-ins: the panel never binds to it in silence. It shows the viewer's own profile for the
+      // same agent, and says why.
+      if (mission.owner_user_id === (viewer?.id ?? null)) {
+        if (!mission.browser_profile_resolved || !mission.browser_profile_id) return { profile: null };
+        const profile = timon.browser.getBrowserProfile(mission.browser_profile_id, viewer);
+        if (!profile || profile.owner_user_id !== mission.owner_user_id) throw refused(timon.kit.apiError('browser_profile_unavailable', 'Browser profile unavailable.'), 403);
+        // The lane this mission drives on that profile, derived here like for its token: the panel
+        // follows it while the agent works, and only its owner ever learns it.
+        return { profile: withOwner(profile, viewer), ...(laneMode() === 'per-mission' ? { lane: missionLaneId(mission.id) } : {}) };
+      }
+      agentQuery ??= mission.agent_name;
+      const profile = agentProfile(req, agentQuery);
+      return { profile: profile ? withOwner(profile, viewer) : null, missionForeign: true };
+    }
+    const profile = agentProfile(req, agentQuery);
+    return { profile: profile ? withOwner(profile, viewer) : null };
+  }));
+  app.post('/api/native-browser/mission/command', handle(async (req) => {
+    const profile = missionProfile(req);
+    const conversion = timon.browser.conversionMissionOf(req);
+    const refusal = conversion ? timon.browser.conversionBrowserRefusal(conversion, req.body) : null;
+    if (refusal) throw refused(refusal, 403);
+    if (conversion) req.body = timon.browser.conversionBrowserCommand(req.body);
+    if (req.body?.action === 'chooseNavigation') {
+      const decision = { missionId: req.auth!.missionId!, profileId: profile.id, controller: new AbortController() };
+      decisions.add(decision);
+      try {
+        return { result: await chooseNavigation(req.body, {
+          req, profileId: profile.id, authorizedProfile: () => missionProfile(req).id, signal: decision.controller.signal,
+        }, deps.pilot) };
+      } finally {
+        decisions.delete(decision);
+      }
+    }
+    if (process.env.TIMON_BROWSER_CLICK_TIMING === '1' && ['start', 'target', 'input'].includes(req.body?.action)) {
+      const id = timon.kit.z.string().uuid().safeParse(req.get('x-timon-click'));
+      if (id.success) {
+        const timing = { clickId: id.data, queueMs: 0, calls: [] };
+        const started = performance.now();
+        let ok = false;
+        try {
+          const result = await timings.run(timing, () => runCommand(req, profile));
+          ok = true;
+          return { result };
+        } finally {
+          console.error(JSON.stringify({ ...timing, layer: 'daemon', action: req.body.action, ok, ms: performance.now() - started }));
+        }
+      }
+    }
+    return { result: await runCommand(req, profile) };
+  }));
+  app.post('/api/native-browser/:profileId/command', handle(async (req) => {
+    const profileId = String(req.params.profileId);
+    const profile = profileForRequest(req, profileId);
+    return { result: await runCommand(req, profile) };
+  }));
+  return { endMission };
+}

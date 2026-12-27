@@ -66,7 +66,7 @@ export function ComputerUseTargetView({
 export function NoScreenNotice({ here, suggestion, onPick }: { here: string | null; suggestion: ComputerHost | null; onPick: (id: string) => void }): React.ReactElement {
   const name = here ?? t('computerTarget.thisMachine');
   return (
-    <div data-computer-target-noscreen className="mt-2 rounded-lg bg-amber-500/10 px-3.5 py-3">
+    <div data-computer-target-noscreen className="mt-2 rounded-lg bg-warning/10 px-3.5 py-3">
       <p className="text-[12px]">{t('computerTarget.noScreen', { here: name })}</p>
       {suggestion && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -135,7 +135,7 @@ export function ComputerUseTarget({
         <ComputerUseSetupView setup={host.setup} busy={false} onAllow={() => undefined} onRestart={() => undefined} remoteName={host.name} />
       )}
       {machine !== '' && host?.online && host.stopped && (
-        <p className="mt-2 text-[12px] text-amber-700 dark:text-amber-400" data-computer-target-stopped>{t('computerTarget.stopped', { name: host.name })}</p>
+        <p className="mt-2 text-[12px] text-warning" data-computer-target-stopped>{t('computerTarget.stopped', { name: host.name })}</p>
       )}
       {machine !== '' && !(host?.online && host.setup) && hosts !== null && <Disconnected name={host?.name ?? null} />}
     </>

@@ -1,0 +1,447 @@
+{
+  "workflows": {
+    "agent": "Sturende agent",
+    "agentHint": "Een bestaande agent: hij antwoordt in de chat van het canvas en wordt bij elke run gewekt.",
+    "agentRequired": "Kies de agent die deze workflow stuurt.",
+    "noAgent": "Geen agent toegewezen",
+    "agentSaveError": "De agent kon niet worden gewijzigd.",
+    "runNeedsAgent": "Wijs in Instellingen een sturende agent toe voordat je de workflow uitvoert.",
+    "runNeedsPublish": "Publiceer de workflow om een versie uit te voeren.",
+    "issuesTitle": "De workflow kan nog niet draaien.",
+    "issuesHint": "Herstel de nodes hieronder en publiceer of start opnieuw.",
+    "triggerNativeHint": "Deze node is een native trigger: zijn logboek, limiet en filter staan op de pagina Triggers.",
+    "regenerateSecret": "Ondertekeningsgeheim opnieuw genereren",
+    "secretShownOnce": "Ondertekeningsgeheim, eenmalig getoond: geef het aan de afzender.",
+    "secretError": "Het geheim kon niet opnieuw worden gegenereerd.",
+    "title": "Workflows",
+    "description": "Autonome agentflows bouwen, uitvoeren en inspecteren.",
+    "new": "Nieuwe workflow",
+    "createTitle": "Nieuwe workflow",
+    "create": "Aanmaken",
+    "name": "Naam",
+    "slug": "Slug van de workflow",
+    "slugHint": "Kleine letters, cijfers, punten, streepjes en underscores.",
+    "creating": "Aanmaken…",
+    "createError": "De workflow kon niet worden aangemaakt.",
+    "notFound": "Deze workflow bestaat niet.",
+    "backToList": "Terug naar de workflows",
+    "emptyTitle": "Nog geen workflow",
+    "emptyHint": "Een workflow is een graaf van triggers, agents en voorwaarden. Teken er een, publiceer hem, en elke run toont wat elke agent heeft gedaan.",
+    "neverRun": "Nooit uitgevoerd",
+    "runCount": "{n, plural, one {# run} other {# runs}}",
+    "draftOnly": "Concept",
+    "enabled": "Ingeschakeld",
+    "disabled": "Uitgeschakeld",
+    "add": "Toevoegen",
+    "nodeCount": "{n, plural, one {# node} other {# nodes}}",
+    "label": "Label",
+    "deleteNode": "Node verwijderen",
+    "identityRef": "Bestaande agent",
+    "identityInline": "Ingebedde identiteit",
+    "agentRef": "Agent",
+    "agentRefHint": "Zijn config.json en systeemprompt worden bij het uitvoeren gelezen; de instellingen hieronder overschrijven ze.",
+    "inline": "Ingebedde identiteit",
+    "instructions": "Instructies",
+    "instructionsHint": "Systeemprompt van de tijdelijke agent die bij het publiceren wordt aangemaakt.",
+    "model": "Model",
+    "modelInheritRef": "Het model van de verwezen agent",
+    "modelInheritPilot": "Het model van de missie die de workflow uitvoert",
+    "reasoning": "Redeneren",
+    "permissionMode": "Toestemmingsmodus",
+    "inherit": "Overnemen",
+    "skills": "Skills",
+    "mcpServers": "MCP-servers",
+    "allowedTools": "Tools",
+    "allowedToolsHint": "Toolnamen of patronen gescheiden door komma's, samengevoegd met de eigen lijst van de agent.",
+    "noCatalogue": "Nog niets in de catalogus.",
+    "filter": "Filteren…",
+    "execution": "Uitvoering",
+    "inputHint": "Briefing voor de agent. Sjablonen: '{{input.x}}', '{{vars.x}}', '{{nodes.<id>.output}}'.",
+    "routesHint": "Extra uitvoerpoorten die de agent kan kiezen met een ```json timon:output-blok ('{ \"route\": \"…\" }').",
+    "headersHint": "Een geheim uit de kluis hoort als '{{secrets.NAME}}' in een headerwaarde, nooit in de URL of de body.",
+    "allowPrivateNetworkHint": "Laat het verzoek deze machine, het lokale netwerk of Tailscale bereiken. Alleen de workflow van een beheerder mag dit inschakelen.",
+    "completionHint": "turn: de node eindigt bij het eerste beurtresultaat. explicit: de agent roept `timon workflow node done` aan.",
+    "triggerState": "Trigger",
+    "triggerNotArmed": "Wordt bij het publiceren aangemaakt. Publiceer de workflow om zijn native trigger te krijgen.",
+    "webhookHint": "Stuur met POST een JSON-body naar deze native route, ondertekend met zijn geheim (standaard Standard Webhooks).",
+    "copied": "Gekopieerd",
+    "nextRun": "Volgende run",
+    "lastRun": "Laatste run",
+    "nativeStartedBy": "Gestart door deze native triggers:",
+    "nativeNone": "Geen native trigger start deze node. Voeg de actie ‘Een workflow uitvoeren’ toe aan een trigger:",
+    "nativeOpen": "Triggers openen",
+    "nativeDisabled": "uit",
+    "connections": "Verbindingen",
+    "noConnections": "Nog niet verbonden. Sleep van een poort naar een andere node.",
+    "incoming": "Inkomend",
+    "outgoing": "Uitgaand",
+    "removeEdge": "Verbinding verwijderen",
+    "ports": "Poorten",
+    "edge": "Verbinding",
+    "condition": "Voorwaarde",
+    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
+    "conditionHint": "Optioneel. Paden, literals, == != < <= > >= contains matches exists, and / or / not.",
+    "loopEdge": "Lusverbinding",
+    "loopHint": "Elke keer dat deze verbinding wordt gevolgd, draaien het doel en de nodes erna opnieuw, tot het maximum aantal iteraties (hooguit 100).",
+    "maxIterations": "Max. iteraties",
+    "invalidJson": "Ongeldige JSON.",
+    "tidy": "Ordenen",
+    "variables": "Variabelen",
+    "variablesHint": "Beschikbaar als '{{vars.name}}' in elk sjabloon en elke voorwaarde.",
+    "noVariables": "Nog geen variabele.",
+    "addVariable": "Variabele toevoegen",
+    "settings": "Instellingen",
+    "settingsHint": "onError: fail stopt de run bij de eerste mislukte node; continue laat de andere takken afronden. overlap: wat een trigger doet terwijl een run nog actief is.",
+    "runs": "Runs",
+    "noRuns": "Nog geen run.",
+    "runVersion": "v{n} uitvoeren",
+    "neverPublished": "Niet gepubliceerd",
+    "runDraft": "Concept uitvoeren",
+    "publish": "Publiceren",
+    "published": "v{n} gepubliceerd",
+    "publishError": "De workflow kon niet worden gepubliceerd.",
+    "runError": "De run kon niet worden gestart.",
+    "deleteWorkflow": "Workflow verwijderen",
+    "deleteConfirm": "‘{name}’ met alle versies en runs verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    "deleteError": "De workflow kon niet worden verwijderd.",
+    "save": {
+      "dirty": "Niet opgeslagen",
+      "saving": "Opslaan…",
+      "saved": "Opgeslagen",
+      "error": "Opslaan mislukt"
+    },
+    "trace": "Trace",
+    "openTrace": "Trace openen",
+    "openRun": "Run openen",
+    "wholeRun": "Hele run",
+    "spansTruncated": "De laatste {shown} van {total} spans worden getoond. Kies een missie om al haar spans te bekijken.",
+    "runSpansTruncated": "{shown} van de {total} spans van deze run worden getoond: de workflowstappen en de recentste andere.",
+    "tracePruned": "{count, plural, one {# oudere span van deze trace is} other {# oudere spans van deze trace zijn}} door de bewaartermijn verwijderd. Kies een missie om haar tijdlijn opnieuw op te bouwen.",
+    "noSpans": "Geen span vastgelegd.",
+    "traceWaiting": "Wachten op de eerste span…",
+    "run": "Run",
+    "draft": "concept",
+    "runNotFound": "Deze run bestaat niet.",
+    "backToBuilder": "Terug naar de editor",
+    "cancelRun": "Run annuleren",
+    "cancelConfirm": "Annuleren bevestigen",
+    "cancelError": "De run kon niet worden geannuleerd.",
+    "openInBuilder": "In de editor openen",
+    "noAgentNode": "Deze workflow heeft geen agentnode.",
+    "traceNotFound": "Deze trace bestaat niet.",
+    "backToMissions": "Missies",
+    "allMissions": "Alle missies",
+    "tasks": "Taken",
+    "messages": "Berichten",
+    "mode": {
+      "graph": "Graaf",
+      "agent": "Agent"
+    },
+    "status": {
+      "ok": "Voltooid",
+      "running": "Bezig",
+      "waiting": "Wacht",
+      "error": "Mislukt",
+      "cancelled": "Geannuleerd",
+      "skipped": "Overgeslagen",
+      "idle": "Inactief"
+    },
+    "human": {
+      "title": "Wacht op jou",
+      "stale": "Deze vraag wacht niet meer."
+    },
+    "kpi": {
+      "missions": "Missies",
+      "tools": "Tools",
+      "errors": "Fouten",
+      "duration": "Duur",
+      "tokens": "Tokens",
+      "cost": "Kosten"
+    },
+    "facets": {
+      "agent": "Agent",
+      "instructions": "Instructies",
+      "noInstructions": "Nog geen instructies.",
+      "refInstructions": "Systeemprompt van @{agent} (system-prompt.md).",
+      "schedule": "Planning",
+      "noSchedule": "Geen planningstrigger.",
+      "triggers": "Triggers",
+      "noTriggers": "Geen trigger verbonden.",
+      "channels": "Kanalen",
+      "channelWorkflow": "Gestart door de workflow-engine",
+      "channelChat": "Na de run voort te zetten in de chat",
+      "setIdentity": "Identiteit instellen",
+      "memory": "Geheugen",
+      "noMemory": "Geen geheugennode in de buurt.",
+      "memoryScope": "Geheugenbereik",
+      "tools": "Tools",
+      "inherited": "Overgenomen uit de agentconfiguratie.",
+      "subagents": "Subagents",
+      "noSubagents": "Geen subagent.",
+      "observed": "waargenomen in de run",
+      "skills": "Skills",
+      "noSkills": "Geen skill."
+    },
+    "buildWithAi": "Bouwen met AI",
+    "resizeChat": "Grootte van de workflowchat wijzigen",
+    "chatAgentError": "De workflowagent kon niet worden geladen.",
+    "retryChatAgent": "Opnieuw proberen",
+    "architectError": "De architect is niet bereikbaar.",
+    "proposal": "Voorstel",
+    "accept": "Accepteren",
+    "reject": "Afwijzen",
+    "noDiff": "Geen wijziging voorgesteld.",
+    "nodesAdded": "Toegevoegd",
+    "nodesRemoved": "Verwijderd",
+    "nodesModified": "Gewijzigd",
+    "widget": {
+      "title": "Workflowruns",
+      "all": "Alle workflows",
+      "empty": "Nog geen run."
+    },
+    "palette": {
+      "search": "Nodes zoeken…",
+      "hint": "Sleep naar het canvas, of klik om naast de selectie toe te voegen.",
+      "noMatch": "Geen node gevonden."
+    },
+    "cat": {
+      "trigger": "Triggers",
+      "agent": "Agents",
+      "logic": "Logica",
+      "action": "Acties",
+      "human": "Mens",
+      "memory": "Geheugen",
+      "end": "Uitvoer"
+    },
+    "cron": {
+      "hourly": "Elk uur",
+      "daily": "Dagelijks 9 uur",
+      "night": "'s Nachts 2 uur",
+      "weekly": "Maandag 9 uur",
+      "monthly": "1e van de maand"
+    },
+    "summary": {
+      "manual": "Startknop, CLI of API",
+      "noCron": "Geen planning ingesteld",
+      "webhook": "POST /api/triggers/hooks/…",
+      "noEvent": "Geen gebeurtenistype",
+      "explicit": "expliciete afronding",
+      "noSkill": "Geen skill ingesteld",
+      "noExpr": "Geen expressie",
+      "cases": "{n, plural, one {# geval} other {# gevallen}}",
+      "noBin": "Geen opdracht",
+      "noUrl": "Geen URL",
+      "parallel": "Verdeling over elke uitgaande verbinding",
+      "noQuestion": "Geen vraag",
+      "noDelay": "Geen vertraging",
+      "noTemplate": "Geen sjabloon"
+    },
+    "fields": {
+      "slug": "Route",
+      "auth": "Handtekening",
+      "cron": "Cron",
+      "tz": "Tijdzone",
+      "kind": "Soort",
+      "filter": "Filter",
+      "input": "Briefing",
+      "completion": "Afronding",
+      "routes": "Uitvoerroutes",
+      "timeoutMs": "Time-out (ms)",
+      "retries": "Nieuwe pogingen",
+      "skillId": "Skill",
+      "expr": "Expressie",
+      "on": "Waardepad",
+      "cases": "Gevallen",
+      "bin": "Opdracht",
+      "url": "URL",
+      "method": "Methode",
+      "headers": "Headers",
+      "allowPrivateNetwork": "Privénetwerk (beheerders)",
+      "args": "Argumenten",
+      "cwd": "Werkmap",
+      "env": "Geheimen (namen)",
+      "mode": "Modus",
+      "n": "N",
+      "question": "Vraag",
+      "options": "Opties",
+      "type": "Type",
+      "title": "Titel",
+      "body": "Inhoud",
+      "scope": "Bereik",
+      "query": "Zoekopdracht",
+      "text": "Tekst",
+      "agent": "Agent",
+      "project": "Project",
+      "role": "Rol",
+      "ms": "Vertraging (ms)",
+      "template": "Sjabloon",
+      "name": "Naam",
+      "default": "Standaard",
+      "description": "Beschrijving"
+    },
+    "settingsKeys": {
+      "maxParallel": "Max. parallelle nodes",
+      "onError": "Bij fout",
+      "overlap": "Overlap",
+      "timeoutMs": "Time-out van de run (ms)",
+      "maxCostUsd": "Max. kosten (USD)"
+    },
+    "node": {
+      "trigger_manual": {
+        "label": "Handmatige start",
+        "desc": "Startknop, CLI of API."
+      },
+      "trigger_schedule": {
+        "label": "Planning",
+        "desc": "Een native planning: cron-expressie, met tijdzone."
+      },
+      "trigger_webhook": {
+        "label": "Webhook",
+        "desc": "Een native, ondertekende webhookroute met een JSON-body als invoer."
+      },
+      "trigger_event": {
+        "label": "Gebeurtenis",
+        "desc": "Een native gebeurtenistrigger: missie voltooid, taak klaar, TO DO…"
+      },
+      "agent": {
+        "label": "Agent",
+        "desc": "Een missie op een bestaande of ingebedde agent."
+      },
+      "skill": {
+        "label": "Skill",
+        "desc": "Een agent die één skill op de invoer toepast."
+      },
+      "condition": {
+        "label": "Voorwaarde",
+        "desc": "true / false op een expressie."
+      },
+      "switch": {
+        "label": "Switch",
+        "desc": "Eén poort per passend geval."
+      },
+      "script": {
+        "label": "Script",
+        "desc": "Een begrensde opdracht; stdout wordt de uitvoer."
+      },
+      "http": {
+        "label": "HTTP-verzoek",
+        "desc": "Eén begrensde aanroep van een webdienst; het antwoord wordt de uitvoer."
+      },
+      "parallel": {
+        "label": "Parallel",
+        "desc": "Verdeling over elke uitgaande verbinding."
+      },
+      "join": {
+        "label": "Samenvoegen",
+        "desc": "Samenvoeging: alle, een willekeurige of n takken."
+      },
+      "human": {
+        "label": "Mens",
+        "desc": "Een vraag stellen en op het antwoord wachten."
+      },
+      "notify": {
+        "label": "Melden",
+        "desc": "Een rapport of waarschuwing in het meldingencentrum."
+      },
+      "memory_read": {
+        "label": "Geheugen lezen",
+        "desc": "De geheugenregels doorzoeken."
+      },
+      "memory_write": {
+        "label": "Geheugen schrijven",
+        "desc": "Een inzicht of regel vastleggen."
+      },
+      "wait": {
+        "label": "Wachten",
+        "desc": "Pauze voor een vertraging, bestand tegen herstarts."
+      },
+      "output": {
+        "label": "Uitvoer",
+        "desc": "De run beëindigen met een uitvoer uit een sjabloon."
+      },
+      "kanban_pipeline": {
+        "label": "Pipeline",
+        "desc": "Voert een Kanban-pijplijn uit en wacht op het resultaat."
+      }
+    },
+    "noMission": "Geen missie geopend.",
+    "pipelineBlock": {
+      "pipeline": "Kanban-pijplijn",
+      "pickProject": "Kies eerst het project: de lijst toont dan welke pijplijnen daar kunnen draaien.",
+      "optionUnavailable": "{name} — {reason}",
+      "missing": "{id} (niet gevonden)",
+      "missingHint": "Deze pijplijn bestaat niet meer of je kunt hem niet gebruiken: kies een andere.",
+      "noPipeline": "Geen pijplijn",
+      "open": "Deze pijplijn openen",
+      "new": "Nieuwe pijplijn…",
+      "titleHint": "De titel van de hoofdtaak op het bord. Leest de uitvoering zoals de invoer van een agent.",
+      "base": "Basisbranch",
+      "baseHint": "Optioneel: de branch waar de keten begint, zoals met timon task create --base.",
+      "explain": "Het blok start de pijplijn op het bord en wacht op het einde. De stappen, hun agents en hun instellingen komen uit de pijplijn en het project."
+    },
+    "pipelineRun": {
+      "state": {
+        "running": "De pijplijn draait op het bord.",
+        "done": "De pijplijn is voltooid.",
+        "failed": "De pijplijn is gestopt.",
+        "cancelled": "Uitvoering geannuleerd."
+      },
+      "reason": {
+        "pipeline_unknown": "De pijplijn bestaat niet, of de eigenaar van de workflow kan hem niet gebruiken.",
+        "project_unknown": "Het project bestaat niet.",
+        "pipeline_unavailable": "De pijplijn kan niet in dit project draaien.",
+        "not_permitted": "De eigenaar van de workflow mag deze pijplijn niet starten.",
+        "no_agent": "Geen agent van het project kan de eerste stap uitvoeren.",
+        "task_refused": "Het bord heeft de hoofdtaak geweigerd.",
+        "root_deleted": "De hoofdtaak is verwijderd.",
+        "root_blocked": "De hoofdtaak is geblokkeerd.",
+        "step_blocked": "Een taak van de keten is geblokkeerd.",
+        "chain_stopped": "De keten eindigde vóór de laatste stap."
+      },
+      "cancelledHint": "Het annuleren van de uitvoering heeft de pijplijn niet gestopt: hij draait door op het bord, stop hem daar.",
+      "cancelKeepsChain": "De pijplijnen die deze uitvoering heeft gestart, draaien door op het bord.",
+      "merged": "Samengevoegd als {sha}",
+      "openTask": "Hoofdtaak op het bord openen"
+    },
+    "builder": {
+      "variableName": "naam",
+      "onError": {
+        "fail": "mislukken",
+        "continue": "doorgaan"
+      },
+      "overlap": {
+        "skip": "overslaan",
+        "queue": "in de wachtrij",
+        "parallel": "parallel"
+      },
+      "tokens": "{n} tok",
+      "undo": "Ongedaan maken (⌘Z)",
+      "redo": "Opnieuw (⇧⌘Z)"
+    }
+  },
+  "agentChat": {
+    "newConversation": "Nieuw gesprek"
+  },
+  "browserPanel": {
+    "native": {
+      "profile": "Browserprofiel"
+    }
+  },
+  "common": {
+    "cancel": "Annuleren",
+    "close": "Sluiten",
+    "loading": "Laden…",
+    "save": "Opslaan"
+  },
+  "nav": {
+    "workflows": "Workflows"
+  },
+  "traceCard": {
+    "title": "Missietrace",
+    "description": "De stapsgewijze trace van de missie die in de chat open is: haar beurten en toolaanroepen."
+  },
+  "runsCard": {
+    "title": "Workflowruns",
+    "description": "De laatste runs van je workflows en hoe elk is geëindigd."
+  }
+}

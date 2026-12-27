@@ -12,6 +12,7 @@ import {
   formatInboxDigest,
   reportShare,
   isUrgentReturn,
+  needsDecision,
   returnPayloadOf,
   truncateComment,
   truncateFinalReport,
@@ -184,6 +185,20 @@ test("a proven merge only wakes if it really calls for a decision", () => {
   );
   // A follow-up already exists: it carries the decision, not this return.
   assert.equal(isUrgentReturn(ret({ task_type: 'merge', merged_commit_sha: sha }), true), false);
+});
+
+test('only a decision wakes the pilot while the rest of the series moves', () => {
+  const sha = 'a'.repeat(40);
+  assert.equal(needsDecision(ret({ task_status: 'BLOCKED', task_type: 'doc' })), true);
+  assert.equal(needsDecision(ret({ task_type: 'review', done_comment: 'verdict: changes_requested' })), true);
+  assert.equal(needsDecision(ret({ task_type: 'review', done_comment: 'verdict: changes_requested', review_cap_reached: 3 })), true);
+  assert.equal(needsDecision(ret({ task_type: 'merge', merged_commit_sha: null, group_id: 'lot-1' })), true);
+  assert.equal(needsDecision({ kind: 'mission_complete', task_id: null, status: 'completed' }), true);
+  // A chain that ended well: urgent alone, but it can wait for its batch.
+  for (const end of [{ task_type: 'chore' }, { task_type: 'merge', merged_commit_sha: sha }, { task_type: 'code', pipeline: 'code-self' }]) {
+    assert.equal(isUrgentReturn(ret(end), false), true);
+    assert.equal(needsDecision(ret(end)), false);
+  }
 });
 
 test('a DONE code task without a review is URGENT, even in a full pipeline', () => {

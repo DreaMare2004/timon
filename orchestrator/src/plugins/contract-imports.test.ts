@@ -116,7 +116,7 @@ test('the doors only re-export types', () => {
 /**
  * The closure of the SDK entry `@timon-ai/sdk` (TODO #512, volet 4): what a plugin
  * author's compiler loads when it imports the contract. Up to the door, it is
- * pinned edge by edge: the entry and its own dictation types, the leaves, the
+ * pinned edge by edge: the entry and its own audio types, the leaves, the
  * provider contract, and the door's target, named by its door. Nowhere may the
  * daemon show up.
  */
@@ -127,10 +127,11 @@ const isProviderContract = (to: string): boolean => to.startsWith(PROVIDER_CONTR
 
 /**
  * Who may name what outside `contract/` and the provider contract: the entry its
- * own dictation types, and each door its targets. Adding to this map is a decision.
+ * own audio types, and each door its targets. Adding to this map is a decision.
  */
 const ENTRY_EDGES: Record<string, readonly string[]> = {
-  'packages/sdk/src/index.ts': ['packages/sdk/src/dictation.ts'],
+  'packages/sdk/src/index.ts': ['packages/sdk/src/dictation.ts', 'packages/sdk/src/voice.ts'],
+  'packages/sdk/src/voice.ts': [],
   'packages/sdk/src/dictation.ts': [],
   ...Object.fromEntries(Object.entries(MANDATED_DOORS).map(([door, targets]) => [CONTRACT_DIR + door, targets])),
 };

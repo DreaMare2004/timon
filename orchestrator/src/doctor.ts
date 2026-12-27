@@ -32,14 +32,18 @@ import { hasSystemd } from './host/systemd.js';
 import { ghVersionWarning } from './host/gh.js';
 import { windowsServiceFiles } from './host/service-install.js';
 import { resolveIsolation } from './host/isolation.js';
-import { fenceLaunchDecision, type FenceStatus } from './host/fence.js';
+import { fenceLaunchDecision, NO_MECHANISM_REMEDY, type FenceStatus } from './host/fence.js';
 import type { FenceMechanism } from './host/types.js';
-import { hostFenceStatus } from './resources.js';
+import { hostFenceStatus, remoteExecutionNow } from './resources.js';
+import type { RemoteExecutionCapability } from './remote-execution.js';
+import { confinementGuaranteeProblem, confinementLimits } from './account-confinement.js';
 import type { TimonConfig } from './config/schema.js';
 import { TIMON_HOME } from './paths.js';
 import { formatBytes, freeBytes, LOW_DISK_BYTES } from './storage-failure.js';
 import { CATALOG } from './kernel/catalog.js';
-import { degradation } from './kernel/degradation.js';
+import { degradation, PACKAGE_RECOMMENDS } from './kernel/degradation.js';
+import { presentBuiltinManifests } from './plugins/removed-builtins.js';
+import { formerModuleId } from './kernel/legacy-ids.js';
 import { checkDaemonNode, nodelessBackends, nodelessBackendText } from './host/launch-path.js';
 import { missingRequiredBinaries, packagedStandIn, REQUIRED_BINARIES } from './host/blocking-facts.js';
 import { nodePtyStatus } from './terminal-host/pty.js';
@@ -51,7 +55,10 @@ import type { ProviderBinaryIdentity } from './backends/provider-declarations.js
 import { declaredBinary } from './host/declared-binaries.js';
 import { usableProviders } from './backends/usable.js';
 import { isRemoteDialect } from './backends/types.js';
+import { builtInBrowserOn } from './browser-mcp.js';
 import { builtInBrowserLatest } from './built-in-browser.js';
+import { moduleActive } from './kernel/module-state.js';
+import { GREPAI_MODULE_ID } from './grepai-module.js';
 // `timon doctor` waits for it before `diagnose()`, as for the pinned programs.
 import { legacyBrowserNotes } from './legacy-browser-cleanup.js';
 export { refreshBuiltInBrowser } from './built-in-browser.js';
@@ -65,7 +72,13 @@ export type { DoctorReport, BinaryReport, BinaryProvider, ProviderAuthReport } f
  * the git modules switch off and the git tasks of a git project are refused
  * (TODO #275) — `modules` says so, a global blocker would contradict it.
  */
-export type DoctorBinary = { readonly name: string; readonly required?: true; readonly backend?: true };
+export type DoctorBinary = {
+  readonly name: string;
+  readonly required?: true;
+  readonly backend?: true;
+  /** The module the program belongs to: the report lists it only while that module runs. */
+  readonly module?: string;
+};
 
 /** The AI CLIs of the product's own providers, as they declare them (C1), in the order the product lists them. */
 const PROVIDER_BINARIES: readonly DoctorBinary[] = builtinBinaries().map((binary) => ({ name: binary.names[0]!, backend: true as const }));
@@ -76,10 +89,19 @@ export const BINARIES: readonly DoctorBinary[] = [
   ...PROVIDER_BINARIES,
   { name: 'gh' },
   { name: 'docker' },
-  { name: 'grepai' },
+  { name: 'grepai', module: GREPAI_MODULE_ID },
   { name: 'uvx' },
   { name: 'tar' },
 ];
+
+/**
+ * What a report lists: a program that belongs to a module is left out while that module is off.
+ * The core cannot ask the plugin to contribute its row (no hook carries a binary, only providers
+ * declare theirs), so it asks the module state, as the spawn does.
+ */
+function reportedBinaries(): readonly DoctorBinary[] {
+  return BINARIES.filter((b) => !b.module || moduleActive(b.module));
+}
 
 /** The closed list the onboarding route validates against (step 5.7.3): a
  *  prerequisite Timon does not itself invoke is not one Timon installs. */
@@ -122,7 +144,7 @@ function probePin(path: string, identity: ProviderBinaryIdentity, fresh: boolean
 /** The pins whose provider declared how its program describes itself: what `doctor` asks. */
 function identityPins(): { name: string; path: string; identity: ProviderBinaryIdentity }[] {
   const pins = config().host.binaries;
-  return BINARIES.flatMap((b) => {
+  return reportedBinaries().flatMap((b) => {
     const identity = declaredBinary(b.name)?.identity;
     if (!identity) return [];
     const { path, pinned } = whichBin(b.name, pins);
@@ -160,13 +182,26 @@ function pinnedIdentityProblem(name: string, path: string): string | null {
   return known.ok ? null : binaryIdentityRefusal(`the \`${name}\` pin`, path, identity, known.reason);
 }
 
+/**
+ * What `docker info --format {{.ServerVersion}}` says about the daemon. The exit code alone is not
+ * enough: Docker 26 exits 0 with an empty version when the daemon is unreachable (GH #124).
+ */
+export function dockerInfoVerdict(r: { code: number | null; stdout: string; stderr: string }): { usable: boolean; detail: string } {
+  const version = r.stdout.trim();
+  const reason = r.stderr.trim().split('\n').find((line) => line.trim() !== '')?.trim();
+  if (r.code !== 0) return { usable: false, detail: reason || 'daemon unreachable' };
+  if (!version || /cannot connect|error during connect/i.test(r.stderr)) {
+    return { usable: false, detail: reason || 'daemon unreachable (docker reported no server version)' };
+  }
+  return { usable: true, detail: `server ${version}` };
+}
+
 function dockerUsable(bin: string | null): { present: boolean; usable: boolean; detail: string } {
   if (!bin) return { present: false, usable: false, detail: 'binary absent' };
   // `docker info`, not `docker --version`: a client installed without a
   // reachable daemon (common on macOS) answers the version query just fine.
   const r = getHost().exec(bin, ['info', '--format', '{{.ServerVersion}}'], { timeout: 10_000 });
-  if (r.code === 0) return { present: true, usable: true, detail: `server ${r.stdout.trim()}` };
-  return { present: true, usable: false, detail: r.stderr.trim().split('\n')[0] || 'daemon unreachable' };
+  return { present: true, ...dockerInfoVerdict(r) };
 }
 
 /** The host adapter's probe (`host/systemd.ts`), the one place that runs `systemctl`. */
@@ -236,7 +271,7 @@ export function diagnose(options: { refreshBrowser?: boolean } = {}): DoctorRepo
   const linux = process.platform === 'linux' ? linuxRelease(readOsRelease()) : null;
   const machine = { platform: process.platform, packageManager: linux?.packageManager ?? null };
 
-  const binaries: BinaryReport[] = BINARIES.map((b) => {
+  const binaries: BinaryReport[] = reportedBinaries().map((b) => {
     const { path: searched, pinned } = whichBin(b.name, pins);
     // An installed package's own Node stands for a `node` missing from the system.
     const path = searched ?? packagedStandIn(b.name, pinned);
@@ -286,7 +321,7 @@ export function diagnose(options: { refreshBrowser?: boolean } = {}): DoctorRepo
 
   // What the shared probe last learned: `diagnose()` answers an HTTP route and must not wait on systemd.
   // Nothing learned yet: no section this time; with `refreshBrowser` the probe starts for the next report.
-  const builtInBrowser: DoctorReport['builtInBrowser'] = builtInBrowserLatest(options.refreshBrowser === true);
+  const builtInBrowser: DoctorReport['builtInBrowser'] = builtInBrowserOn() ? builtInBrowserLatest(options.refreshBrowser === true) : undefined;
 
   const free = freeBytes(TIMON_HOME);
   const storage = { path: TIMON_HOME, freeBytes: free, low: free !== null && free < LOW_DISK_BYTES };
@@ -360,14 +395,17 @@ export function missionIsolationNow(cfg: TimonConfig = config()): ReturnType<typ
     isolation: cfg.host.isolation,
     launcher: host.isolation?.launcher ?? null,
     maskedPaths: configured === 'off' ? 0 : resolveIsolation(cfg, { timonHome: TIMON_HOME }).deny.length,
+    remoteExecution: remoteExecutionNow({ cfg, fence: host.fence, platform: host.platform }),
   });
 }
 
 /** What the missing capabilities cost, module by module (see `DoctorReport.modules`). */
 export function moduleNotes(capabilities: readonly string[]): string[] {
   const have = new Set(capabilities);
-  return CATALOG.flatMap((m) => {
-    const missing = (m.requires ?? []).filter((c) => !have.has(c));
+  // A plugin shipped with Timon says the same in its manifest; the ones that were modules keep that name here.
+  const shipped = presentBuiltinManifests().map((m) => ({ id: formerModuleId(m.id) ?? m.id, requires: m.hostCapabilities, recommends: PACKAGE_RECOMMENDS[m.id] }));
+  return [...CATALOG, ...shipped].flatMap((m) => {
+    const missing = ((m.requires ?? []) as readonly string[]).filter((c) => !have.has(c));
     if (missing.length) return [`${m.id} off: host capability unavailable: ${missing.join(', ')}`];
     const warning = degradation(m, have);
     return warning ? [`${m.id} reduced: ${warning}`] : [];
@@ -389,10 +427,57 @@ export type MissionIsolationInput = {
   /** The host's fence mechanism; null on an OS without one. */
   mechanism: FenceMechanism | null;
   platform: NodeJS.Platform;
-  isolation: Pick<TimonConfig['host']['isolation'], 'unixSockets' | 'writable' | 'exceptions'>;
+  isolation: Pick<TimonConfig['host']['isolation'], 'unixSockets' | 'writable' | 'exceptions'>
+    & Partial<Pick<TimonConfig['host']['isolation'], 'accounts'>>;
   launcher: string | null;
   maskedPaths: number;
+  /** What `remoteExecutionNow` says; absent, the report says nothing of remote missions. */
+  remoteExecution?: RemoteExecutionCapability;
 };
+
+type AccountsReport = NonNullable<DoctorReport['missionIsolation']['accounts']>;
+
+/**
+ * What a mission started for an account other than a superadmin gets here
+ * (`account-confinement.ts`): the strict fence, a refusal with its cause, or
+ * the operator's own treatment when the configuration trusts every account.
+ * The same decision as the launch (`resources.ts`, `confinedLaunchProblem`),
+ * except what depends on the mission (its backend's sign-in, its folder).
+ */
+function accountsReport(input: MissionIsolationInput): AccountsReport {
+  const policy = input.isolation.accounts ?? 'confined';
+  if (policy === 'trusted') return { policy, launch: 'trusted', reason: null, limits: [] };
+  const refused = (reason: string): AccountsReport => ({ policy, launch: 'refused', reason, limits: [] });
+  const { configured, status } = input;
+  if (configured === 'off' || status === null) return refused('host.isolation.filesystem is "off"');
+  if (status.state !== 'ready' || !input.mechanism) {
+    const reason = input.mechanism === null || status.state === 'ready' ? noFenceReason(input.platform, status) : status.reason;
+    return refused(status.state === 'tampered' ? `${reason}; the Timon package may have been altered` : reason);
+  }
+  const problem = confinementGuaranteeProblem(input.mechanism, status.abi, status.fallback);
+  if (problem) return refused(problem);
+  return { policy, launch: 'confined', reason: null, limits: confinementLimits(input.platform, input.mechanism, status.abi) };
+}
+
+/** The doctor's line for other accounts' missions. */
+function accountsLine(accounts: AccountsReport): string {
+  if (accounts.launch === 'trusted') {
+    return 'TRUSTED — missions of every account run like the operator\'s own (host.isolation.accounts: "trusted").';
+  }
+  if (accounts.launch === 'refused') {
+    return `REFUSED — ${accounts.reason ?? 'this machine cannot confine them'}: only a superadmin can start missions here (host.isolation.accounts: "confined").`;
+  }
+  return 'confined — strict fence: their home folder is closed outside their project, no Unix socket, no full access.';
+}
+
+type RemoteExecutionReport = NonNullable<DoctorReport['missionIsolation']['remoteExecution']>;
+
+/** The doctor's line for missions another machine causes: the capability a fleet publishes. */
+function remoteExecutionLine(remote: RemoteExecutionReport): string {
+  if (remote.state === 'qualified') return 'qualified — a mission another machine causes runs inside the strict fence.';
+  if (remote.state === 'unisolated') return `UNISOLATED — ${remote.detail ?? 'host.isolation.remoteExecution is "unisolated"'}`;
+  return `REFUSED (${remote.reason ?? 'unknown'}) — ${remote.detail ?? 'this machine cannot fence it'} No mission another machine causes runs here.`;
+}
 
 /** What every unfenced mission can reach, said the same way wherever it applies. */
 const UNFENCED_CONSEQUENCE = "A mission can read Timon's private files, including the operator token and the vault key: "
@@ -410,7 +495,7 @@ function noFenceReason(platform: NodeJS.Platform, status: FenceStatus): string {
  * What the fence leaves open, one line each. Only meaningful while missions
  * are fenced: an unfenced mission reaches everything and the warning says so.
  */
-function fenceGaps(input: MissionIsolationInput, mechanism: 'landlock' | 'seatbelt', abi: number): string[] {
+function fenceGaps(input: MissionIsolationInput, mechanism: 'landlock' | 'seatbelt' | 'namespaces', abi: number): string[] {
   const gaps: string[] = [];
   if (mechanism === 'landlock' && abi === 2) gaps.push('partial: kernel ABI 2 — a mission can truncate files it cannot read.');
   if (mechanism === 'landlock' && abi < LANDLOCK_SIGNAL_SCOPE_ABI) {
@@ -456,6 +541,8 @@ export function missionIsolationReport(input: MissionIsolationInput): {
     exceptions,
     launcher: input.launcher,
     maskedPaths: input.maskedPaths,
+    accounts: accountsReport(input),
+    ...(input.remoteExecution ? { remoteExecution: { ...input.remoteExecution } } : {}),
   };
   if (configured === 'off' || status === null) {
     return {
@@ -468,10 +555,13 @@ export function missionIsolationReport(input: MissionIsolationInput): {
     };
   }
   if (status.state === 'ready' && input.mechanism) {
-    const mechanism = input.mechanism;
+    // Without Landlock the Linux launcher fences with namespaces: said as such,
+    // never as a Landlock fence of ABI 0.
+    const mechanism = input.mechanism === 'landlock' && status.fallback === 'namespaces' ? 'namespaces' : input.mechanism;
+    const sockets = input.isolation.unixSockets === 'deny' ? ' + unix-socket filter' : '';
     const how = mechanism === 'landlock'
-      ? `landlock ABI ${status.abi}${input.isolation.unixSockets === 'deny' ? ' + unix-socket filter' : ''}`
-      : 'seatbelt';
+      ? `landlock ABI ${status.abi}${sockets}`
+      : mechanism === 'namespaces' ? `user, mount and pid namespaces${sockets}; no Landlock on this kernel` : 'seatbelt';
     return {
       report: {
         ...base, mechanism, abi: mechanism === 'landlock' ? status.abi : 0, enforced: true, state: 'ready', launch: 'fenced',
@@ -492,7 +582,9 @@ export function missionIsolationReport(input: MissionIsolationInput): {
   const cause = tampered ? `ALTERED: ${reason}. The Timon package may have been altered: reinstall it.` : `${reason}.`;
   const refused = decision.action === 'refuse';
   const message = refused
-    ? `NOT enforced — ${cause} host.isolation.filesystem is "enforce": every mission is refused until this is fixed.`
+    ? configured === 'enforce'
+      ? `NOT enforced — ${cause} host.isolation.filesystem is "enforce": every mission is refused until this is fixed.`
+      : `NOT enforced — ${cause} Every mission is refused until this is fixed. ${NO_MECHANISM_REMEDY}`
     : `NOT enforced — ${cause} ${UNFENCED_CONSEQUENCE} Set host.isolation.filesystem to "enforce" to refuse launching unconfined missions.`;
   return {
     report: {
@@ -547,6 +639,11 @@ export function formatDoctor(r: DoctorReport): string {
     ...(r.builtInBrowser ? formatBuiltInBrowser(r.builtInBrowser) : []),
     `mission isolation ${r.missionIsolation.message}`,
     ...r.missionIsolation.gaps.map((gap) => `  ${gap}`),
+    ...(r.missionIsolation.accounts ? [
+      `other accounts   ${accountsLine(r.missionIsolation.accounts)}`,
+      ...r.missionIsolation.accounts.limits.map((limit) => `  ${limit}`),
+    ] : []),
+    ...(r.missionIsolation.remoteExecution ? [`remote execution ${remoteExecutionLine(r.missionIsolation.remoteExecution)}`] : []),
   );
   const masking = maskingLine(r.missionIsolation);
   if (masking) lines.push(`mission FS masking ${masking}`);

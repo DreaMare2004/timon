@@ -19,7 +19,7 @@ import {
   projectUiDocument,
   UI_DOCUMENT_EVENT,
   UI_DOCUMENT_RESOLVED_EVENT,
-} from '../plugins-bundled/ui-documents/model.js';
+} from '../ui-documents/model.js';
 import { runPluginRequest, type PluginRequestIdentity } from './als.js';
 import { todoEventAudience } from './todo-events.js';
 

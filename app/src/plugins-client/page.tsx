@@ -7,7 +7,7 @@
  * key (its route), and disposal is automatic when the module switches off —
  * the catch-all (`(main)/[...route]/page.tsx`) then paints "unknown route"
  * for it, exactly what it would show for a plugin nobody installed. No
- * `PAGE_MODULE` table, no `ModulePageGate`: a page that doesn't register
+ * no table of pages, no `ModulePageGate`: a page that doesn't register
  * doesn't exist, the way it already works for every third-party plugin.
  */
 

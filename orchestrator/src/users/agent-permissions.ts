@@ -1,5 +1,5 @@
 /** Account policy for agents; commercial labels and local developer flags are not authority. */
-import { licenseState } from '../license/runtime.js';
+import { licenseState } from '../license/index.js';
 import { normalizePermission, permissionDenies } from './permissions.js';
 
 export function isDeveloperAccount(user: { is_superadmin: boolean } | null | undefined): boolean {

@@ -9,9 +9,13 @@
  *
  * Same bargain as the Copilot provider's probe, and the same wart:
  * opening a session leaves an EMPTY one in the agent's own history, in the
- * user's `opencode` / `hermes` session list. No prompt is sent, so nothing is
- * spent, but the history is visible — hence a long cache, and a probe that
- * starts in TIMON's home rather than in a project the user would find it in.
+ * user's `opencode` / `hermes` / `agy` session list. No prompt is sent, so
+ * nothing is spent, but the history is visible. Two measures keep it out of
+ * the way: the probe closes its session (`session/close`) when the agent
+ * announced it can, and it opens the session in a disposable folder, removed
+ * afterwards, so an agent that cannot close one files it under a project that
+ * no longer exists rather than under one the user would find it in. A long
+ * cache stays, since an agent without `session/close` still keeps the entry.
  * The process is bounded in time and always stopped.
  *
  * The thinking levels are per model (opencode offers an `effort` option only
@@ -32,9 +36,12 @@
  * did not authorize.
  */
 
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { AcpRpcError, AcpTransportError, type AcpRecord, type AcpTransport } from './transport.js';
 import { acpTransportOver, type AcpConversation } from './conversation-transport.js';
-import { RPC_AUTH_REQUIRED, currentModel, newSessionAuthenticating, thoughtLevels } from './driver.js';
+import { RPC_AUTH_REQUIRED, announcesSessionClose, currentModel, newSessionAuthenticating, thoughtLevels } from './driver.js';
 import type { DiscoveredModel } from '../types.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
 import { modelIdsFromSessionNew } from '../model-ids.js';
@@ -46,6 +53,8 @@ const REQUEST_TIMEOUT_MS = 25_000;
 /** What the levels pass may take once the list is in hand: the list is worth
  *  more than the levels, so they never use up the probe's own deadline. */
 const LEVELS_BUDGET_MS = 10_000;
+/** `session/close` at the end: a courtesy that never holds the probe up. */
+const CLOSE_TIMEOUT_MS = 3_000;
 
 /**
  * A successful answer is reused this long. Every probe leaves an empty session
@@ -54,10 +63,10 @@ const LEVELS_BUDGET_MS = 10_000;
  */
 const ANSWER_TTL_MS = 12 * 60 * 60 * 1000;
 
-/** Most ids handed to the catalogue. One agent listed 83; a menu that long is
- *  not one anybody chooses from, and an agent that lists thousands must not
- *  fill the catalogue. Ids the profile itself names are never cut. */
-export const MAX_DISCOVERED_MODELS = 60;
+/** Most ids handed to the catalogue: a guard against an absurd list, not a
+ *  menu size (an agent listed 83, and the picker has a search field). A cut is
+ *  logged. Ids the profile itself names are never cut. */
+export const MAX_DISCOVERED_MODELS = 1000;
 const MAX_ID_CHARS = 200;
 
 /** JSON-RPC "method not found". */
@@ -104,6 +113,7 @@ function usable(id: unknown): id is string {
 export function selectModels(ids: readonly unknown[], keep: readonly string[] = [], max = MAX_DISCOVERED_MODELS): string[] {
   const all = [...new Set(ids.filter(usable))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   if (all.length <= max) return all;
+  console.warn(`[acp] the agent listed ${all.length} models; keeping ${max}`);
   const kept = new Set(keep.filter((id) => all.includes(id)).slice(0, max));
   const chosen = new Set(kept);
   for (const id of all) {
@@ -199,6 +209,16 @@ async function collectLevels(
   }
 }
 
+/**
+ * Asks the agent to drop the probe's session, for an agent that announced it can.
+ * Best effort and short: a refusal, a silence or a dead process costs the cleanup
+ * only, never the models.
+ */
+async function closeProbeSession(transport: AcpTransport, init: AcpRecord | null, sessionId: string | null): Promise<void> {
+  if (!sessionId || !init || !announcesSessionClose(init)) return;
+  await transport.closeSession(sessionId, CLOSE_TIMEOUT_MS).catch(() => undefined);
+}
+
 async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
   let channel: ReturnType<typeof acpTransportOver>;
   try {
@@ -207,7 +227,9 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
     throw failure(opts, new AcpTransportError('spawn', 'spawn'), null);
   }
   const { transport } = channel;
-  const seen: { init: { authMethods?: unknown } | null; slugs: string[] | null } = { init: null, slugs: null };
+  // A folder of its own, so the empty session is never filed under one the user knows.
+  const scratch = await mkdtemp(join(tmpdir(), 'timon-acp-probe-')).catch(() => null);
+  const seen: { init: AcpRecord | null; slugs: string[] | null; sessionId: string | null } = { init: null, slugs: null, sessionId: null };
   const levels = new Map<string, string[]>();
   const listed = (slugs: readonly string[]): DiscoveredModel[] => slugs.map((slug) => {
     const own = levels.get(slug);
@@ -221,7 +243,8 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
   try {
     const run = (async (): Promise<DiscoveredModel[]> => {
       seen.init = await transport.initialize();
-      const created = await newSessionAuthenticating(transport, seen.init, { cwd: channel.cwd, mcpServers: [] }, opts.authenticateWith);
+      const created = await newSessionAuthenticating(transport, seen.init, { cwd: scratch ?? channel.cwd, mcpServers: [] }, opts.authenticateWith);
+      seen.sessionId = created.sessionId;
       const ids = modelIdsFromSessionNew(created.result);
       if (ids.length === 0) throw new Error(`\`${opts.command}\` returned no model`);
       const current = currentModel(created.result);
@@ -241,6 +264,9 @@ async function probe(opts: AcpProbeOptions): Promise<DiscoveredModel[]> {
     throw failure(opts, err, seen.init);
   } finally {
     clearTimeout(deadline);
+    await closeProbeSession(transport, seen.init, seen.sessionId);
     await channel.stop();
+    // After the process: a running agent may hold its working folder open (Windows refuses to remove it).
+    if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
   }
 }

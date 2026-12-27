@@ -33,8 +33,7 @@
 import { unwatchFile, watchFile } from 'node:fs';
 import type { Context } from '@deepseek-ai/cordis';
 import { CONFIG_FILE, config, loadConfig, setConfig } from '../config/load.js';
-import { effectiveEdition } from '../license/license.js';
-import { licenseState } from '../license/runtime.js';
+import { effectiveEdition, licenseState } from '../license/index.js';
 import { setLiveDecisions } from './capabilities.js';
 import type { BundledReconciler } from './bundled-reconciler.js';
 import { licensedModulesOf, planEntries, type EntryDecision, type ModuleDescriptor } from './registry.js';

@@ -99,15 +99,53 @@ test('a backend that brings its own identity gets the agent\'s own prompt, with 
 });
 
 test('TODO #551: ui_render is promised only while the ui-documents module runs', async () => {
-  const { setActiveModules, resetActiveModules } = await import('./kernel/module-state.js');
+  const { setPackagedStates, resetActiveModules } = await import('./kernel/module-state.js');
+  const on = { active: true, reason: null, options: {} };
   try {
     assert.match(preambleFor('claude'), /ui_render/, 'every module on (no kernel has spoken)');
-    setActiveModules(['@timon/memory', '@timon/kanban']);
+    setPackagedStates(new Map([['@timon/kanban', on]]));
     const text = preambleFor('claude');
     assert.doesNotMatch(text, /ui_render|ui_document_get/);
     assert.match(text, /chat_show_media/, 'the other bullets stay');
     assert.match(text, /terminal_propose/);
-    setActiveModules(['@timon/ui-documents']);
+    setPackagedStates(new Map([['@timon/ui-documents', on]]));
     assert.match(preambleFor('claude'), /ui_render/);
+  } finally { resetActiveModules(); }
+});
+
+test('an agent is told when the board is not there, and only then', async () => {
+  const { setPackagedStates, resetActiveModules } = await import('./kernel/module-state.js');
+  try {
+    assert.doesNotMatch(preambleFor('claude'), /Kanban plugin is off/);
+    setPackagedStates(new Map());
+    assert.match(preambleFor('claude'), /Kanban plugin is off or uninstalled/);
+  } finally { resetActiveModules(); }
+});
+
+test('without the built-in browser, the prompt names neither it nor its tools, and no mission is handed its server', async () => {
+  const { setPackagedStates, resetActiveModules } = await import('./kernel/module-state.js');
+  const { chromeBullet } = await import('./agent.js');
+  const { chromeDevtoolsMcpEntry } = await import('./browser-mcp.js');
+  const spoken = /timon.browser|built-in browser/i;
+  try {
+    assert.match(preambleFor('claude'), spoken);
+    assert.match(chromeBullet(), spoken);
+    assert.ok(chromeDevtoolsMcpEntry({ browser_profile_id: null }));
+    setPackagedStates(new Map());
+    assert.doesNotMatch(preambleFor('claude'), spoken);
+    const chrome = chromeBullet();
+    assert.doesNotMatch(chrome, spoken);
+    assert.match(chrome, /Two families[\s\S]*lent tabs[\s\S]*Use Chrome when the task needs the person's sessions/, 'the person\'s Chrome is still explained');
+    assert.equal(chromeDevtoolsMcpEntry({ browser_profile_id: null }), null);
+  } finally { resetActiveModules(); }
+});
+
+test('an agent is told when nothing it notifies is kept', async () => {
+  const { setPackagedStates, resetActiveModules } = await import('./kernel/module-state.js');
+  try {
+    assert.match(preambleFor('claude'), /posts to the notification center/);
+    setPackagedStates(new Map());
+    assert.match(preambleFor('claude'), /Notifications plugin is off or uninstalled/);
+    assert.doesNotMatch(preambleFor('claude'), /posts to the notification center/);
   } finally { resetActiveModules(); }
 });

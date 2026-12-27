@@ -229,7 +229,7 @@ function PickerCore({
           >
             <BrandMark icon={backend.icon} brand={backend.brand} className="size-3.5" />
             {!isPickable(backend) && (
-              <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-amber-500" />
+              <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-warning" />
             )}
           </RailButton>
         ))}
@@ -259,7 +259,7 @@ function PickerCore({
           className="flex max-h-[292px] min-h-0 flex-[1_1_auto] flex-col gap-0.5 overflow-y-auto px-1.5 pb-1.5"
         >
           {!searching && opened && !isPickable(opened) && (
-            <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-[10px] leading-relaxed text-amber-700 dark:text-amber-300">
+            <p className="rounded-md bg-warning/10 px-2 py-1.5 text-[10px] leading-relaxed text-warning">
               {accountStateHint(opened)}
             </p>
           )}
@@ -370,7 +370,7 @@ function RailButton({ label, title, active, dimmed, onClick, children }: {
       onClick={onClick}
       className={cn(
         'relative grid size-7 flex-none place-items-center rounded-md transition-colors',
-        active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground',
+        active ? 'bg-field-page text-foreground shadow-sm' : 'text-muted-foreground hover:bg-background/60 hover:text-foreground',
         dimmed && !active && 'opacity-60',
       )}
     >
@@ -495,7 +495,7 @@ function CustomSlug({ provider, open, onOpen, value, onValue, disabled, onSubmit
         placeholder={t('modelPicker.customPlaceholder')}
         disabled={disabled}
         autoFocus
-        className="h-6 min-w-0 flex-1 rounded-md bg-muted/60 px-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
+        className="h-6 min-w-0 flex-1 rounded-md bg-field/60 px-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
       />
       <button
         type="submit"

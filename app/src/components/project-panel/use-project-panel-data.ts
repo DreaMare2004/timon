@@ -17,8 +17,8 @@ import type { ActiveAgent } from '@/lib/agent-state';
 import { AGENTS_CHANGED_EVENT } from '@/lib/agents-changed';
 import { usePendingCommandRequests } from '@/lib/use-pending-command-requests';
 import { useReportedProblems } from '@/components/project-signal/problems';
-import { commandsProblem, projectProblems, type ProjectProblem } from '@/app/agents-grid/project-health';
-import type { Agent, Project } from '@/app/agents-grid/types';
+import { commandsProblem, projectProblems, type ProjectProblem } from '@/lib/project-health';
+import type { Agent, Project } from '@/lib/project-records';
 
 /** The panel is open on one project: a slow read is enough, a gesture answers at once. */
 const POLL_MS = 15_000;

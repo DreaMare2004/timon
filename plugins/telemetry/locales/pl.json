@@ -1,0 +1,15 @@
+{
+  "title": "Anonimowe statystyki użycia",
+  "share": "Udostępniaj anonimowe statystyki użycia",
+  "turnOff": "Wyłącz",
+  "turnOn": "Włącz",
+  "details": "Co jest wysyłane",
+  "more": "Więcej działań",
+  "close": "Zamknij",
+  "sentTitle": "Co jest wysyłane",
+  "sent": "Wersja aplikacji, system operacyjny, typ procesora i poziom licencji; uruchomienia i aktualizacje aplikacji; otwierane części aplikacji; kroki konfiguracji; używane funkcje i to, czy zadziałały; tury, ich czas trwania, wynik i liczba tokenów; używane wbudowane narzędzia i dostawcy AI; dzienna liczba agentów, projektów i wtyczek; działania dotyczące zadań, wtyczek, licencji i przeglądarki.",
+  "neverTitle": "Co nigdy nie jest wysyłane",
+  "never": "Twoje prompty, odpowiedzi i pliki; nazwy twoich projektów, agentów, umiejętności, rutyn i serwerów MCP; ścieżki, adresy URL i polecenia; komunikaty o błędach; twój e-mail, nazwa użytkownika i nazwa komputera. Twój adres sieciowy nigdy nie trafia do zdarzenia, choć serwer go widzi, jak każdy serwer.",
+  "learnMore": "Przeczytaj informację o prywatności",
+  "loadFailed": "Nie udało się odczytać tego ustawienia."
+}

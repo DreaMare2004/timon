@@ -102,7 +102,7 @@ export function PluginWebhooksPane({ pluginId }: { pluginId: string }): ReactEle
           const canPaste = row.secretSources.includes('provided');
           const publicKey = row.secretKind === 'public-key';
           return (
-            <div key={row.name} className="flex flex-col gap-2 rounded-lg bg-muted/20 p-3">
+            <div key={row.name} className="flex flex-col gap-2 rounded-lg bg-panel/20 p-3">
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className="text-[12px] font-medium">{row.name}</span>
                 <span className="text-[11px] text-muted-foreground">{row.label}</span>
@@ -110,11 +110,11 @@ export function PluginWebhooksPane({ pluginId }: { pluginId: string }): ReactEle
                   · {row.configured && !row.needsRegeneration ? t('pluginWebhooks.configured') : t('pluginWebhooks.notConfigured')}
                 </span>
               </div>
-              <p className={`text-[11px] ${row.level === 'weak' ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'}`}>
+              <p className={`text-[11px] ${row.level === 'weak' ? 'text-warning' : 'text-muted-foreground'}`}>
                 {t(`pluginWebhooks.level.${row.level}`)}
               </p>
               {row.needsRegeneration && (
-                <p role="alert" className="text-[11px] text-amber-600 dark:text-amber-400">{row.regenerationReason === 'publisher'
+                <p role="alert" className="text-[11px] text-warning">{row.regenerationReason === 'publisher'
                   ? t('pluginWebhooks.needsRegenerationPublisher')
                   : t('pluginWebhooks.needsRegeneration', { format: row.label })}</p>
               )}

@@ -1,0 +1,10 @@
+{
+  "panel": {
+    "remaining": "reste ~{duration}",
+    "stalledFor": "figé depuis {duration}"
+  },
+  "widget": {
+    "title": "Production vidéo",
+    "description": "L'avancement de chaque job vidéo dans son étape en cours."
+  }
+}

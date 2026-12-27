@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ClientRealtime } from './plugin-host/realtime';
+import { boardSource, registerProductTodoForm } from './kanban/board-test-dom';
 
 /**
  * `kanban.todo.badge`: a plugin's badge is rendered on every line of the TO DO
@@ -39,7 +40,7 @@ async function installDom() {
 /** Registers a badge that prints the id of the idea it is given. */
 async function withBadge(fn: () => Promise<void>) {
   const { declareSlot, register, slotKind } = await import('./plugin-host/slots');
-  const { useTodoItem } = await import('../plugins-client/kanban/todo-badge-slot');
+  const { useTodoItem } = await import('@/components/kanban/todo-badge-slot');
   const undo: Array<() => void> = [];
   if (slotKind('kanban.todo.badge') === null) undo.push(declareSlot('kanban.todo.badge', 'list'));
   function Badge() {
@@ -55,7 +56,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 test('a badge in a TO DO widget line reads the idea of its line', async () => {
   await withBadge(async () => {
     const { React, root } = await installDom();
-    const { ProjectTodoTile } = await import('../plugins-client/kanban/project-todo-tile');
+    const { ProjectTodoTile } = await boardSource('project-todo-tile');
     await React.act(async () => {
       root.render(React.createElement(ProjectTodoTile, {
         scope: { kind: 'all' }, titre: 'Kanban TO DO', handle: null, realtime, editing: false,
@@ -75,7 +76,7 @@ test('a badge in a TO DO widget line reads the idea of its line', async () => {
 test('a badge in the Kanban TO DO column reads the idea of its card', async () => {
   await withBadge(async () => {
     const { React, root } = await installDom();
-    const { KanbanTodoColumn } = await import('../plugins-client/kanban/kanban-todo-column');
+    const { KanbanTodoColumn } = await boardSource('kanban-todo-column');
     await React.act(async () => { root.render(React.createElement(KanbanTodoColumn, { realtime })); });
     await React.act(settle);
     const cards = Array.from(document.querySelectorAll('article')).map((a) => a.textContent!);
@@ -89,7 +90,8 @@ test('a badge in the Kanban TO DO column reads the idea of its card', async () =
 test('a badge in the idea detail reads the idea shown', async () => {
   await withBadge(async () => {
     const { React, root } = await installDom();
-    const { TodoFormModal } = await import('../plugins-client/kanban/todo-form-modal');
+    const { TodoFormModal } = await import('@/components/kanban/todo-form-modal');
+    await registerProductTodoForm();
     const item = { ...ideas[1], created_at: 1, updated_at: 1, done_at: null, promoted_task_id: null };
     await React.act(async () => {
       root.render(React.createElement(TodoFormModal, {
@@ -103,7 +105,7 @@ test('a badge in the idea detail reads the idea shown', async () => {
 
 test('without an occupant the slot paints nothing', async () => {
   const { React, root } = await installDom();
-  const { TodoBadgeSlot } = await import('../plugins-client/kanban/todo-badge-slot');
+  const { TodoBadgeSlot } = await import('@/components/kanban/todo-badge-slot');
   const item = { ...ideas[0], created_at: 1, updated_at: 1, done_at: null, promoted_task_id: null };
   await React.act(async () => { root.render(React.createElement(TodoBadgeSlot, { item } as never)); });
   assert.equal(document.getElementById('root')!.innerHTML, '');
@@ -112,7 +114,7 @@ test('without an occupant the slot paints nothing', async () => {
 
 test('the core author badge is generic: a Discord-made idea shows its author as text', async () => {
   const { React, root } = await installDom();
-  const { AuthorBadge } = await import('../plugins-client/kanban/project-todo-tag-chips');
+  const { AuthorBadge } = await boardSource('project-todo-tag-chips');
   await React.act(async () => {
     root.render(React.createElement(AuthorBadge, { author: 'trigger:discord-events' }));
   });
@@ -124,8 +126,8 @@ test('the core author badge is generic: a Discord-made idea shows its author as 
 
 test('a third-party half gets the hooks through `@timon/ui`, and its manifest may declare both slots', async () => {
   const { UI_KIT } = await import('./plugin-host/ui-kit');
-  const { useTodoItem } = await import('../plugins-client/kanban/todo-badge-slot');
-  const { useTodoDetail } = await import('../plugins-client/kanban/todo-detail-slot');
+  const { useTodoItem } = await import('@/components/kanban/todo-badge-slot');
+  const { useTodoDetail } = await import('@/components/kanban/todo-detail-slot');
   const { PLATFORM_MODULE_SOURCES, platformModuleExports } = await import('./plugin-host/platform-modules');
   const { isSlotAdmissible } = await import('./plugin-host/slot-compat');
   // One context object: a copy of the hook would read an empty context.

@@ -223,7 +223,8 @@ function LivePreview({ preview, id }: { preview: DragPreview; id: string }) {
   const [empty, setEmpty] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el && el.childElementCount === 0) setEmpty(true);
+    // The scope a package paints in (`scopedToPackage`) is no content of its own.
+    if (el && Array.from(el.children).every((child) => child.matches('[data-timon-plugin]:empty'))) setEmpty(true);
   }, []);
   if (!entry) return null;
   return <div ref={ref} aria-hidden className={cn(PREVIEW_CLASSES, 'bg-background')} style={previewStyle(preview)}>

@@ -1,0 +1,136 @@
+{
+  "name": "Google",
+  "title": "Google dla agentów",
+  "rowTitle": "Gmail, Kalendarz i Dysk",
+  "breadcrumb": "Lokalizacja",
+  "breadcrumbRoot": "Konektory",
+  "levelFor": "Dostęp do {service}",
+  "service": {
+    "gmail": "Gmail",
+    "calendar": "Kalendarz",
+    "drive": "Drive"
+  },
+  "level": {
+    "none": "Wyłączony",
+    "read": "Odczyt",
+    "draft": "Wersje robocze",
+    "organize": "Porządkowanie",
+    "edit": "Edycja"
+  },
+  "levelHint": {
+    "gmail": {
+      "none": "Brak dostępu",
+      "read": "Wyszukiwanie i czytanie poczty",
+      "draft": "Także pisanie wersji roboczych",
+      "organize": "Także etykiety, archiwizacja i przenoszenie do kosza"
+    },
+    "calendar": {
+      "none": "Brak dostępu",
+      "read": "Odczyt wydarzeń i wolnych terminów",
+      "draft": "Także tworzenie i zmiana wydarzeń"
+    },
+    "drive": {
+      "none": "Brak dostępu",
+      "read": "Wyszukiwanie i czytanie plików",
+      "draft": "Także tworzenie i zmiana plików"
+    }
+  },
+  "status": {
+    "misconfigured": "Klient Google jest źle skonfigurowany",
+    "vaultOff": "Wymaga sejfu na sekrety",
+    "reconnect": "{count, plural, one {# konto do ponownego połączenia} few {# konta do ponownego połączenia} many {# kont do ponownego połączenia} other {# konta do ponownego połączenia}}",
+    "none": "Brak połączonego konta",
+    "accounts": "{count, plural, one {# połączone konto} few {# połączone konta} many {# połączonych kont} other {# połączonego konta}}",
+    "testing": "Google prosi o ponowne połączenie co 7 dni, dopóki trwa weryfikacja dostępu Timona"
+  },
+  "section": {
+    "accounts": "Konta",
+    "access": "Dostęp",
+    "agents": "Agents",
+    "plugins": "Plugins",
+    "account": "Konto"
+  },
+  "account": {
+    "connected": "Połączono",
+    "partial": "Połączono, z mniejszym dostępem niż żądany",
+    "noService": "Brak usługi",
+    "gone": "To konto nie jest już połączone."
+  },
+  "reconnect": {
+    "invalid_grant": "Wymagane ponowne połączenie: Google zakończył dostęp",
+    "no_refresh_token": "Wymagane ponowne połączenie: Google nie udzielił trwałego dostępu",
+    "unauthorized": "Wymagane ponowne połączenie: Google odmówił dostępu",
+    "client_changed": "Wymagane ponowne połączenie: połączono z innej kompilacji Timona",
+    "generic": "Wymagane ponowne połączenie"
+  },
+  "state": {
+    "off": "Wyłączony",
+    "notGranted": "Nieprzyznane przez Google",
+    "partial": "Tylko {level}, nie przyznano: {asked}"
+  },
+  "agents": {
+    "none": "Brak agenta",
+    "unavailable": "Nieprzyznane przez Google",
+    "title": "Agenci z {service} konta {email}",
+    "noAgent": "Nie ma jeszcze agenta, któremu można to dać."
+  },
+  "plugins": {
+    "none": "Żadna wtyczka nie ma dostępu",
+    "withdrawTitle": "Odebrać {email} wtyczce {plugin}?"
+  },
+  "disconnect": {
+    "row": "Odłącz to konto",
+    "status": "Cofa dostęp Timona w Google",
+    "title": "Odłączyć {email}?",
+    "detail": "Google cofa dostęp Timona. Agenci natychmiast tracą Gmail, Kalendarz i Dysk, a to, co odczytali z tego konta, jest usuwane z Timona. Wspomnień zapisanych wcześniej na jego podstawie nie da się prześledzić."
+  },
+  "connect": {
+    "first": "Połącz konto Google",
+    "another": "Połącz kolejne konto",
+    "services": "Gmail, Kalendarz i Dysk dla twoich agentów",
+    "misconfigured": "Sprawdź {setting}: nie zawiera prawidłowego klienta Google",
+    "vaultOff": "Najpierw włącz sejf na sekrety",
+    "remote": "Google wraca pod adres 127.0.0.1: dokończ na komputerze, na którym działa Timon."
+  },
+  "consent": {
+    "title": "{plugin} prosi o konto Google",
+    "waiting": "Czeka na twoją odpowiedź",
+    "request": "Prośba",
+    "plugin": "Plugin",
+    "account": "Konto",
+    "anyAccount": "Konto, które wybierzesz w Google",
+    "gone": "Ta prośba wygasła lub już na nią odpowiedziano.",
+    "back": "Wróć do kont",
+    "crumb": "Prośba wtyczki"
+  },
+  "action": {
+    "connect": "Połącz",
+    "reconnect": "Połącz ponownie",
+    "disconnect": "Odłącz",
+    "choose": "Wybierz",
+    "withdraw": "Odbierz",
+    "authorize": "Autoryzuj",
+    "decline": "Odrzuć",
+    "cancel": "Anuluj",
+    "save": "Zapisz"
+  },
+  "toast": {
+    "connected": "Połączono konto Google",
+    "consentFailed": "Google nie zostało połączone: {error}",
+    "consentOpened": "Dokończ w Google, w otwartym oknie",
+    "levelsSaved": "Zaktualizowano dostęp",
+    "disconnected": "Odłączono {email}",
+    "revocationPending": "Odłączono {email}. Nie udało się połączyć z Google: Timon ponowi próbę cofnięcia dostępu.",
+    "agentsSaved": "Zaktualizowano agentów z {service}",
+    "agentsFailed": "Nie zaktualizowano niektórych agentów: {error}",
+    "withdrawn": "{plugin} nie ma już dostępu do {email}",
+    "declined": "Odrzucono prośbę wtyczki {plugin}",
+    "granted": "{plugin} ma teraz dostęp"
+  },
+  "loading": "Wczytywanie…",
+  "page": {
+    "unknown": "Dla {path} nie zarejestrowano żadnej strony.",
+    "loading": "Wczytywanie wtyczek…"
+  },
+  "unknownError": "Coś poszło nie tak."
+}

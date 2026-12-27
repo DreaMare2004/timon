@@ -92,7 +92,7 @@ test('29/11/2026: the package records its Electron runtime, and the shell checks
 
 test('the standalone app is completed and checked before it ships', () => {
   const prepare = readFileSync(join(root, 'scripts', 'prepare-daemon-deps.mjs'), 'utf8');
-  for (const entry of ["'server.cjs'", "'telegram-poll.cjs'", "'mission-watcher.cjs'"]) {
+  for (const entry of ["'server.cjs'", "'mission-watcher.cjs'"]) {
     assert.ok(prepare.includes(entry), `${entry} must be required in the shipped app`);
   }
   assert.match(prepare, /assertEntriesResolve\(into,/);
@@ -688,6 +688,11 @@ test('the NSIS installer removes the daemon task, and never registers it', () =>
   ]) {
     assert.ok(service.includes(expression) && desktopService.includes(expression), expression);
   }
+  // #446: the pattern that tells a locked DPAPI from a stale witness.
+  const lockedPattern = (text: string) => /DPAPI_LOCKED_PATTERN = (\/[^\n]+\/i);/u.exec(text)?.[1];
+  const launcherSource = readFileSync(join(root, '..', 'orchestrator', 'src', 'host', 'windows-service-launcher.ts'), 'utf8');
+  assert.ok(lockedPattern(launcherSource));
+  assert.equal(lockedPattern(desktopService), lockedPattern(launcherSource));
   // `windowsLauncherUnmarked` reads the marker where the host adapter does (TIM-0087):
   // `env` of the configuration, or the line the batch of revisions 2 to 5 wrote per variable.
   assert.ok(service.includes("return config.env.TIMON_DESKTOP_SERVICE === '1';"));

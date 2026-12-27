@@ -1,0 +1,20 @@
+{
+  "panel": {
+    "state": "Status",
+    "rebuilding": "Rebuild…",
+    "since": "seit",
+    "mem": "Speicher",
+    "build": "Build",
+    "restartTitle": "Startet den Orchestrator-Prozess neu — beendet alle laufenden Missionen. Bestätigung nötig.",
+    "rebuildTitle": "npm run build, dann Neustart, wenn der Build gelingt — beendet alle laufenden Missionen. Bestätigung nötig.",
+    "confirm": "Bestätigen?",
+    "restarting": "Neustart…",
+    "restart": "Neu starten",
+    "building": "Build…",
+    "rebuild": "Neu bauen"
+  },
+  "widget": {
+    "title": "Timon-Daemon",
+    "description": "Der Zustand von Timon selbst, für das Projekt timon."
+  }
+}

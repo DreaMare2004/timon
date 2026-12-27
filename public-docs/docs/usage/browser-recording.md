@@ -5,7 +5,7 @@ sidebar_position: 3.2
 
 Show an agent how to do something on a website once, and it learns to do it again. You record what you do in the [built-in browser](missions.md#the-built-in-browser), check the recorded steps, then press **Learn**: an agent turns the recording into a [skill](agents.md#skills) that replays the flow with its browser tools. Give that skill to an agent, and ask it to run the flow whenever you need, or on a schedule.
 
-Recording works wherever the built-in browser runs: in the desktop app on Windows, macOS and Linux, and from a web browser or the installed web app on your phone while the desktop app is running. It is provided by the **Browser recording** plugin, on by default (**Settings → Plugins**); the Lite preset leaves it off.
+Recording works wherever the built-in browser runs: in the desktop app on Windows, macOS and Linux, and from a web browser or the installed web app on your phone while the desktop app is running. It is provided by the **Browser recording** plugin, on by default (**Settings → Plugins**); the Lite preset leaves it off. You can uninstall it there and reinstall it later: your recordings and the skills learned from them are kept.
 
 ## Record
 
@@ -65,7 +65,7 @@ Once the skill is written, the recorded steps are deleted: the skill is what rem
 
 ## Run the flow
 
-Ask the agent in a chat ("run the browser-invoices skill for March"), or give it a Kanban task. To run it on a schedule, create a routine for that agent in **Triggers → Routines** (see [Triggers](triggers.md)).
+Ask the agent in a chat ("run the browser-invoices skill for March"), or give it a Kanban task. To run it on a schedule, create a routine for that agent from **Triggers → New → At set times, a task for an agent** (see [Triggers](triggers.md)).
 
 The desktop app must be running on the computer that runs the built-in browser, and the browser must be signed in to the site: the skill uses the sessions and saved logins of the browser profile, never a password of its own. A saved login the skill needs is listed at the top of the skill; save it in the browser's Credentials first.
 

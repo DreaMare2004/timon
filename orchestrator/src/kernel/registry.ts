@@ -13,9 +13,7 @@
  * TIMON), and a licence that does not cover a module wins over a `true`
  * written in `timon.config.json`.
  */
-import { fixedComposition, licenseCurrentlyValid } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
-import type { LicenseState } from '../license/license.js';
+import { fixedComposition, licenseCurrentlyValid, licenseState, type LicenseState } from '../license/index.js';
 import type { ModuleSetting, TimonConfig } from '../config/schema.js';
 import { degradation } from './degradation.js';
 

@@ -24,6 +24,7 @@
  */
 import type { PluginPublic } from '../plugins/public.js';
 import { OWNED_TABLES, ownedReadAllPermission, type OwnedTable } from './owned.js';
+import { PACKAGED_MODULES } from '../kernel/legacy-ids.js';
 import { EXTRA_PAGES, navSlug, shortPluginId } from './surfaces.js';
 import { PROVIDERS_ACCOUNTS, PROVIDERS_MANAGE } from './provider-access.js';
 
@@ -109,6 +110,10 @@ export const PERMISSION_ACTIONS: readonly PermissionAction[] = [
   action('workflows:run', 'Start workflows from a trigger'),
   action('kanban:read', 'Read the Kanban', '@timon/kanban'),
   action('kanban:write', 'Create and update Kanban tasks', '@timon/kanban'),
+  // A pipeline decides what runs on its own after a task (which agents, which
+  // models, how many rounds): a right of its own, never in the mission token
+  // cap, so an agent neither writes one nor edits the one its chain follows.
+  action('kanban-pipelines:manage', 'Create, update and delete Kanban pipelines', '@timon/kanban'),
   action('triggers:manage', 'Create, update and delete triggers (schedules, webhooks, events)', '@timon/triggers'),
   // The grant a trigger's `script` action needs (TODO #421). Never in the
   // mission token cap: an agent does not schedule code on the host.
@@ -124,6 +129,8 @@ export const PERMISSION_ACTIONS: readonly PermissionAction[] = [
   action('settings:write', 'Write settings'),
   action('plugins:manage', 'Install, enable and disable plugins'),
   action('projects:manage', 'Create, update and delete projects'),
+  // Read by `users/project-access.ts` once projects are shared by membership.
+  action('projects:access:all', 'Reach every project as a manager, whatever its members'),
   // Sending a proposed write to GitHub (`forge-proposal-routes.ts`): a comment,
   // a branch update, a conflict resolution. Still a signed-in person's click.
   action('forge:publish', 'Publish proposed writes on GitHub (comments, branch updates, conflict resolutions)', '@timon/kanban'),
@@ -247,10 +254,12 @@ export function permissionCatalog(plugins: readonly PluginPublic[] = []): Permis
   for (const entry of [...PERMISSION_ACTIONS, ...surfaceActions(plugins)]) {
     // A plugin-owned action whose plugin isn't active right now: drop it,
     // same rule as `pluginPermissions` — a disabled module is invisible here.
-    if (entry.pluginId && !activeIds.has(entry.pluginId)) continue;
+    if (entry.pluginId && !activeIds.has(PACKAGED_MODULES[entry.pluginId] ?? entry.pluginId)) continue;
     if (seen.has(entry.permission)) continue;
     seen.add(entry.permission);
-    actions.push(entry);
+    // Under the card of the package its module became.
+    const owner = entry.pluginId && PACKAGED_MODULES[entry.pluginId];
+    actions.push(owner ? { ...entry, pluginId: owner } : entry);
   }
   return {
     actions,

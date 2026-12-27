@@ -38,6 +38,12 @@ export type SpawnOpts = SpawnOptions & {
    * that checked the launcher runs here: elsewhere it is ignored.
    */
   jobRun?: string;
+  /**
+   * With `jobRun`: the name of a job already held open (`holdMissionJob`) that
+   * the program joins instead of getting a job of its own, so it outlives the
+   * launcher (a mission's turn, the next turn finds what this one started).
+   */
+  jobJoin?: string;
 };
 
 /**
@@ -69,6 +75,16 @@ export type HostFenceProbe = {
    * from a machine that lacks the mechanism (`host/fence.ts`).
    */
   tampered?: boolean;
+  /**
+   * The fence is built from user, mount and pid namespaces: the kernel has no
+   * Landlock (`host/namespace-fence.ts`). Linux only.
+   */
+  fallback?: 'namespaces';
+  /**
+   * The kernel offers no mechanism at all (Linux without Landlock nor
+   * unprivileged user namespaces): a launch is refused even in `auto`.
+   */
+  noMechanism?: boolean;
 };
 
 /**

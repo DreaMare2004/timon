@@ -1,0 +1,20 @@
+{
+  "panel": {
+    "state": "상태",
+    "rebuilding": "다시 빌드…",
+    "since": "시작",
+    "mem": "메모리",
+    "build": "빌드",
+    "restartTitle": "오케스트레이터 프로세스를 다시 시작합니다 — 진행 중인 모든 미션이 종료됩니다. 확인이 필요합니다.",
+    "rebuildTitle": "npm run build를 실행하고 빌드가 통과하면 다시 시작합니다 — 진행 중인 모든 미션이 종료됩니다. 확인이 필요합니다.",
+    "confirm": "확인하시겠습니까?",
+    "restarting": "다시 시작하는 중…",
+    "restart": "다시 시작",
+    "building": "빌드 중…",
+    "rebuild": "다시 빌드"
+  },
+  "widget": {
+    "title": "Timon 데몬",
+    "description": "timon 프로젝트용 Timon 자체의 상태."
+  }
+}

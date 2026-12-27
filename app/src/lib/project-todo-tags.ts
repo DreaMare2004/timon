@@ -34,3 +34,10 @@ export const PROGRESS_CLASS: Record<TodoProgress, string> = {
   to_test: 'border-transparent bg-fuchsia-500/[0.12] text-fuchsia-700 dark:text-fuchsia-300',
   done: 'border-transparent bg-emerald-500/[0.12] text-emerald-700 dark:text-emerald-400',
 };
+
+/** The cockpit signs an idea `user`; ideas written before 0.1.6 carry the first
+ *  name of the platform owner, which no tester should see. */
+const LEGACY_COCKPIT_AUTHOR = 'Rom'; // public-name-ok: the signature ideas carry on installs from before 0.1.6
+export function isCockpitAuthor(author: string): boolean {
+  return author === 'user' || author === LEGACY_COCKPIT_AUTHOR;
+}

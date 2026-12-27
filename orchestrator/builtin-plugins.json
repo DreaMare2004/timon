@@ -33,6 +33,10 @@
       "source": "official-providers/provider-kimi"
     },
     {
+      "pkg": "@timon-ai/provider-kimi-code",
+      "source": "official-providers/provider-kimi-code"
+    },
+    {
       "pkg": "@timon-ai/provider-pi",
       "source": "official-providers/provider-pi"
     },
@@ -64,6 +68,193 @@
     {
       "pkg": "@timon-ai/plugin-github-issues",
       "source": "../plugins/github-issues"
+    },
+    {
+      "pkg": "@timon-ai/plugin-browser-annotations",
+      "source": "../plugins/browser-annotations"
+    },
+    {
+      "pkg": "@timon-ai/plugin-docker-supervision",
+      "source": "../plugins/docker-supervision"
+    },
+    {
+      "pkg": "@timon-ai/plugin-video-factory",
+      "source": "../plugins/video-factory"
+    },
+    {
+      "pkg": "@timon-ai/plugin-orchestrator-self",
+      "source": "../plugins/orchestrator-self"
+    },
+    {
+      "pkg": "@timon-ai/plugin-terminal-web",
+      "source": "../plugins/terminal-web"
+    },
+    {
+      "pkg": "@timon-ai/plugin-tts",
+      "source": "../plugins/tts"
+    },
+    {
+      "pkg": "@timon-ai/plugin-browser-recording",
+      "source": "../plugins/browser-recording"
+    },
+    {
+      "pkg": "@timon-ai/plugin-todo-outcomes",
+      "source": "../plugins/todo-outcomes"
+    },
+    {
+      "pkg": "@timon-ai/plugin-jobs",
+      "source": "../plugins/jobs",
+      "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-web-push",
+      "source": "../plugins/web-push"
+    },
+    {
+      "pkg": "@timon-ai/plugin-mcp-apps",
+      "source": "../plugins/mcp-apps"
+    },
+    {
+      "pkg": "@timon-ai/plugin-ui-documents",
+      "source": "../plugins/ui-documents"
+    },
+    {
+      "pkg": "@timon-ai/plugin-routines",
+      "source": "../plugins/routines"
+    },
+    {
+      "pkg": "@timon-ai/plugin-git",
+      "source": "../plugins/git"
+    },
+    {
+      "pkg": "@timon-ai/plugin-google-connector",
+      "source": "../plugins/google-connector"
+    },
+    {
+      "pkg": "@timon-ai/plugin-computer-use",
+      "source": "../plugins/computer-use"
+    },
+    {
+      "pkg": "@timon-ai/plugin-grepai",
+      "source": "../plugins/grepai"
+    },
+    {
+      "pkg": "@timon-ai/plugin-terminal-native",
+      "source": "../plugins/terminal-native"
+    },
+    {
+      "pkg": "@timon-ai/plugin-discord",
+      "source": "../plugins/discord",
+      "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-slack",
+      "source": "../plugins/slack",
+      "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-telegram",
+      "source": "../plugins/telegram",
+      "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-whatsapp",
+      "source": "../plugins/whatsapp",
+      "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-resources-guard",
+      "source": "../plugins/resources-guard"
+    },
+    {
+      "pkg": "@timon-ai/plugin-vault",
+      "source": "../plugins/vault"
+    },
+    {
+      "pkg": "@timon-ai/plugin-call",
+      "source": "../plugins/call"
+    },
+    {
+      "pkg": "@timon-ai/plugin-gpt-live",
+      "source": "../plugins/gpt-live"
+    },
+    {
+      "pkg": "@timon-ai/plugin-dreams",
+      "source": "../plugins/dreams"
+    },
+    {
+      "pkg": "@timon-ai/plugin-memory",
+      "source": "../plugins/memory"
+    },
+    {
+      "pkg": "@timon-ai/plugin-mcp-widget",
+      "source": "../plugins/mcp-widget"
+    },
+    {
+      "pkg": "@timon-ai/plugin-skills-widget",
+      "source": "../plugins/skills-widget"
+    },
+    {
+      "pkg": "@timon-ai/plugin-files-widget",
+      "source": "../plugins/files-widget"
+    },
+    {
+      "pkg": "@timon-ai/plugin-agent-chat",
+      "source": "../plugins/agent-chat"
+    },
+    {
+      "pkg": "@timon-ai/plugin-company",
+      "source": "../plugins/company",
+      "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-kanban",
+      "source": "../plugins/kanban"
+    },
+    {
+      "pkg": "@timon-ai/plugin-kanban-code",
+      "source": "../plugins/kanban-code"
+    },
+    {
+      "pkg": "@timon-ai/plugin-bots",
+      "source": "../plugins/bots"
+    },
+    {
+      "pkg": "@timon-ai/plugin-agents-projects",
+      "source": "../plugins/agents-projects"
+    },
+    {
+      "pkg": "@timon-ai/plugin-notifications",
+      "source": "../plugins/notifications"
+    },
+    {
+      "pkg": "@timon-ai/plugin-telemetry",
+      "source": "../plugins/telemetry"
+    },
+    {
+      "pkg": "@timon-ai/plugin-workflows",
+      "source": "../plugins/workflows"
+    },
+    {
+      "pkg": "@timon-ai/plugin-triggers",
+      "source": "../plugins/triggers"
+    },
+    {
+      "pkg": "@timon-ai/plugin-browser-embedded",
+      "source": "../plugins/browser-embedded"
+    },
+    {
+      "pkg": "@timon-ai/plugin-machines",
+      "source": "../plugins/machines",
+      "enabledByDefault": false
+    },
+    {
+      "pkg": "@timon-ai/plugin-projects",
+      "source": "../plugins/projects"
+    },
+    {
+      "pkg": "@timon-ai/plugin-chrome-extension",
+      "source": "../plugins/chrome-extension"
     }
   ]
 }

@@ -1,0 +1,40 @@
+/* ── Workflow canvas — xyflow chrome on theme tokens ──
+ * The library ships a white, light-only skin; the canvas must read like the
+ * rest of the product in both palettes. */
+.wf-canvas .react-flow__controls {
+  box-shadow: none;
+  border: 1px solid hsl(var(--border));
+  border-radius: calc(var(--radius) * 0.8);
+  overflow: hidden;
+  background: hsl(var(--card));
+}
+.wf-canvas .react-flow__controls-button {
+  width: 26px;
+  height: 26px;
+  background: hsl(var(--card));
+  border-bottom: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+.wf-canvas .react-flow__controls-button:last-child { border-bottom: 0; }
+.wf-canvas .react-flow__controls-button:hover { background: hsl(var(--muted)); }
+.wf-canvas .react-flow__controls-button svg { fill: currentColor; }
+.wf-canvas .react-flow__minimap {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: calc(var(--radius) * 0.8);
+}
+.wf-canvas .react-flow__minimap-mask { fill: hsl(var(--background) / 0.65); }
+.wf-canvas .react-flow__attribution {
+  background: transparent;
+  color: hsl(var(--muted-foreground) / 0.6);
+  font-size: 9px;
+}
+.wf-canvas .react-flow__attribution a { color: inherit; }
+.wf-canvas .react-flow__node { cursor: grab; }
+.wf-canvas .react-flow__node.dragging { cursor: grabbing; }
+.wf-canvas .react-flow__node:focus, .wf-canvas .react-flow__node:focus-visible { outline: none; }
+.wf-canvas .react-flow__connectionline path { stroke: hsl(var(--primary)); stroke-dasharray: 4 4; }
+.wf-canvas .react-flow__edge:focus, .wf-canvas .react-flow__edge:focus-visible { outline: none; }
+.wf-canvas .react-flow__handle { transition: transform 120ms ease; }
+.wf-canvas .react-flow__handle-left:hover, .wf-canvas .react-flow__handle-right:hover { transform: translate(0, -50%) scale(1.4); }
+.wf-canvas-drop .react-flow__pane { outline: 2px dashed hsl(var(--primary) / 0.5); outline-offset: -8px; }

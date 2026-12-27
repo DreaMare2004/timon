@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { KANBAN_NATIVE_COLUMNS, kanbanGridClass } from './kanban-grid';
+import { KANBAN_NATIVE_COLUMNS, kanbanGridClass } from '../../../plugins/kanban/src/kanban-grid';
 
 test('without a plugin, the Kanban keeps its four status columns', () => {
   assert.equal(KANBAN_NATIVE_COLUMNS, 4);

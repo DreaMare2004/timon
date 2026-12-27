@@ -8,6 +8,8 @@ import { ASSISTANT_DELTA } from './backends/types.js';
 import { redactDeep } from './secrets/redact.js';
 import { dropRedactStream, flushRedactStream, redactStreamChunk } from './secrets/redact-stream.js';
 import type { ProjectEventOrigin } from './plugins/sdk-contract/origin.js';
+import type { PluginAccountLinkEndReason } from './plugins/sdk-contract/account-links.js';
+import type { AccountLinkBusEventName } from './plugins/account-links-store.js';
 import type { OnboardingStepAction, OnboardingStepDetail, OnboardingStepName } from './onboarding-events.js';
 import type { UsageKind } from './onboarding-usage-kind.js';
 export type { ProjectEventOrigin } from './plugins/sdk-contract/origin.js';
@@ -44,7 +46,7 @@ export type TodoResolvedSnapshot = Readonly<{
   id: number;
   text: string;
   project: string | null;
-  /** Published by `@timon/todo-outcomes`; its closed list lives there. */
+  /** Published by the `todo-outcomes` package; its closed list lives there. */
   resolution: string;
   public_note: string | null;
   duplicate_of: string | null;
@@ -177,7 +179,28 @@ export type BusEvent =
   // polling. Carries `missionId` (the child) so that the ownership filter and
   // the per-mission channel of `sse.ts` apply without a special case.
   | { kind: 'mission_child_started'; missionId: string; parentMissionId: string; agent: string }
+  /** The agent of a delegated mission said how its job stands (`mission-return.ts`).
+   *  Never its summary: that is its own text. */
+  | { kind: 'mission_outcome'; missionId: string; outcome: 'done' | 'blocked' | 'needs_decision'; at: number }
+  /** A delegated job stopped without a conclusion: its pilot was told `no_conclusion`. */
+  | { kind: 'mission_quiet'; missionId: string; at: number }
+  /** A whole job is over, stuck, or waits for a person (`job-events.ts`): once per
+   *  job, where `task_done` tells each step. `missionId` is the mission that started
+   *  it. For the plugins: the live stream never carries it, its words are a task's. */
+  | {
+      kind: 'job_settled'; missionId: string; job: { kind: 'task' | 'mission'; id: string }; agent: string; title: string | null;
+      outcome: 'done' | 'blocked' | 'failed' | 'needs_decision' | 'needs_person'; merged: boolean; summary: string | null; at: number;
+    }
   | { kind: 'task_done'; taskId: string }
+  // A user pipeline step closed and its chain waits for a person's approval
+  // (`chain-approval.ts`), then that person decided. Ids only: the step's
+  // output stays behind the task routes. `missionId` is the step's mission,
+  // null for a task closed outside one.
+  | { kind: 'approval_pending'; approvalId: string; taskId: string; rootId: string; stepId: string; missionId: string | null }
+  | {
+      kind: 'approval_resolved'; approvalId: string; taskId: string; rootId: string; stepId: string; missionId: string | null;
+      status: 'approved' | 'changes_requested';
+    }
   // A task's FIRST dispatch (PENDING → IN_PROGRESS): never again for a requeue,
   // a restart or a repair of the same task (`tasks.started_at`). `followUp`: the
   // orchestrator created it after another task (review, merge, doc, iteration).
@@ -294,6 +317,25 @@ export type BusEvent =
    */
   | { kind: 'browser_annotation'; event: BrowserAnnotationEventName; profileId: string; annotationId: string;
       ownerUserId: string | null; annotation: BrowserAnnotationMetadata; reason?: string; origin: ProjectEventOrigin }
+  /**
+   * A standalone app's life (`standalone-apps/routes.ts`): installed, renamed
+   * or given another logo (`changed` names which), uninstalled. `origin` is the
+   * writer. Ids only, never the logo; no `missionId`: the global stream relays
+   * it to the app's owner alone, as `standalone_apps_changed`.
+   */
+  | { kind: 'standalone_app'; event: 'installed' | 'updated' | 'uninstalled'; appId: string; pluginId: string;
+      ownerUserId: string; changed: readonly ('name' | 'logo')[]; origin: ProjectEventOrigin }
+  /**
+   * A plugin's link to act for an account moved (`plugins/account-links-store.ts`):
+   * requested, accepted, declined, revoked, suspended or resumed. The plugin
+   * that holds it hears of it (`account-link-events.ts`); the global stream
+   * relays ids and the change to the holder and to a superadmin, never the
+   * subject.
+   */
+  | { kind: 'account_link'; event: AccountLinkBusEventName; linkId: string; pluginId: string; userId: string;
+      subject: string; reasonCode: PluginAccountLinkEndReason | null }
+  | { kind: 'plugin_connection'; event: 'created' | 'updated' | 'removed' | 'approved' | 'rejected';
+      connectionId: string; pluginId: string; ownerUserId: string; origin: ProjectEventOrigin }
   | { kind: 'backends_changed' }
   /**
    * An actor actually moved to its fallback backend (`backend-fallback.ts`): a
@@ -309,7 +351,13 @@ export type BusEvent =
    * than the installed one, for the first time since the daemon started.
    * Global stream only: the UI reads `GET /api/updates` again.
    */
-  | { kind: 'update_available'; version: string; channel: 'beta' | 'stable' };
+  | { kind: 'update_available'; version: string; channel: 'beta' | 'stable' }
+  /**
+   * `@timon/marketplace` accepted a newer signed catalog index. Global stream
+   * only, the index's public sequence number and nothing more: the gallery
+   * reads `GET /api/marketplace/plugins` again.
+   */
+  | { kind: 'marketplace_changed'; seq: number };
 
 class Bus extends EventEmitter {
   publish(ev: BusEvent): void {

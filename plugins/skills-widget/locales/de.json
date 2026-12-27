@@ -1,0 +1,16 @@
+{
+  "panel": {
+    "empty": "Keine Skills installiert. Erstelle einen über",
+    "less": "weniger",
+    "attached": "Zugeordnet — klicken zum Lösen",
+    "attach": "Klicken, um dem Agenten zuzuordnen",
+    "native": "Nur von Claude-Code-Agenten nativ geladen, nicht von anderen Backends wie Codex (nicht zuordenbar)",
+    "notAttachable": "In Missionen nicht verfügbar: Importiere ihn unter Marketplace → Skills in Timon, um ihn zuzuordnen",
+    "manage": "Verwalten",
+    "loading": "Wird geladen…"
+  },
+  "widget": {
+    "title": "Agenten-Skills",
+    "description": "Die Skills des im Chat geöffneten Agenten, zum Ein- oder Ausschalten."
+  }
+}

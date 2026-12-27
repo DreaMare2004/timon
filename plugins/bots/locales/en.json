@@ -1,0 +1,46 @@
+{
+  "bots": {
+    "back": "Back",
+    "botMenu": "Menu of {name}",
+    "teamMenu": "Menu of the team {team}",
+    "noTeamYet": "No team yet: create one from the bar below.",
+    "teamEmpty": "No TIM yet: move one here from its menu.",
+    "noMatch": "No TIM matches.",
+    "search": "Search",
+    "clearSearch": "Clear the search",
+    "noTeam": "No team",
+    "newTeam": "New team",
+    "renameTeam": "Rename team",
+    "deleteTeam": "Delete team",
+    "teamName": "Name",
+    "create": "Create",
+    "save": "Save",
+    "teamCreated": "Team created",
+    "teamRenamed": "Team saved",
+    "teamDeleted": "Team “{team}” deleted — its TIMs kept, now without a team",
+    "teamsExplain": "TIMs of the same team may talk to each other; TIMs of different teams may not.",
+    "moveToTeam": "Move to a team",
+    "leaveTeam": "Leave its team",
+    "forbidden": "Your account may not change teams.",
+    "daemonUnreachable": "Timon is unreachable.",
+    "writeFailed": "The change was refused.",
+    "newBot": "New TIM",
+    "emptyNoBots": "No TIM yet. Create one, then talk to it here.",
+    "talksWithTeam": "{bot} is in team {team}: it only talks with TIMs of that team.",
+    "talksWithAll": "{bot} is in no team: it can talk with every TIM.",
+    "crossTeamRefused": "Refused: {from} and {to} are not in the same team.",
+    "emptyTitle": "Pick a TIM on the left to talk to it.",
+    "showRail": "Show the TIMs list",
+    "expandProject": "Show the agents of {project}",
+    "collapseProject": "Fold the agents of {project}"
+  },
+  "nav": {
+    "bots": "TIMs"
+  },
+  "widgetCatalog": {
+    "botsRail": {
+      "title": "TIMs",
+      "description": "Your TIMs and project agents, grouped by team and by project: pick one to open its chat."
+    }
+  }
+}

@@ -270,12 +270,12 @@ function ProviderCliCard({ cli, job }: { cli: ProviderCli; job: InstallJob | nul
         ) : null}
       </div>
       {cli.unsupportedVersion && (
-        <p className="text-xs text-amber-700 dark:text-amber-300">{t('providerClis.unsupportedVersion', { name: cli.label, version: cli.version ?? '' })}</p>
+        <p className="text-xs text-warning">{t('providerClis.unsupportedVersion', { name: cli.label, version: cli.version ?? '' })}</p>
       )}
       {cli.updateAvailable && cli.latest && !cli.unsupportedVersion && (
-        <p className="text-xs text-amber-700 dark:text-amber-300">{t('providerClis.updateAvailable', { latest: cli.latest })}</p>
+        <p className="text-xs text-warning">{t('providerClis.updateAvailable', { latest: cli.latest })}</p>
       )}
-      {otherCopy && <p className="text-xs text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300" data-other-copy>{otherCopy}</p>}
+      {otherCopy && <p className="text-xs text-warning [overflow-wrap:anywhere]" data-other-copy>{otherCopy}</p>}
       {cli.path && pathShown && (
         <div className="flex items-center gap-2" data-cli-path>
           <p className="min-w-0 flex-1 break-all text-xs text-muted-foreground">{t('providerClis.path', { path: cli.path })}</p>

@@ -1,4 +1,85 @@
 {
+  "accountLinks": {
+    "review": "Revisar",
+    "revoke": "Revocar",
+    "revoking": "Revocando…",
+    "withdrawRequest": "Retirar la solicitud",
+    "revokeOf": "Revocar {name}",
+    "withdrawOf": "Retirar la solicitud de {name}",
+    "reviewOf": "Revisar la solicitud de {name}",
+    "actions": {
+      "questionsResolve": "Responder a las preguntas de tus misiones",
+      "missionsSend": "Enviar mensajes a tus misiones",
+      "missionsKill": "Detener tus misiones",
+      "missionsSpawn": "Iniciar misiones en tu nombre",
+      "kanbanAdd": "Crear tareas en tu nombre",
+      "messagesSend": "Dejar mensajes a tus agentes"
+    },
+    "status": {
+      "pending": "Esperando una respuesta hasta el {date}",
+      "active": "Activo hasta el {date}",
+      "suspended": "Suspendido: {reason}",
+      "expired": "Caducó el {date}",
+      "revoked": "Finalizado el {date}: {reason}"
+    },
+    "reasons": {
+      "declined": "rechazado",
+      "holder": "revocado por su titular",
+      "superadmin": "revocado por un administrador",
+      "plugin": "retirado por el plugin",
+      "replaced": "reemplazado por un vínculo más reciente",
+      "pluginRemoved": "el plugin se eliminó",
+      "pluginInactive": "el plugin está desactivado",
+      "accountInactive": "la cuenta no puede actuar aquí ahora",
+      "pluginAccessWithdrawn": "la cuenta ya no puede usar el plugin"
+    },
+    "dialog": {
+      "requestTitle": "Un plugin pide actuar en tu nombre",
+      "requestDescription": "Revisa qué haría y durante cuánto tiempo. Puedes revocarlo en cualquier momento en tus ajustes.",
+      "detailTitle": "Plugin que actúa por una cuenta",
+      "detailDescription": "Lo que este vínculo permite al plugin, y hasta cuándo.",
+      "loading": "Cargando…",
+      "unavailable": "Esta solicitud ya no espera tu respuesta.",
+      "close": "Cerrar",
+      "allow": "Permitir",
+      "allowing": "Permitiendo…",
+      "refuse": "Rechazar",
+      "refusing": "Rechazando…"
+    },
+    "facts": {
+      "account": "Cuenta",
+      "subject": "Para",
+      "remote": "Desde otra máquina: {machine}",
+      "status": "Estado",
+      "actions": "Podría",
+      "agents": "Agentes",
+      "duration": "Duración",
+      "days": "{days, plural, one {# día} other {# días}} desde tu respuesta",
+      "daysUntil": "{days, plural, one {# día} other {# días}}, hasta el {date}",
+      "limits": "Límites",
+      "limitsValue": "{spawns} inicios y {sends} mensajes por hora, {running} misiones a la vez"
+    },
+    "settings": {
+      "title": "Autorizaciones",
+      "empty": "Ningún plugin actúa en tu nombre."
+    },
+    "rights": {
+      "title": "Actúa por cuentas",
+      "active": "{count} activos",
+      "pending": "{count} en espera",
+      "suspended": "{count} suspendidos",
+      "none": "Ningún vínculo vigente",
+      "show": "Mostrar",
+      "dialogTitle": "{plugin} actúa por estas cuentas",
+      "dialogDescription": "Cada cuenta responde a sus propias solicitudes. Revocar pone fin a un vínculo de inmediato.",
+      "revokeAll": "Revocar todos"
+    },
+    "errors": {
+      "signIn": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
+      "load": "No se pudieron cargar los vínculos de plugins. Inténtalo de nuevo.",
+      "answer": "Timon no pudo confirmar la respuesta. Vuelve a abrir el vínculo para comprobar su estado."
+    }
+  },
   "pluginsPage": {
     "kind": {
       "widget": "Widget",
@@ -66,7 +147,7 @@
         "description": "Tu cuenta, sus sesiones y la pantalla de inicio de sesión."
       },
       "@timon/plugins": {
-        "label": "Galería de plugins",
+        "label": "Marketplace",
         "description": "Lista los módulos incluidos y los paquetes de terceros, y guarda su estado activado/desactivado."
       },
       "@timon/secrets-vault": {
@@ -93,166 +174,20 @@
         "label": "Misiones",
         "description": "Lanza, sigue y registra misiones. Páginas: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Proyectos",
-        "description": "Registro de proyectos: cwd, roles y la asignación de una carpeta a un agente."
-      },
-      "@timon/notifications": {
-        "label": "Notificaciones",
-        "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
-      },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
-      },
-      "@timon/memory": {
-        "label": "Memoria",
-        "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
-      },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Tablero de tareas: código, revisión, merge y el resto del pipeline. Su columna « TO DO » guarda las ideas que aparcas: el orquestador nunca toma trabajo de ahí."
-      },
-      "@timon/kanban-code": {
-        "label": "Pipeline de código",
-        "description": "Da a cada tarea de código su propio worktree de git y su rama, y luego la revisa y la integra. Requiere el plugin Git."
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
-      },
-      "@timon/todo-outcomes": {
-        "label": "Resultados de TODO",
-        "description": "Da a una idea de TO DO un resultado y una nota pública para su autor, anunciados mediante el evento todo_resolved al canal del que vino la idea. Activa Resultados de ideas en Configuración para usarlo."
-      },
-      "@timon/routines": {
-        "label": "Rutinas",
-        "description": "Trabajos programados: rutinas tipo cron que lanzan misiones por sí solas."
-      },
-      "@timon/triggers": {
-        "label": "Disparadores",
-        "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Flujos de automatización visuales, sus ejecuciones y su traza completa."
-      },
-      "@timon/dreams": {
-        "label": "Sueños",
-        "description": "La pasada nocturna: pistas de mejora y oportunidades que propone el orquestador, y la puntuación de proyectos que las clasifica."
-      },
-      "@timon/agent-chat": {
-        "label": "Chat del agente",
-        "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
-      },
-      "@timon/resources-guard": {
-        "label": "Guardián de recursos",
-        "description": "Evita que se acumulen los cgroups de las misiones. Requiere systemd; sin él, dos daemons en la misma máquina se matan entre sí."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Vault de Obsidian: la tarjeta del grafo en el cockpit y el disco de /brain."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Índice semántico de un proyecto. Requiere el binario grepai y systemd para mantener vivo el watcher."
-      },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "Estado de los contenedores por proyecto e inicio/parada. Requiere un motor de contenedores."
-      },
-      "@timon/browser-embedded": {
-        "label": "Navegador integrado",
-        "description": "Chromium por proyecto con perfil persistente, publicado mediante Traefik."
-      },
-      "@timon/browser-recording": {
-        "label": "Grabación del navegador",
-        "description": "Graba un flujo en el navegador integrado, revísalo y deja que un agente lo convierta en una skill."
-      },
-      "@timon/browser-annotations": {
-        "label": "Anotaciones del navegador",
-        "description": "Señala un elemento del navegador integrado, di qué cambiar y envíalo a un agente."
-      },
-      "@timon/terminal-native": {
-        "label": "Terminal del host",
-        "description": "Abre el terminal o el gestor de archivos de la máquina en una ventana de escritorio. Requiere una sesión gráfica."
-      },
-      "@timon/terminal-web": {
-        "label": "Terminal integrado",
-        "description": "Un terminal dentro de Timon (escritorio, navegador o móvil) que ejecuta un shell en esta máquina. Reservado a las cuentas autorizadas a abrir uno."
-      },
-      "@timon/ui-documents": {
-        "label": "Documentos en el chat",
-        "description": "Documentos HTML interactivos que un agente, tú o un plugin muestra en una conversación, aislados de Timon en un marco con sandbox."
-      },
-      "@timon/orchestrator-self": {
-        "label": "Daemon",
-        "description": "Reinicia y reconstruye el orquestador desde la interfaz. Requiere systemd."
-      },
       "@timon/web-app": {
         "label": "Aplicación web",
         "description": "Lanza la interfaz Next.js como hija del daemon, en lugar de Compose."
       },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Canal entrante de Telegram: habla con un agente desde un chat."
-      },
-      "@timon/tts": {
-        "label": "Voz",
-        "description": "Síntesis de voz para la salida de las misiones."
-      },
-      "@timon/gpt-live": {
-        "label": "Voz GPT-Live",
-        "description": "Conversación de voz en directo con una misión, con tecnología de OpenAI GPT-Live."
-      },
-      "@timon/video-factory": {
-        "label": "Fábrica de vídeo",
-        "description": "Genera vídeos a partir de una imagen fija y un prompt."
-      },
-      "@timon/telemetry": {
-        "label": "Estadísticas de uso",
-        "description": "Envía estadísticas de uso anónimas al equipo de Timon: qué funciones se usan, cómo van los turnos, dónde se detiene la configuración. Nunca tu contenido, nombres ni rutas. Se puede desactivar en los ajustes de Privacidad."
-      },
-      "@timon/machines": {
-        "label": "Máquinas",
-        "description": "Empareja otras máquinas Timon con esta y guarda su acceso en el almacén de secretos, para cambiar la interfaz de una máquina a otra. Desactivado hasta que lo actives."
-      },
-      "@timon/company": {
-        "label": "Empresa",
-        "description": "Organiza tus agentes en un organigrama editable."
-      },
-      "@timon/agents-projects": {
-        "label": "Agentes · Proyectos",
-        "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
-      },
-      "@timon/files-widget": {
-        "label": "Archivos",
-        "description": "La tarjeta Archivos del chat: explora y edita los archivos de la carpeta de trabajo del agente."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "La tarjeta Skills del chat: activa y desactiva las skills del agente."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "La tarjeta MCP del chat: activa y desactiva los servidores MCP del agente."
-      },
-      "@timon/mcp-apps": {
-        "label": "Conectores oficiales",
-        "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
+      "@timon/marketplace": {
+        "label": "Catálogo de plugins",
+        "description": "Explora el catálogo en línea de plugins en timon-ai.com, firmado por Timon, y lo conserva para usarlo sin conexión. Desactivado, nada contacta el sitio y Marketplace solo muestra los plugins instalados."
       }
     },
     "install": {
       "sectionLabel": "Instalar un plugin",
-      "button": "Instalar un plugin",
       "reading": "Leyendo…",
       "pickFolder": "Elegir una carpeta de plugin…",
       "pickArchive": "Elegir un archivo de plugin (.tgz o .zip)…",
-      "hintDesktop": "Una carpeta de plugin, o su archivo .tgz o .zip. Verás sus detalles antes de instalar nada.",
       "available": "Encontrados en la carpeta de plugins, sin instalar ({count})",
       "previewFailed": "No se pudo leer este plugin",
       "pickerFailed": "No se pudo abrir el selector de archivos.",
@@ -277,7 +212,6 @@
       },
       "alreadyInstalled": "La versión {version} ya está instalada. Al instalar se reemplaza.",
       "replacesPackage": "Este id pertenecía a {pkg}, un paquete distinto que ya no está instalado. Instalar este retira lo que se concedió a {pkg}: secretos del almacén, hosts abiertos, aprobaciones. Sus ajustes y datos almacenados se eliminan (los ajustes secretos deben escribirse de nuevo) y su carpeta de datos se mueve a la papelera. Las conexiones de usuario vuelven a aprobación y sus claves se eliminan.",
-      "updatesUnsigned": "Actualización desde una copia sin firma de este paquete: se conservan sus datos, ajustes y concesiones.",
       "childReplacesPackage": "{id}, aportado por este paquete, toma un id que pertenecía a {pkg}, un paquete distinto que ya no está instalado. Instalarlo retira lo que se concedió a {pkg}: secretos del almacén, hosts abiertos, aprobaciones. Sus ajustes y datos almacenados se eliminan (los ajustes secretos deben escribirse de nuevo) y su carpeta de datos se mueve a la papelera. Las conexiones de usuario vuelven a aprobación y sus claves se eliminan.",
       "childrenAccess": {
         "title": "Los plugins que aporta este paquete",
@@ -367,12 +301,25 @@
         "refused": "Un plugin nunca puede ejecutar este programa.",
         "not-provider": "Este plugin no es un proveedor.",
         "not-grantable": "Un secreto marcado no se puede conceder desde esta hoja.",
-        "conflict": "El almacén rechazó la concesión: ya hay allí un secreto con este nombre concedido. Resuélvelo en la página Secretos."
+        "conflict": "El almacén rechazó la concesión: ya hay allí un secreto con este nombre concedido. Resuélvelo en la página Secretos.",
+        "unreviewed-acknowledgement-required": "Nadie revisó este plugin y pide permisos sensibles: acéptalos primero en la ficha de instalación."
       },
       "pickFolderRemote": "Elegir una carpeta de plugin en la máquina conectada…",
       "pickArchiveRemote": "Elegir un archivo de plugin en la máquina conectada…",
-      "uploadArchive": "Enviar un archivo desde este equipo…",
-      "hintRemote": "Una carpeta de plugin o su archivo .tgz o .zip en la máquina a la que está conectada esta ventana, o un archivo enviado desde este equipo. Verás sus detalles antes de instalar nada."
+      "uploadArchive": "Enviar un archivo desde este equipo…"
+    },
+    "spawn": {
+      "title": "Iniciar misiones",
+      "lead": "Cada misión que inicia usa las suscripciones de IA de este equipo.",
+      "quota": "Como máximo {max, plural, one {# misión} other {# misiones}} cada {minutes} min, el límite común a todos los plugins.",
+      "allow": "Permitirle iniciar misiones",
+      "allowHint": "Sin marcar, su primera misión se rechaza y una tarjeta se lo pregunta. Puede permitirlo más tarde desde su ficha.",
+      "state": {
+        "approved": "Puede iniciar misiones",
+        "signed": "Permitido por la firma de su editor",
+        "denied": "Rechazado en timon.config.json (pluginPolicy.spawn.denied)",
+        "none": "No permitido: sus misiones se rechazan"
+      }
     },
     "team": {
       "unsigned": "Sin firma",
@@ -403,7 +350,6 @@
       "removeFailed": "No se pudo quitar la instalación: {reason}",
       "trashFailed": "{count, plural, one {Este agente no pudo ir} other {Estos agentes no pudieron ir}} a la papelera: {names}",
       "members": "Equipo",
-      "insertsNone": "nada: un paquete de equipo solo crea agentes",
       "cardLine": "{names} · {count, plural, =0 {aún sin instalar} one {en # proyecto} other {en # proyectos}}",
       "from": "De {name} {version}",
       "fromDetail": "por {name} · instalado el {date}",
@@ -411,7 +357,7 @@
       "pickTitle": "Equipos ya instalados",
       "pickDescription": "Elige un pack de equipo activado. No se instala nada antes del último paso del asistente.",
       "pickEmpty": "Ningún pack de equipo está activado.",
-      "pickBrowse": "Buscar uno en Plugins",
+      "pickBrowse": "Buscar uno en Marketplace",
       "pickLine": "{count, plural, one {# agente} other {# agentes}} · {installed, plural, =0 {aún sin instalar} one {en # proyecto} other {en # proyectos}}",
       "roles": "Roles",
       "rolesHint": "se asignan en un proyecto nuevo que crea el equipo",
@@ -425,6 +371,262 @@
         "research": "Investigación",
         "doc": "Documentación",
         "chore": "Tareas varias"
+      }
+    },
+    "catalog": {
+      "publisher": "Publicado por {publisher}",
+      "trust": {
+        "official": "Oficial",
+        "verified": "Verificado",
+        "community": "Comunidad"
+      },
+      "trustHint": {
+        "official": "Creado por el equipo de Timon.",
+        "verified": "Una persona leyó su código y se comprobó la identidad del editor.",
+        "community": "Solo comprobaciones automáticas: nadie ha leído todavía su código."
+      },
+      "disclaimerTitle": {
+        "official": "Plugin de Timon",
+        "verified": "Plugin de terceros, revisado",
+        "community": "No verificado"
+      },
+      "disclaimer": {
+        "official": "Creado por el equipo de Timon. Una vez instalado, se ejecuta dentro de Timon con los permisos de tu cuenta.",
+        "verified": "Una persona revisó este plugin antes de que entrara en el catálogo, pero Timon no garantiza lo que haga. Una vez instalado, se ejecuta dentro de Timon con los permisos de tu cuenta.",
+        "community": "Timon comprobó este plugin automáticamente y lo firmó, pero nadie en Timon revisó su código. Una vez instalado, se ejecuta dentro de Timon con los permisos de tu cuenta. Instala solo plugins de autores de confianza."
+      },
+      "unverifiedChild": "Un plugin que trae este paquete no está verificado: Timon lo comprobó automáticamente y lo firmó, pero ninguna persona lo revisó.",
+      "unreviewedRisk": {
+        "title": "Permisos sensibles que nadie revisó",
+        "body": "Nadie en Timon revisó este código y, aun así, pide permisos que actúan sobre tu trabajo, no solo lo leen:",
+        "accept": "He leído estos permisos y los concedo a un plugin que nadie revisó"
+      },
+      "permissionsTitle": "Lo que puede hacer",
+      "permissionsNone": "Nada más allá de su propia superficie.",
+      "sensitive": "(sensible)",
+      "permission": {
+        "httpOutbound": "Acceder a internet",
+        "httpPublic": "Abrir páginas accesibles para cualquiera, sin iniciar sesión",
+        "httpPublicImages": "Mostrar imágenes de direcciones públicas",
+        "hostExec": "Ejecutar programas en este equipo",
+        "mcpIssue": "Dar a los agentes acceso a las herramientas de Timon",
+        "mcpAttach": "Pedir conectar sus servidores MCP a tus agentes",
+        "accountsActFor": "Actuar en nombre de una cuenta que lo acepte, incluso sin nadie conectado",
+        "membershipSource": "Decidir quién puede acceder a cada proyecto",
+        "missions": "Iniciar, leer o dirigir misiones de agentes",
+        "kanban": "Leer o cambiar tareas del Kanban",
+        "todos": "Leer o cambiar la lista TO DO",
+        "triggers": "Leer, cambiar o lanzar disparadores",
+        "routines": "Leer o cambiar rutinas",
+        "pipelines": "Leer, cambiar o ejecutar pipelines",
+        "notify": "Enviarte notificaciones",
+        "storage": "Guardar sus propios datos en este equipo",
+        "settings": "Tener ajustes propios",
+        "secrets": "Usar secretos de la caja fuerte",
+        "accounts": "Leer o gestionar cuentas",
+        "plugins": "Leer o gestionar otros plugins",
+        "system": "Leer el estado y los registros de Timon",
+        "backup": "Leer o gestionar copias de seguridad",
+        "browser": "Usar el navegador integrado",
+        "docs": "Leer la documentación de Timon",
+        "license": "Leer la licencia",
+        "users": "Leer la lista de usuarios",
+        "events": "Escuchar o publicar eventos de Timon",
+        "realtime": "Enviar actualizaciones en directo a la interfaz",
+        "usage": "Leer o registrar el consumo",
+        "backends": "Leer o añadir proveedores de IA",
+        "workflows": "Leer o ejecutar workflows",
+        "transports": "Añadir una forma de transportar mensajes",
+        "contracts": "Trabajar con otros plugins mediante un contrato común",
+        "connections": "Leer o gestionar conexiones con servicios externos",
+        "webhooks": "Recibir llamadas de servicios externos",
+        "agents": "Leer o gestionar agentes",
+        "messages": "Leer o enviar mensajes entre agentes",
+        "skills": "Leer o cambiar skills",
+        "mcpServers": "Leer o cambiar servidores MCP",
+        "uiDocuments": "Leer o mostrar documentos en el chat",
+        "questions": "Leer o responder preguntas",
+        "notifications": "Leer o cambiar notificaciones",
+        "memory": "Leer o cambiar la memoria de los agentes",
+        "projects": "Leer o gestionar proyectos",
+        "series": "Leer o gestionar series de tareas",
+        "worktrees": "Leer o gestionar worktrees",
+        "layout": "Leer o proponer disposiciones de la interfaz",
+        "chat": "Añadir archivos multimedia o comandos al chat",
+        "onboarding": "Leer tus respuestas de la bienvenida",
+        "dictation": "Proporcionar un motor de dictado",
+        "forge": "Leer o proponer cambios en plataformas de código",
+        "google": "Usar tu conexión con Google"
+      }
+    },
+    "discover": {
+      "updateAdds": "Actualización de {from} a {to}. Esta versión pide más de lo que se concedió: {list}.",
+      "updateAddsNothing": "Actualización de {from} a {to}. No pide nada más de lo que se concedió."
+    },
+    "packages": {
+      "browser-annotations": {
+        "label": "Anotaciones del navegador",
+        "description": "Señala un elemento del navegador integrado, di qué cambiar y envíalo a un agente."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "Estado de los contenedores por proyecto e inicio/parada. Requiere un motor de contenedores."
+      },
+      "discord": {
+        "label": "Discord",
+        "description": "Habla con un agente en mensajes directos, canales e hilos de Discord, con tu propio bot o la app de Timon."
+      },
+      "video-factory": {
+        "label": "Fábrica de vídeo",
+        "description": "Genera vídeos a partir de una imagen fija y un prompt."
+      },
+      "orchestrator-self": {
+        "label": "Daemon",
+        "description": "Reinicia y reconstruye el orquestador desde la interfaz. Requiere systemd."
+      },
+      "browser-recording": {
+        "label": "Grabación del navegador",
+        "description": "Graba un flujo en el navegador integrado, revísalo y deja que un agente lo convierta en una skill."
+      },
+      "todo-outcomes": {
+        "label": "Resultados de TODO",
+        "description": "Da a una idea de TO DO un resultado y una nota pública para su autor, anunciados mediante el evento todo_resolved al canal del que vino la idea. Activa Resultados de ideas en Configuración para usarlo."
+      },
+      "terminal-web": {
+        "label": "Terminal integrado",
+        "description": "Un terminal dentro de Timon (escritorio, navegador o móvil) que ejecuta un shell en esta máquina. Reservado a las cuentas autorizadas a abrir uno."
+      },
+      "tts": {
+        "label": "Voz",
+        "description": "Síntesis de voz para la salida de las misiones."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
+      },
+      "mcp-apps": {
+        "label": "Conectores oficiales",
+        "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
+      },
+      "ui-documents": {
+        "label": "Documentos en el chat",
+        "description": "Documentos HTML interactivos que un agente, tú o un plugin muestra en una conversación, aislados de Timon en un marco con sandbox."
+      },
+      "routines": {
+        "label": "Rutinas",
+        "description": "Trabajos programados: rutinas tipo cron que lanzan misiones por sí solas."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Índice semántico de un proyecto. Requiere el binario grepai y systemd para mantener vivo el watcher."
+      },
+      "terminal-native": {
+        "label": "Terminal del host",
+        "description": "Abre el terminal o el gestor de archivos de la máquina en una ventana de escritorio. Requiere una sesión gráfica."
+      },
+      "slack": {
+        "label": "Slack",
+        "description": "Habla con un agente por mensaje directo o en un hilo con tu aplicación de Slack o la de Timon."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Habla con un agente en chats privados, grupos y temas, con tu propio bot o la app de Timon."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Habla con un agente desde WhatsApp, a través del relé de Timon."
+      },
+      "resources-guard": {
+        "label": "Guardián de recursos",
+        "description": "Evita que se acumulen los cgroups de las misiones. Requiere systemd; sin él, dos daemons en la misma máquina se matan entre sí."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Vault de Obsidian: la tarjeta del grafo en el cockpit y el disco de /brain."
+      },
+      "call": {
+        "label": "Llamadas de voz",
+        "description": "Mantiene una conversación hablada con un agente, sea cual sea el motor de voz. GPT-Live lo necesita."
+      },
+      "gpt-live": {
+        "label": "Voz GPT-Live",
+        "description": "Conversación de voz en directo con una misión, con tecnología de OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Sueños",
+        "description": "La pasada nocturna: pistas de mejora y oportunidades que propone el orquestador, y la puntuación de proyectos que las clasifica."
+      },
+      "memory": {
+        "label": "Memoria",
+        "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "La tarjeta MCP del chat: activa y desactiva los servidores MCP del agente."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "La tarjeta Skills del chat: activa y desactiva las skills del agente."
+      },
+      "files-widget": {
+        "label": "Archivos",
+        "description": "La tarjeta Archivos del chat: explora y edita los archivos de la carpeta de trabajo del agente."
+      },
+      "agent-chat": {
+        "label": "Chat del agente",
+        "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
+      },
+      "company": {
+        "label": "Empresa",
+        "description": "Organiza tus agentes en un organigrama editable."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Tablero de tareas: código, revisión, merge y el resto del pipeline. Su columna « TO DO » guarda las ideas que aparcas: el orquestador nunca toma trabajo de ahí."
+      },
+      "kanban-code": {
+        "label": "Pipeline de código",
+        "description": "Da a cada tarea de código su propio worktree de git y su rama, y luego la revisa y la integra. Requiere git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
+      },
+      "telemetry": {
+        "label": "Estadísticas de uso",
+        "description": "Envía estadísticas de uso anónimas al equipo de Timon: qué funciones se usan, cómo van los turnos, dónde se detiene la configuración. Nunca tu contenido, nombres ni rutas. Se puede desactivar en los ajustes de Privacidad."
+      },
+      "agents-projects": {
+        "label": "Agentes · Proyectos",
+        "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Flujos de automatización visuales, sus ejecuciones y su traza completa."
+      },
+      "triggers": {
+        "label": "Disparadores",
+        "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
+      },
+      "browser-embedded": {
+        "label": "Navegador integrado",
+        "description": "Chromium por proyecto con perfil persistente, publicado mediante Traefik."
+      },
+      "notifications": {
+        "label": "Notificaciones",
+        "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
+      },
+      "machines": {
+        "label": "Máquinas",
+        "description": "Empareja otras máquinas Timon con esta y guarda su acceso en el almacén de secretos, para cambiar la interfaz de una máquina a otra. Desactivado hasta que lo actives."
+      },
+      "projects": {
+        "label": "Proyectos",
+        "description": "Tus proyectos de un vistazo, su actividad y lo que han consumido."
       }
     }
   },

@@ -84,7 +84,8 @@
     },
     "chat": {
       "title": "Chat",
-      "titleOf": "{agent}"
+      "titleOf": "{agent}",
+      "titleNamed": "{agent} · {title}"
     },
     "proposal": {
       "open": {
@@ -156,13 +157,6 @@
       "earlier": "{title} naar links",
       "later": "{title} naar rechts",
       "moved": "{title} verplaatst"
-    }
-  },
-  "terminal": {
-    "island": {
-      "marker": "In de werkruimte openen",
-      "openedThere": "Deze sessie is in de werkruimte geopend.",
-      "show": "Tonen"
     }
   }
 }

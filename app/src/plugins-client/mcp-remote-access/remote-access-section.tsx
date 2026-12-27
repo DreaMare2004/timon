@@ -8,26 +8,30 @@
  * approves it there. Below the address, the apps already approved, each with
  * its revoke button.
  *
- * On the tailnet, the administrator's copy of the address opens it on the
- * internet first: Claude's and ChatGPT's connectors call from their own
- * servers, so the MCP endpoint (and nothing else) goes out with Tailscale
- * Funnel (`orchestrator/src/remote-mcp/funnel.ts`), and the copied address is
- * that internet one.
+ * Two separate acts, both the administrator's: turning the access on (off by
+ * default, it answers on the addresses Timon already has), then opening that
+ * same address to the internet for Claude and ChatGPT, whose connectors call
+ * from their own servers (`orchestrator/src/remote-mcp/funnel.ts`). The second
+ * one says what becomes public and is asked before it is done.
  *
  * One card holds it all (`.timon-glow-card` + `.timon-glow-border`,
  * `styles/globals.css`): the address on the left, the three steps on the
  * right, the approved apps as chips below.
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { ArrowUpRight, Check, Copy, Link2, Loader2, X } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, Globe, Link2, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { MakeReachable } from '@/components/settings/devices-settings';
+import { setSettingValue } from '@/components/plugins-area/connectors/api';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { BRAND } from '@/lib/brand';
+import { fetchCapabilities, useCapabilities } from '@/lib/capabilities';
 import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import { formatRelativeTime } from '@/lib/intl';
+import { useMcpTab } from '@/lib/mcp-tab-context';
+import { useMe } from '@/hooks/use-me';
 import {
   fetchConnectedApps, fetchRemoteAccess, revokeConnectedApp, setPublicAccess,
   type ConnectedApp, type PublishFailure, type RemoteAccessAddress,
@@ -38,19 +42,12 @@ export const REMOTE_ACCESS_DOCS_URL = `https://docs.${BRAND.domain}/usage/connec
 // Long enough to be seen, short enough that a second copy finds the picto back.
 const COPIED_FOR_MS = 1500;
 
-/**
- * Copies `text`, or what `resolve` hands back first: the address field asks
- * the daemon to open the internet address before it copies it. `resolve`
- * answering `null` copies nothing (it reported why itself).
- */
-function useCopy(text: string, resolve?: () => Promise<string | null>): [boolean, () => Promise<void>] {
+function useCopy(text: string): [boolean, () => Promise<void>] {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const copy = useCallback(async () => {
-    const value = resolve ? await resolve() : text;
-    if (value === null) return;
-    if (!(await copyToClipboard(value))) {
+    if (!(await copyToClipboard(text))) {
       toast.error(t('remoteAccess.copyFailed'));
       return;
     }
@@ -58,13 +55,13 @@ function useCopy(text: string, resolve?: () => Promise<string | null>): [boolean
     setCopied(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS);
-  }, [text, resolve]);
+  }, [text]);
   return [copied, copy];
 }
 
-function AddressField({ url, resolve, busy }: { url: string; resolve?: () => Promise<string | null>; busy: boolean }): ReactElement {
-  const [copied, copy] = useCopy(url, resolve);
-  const Picto = copied ? Check : busy ? Loader2 : Copy;
+function AddressField({ url }: { url: string }): ReactElement {
+  const [copied, copy] = useCopy(url);
+  const Picto = copied ? Check : Copy;
   return (
     // The focus ring sits on the whole field, picto and copy button included, never on the text alone.
     <div className="relative mt-5 flex h-[52px] min-w-0 items-center rounded-xl bg-background/70 shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.08)] has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring">
@@ -76,7 +73,7 @@ function AddressField({ url, resolve, busy }: { url: string; resolve?: () => Pro
         value={url}
         aria-label={t('remoteAccess.addressLabel')}
         onFocus={(event) => event.currentTarget.select()}
-        onClick={(event) => { event.currentTarget.select(); if (!busy) void copy(); }}
+        onClick={(event) => { event.currentTarget.select(); void copy(); }}
         // code-font: an address to copy
         className="h-full min-w-0 flex-1 truncate bg-transparent pl-3 pr-14 font-mono text-[15px] outline-none [@media_(pointer:coarse)]:text-[16px]"
       />
@@ -86,30 +83,29 @@ function AddressField({ url, resolve, busy }: { url: string; resolve?: () => Pro
         size="icon"
         aria-label={copied ? t('remoteAccess.copied') : t('remoteAccess.copy')}
         title={copied ? t('remoteAccess.copied') : t('remoteAccess.copy')}
-        disabled={busy}
         onClick={() => void copy()}
         className="absolute right-2 top-1/2 size-9 -translate-y-1/2 rounded-lg text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
       >
-        <Picto aria-hidden className={copied ? 'text-primary' : busy ? 'animate-spin' : undefined} />
+        <Picto aria-hidden className={copied ? 'text-primary' : undefined} />
       </Button>
     </div>
   );
 }
 
-type Reach = 'funnel' | 'tailnet' | 'public' | 'local';
+type Reach = 'off' | 'internet' | 'tailnet' | 'public' | 'local';
 
 function reachOf(address: RemoteAccessAddress): Reach {
   if (!address.url) return 'local';
-  if (address.source === 'funnel') return 'funnel';
-  return address.source === 'tailnet' ? 'tailnet' : 'public';
+  return address.source ?? 'public';
 }
 
 function ReachBadge({ reach }: { reach: Reach }): ReactElement {
-  const dot = reach === 'local' ? 'bg-warning' : 'bg-success';
+  const quiet = reach === 'local' || reach === 'off';
+  const dot = reach === 'off' ? 'bg-muted-foreground' : quiet ? 'bg-warning' : 'bg-success';
   return (
     <span className="inline-flex items-center gap-2 rounded-full bg-background/55 px-2.5 py-1 text-[12px] font-medium text-foreground/85">
       <span className="relative flex size-2">
-        {reach === 'local' ? null : <span className={`absolute inline-flex size-full animate-ping rounded-full opacity-60 motion-reduce:hidden ${dot}`} />}
+        {quiet ? null : <span className={`absolute inline-flex size-full animate-ping rounded-full opacity-60 motion-reduce:hidden ${dot}`} />}
         <span className={`relative inline-flex size-2 rounded-full ${dot}`} />
       </span>
       {t(`remoteAccess.badge.${reach}`)}
@@ -118,8 +114,8 @@ function ReachBadge({ reach }: { reach: Reach }): ReactElement {
 }
 
 const PUBLISH_FAILURES = new Set([
-  'not_installed', 'not_connected', 'funnel_disabled', 'permission', 'no_free_port',
-  'listen_not_loopback', 'unreadable', 'superadmin_required',
+  'not_installed', 'not_connected', 'tailscale_too_old', 'interface_not_published', 'port_not_ours', 'not_answering',
+  'not_filtered', 'funnel_disabled', 'permission', 'unreadable', 'superadmin_required',
 ]);
 
 function CommandLine({ command }: { command: string }): ReactElement {
@@ -130,7 +126,7 @@ function CommandLine({ command }: { command: string }): ReactElement {
       <input
         readOnly
         value={command}
-        aria-label={t('remoteAccess.public.commandLabel')}
+        aria-label={t('remoteAccess.internet.commandLabel')}
         onFocus={(event) => event.currentTarget.select()}
         // code-font: a command to paste in a terminal
         className="h-full min-w-0 flex-1 truncate bg-transparent pl-3 pr-10 font-mono text-[12.5px] outline-none [@media_(pointer:coarse)]:text-[16px]"
@@ -154,7 +150,7 @@ function PublishError({ failure }: { failure: PublishFailure }): ReactElement {
   const reason = PUBLISH_FAILURES.has(failure.reason) ? failure.reason : 'failed';
   return (
     <div role="alert" className="mt-3 rounded-xl bg-background/55 p-3 text-[12.5px] leading-relaxed">
-      <p className="m-0 text-foreground/90">{t(`remoteAccess.public.errors.${reason}`)}</p>
+      <p className="m-0 text-foreground/90">{t(`remoteAccess.internet.errors.${reason}`)}</p>
       {failure.enableUrl ? (
         <a
           href={failure.enableUrl}
@@ -162,7 +158,7 @@ function PublishError({ failure }: { failure: PublishFailure }): ReactElement {
           rel="noopener noreferrer"
           className="mt-1.5 inline-flex items-center gap-0.5 font-medium text-primary underline-offset-4 hover:underline"
         >
-          {t('remoteAccess.public.enableFunnel')}
+          {t('remoteAccess.internet.enableFunnel')}
           <ArrowUpRight aria-hidden className="size-3.5" />
         </a>
       ) : null}
@@ -185,61 +181,9 @@ function GuideLink(): ReactElement {
   );
 }
 
-function Address({ address, onPublished }: { address: RemoteAccessAddress; onPublished: () => void }): ReactElement {
-  const [publishing, setPublishing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<PublishFailure | null>(null);
-  const reach = reachOf(address);
-  // Not reachable from outside: an app on this very computer can still use the local address.
-  const url = address.url ?? address.localUrl;
-  const canPublish = reach === 'local' && address.canPublish;
-  const canOpen = reach === 'tailnet' && address.canPublish;
-  const canClose = reach === 'funnel' && address.canPublish;
-
-  const change = useCallback(async (open: boolean) => {
-    if (!open) {
-      const ok = await confirmAction({
-        title: t('remoteAccess.public.closeTitle'),
-        description: t('remoteAccess.public.closeDetail'),
-        confirmLabel: t('remoteAccess.public.close'),
-        destructive: true,
-      });
-      if (!ok) return;
-    }
-    setBusy(true);
-    setFailure(null);
-    const result = await setPublicAccess(open);
-    setBusy(false);
-    if (!result.ok) {
-      setFailure(result);
-      return;
-    }
-    toast.success(open ? t('remoteAccess.public.opened') : t('remoteAccess.public.closed'), {
-      description: open ? t('remoteAccess.public.openedDetail') : undefined,
-    });
-    onPublished();
-  }, [onPublished]);
-
-  // On the tailnet, the administrator's copy opens the internet address first and copies that one:
-  // the tailnet address never reaches Claude's or ChatGPT's servers, so copying it would hand over
-  // an address that cannot work there. A failure says why and copies nothing.
-  const openThenCopy = useCallback(async (): Promise<string | null> => {
-    setBusy(true);
-    setFailure(null);
-    const result = await setPublicAccess(true);
-    setBusy(false);
-    if (!result.ok) {
-      setFailure(result);
-      return null;
-    }
-    onPublished();
-    return result.url ?? url;
-  }, [onPublished, url]);
-
-  const note = reach === 'tailnet' && !address.canPublish ? 'tailnetMember' : reach;
+function Heading(): ReactElement {
   return (
-    <div className="min-w-0">
-      <ReachBadge reach={reach} />
+    <>
       <h2
         id="mcp-remote-access"
         data-toc={t('remoteAccess.title')}
@@ -248,29 +192,136 @@ function Address({ address, onPublished }: { address: RemoteAccessAddress; onPub
         {t('remoteAccess.title')}
       </h2>
       <p className="m-0 mt-1.5 max-w-[48ch] text-[14px] leading-relaxed text-muted-foreground">{t('remoteAccess.subtitle')}</p>
-      <AddressField url={url} resolve={canOpen ? openThenCopy : undefined} busy={busy} />
-      <div className="mt-2.5 flex min-w-0 items-center justify-between gap-3 text-[12px] text-muted-foreground">
-        <span className="min-w-0">{t(`remoteAccess.note.${note}`)}</span>
-        <span className="flex shrink-0 items-center gap-3">
-          {canClose ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void change(false)}
-              className="rounded-sm underline-offset-4 hover:text-destructive hover:underline disabled:opacity-50"
-            >
-              {t('remoteAccess.public.close')}
-            </button>
-          ) : null}
-          {canPublish && !publishing ? (
-            <Button type="button" size="sm" onClick={() => setPublishing(true)}>
-              {t('remoteAccess.publish')}
-            </Button>
-          ) : <GuideLink />}
-        </span>
+    </>
+  );
+}
+
+/** Writes the switch, then checks it holds: the environment or the config file wins over it. */
+async function switchAccess(on: boolean): Promise<boolean> {
+  try {
+    await setSettingValue('TIMON_REMOTE_MCP', String(on));
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : String(err));
+    return false;
+  }
+  const caps = await fetchCapabilities(true);
+  if (caps && (caps.remoteMcp === true) !== on) {
+    toast.error(t('remoteAccess.switch.locked'));
+    return false;
+  }
+  return true;
+}
+
+function AccessOff({ canTurnOn }: { canTurnOn: boolean }): ReactElement {
+  const [busy, setBusy] = useState(false);
+  const turnOn = async (): Promise<void> => {
+    setBusy(true);
+    await switchAccess(true);
+    setBusy(false);
+  };
+  return (
+    <div className="min-w-0">
+      <ReachBadge reach="off" />
+      <Heading />
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="m-0 min-w-0 max-w-[52ch] flex-1 basis-56 text-[12.5px] leading-relaxed text-muted-foreground">
+          {t(canTurnOn ? 'remoteAccess.note.off' : 'remoteAccess.note.offMember')}
+        </p>
+        {canTurnOn ? (
+          <Button type="button" size="sm" disabled={busy} onClick={() => void turnOn()}>{t('remoteAccess.switch.on')}</Button>
+        ) : <span className="text-[12px] text-muted-foreground"><GuideLink /></span>}
+      </div>
+    </div>
+  );
+}
+
+const QUIET_ACTION = 'rounded-sm underline-offset-4 hover:text-destructive hover:underline disabled:opacity-50';
+
+function Address({ address, onChanged }: { address: RemoteAccessAddress; onChanged: () => void }): ReactElement {
+  const [publishing, setPublishing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<PublishFailure | null>(null);
+  const reach = reachOf(address);
+  // Not reachable from outside: an app on this very computer can still use the local address.
+  const url = address.url ?? address.localUrl;
+  const canPublish = reach === 'local' && address.canPublish;
+  const canOpen = reach === 'tailnet' && address.canPublish;
+  const isOpen = reach === 'internet';
+
+  const setInternet = useCallback(async (open: boolean): Promise<boolean> => {
+    setFailure(null);
+    const result = await setPublicAccess(open);
+    if (!result.ok) setFailure(result);
+    return result.ok;
+  }, []);
+
+  const change = async (open: boolean): Promise<void> => {
+    const ok = await confirmAction(open ? {
+      title: t('remoteAccess.internet.openTitle'),
+      description: t('remoteAccess.internet.openDetail', { address: url }),
+      confirmLabel: t('remoteAccess.internet.open'),
+    } : {
+      title: t('remoteAccess.internet.closeTitle'),
+      description: t('remoteAccess.internet.closeDetail'),
+      confirmLabel: t('remoteAccess.internet.close'),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    if (await setInternet(open)) {
+      toast.success(t(open ? 'remoteAccess.internet.opened' : 'remoteAccess.internet.closed'));
+      onChanged();
+    }
+    setBusy(false);
+  };
+
+  const turnOff = async (): Promise<void> => {
+    const ok = await confirmAction({
+      title: t('remoteAccess.switch.offTitle'),
+      description: t('remoteAccess.switch.offDetail'),
+      confirmLabel: t('remoteAccess.switch.off'),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    // Off the internet first: once the access is off, this card can no longer close it.
+    if (!isOpen || await setInternet(false)) await switchAccess(false);
+    setBusy(false);
+  };
+
+  const note = reach === 'tailnet' && !address.canPublish ? 'tailnetMember' : reach;
+  return (
+    <div className="min-w-0">
+      <ReachBadge reach={reach} />
+      <Heading />
+      <AddressField url={url} />
+      <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2.5 text-[12px] text-muted-foreground">
+        <span className="min-w-0 flex-1 basis-56 leading-relaxed">{t(`remoteAccess.note.${note}`)}</span>
+        {canOpen ? (
+          <Button type="button" size="sm" disabled={busy} onClick={() => void change(true)}>
+            {busy ? <Loader2 aria-hidden className="animate-spin" /> : <Globe aria-hidden />}
+            {t('remoteAccess.internet.open')}
+          </Button>
+        ) : null}
+        {canPublish && !publishing ? (
+          <Button type="button" size="sm" onClick={() => setPublishing(true)}>{t('remoteAccess.publish')}</Button>
+        ) : null}
       </div>
       {failure ? <PublishError failure={failure} /> : null}
-      {canPublish && publishing ? <div className="mt-3"><MakeReachable onAddress={onPublished} /></div> : null}
+      {canPublish && publishing ? <div className="mt-3"><MakeReachable onAddress={onChanged} /></div> : null}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-muted-foreground">
+        <GuideLink />
+        {isOpen && address.canPublish ? (
+          <button type="button" disabled={busy} onClick={() => void change(false)} className={QUIET_ACTION}>
+            {t('remoteAccess.internet.close')}
+          </button>
+        ) : null}
+        {address.canPublish ? (
+          <button type="button" disabled={busy} onClick={() => void turnOff()} className={QUIET_ACTION}>
+            {t('remoteAccess.switch.off')}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -339,6 +390,9 @@ function ConnectedApps({ apps, onRevoke }: { apps: ConnectedApp[]; onRevoke: (ap
 }
 
 export function RemoteAccessSection(): ReactElement | null {
+  const tab = useMcpTab();
+  const on = useCapabilities()?.remoteMcp === true;
+  const me = useMe();
   const [address, setAddress] = useState<RemoteAccessAddress | null | undefined>(undefined);
   const [apps, setApps] = useState<ConnectedApp[]>([]);
 
@@ -347,7 +401,8 @@ export function RemoteAccessSection(): ReactElement | null {
     setAddress(next);
     if (list) setApps(list);
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  // Off, those routes do not exist.
+  useEffect(() => { if (on) void load(); }, [on, load]);
 
   const revoke = useCallback(async (app: ConnectedApp) => {
     const ok = await confirmAction({
@@ -365,12 +420,24 @@ export function RemoteAccessSection(): ReactElement | null {
     }
   }, []);
 
-  // Not loaded, or the daemon too old to answer: nothing rather than a broken card.
+  // The access and its address are this computer's: nothing while another machine is the active one.
+  if (!me || me.acting) return null;
+  // A view of one category, or of what is connected, is about connectors only.
+  if (tab?.category || tab?.connectedOnly || tab?.query) return null;
+  const card = 'timon-glow-card timon-glow-border mb-8 overflow-hidden rounded-2xl p-6 md:p-7';
+  if (!on) {
+    return (
+      <section aria-labelledby="mcp-remote-access" className={card}>
+        <AccessOff canTurnOn={me.user?.is_superadmin === true} />
+      </section>
+    );
+  }
+  // Not loaded, or the daemon did not answer: nothing rather than a broken card.
   if (!address) return null;
   return (
-    <section aria-labelledby="mcp-remote-access" className="timon-glow-card timon-glow-border mb-8 overflow-hidden rounded-2xl p-6 md:p-7">
+    <section aria-labelledby="mcp-remote-access" className={card}>
       <div className="grid gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
-        <Address address={address} onPublished={() => void load()} />
+        <Address address={address} onChanged={() => void load()} />
         <Steps />
       </div>
       <ConnectedApps apps={apps} onRevoke={(app) => void revoke(app)} />

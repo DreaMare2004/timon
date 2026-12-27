@@ -1,7 +1,6 @@
 {
   "cockpit": {
     "common": { "loading": "Loading…" },
-    "dreams": { "pending": "{count} pending", "empty": "No dream pending" },
     "accountUsage": {
       "disconnected": "Not signed in",
       "connectCliThen": "Sign in to {name} from the CLI: run {command}, then {then}.",

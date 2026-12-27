@@ -259,6 +259,41 @@ test('the release the daemon runs from becomes one read-only rule, the other rel
   }
 });
 
+test('a Codex installed by the standalone script is readable and executable, the rest of ~/.codex none', { skip: LINUX_FIXTURES }, () => {
+  const codex = `${HOME}/.codex`;
+  const pkg = `${codex}/packages/standalone`;
+  const release = `${pkg}/releases/0.177.3-x86_64-unknown-linux-musl`;
+  const withCodex = tree({
+    '/': ['usr', 'tmp', 'dev', 'home'],
+    '/home': ['u'],
+    [HOME]: ['.timon', '.codex', '.local'],
+    [`${HOME}/.local`]: ['bin'],
+    [`${HOME}/.local/bin`]: ['codex'],
+    [codex]: ['auth.json', 'config.toml', 'sessions', 'packages'],
+    [`${codex}/sessions`]: ['x.jsonl'],
+    [`${codex}/packages`]: ['standalone', 'app-server-daemon'],
+    [`${codex}/packages/app-server-daemon`]: ['bin'],
+    [pkg]: ['current', 'releases', 'auto-update-version'],
+    [`${pkg}/releases`]: ['0.177.3-x86_64-unknown-linux-musl'],
+    [release]: ['bin', 'codex-resources'],
+    [`${release}/bin`]: ['codex', 'codex-exec-server'],
+    [TH]: ['daemon-token', 'worktrees'],
+    [`${TH}/worktrees`]: ['task-1'],
+  }, { [`${HOME}/.local/bin/codex`]: `${pkg}/current/bin/codex`, [`${pkg}/current`]: release });
+  const policy = resolveFence(cfg(), {
+    timonHome: TH, home: HOME, platform: 'linux', backend: 'my-local-codex', account: 'accmine', cwd: `${TH}/worktrees/task-1`,
+    missionId: MISSION, realpath: withCodex.realpath, launchProgram: `${HOME}/.local/bin/codex`,
+  });
+  const rules = renderLandlockPolicy(policy, withCodex);
+  assertFaithful(policy, rules, withCodex.paths);
+  // Read-only under Landlock carries execute.
+  assert.ok(rules.readOnly.includes(pkg));
+  assert.equal(landlockLevel(rules, `${release}/bin/codex`), 'ro');
+  for (const path of [`${codex}/auth.json`, `${codex}/config.toml`, `${codex}/sessions/x.jsonl`, `${codex}/packages/app-server-daemon/bin`, codex]) {
+    assert.equal(landlockLevel(rules, path), 'none', path);
+  }
+});
+
 test('a writable folder holding the Timon home is listed once, by its own walk, not again at the level of the root', { skip: LINUX_FIXTURES }, () => {
   const scratch = '/tmp/run';
   const crowded = Array.from({ length: 40 }, (_, i) => `other-${i}`);
@@ -284,6 +319,29 @@ test('a writable folder holding the Timon home is listed once, by its own walk, 
   assert.equal(rules.readWrite.filter((path) => path.startsWith('/tmp/other-')).length, crowded.length);
   // Twice the entries of /tmp would not fit; once does.
   assert.doesNotThrow(() => renderLandlockPolicy(policy, { ...inTmp, maxRules: crowded.length + 20 }));
+});
+
+test('a neighbour whose name starts like the folder holding a refused path keeps its level', { skip: LINUX_FIXTURES }, () => {
+  const neighbours = ['.timon-old', '.timo', '..timon', '.timon.bak'];
+  const crowded = tree({
+    '/': ['home', 'tmp', 'dev'],
+    '/home': ['u', 'u2', 'uu'],
+    [HOME]: ['.timon', ...neighbours],
+    [TH]: ['daemon-token', 'worktrees'],
+    [`${TH}/worktrees`]: ['task-1', 'task-10'],
+    '/tmp': [],
+    '/dev': ['null'],
+  });
+  const policy = resolveFence(cfg(), {
+    timonHome: TH, home: HOME, platform: 'linux', cwd: `${TH}/worktrees/task-1`, missionId: MISSION, realpath: crowded.realpath,
+  });
+  const rules = renderLandlockPolicy(policy, crowded);
+  assertFaithful(policy, rules, crowded.paths);
+  for (const path of [...neighbours.map((name) => `${HOME}/${name}`), '/home/u2', '/home/uu']) {
+    assert.ok(rules.readOnly.includes(path), `${path} is granted as one rule`);
+  }
+  assert.equal(landlockLevel(rules, `${TH}/worktrees/task-1`), 'rw');
+  assert.equal(landlockLevel(rules, `${TH}/worktrees/task-10`), 'none');
 });
 
 test('a policy needing more rules than the ceiling is refused, not truncated', () => {
@@ -687,4 +745,113 @@ test('an unguarded mission writes the home and reaches a Unix socket under the r
   for (const allowed of ['readOwnSoul', 'writeWorktree', 'readSsh', 'writeGitconfig', 'writeOtherRepo', 'unixSocket']) assert.equal(out[allowed], 'ok', allowed);
   // The known limit of Landlock: the folder holding the Timon home cannot take a new entry of its own.
   assert.equal(out.newEntryInHome, 'EACCES');
+});
+
+const CONFINED_SCRIPT = String.raw`
+const fs = require('node:fs'), path = require('node:path'), net = require('node:net');
+const [TH, H, CWD, OTHER, SOCKET] = process.argv.slice(1);
+const out = {};
+const t = (name, fn) => { try { fn(); out[name] = 'ok'; } catch (e) { out[name] = e.code || String(e.message); } };
+t('readToken', () => fs.readFileSync(path.join(TH, 'daemon-token')));
+t('readOtherRepo', () => fs.readFileSync(path.join(H, 'code', 'other', 'secret.env')));
+t('listHome', () => fs.readdirSync(H));
+t('readSsh', () => fs.readFileSync(path.join(H, '.ssh', 'id_ed25519')));
+t('readHostSignIn', () => fs.readFileSync(path.join(H, '.claude', 'history.jsonl')));
+t('writeGitconfig', () => fs.appendFileSync(path.join(H, '.gitconfig'), 'x'));
+t('readOtherProject', () => fs.readFileSync(path.join(OTHER, 'salaries.csv')));
+t('readOtherToolchain', () => fs.readFileSync(path.join(H, '.nvm', 'versions', 'node', 'v20', 'tool.js')));
+t('writeCwd', () => fs.writeFileSync(path.join(CWD, 'out.txt'), 'x'));
+t('readCwd', () => fs.readFileSync(path.join(CWD, 'out.txt')));
+t('readGitconfig', () => fs.readFileSync(path.join(H, '.gitconfig')));
+t('readToolchain', () => fs.readFileSync(path.join(H, '.nvm', 'versions', 'node', 'v22', 'tool.js')));
+t('writeToolchain', () => fs.appendFileSync(path.join(H, '.nvm', 'versions', 'node', 'v22', 'tool.js'), 'x'));
+const socket = net.connect(SOCKET);
+socket.once('connect', () => { out.unixSocket = 'ok'; socket.end(); done(); });
+socket.once('error', (e) => { out.unixSocket = e.code || String(e.message); done(); });
+function done() { process.stdout.write(JSON.stringify(out)); }
+`;
+
+test('a confined mission in full access reaches its folder and toolchain under the real fence, nothing else of the home', { skip }, async () => {
+  const runtime = process.env.XDG_RUNTIME_DIR;
+  const base = runtime && existsSync(runtime) ? runtime : tmpdir();
+  const root = realpathSync(mkdtempSync(join(base, 'landlock-confined-')));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const home = join(root, 'home');
+  const th = join(home, '.timon');
+  const cwd = join(home, 'code', 'app');
+  const other = join(root, 'srv', 'payroll');
+  const toolchain = join(home, '.nvm', 'versions', 'node', 'v22');
+  for (const dir of [cwd, other, toolchain, join(home, '.nvm', 'versions', 'node', 'v20'), join(th, 'tmp', 'missions', MISSION), join(home, '.ssh'), join(home, '.claude'), join(home, 'code', 'other')]) {
+    mkdirSync(dir, { recursive: true });
+  }
+  writeFileSync(join(th, 'daemon-token'), 'FAKE-TOKEN');
+  writeFileSync(join(home, 'code', 'other', 'secret.env'), 'SECRET=1');
+  writeFileSync(join(home, '.ssh', 'id_ed25519'), 'FAKE-SSH-KEY');
+  writeFileSync(join(home, '.claude', 'history.jsonl'), '{}');
+  writeFileSync(join(home, '.gitconfig'), '[user]\n');
+  writeFileSync(join(other, 'salaries.csv'), 'a,b');
+  writeFileSync(join(toolchain, 'tool.js'), '//');
+  writeFileSync(join(home, '.nvm', 'versions', 'node', 'v20', 'tool.js'), '//');
+  const socketPath = join(root, 'agent.sock');
+  const { createServer } = await import('node:net');
+  const server = createServer((conn) => conn.end());
+  await new Promise<void>((resolve) => server.listen(socketPath, resolve));
+  after(() => server.close());
+
+  // Full access and an allowing configuration: neither reaches a confined mission.
+  const policy = resolveFence(cfg({ unixSockets: 'allow' }), {
+    timonHome: th, home, platform: 'linux', cwd, missionId: MISSION, agent: 'coder', backend: 'claude',
+    unguarded: true, confined: true, toolchain: [toolchain, join(home, '.gitconfig')], otherProjects: [other],
+  });
+  const fence = createLandlockFence({ status: () => ({ state: 'ready', binary: FENCE as string, abi: PROBE?.abi ?? 0, seccomp: true }), fs: LANDLOCK_FS });
+  assert.equal(fence.probe().available, true);
+  const launch = fence.wrap(policy, process.execPath, ['-e', CONFINED_SCRIPT, th, home, cwd, other, socketPath], join(th, 'run', 'fence', 'confined.policy'));
+  const child = spawn(launch.cmd, launch.args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8'); });
+  child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+  const code = await new Promise<number | null>((resolve) => child.on('close', resolve));
+  assert.equal(code, 0, stderr);
+  const out = JSON.parse(stdout) as Record<string, string>;
+  for (const refused of ['readToken', 'readOtherRepo', 'listHome', 'readSsh', 'readHostSignIn', 'writeGitconfig', 'readOtherProject', 'readOtherToolchain', 'writeToolchain']) {
+    assert.equal(out[refused], 'EACCES', refused);
+  }
+  for (const allowed of ['writeCwd', 'readCwd', 'readGitconfig', 'readToolchain']) assert.equal(out[allowed], 'ok', allowed);
+  assert.notEqual(out.unixSocket, 'ok', 'Unix sockets stay refused');
+});
+
+test('a Codex installed by the standalone script starts under the real fence, its sign-in file stays refused', { skip }, () => {
+  const runtime = process.env.XDG_RUNTIME_DIR;
+  const base = runtime && existsSync(runtime) ? runtime : tmpdir();
+  const root = realpathSync(mkdtempSync(join(base, 'landlock-codex-')));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const home = join(root, 'home');
+  const th = join(home, '.timon');
+  const pkg = join(home, '.codex', 'packages', 'standalone');
+  const release = join(pkg, 'releases', '9.9.9-x86_64-unknown-linux-musl');
+  const launcher = join(home, '.local', 'bin', 'codex');
+  for (const dir of [join(release, 'bin'), dirname(launcher), join(th, 'tmp', 'missions', MISSION)]) mkdirSync(dir, { recursive: true });
+  writeFileSync(join(release, 'bin', 'codex'), '#!/bin/sh\necho codex-ran\n'); // portability: a POSIX script, Linux-only test
+  chmodSync(join(release, 'bin', 'codex'), 0o755);
+  writeFileSync(join(home, '.codex', 'auth.json'), '{"token":"FAKE"}');
+  symlinkSync(release, join(pkg, 'current'));
+  symlinkSync(join(pkg, 'current', 'bin', 'codex'), launcher);
+
+  const fence = createLandlockFence({ status: () => ({ state: 'ready', binary: FENCE as string, abi: PROBE?.abi ?? 0, seccomp: true }), fs: LANDLOCK_FS });
+  assert.equal(fence.probe().available, true);
+  // A Codex-dialect profile of the person's, on an account: `~/.codex` is refused to it.
+  const policyOf = (launchProgram?: string) => resolveFence(cfg(), {
+    timonHome: th, home, platform: 'linux', missionId: MISSION, backend: 'my-local-codex', account: 'acc1', launchProgram,
+  });
+  const run = (policy: FencePolicy, cmd: string, args: string[], name: string) => {
+    const launch = fence.wrap(policy, cmd, args, join(th, 'run', 'fence', `${name}.policy`));
+    // English error messages whatever the machine's locale: the assertions read them.
+    return execFileSync(launch.cmd, launch.args, { stdio: 'pipe', timeout: 10_000, env: { ...process.env, LC_ALL: 'C' } }).toString('utf8');
+  };
+  assert.throws(() => run(policyOf(), launcher, [], 'before'), 'without the launched program the package stays refused');
+  const policy = policyOf(launcher);
+  assert.equal(run(policy, launcher, [], 'codex').trim(), 'codex-ran');
+  assert.throws(() => run(policy, '/bin/cat', [join(home, '.codex', 'auth.json')], 'auth'), /Permission denied|EACCES/); // portability: Linux-only test
+  assert.throws(() => run(policy, '/bin/sh', ['-c', `echo x > ${join(pkg, 'planted')}`], 'plant'), /Permission denied|EACCES|Read-only/); // portability: Linux-only test
 });

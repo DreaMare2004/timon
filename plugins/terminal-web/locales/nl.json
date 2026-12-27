@@ -1,0 +1,72 @@
+{
+  "nav": {
+    "terminal": "Terminal"
+  },
+  "terminal": {
+    "title": "Terminal",
+    "tabs": "Terminalsessies",
+    "state": {
+      "connecting": "Verbinden…",
+      "retrying": "Verbinding verloren, opnieuw verbinden…",
+      "unauthorized": "Sessie verlopen: meld je opnieuw aan.",
+      "ended": "Sessie beëindigd.",
+      "exited": "Shell afgesloten (code {code})."
+    },
+    "actions": {
+      "new": "Nieuwe terminal",
+      "kill": "{name} sluiten (stopt zijn shell)",
+      "reconnect": "Nu opnieuw verbinden",
+      "popOut": "In een zwevend venster openen"
+    },
+    "keys": {
+      "toolbar": "Extra toetsen",
+      "up": "Omhoog",
+      "down": "Omlaag",
+      "left": "Links",
+      "right": "Rechts",
+      "copy": "Kopiëren"
+    },
+    "errors": {
+      "create": "Kan geen terminal starten: {error}",
+      "kill": "Kan de terminal niet sluiten: {error}",
+      "load": "De terminaldienst is niet bereikbaar: {error}"
+    },
+    "unavailable": {
+      "disabled": "De ingebouwde terminal staat uit. Een beheerder kan hem inschakelen in {settingsPath}.",
+      "forbidden": "Je account mag geen terminal openen (toestemming \"terminal:open\").",
+      "session_required": "Meld je aan in de browser om een terminal te openen.",
+      "unauthorized": "Meld je aan om een terminal te openen.",
+      "pty_unavailable": "Deze machine kan geen terminal starten: het pseudoterminalonderdeel kon niet worden geladen. Bekijk het daemonlog."
+    },
+    "scopes": {
+      "none": "Geen project",
+      "label": "Projecten"
+    },
+    "clipboard": {
+      "menu": "Klembord van de terminal",
+      "copy": "Kopiëren",
+      "paste": "Plakken",
+      "copied": "Naar het klembord gekopieerd.",
+      "copyFailed": "Kopiëren mislukt: de browser weigerde toegang tot het klembord.",
+      "pasteFailed": "Kan het klembord niet lezen: sta toegang toe, of plak met Ctrl+Shift+V (Cmd+V op een Mac)."
+    },
+    "island": {
+      "marker": "In de werkruimte openen",
+      "openedThere": "Deze sessie is in de werkruimte geopend.",
+      "show": "Tonen"
+    }
+  },
+  "islands": {
+    "close": "Sluiten",
+    "openIn": {
+      "menu": "In een splitsing openen",
+      "narrow": "In de werkruimte openen",
+      "right": "Rechts",
+      "left": "Links",
+      "bottom": "Onder",
+      "top": "Boven",
+      "center": "In een tabblad",
+      "float": "Als pop-up"
+    }
+  }
+}

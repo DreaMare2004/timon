@@ -129,40 +129,7 @@ export function resetAgentPairs(agent: string): void {
   }
 }
 
-const INPUT_KEYS = new Set(['type', 'message', 'origin']);
-
-/**
- * Was this `user` chat event typed by a human?
- *
- * Two kinds of `user` events reach the bus. Inputs pushed into an agent's
- * stdin, written by the daemon with exactly `{ type, message, origin? }`; and
- * events the CLIs stream back — tool results every turn (an agent sending a
- * message is a tool call), sub-agent prompts — which carry extra keys
- * (`session_id`, `parent_tool_use_id`) or `tool_result` blocks. Mistaking the
- * latter for a human would reset the pair on every turn of the very loop the
- * breaker is meant to stop.
- *
- * Among inputs, the daemon stamps an `origin` with a sender on every text it
- * injects itself (wake digest, mission return, dispatcher brief); its absence
- * is what the chat reads as the human's own bubble. A presentation alone (the
- * human typed a slash command) is still the human.
- */
-export function isHumanInput(payload: unknown): boolean {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
-  const p = payload as Record<string, unknown>;
-  if (p.type !== 'user' || Object.keys(p).some((k) => !INPUT_KEYS.has(k))) return false;
-  const content = (p.message as { content?: unknown } | undefined)?.content;
-  const typed = typeof content === 'string'
-    || (Array.isArray(content) && content.length > 0 && content.every((b) => {
-      const t = (b as { type?: unknown } | null)?.type;
-      return t === 'text' || t === 'image';
-    }));
-  if (!typed) return false;
-  const origin = p.origin;
-  if (!origin || typeof origin !== 'object') return true;
-  const o = origin as { kind?: unknown; from?: unknown };
-  return !(typeof o.kind === 'string' && o.kind && typeof o.from === 'string' && o.from);
-}
+export { isHumanInput } from './user-origin.js';
 
 /** Forget every pair (wake loop stop, tests). */
 export function clearAgentPairs(): void {

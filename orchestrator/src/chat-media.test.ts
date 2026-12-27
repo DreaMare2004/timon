@@ -24,7 +24,7 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-chat-media-test-'));
 const { dbApi } = await import('./db.js');
 const { registerRoutes } = await import('./plugins-bundled/missions/routes.js');
 const {
-  MediaError, collectGeneratedImages, collectedMediaMissionCount, generatedMediaDir, missionMediaBytes, openMissionMedia, parseMediaPath, parseRange, reserveMissionMedia, resetCollectedMedia, sniffMedia,
+  MediaError, collectGeneratedImages, collectedMediaMissionCount, generatedMediaDir, missionMediaBytes, openGeneratedMedia, openMissionMedia, parseMediaPath, parseRange, reserveMissionMedia, resetCollectedMedia, sniffMedia,
 } = await import('./chat-media.js');
 const { allowShowFrom, forgetProviderMediaRoots } = await import('./backends/provider-media.js');
 const { bus } = await import('./bus.js');
@@ -140,6 +140,14 @@ test('without explain, every refused path still answers like a missing file', ()
     const r = refusalOf(() => openMissionMedia(path, [root]));
     assert.deepEqual(r, { status: 404, code: 'refused', message: 'not found' }, path);
   }
+});
+
+test('a symlink substituted for a kept copy is never served or sent', { skip: !canSymlink }, () => {
+  const mission = randomUUID();
+  const file = randomUUID() + '.png';
+  mkdirSync(generatedMediaDir(mission), { recursive: true });
+  symlinkSync(join(outside, 'elsewhere.png'), join(generatedMediaDir(mission), file));
+  assert.equal(statusOf(() => openGeneratedMedia(mission, file)), 404);
 });
 
 test('a symlink that leaves the root answers like a missing file', { skip: !canSymlink }, () => {

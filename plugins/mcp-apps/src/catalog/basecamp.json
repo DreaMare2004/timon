@@ -1,0 +1,64 @@
+{
+  "slug": "basecamp",
+  "name": "Basecamp",
+  "publisher": "37signals",
+  "category": "productivity",
+  "tagline": {
+    "en": "Projects, to-dos, cards and messages",
+    "fr": "Projets, tâches, cartes et messages"
+  },
+  "description": {
+    "en": "Lets your agents read your Basecamp projects, to-dos, card tables, messages, documents and schedules, add and assign to-dos, move cards and draft updates, with the rights of your account. When you connect, you choose whether they may only read or also make changes.",
+    "fr": "Vos agents lisent vos projets Basecamp, leurs tâches, cartes, messages, documents et plannings, ajoutent et attribuent des tâches, déplacent des cartes et rédigent des points d’avancement, avec les droits de votre compte. À la connexion, vous choisissez s’ils peuvent seulement lire ou aussi modifier."
+  },
+  "examples": {
+    "en": [
+      "What is overdue on my plate?",
+      "Turn these meeting notes into to-dos in the launch project",
+      "Draft a Friday update from what we finished this week"
+    ],
+    "fr": [
+      "Qu’est-ce que j’ai en retard ?",
+      "Transforme ces notes de réunion en tâches dans le projet de lancement",
+      "Rédige le point du vendredi à partir de ce qui a été fini cette semaine"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.basecamp.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://basecamp.com",
+    "privacy": "https://37signals.com/policies/privacy",
+    "terms": "https://37signals.com/policies/terms"
+  },
+  "registry": {
+    "name": "com.basecamp/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Bc",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "-0.03 -0.03 32.06 32.06",
+      "paths": [
+        {
+          "d": "M16.001 2.563C24.13 2.563 30.609 12.263 31.919 21.16C31.991 21.651 32.028 21.896 31.975 22.366C31.943 22.653 31.754 23.306 31.628 23.565C31.421 23.991 31.307 24.122 31.081 24.385C27.946 28.029 22.077 29.438 16.001 29.438C9.924 29.438 4.055 28.029 0.919 24.385C0.693 24.122 0.58 23.991 0.372 23.565C0.246 23.306 0.057 22.653 0.025 22.366C-0.028 21.896 0.009 21.651 0.081 21.16C1.391 12.263 7.871 2.563 16.001 2.563ZM20.145 8.949C18.739 8.949 14.807 15.914 13.004 15.914C11.2 15.914 10.263 12.744 8.045 12.757C5.849 12.769 3.586 17.655 2.513 20.323C2.213 21.072 2.062 21.446 2.21 22.143S2.564 23.042 2.976 23.443C4.567 24.99 8.217 27.239 16 27.239C23.795 27.239 27.445 24.983 29.031 23.436C29.44 23.038 29.644 22.838 29.787 22.129C29.929 21.42 29.777 21.059 29.472 20.338C28.783 18.711 27.564 16.176 25.88 14.002C23.977 11.547 21.552 8.949 20.145 8.949Z"
+        }
+      ],
+      "source": "https://basecamp.com/assets/images/general/favicon.svg"
+    }
+  },
+  "palette": [
+    "#1F8A36",
+    "#4FB85C",
+    "#A5D2F5"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

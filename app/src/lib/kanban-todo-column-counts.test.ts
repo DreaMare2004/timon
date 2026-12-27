@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ClientRealtime } from './plugin-host/realtime';
+import { boardSource } from './kanban/board-test-dom';
 
 /**
  * The board's TO DO column counts with the daemon, not with the rows it got:
@@ -34,8 +35,8 @@ async function mount(filters: { agent: string; project: string; q: string }, cal
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { KanbanFiltersContext } = await import('./kanban-filters-context');
-  const { KanbanTodoColumn } = await import('../plugins-client/kanban/kanban-todo-column');
+  const { KanbanFiltersContext } = await boardSource('kanban-filters-context');
+  const { KanbanTodoColumn } = await boardSource('kanban-todo-column');
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => {
     root.render(React.createElement(

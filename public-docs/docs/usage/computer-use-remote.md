@@ -57,6 +57,7 @@ When the host cannot be reached, the agent gets a clear error instead of a silen
 | `computer_app_not_allowed` (403) | The application is not on the host's list for this agent, or not on the agent's own list. |
 | `computer_background_only` (403) | One of the two sides allows the application in the background only. |
 | `computer_stopped` (409) | The host's person stopped computer use. Only a person on the host resumes it. |
+| `computer_screen_locked` (409) | The host's screen is locked, asleep or taken by another user's session. The agent stops and warns; the host's person unlocks it. |
 | `computer_host_timeout` (504) | The host did not answer within 35 seconds. |
 
 An agent that runs on a machine with no desktop, and has no target computer set, is told where it runs, which computers already share with that machine, and the two settings that aim it at one (sharing on the other computer, the target in the agent's settings); it is asked to request the user's help rather than install anything elsewhere. The agent's computer-use card shows the same explanation, with a one-click **Control** button for a computer that already shares. When a host has no entry for the agent yet, a request appears on that computer and the agent's error says so.
@@ -72,7 +73,7 @@ An agent that runs on a machine with no desktop, and has no target computer set,
 - A command delivered at the very moment the host's connection closes is lost: the agent gets `computer_host_timeout` after 35 seconds and can try again.
 - The host runs one command at a time per agent daemon; commands wait in order.
 - The queue and the list of hosts live in the agent's daemon's memory: after it restarts, hosts reappear within 15 seconds.
-- A screenshot is the host's whole screen. Close what the agent must not see before sharing.
+- Screenshots from an updated host contain only the selected application window. [Action rules](computer-use.md#set-action-rules) are configured on the daemon running the agent. The host still applies its own sharing and application permissions.
 - The same cautions as for a local agent apply, and more so: the agent acts with your accounts on a computer you may not be looking at. Share the host only with the agents you trust, in the applications they need, and keep the background mode for applications that have a rich accessibility tree.
 
 ## Security

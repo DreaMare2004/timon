@@ -26,11 +26,15 @@ import {
   type SkippedAttachment,
 } from './chat-attachments.js';
 import { defaultBackendName } from './backends/index.js';
+import { redirectIfStillDry, type FallbackTarget } from './backend-fallback.js';
 import { attachmentsRefusal } from './backends/capabilities.js';
-import { rejectIfDenied } from './users/identity.js';
+import { rejectIfDenied, spawnOwnerOf } from './users/identity.js';
+import { rejectIfAgentDenied } from './users/sharing-gate.js';
 import { launchErrorStatus, missionLaunchErrorBody } from './resources.js';
 import { isPrivilegedCaller, overrideAuthority, rejectOverride, type SpawnOverrides, spawnOverrideRefusal, spawnWideningDenied } from './users/privileged-overrides.js';
 import { apiError } from './api-error.js';
+import { parsePreambleMode, preambleRefusal } from './preamble-mode.js';
+import { requestedSourceMeta } from './read-only-mission.js';
 
 type SpawnBody = {
   trace_id?: string;
@@ -77,6 +81,9 @@ type SpawnBody = {
   reasoning_effort?: string | null;
   /** Per-mission override of the backend (claude / codex). */
   backend_override?: string | null;
+  /** How much of Timon's preamble the mission gets: `full` (default), `minimal`, `none`
+   *  (`preamble-mode.ts`). Persisted on the mission row, so every turn keeps it. */
+  preamble?: string | null;
   /** Display name set by the launcher (`title_source = 'preset'`); absent, a
    *  conversation gets a generated title at the end of its first turn. */
   title?: string | null;
@@ -130,11 +137,38 @@ export function spawnHasContent(body: Pick<SpawnBody, 'mission' | 'input' | 'pas
   return text.trim().length > 0 || carried(body.pasted) || carried(body.attachments);
 }
 
+/**
+ * Quota fallback for a fresh mission launched through the spawn route (#434).
+ * Wakes, tasks and `send` already move to the fallback when their backend is
+ * dry; without this, a spawn on a cooling-down backend was born
+ * failed/rate_limit. An explicit backend or model from the caller is never
+ * overridden (it keeps failing loudly), and a `none` rule or an unusable
+ * fallback leaves the launch as it was.
+ */
+export async function spawnFallbackTarget(
+  body: Pick<SpawnBody, 'backend_override' | 'model_override' | 'source_meta'>,
+  agentConfig: { backend?: string | null; model?: string | null } | null,
+  ownerUserId: string | null,
+): Promise<FallbackTarget | null> {
+  if (body.backend_override || body.model_override) return null;
+  const meta = body.source_meta && typeof body.source_meta === 'object'
+    ? body.source_meta as Record<string, unknown> : null;
+  const parent = typeof meta?.parent_mission_id === 'string' ? meta.parent_mission_id : null;
+  let seriesId: string | null = null;
+  try { seriesId = parent ? dbApi.seriesIdForMission(parent) : null; } catch { /* no series */ }
+  return redirectIfStillDry(agentConfig?.backend ?? defaultBackendName(), {
+    seriesId,
+    scope: 'orchestrator',
+    fromModel: agentConfig?.model ?? null,
+    ownerUserId,
+  });
+}
+
 const handleSpawnOnce = async (req: express.Request, res: express.Response) => {
   if (rejectIfDenied(req, res, 'missions:spawn')) return;
   const body = req.body as SpawnBody;
   const receipt = channelReceipt(body);
-  const previousMission = receipt && findChannelMission(receipt, req.auth?.user?.id ?? null);
+  const previousMission = receipt && findChannelMission(receipt, spawnOwnerOf(req.auth));
   if (previousMission) { res.status(200).json({ mission_id: previousMission, idempotent: true }); return; }
   if (body.trace_id !== undefined && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.trace_id)) {
     res.status(400).json(apiError('trace_id_invalid', 'trace_id must be a UUID'));
@@ -150,6 +184,12 @@ const handleSpawnOnce = async (req: express.Request, res: express.Response) => {
     res.status(400).json(apiError('title_invalid', 'title must be a string of at most 200 characters'));
     return;
   }
+  // zod before anything else: an unknown mode is a 400, never a silent `full`.
+  const preamble = parsePreambleMode(body.preamble);
+  if (!preamble.ok) {
+    res.status(400).json(apiError('preamble_invalid', preamble.error));
+    return;
+  }
   // Delegation list: an agent (its mission-bound token, or the mission its CLI
   // names) hands work only to the agents its `orchestrates` covers. A human or
   // an operator has no list. Before any side effect, like the checks below.
@@ -160,6 +200,9 @@ const handleSpawnOnce = async (req: express.Request, res: express.Response) => {
     res.status(403).json(apiError('orchestration_denied', `spawn refused: ${orchestrationRefusal}`, { detail: orchestrationRefusal }));
     return;
   }
+  // Project sharing: launching an agent of a project needs `launch` there; one
+  // of a project the caller may not see answers like an unknown agent.
+  if (rejectIfAgentDenied(req, res, agent, 'launch')) return;
   // secu-4: the body may widen what an admin granted to the target agent
   // (tools, MCP servers, backend). Checked BEFORE any side effect, against
   // that agent's own config — an override that stays inside it is a no-op.
@@ -169,6 +212,12 @@ const handleSpawnOnce = async (req: express.Request, res: express.Response) => {
   const widening = spawnWideningDenied(req, body, agentConfig, agent);
   if (widening) {
     rejectOverride(req, res, 'spawn.override_denied', `agent:${agent}`, widening);
+    return;
+  }
+  // `none` is the right to set the agent's system prompt, judged for a superadmin's mission token too.
+  const preambleDenied = preambleRefusal(req, preamble.value, agent);
+  if (preambleDenied) {
+    rejectOverride(req, res, 'spawn.override_denied', `agent:${agent}`, preambleDenied);
     return;
   }
   if (!isPrivilegedCaller(req)) {
@@ -207,7 +256,7 @@ const handleSpawnOnce = async (req: express.Request, res: express.Response) => {
   // Idempotency: replay the cached mission_id when the same key fires
   // again within TTL. Cleared inline of any stale entries to keep the
   // map bounded without a separate sweeper.
-  const ownerUserId = req.auth?.user?.id ?? null;
+  const ownerUserId = spawnOwnerOf(req.auth);
   const key = body.idempotency_key ? idempotencyKey(body.idempotency_key, ownerUserId) : undefined;
   if (key) {
     const hit = idempotentMission(key);
@@ -219,12 +268,16 @@ const handleSpawnOnce = async (req: express.Request, res: express.Response) => {
     }
   }
   const source = body.source_channel
-    ? { channel: body.source_channel, meta: body.source_meta }
+    ? { channel: body.source_channel, meta: requestedSourceMeta(body.source_meta) }
     : undefined;
   // The lineage code after the spawn can throw while the mission is alive: only
   // a spawn that did not happen frees the files.
   let started = false;
   try {
+    const redirect = await spawnFallbackTarget(body, agentConfig, ownerUserId);
+    if (redirect) {
+      console.warn(`[fallback] spawn ${agent} redirected to ${redirect.backend} (backend exhausted)`);
+    }
     await spawnAgent(agent, mission, source, {
       missionId,
       // 'resume_session_id' must be present on the parsed object to count as
@@ -236,9 +289,10 @@ const handleSpawnOnce = async (req: express.Request, res: express.Response) => {
       extraSkills: body.extra_skills,
       extraMcpServers: body.extra_mcp_servers,
       extraAllowedTools: body.extra_allowed_tools,
-      modelOverride: body.model_override ?? null,
+      modelOverride: redirect?.model ?? body.model_override ?? null,
       reasoningEffort: body.reasoning_effort ?? null,
-      backendOverride: body.backend_override ?? null,
+      backendOverride: redirect?.backend ?? body.backend_override ?? null,
+      preamble: preamble.value ?? null,
       // Owner BEFORE the child starts: the injected `TIMON_API_TOKEN` is
       // issued from `missions.owner_user_id` (M.5). Setting it after spawn
       // left the process running as the daemon.
@@ -272,6 +326,6 @@ const handleSpawnOnce = async (req: express.Request, res: express.Response) => {
 export const handleSpawn = async (req: express.Request, res: express.Response): Promise<void> => {
   const receipt = channelReceipt(req.body ?? {});
   if (!receipt) return handleSpawnOnce(req, res);
-  const key = JSON.stringify([req.auth?.user?.id ?? null, receipt.channel, receipt.id]);
+  const key = JSON.stringify([spawnOwnerOf(req.auth), receipt.channel, receipt.id]);
   return serializeReceipt(key, () => handleSpawnOnce(req, res));
 };

@@ -3,7 +3,7 @@
  * app's relay (TODO #329, step P2d). Server side only.
  *
  * The local daemon keeps the fleet (`GET /api/machines/:id/credential`,
- * `orchestrator/src/machines/http.ts`). It answers only:
+ * `plugins/machines/src/routes.ts`). It answers only:
  *   - for the person whose LOCAL session cookie comes with the call — another
  *     account's machine and an unknown id are the same 404, so this lookup IS
  *     the check that the `timon_machine` cookie names a machine of this user;

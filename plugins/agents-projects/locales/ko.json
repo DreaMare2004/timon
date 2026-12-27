@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "보관됨 · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, other {프로젝트 #개 완료}}",
+        "doneWithFailures": "{done}개 완료 · {failed}개 실패",
+        "oneByOne": "프로젝트마다 확인합니다",
+        "running": "{done}/{total}…"
+      },
+      "filter": "이것만 표시: {label}",
+      "filterBar": "적용된 필터",
+      "layout": {
+        "cards": "카드",
+        "label": "보기 방식",
+        "list": "목록"
+      },
+      "showAll": "모두 표시",
+      "showing": "{count, plural, other {프로젝트 #개 표시 중}}",
+      "signals": {
+        "hide": "표시 항목 숨기기(git, 컨테이너…)",
+        "label": "표시 항목",
+        "show": "표시 항목 보기(git, 컨테이너…)"
+      },
+      "sort": {
+        "activity": "활동",
+        "current": "정렬: {mode}",
+        "label": "정렬",
+        "name": "이름",
+        "urgency": "긴급도"
+      },
+      "title": "할 일"
+    },
+    "card": {
+      "actions": "{name} 작업",
+      "agentTip": "{name} · {role}",
+      "archived": "보관됨",
+      "atWork": "{count, plural, other {에이전트 #개 작업 중}}",
+      "decideCommands": "대기 중인 명령을 {name}에서 결정",
+      "decideCommandsHere": "대기 중인 명령을 보려면 프로젝트를 여세요",
+      "edit": "프로젝트 편집",
+      "hidden": "그리드에서 숨김",
+      "moreAgents": "{count, plural, other {에이전트 #개 더}}",
+      "open": "{name} 열기",
+      "openTerminal": "해당 폴더에서 터미널 열기",
+      "terminalRefused": "이 페이지에서는 터미널을 열 수 없습니다."
+    },
+    "filterProject": "프로젝트 필터…",
+    "hiddenProjects": "숨김 · {count}",
+    "hideArchivedProjects": "보관된 프로젝트 다시 숨기기",
+    "hideHiddenProjects": "제외한 프로젝트 다시 숨기기",
+    "hideProject": "그리드에서 이 프로젝트 숨기기",
+    "loading": "불러오는 중…",
+    "noMatchingProject": "필터와 일치하는 프로젝트가 없습니다.",
+    "openAgent": "{name} 열기",
+    "showArchivedProjects": "보관된 프로젝트 표시",
+    "showHiddenProjects": "숨긴 프로젝트 표시",
+    "showProject": "이 프로젝트 표시",
+    "workspaceBar": {
+      "all": "전체",
+      "label": "워크스페이스"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "변경을 적용할 수 없습니다: {error}",
+    "confirmApply": "확인",
+    "confirmNoPole": "워크스페이스 없음",
+    "removedProject": "프로젝트 {project}은(는) 더 이상 워크스페이스에 속하지 않습니다",
+    "undo": "실행 취소",
+    "undone": "변경이 취소되었습니다"
+  },
+  "agentsViews": {
+    "projects": "프로젝트",
+    "workspaceActions": "{name} 작업"
+  },
+  "confirmDialog": {
+    "delete": "삭제"
+  },
+  "nav": {
+    "projects": "프로젝트"
+  },
+  "projectSections": {
+    "asleepSince": "30일 넘게 활동 없음",
+    "collapse": "접기",
+    "counts": "{projects, plural, other {프로젝트 #개}} · {agents, plural, other {에이전트 #개}}",
+    "curve": "최근 7일간 {count, plural, other {미션 #개}}",
+    "edit": "편집",
+    "empty": "아직 프로젝트가 없습니다.",
+    "emptyDrop": "아직 프로젝트가 없습니다. 프로젝트 카드를 여기에 놓으면 이 워크스페이스로 옮겨집니다.",
+    "expand": "펼치기",
+    "fold": "{count, plural, other {휴면 프로젝트 #개}} 접기",
+    "lead": "리더: {name}",
+    "show": "{count, plural, other {휴면 프로젝트 #개}} 표시",
+    "unsorted": "미분류",
+    "working": "{count, number}개 작업 중"
+  }
+}

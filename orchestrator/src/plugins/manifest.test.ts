@@ -13,9 +13,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRAND } from '../brand.js';
 import {
-  readManifest, PLUGIN_API_VERSION, SLOT_API_VERSIONS, ALLOWED_INJECT, PLUGIN_PERMISSIONS, SENSITIVE_PLUGIN_PERMISSIONS, ORDINARY_PLUGIN_PERMISSIONS,
+  readManifest, PLUGIN_API_VERSION, SLOT_API_VERSIONS, ALLOWED_INJECT, PLUGIN_PERMISSIONS, SENSITIVE_PLUGIN_PERMISSIONS, ORDINARY_PLUGIN_PERMISSIONS, SIGNED_ONLY_PLUGIN_PERMISSIONS,
   dictationEgressLines, PluginManifestSchema, PLUGIN_KINDS,
   PROVIDER_CREDENTIAL_DIRS_MAX, PROVIDER_CREDENTIAL_DIRS_LEGACY_MAX, PROVIDER_CREDENTIAL_DIRS_API_VERSION,
+  PRESENTATION_API_VERSION, PRESENTATION_FIELDS,
 } from './manifest.js';
 
 /** A plugin `package.json`, overriding only what the test observes. */
@@ -50,6 +51,23 @@ test('a complete manifest is accepted as is', () => {
   assert.equal(res.manifest.license.required, true);
   assert.equal(res.manifest.client?.mode, 'esm', 'iframe can never be the default');
   assert.deepEqual(res.manifest.client?.external, []);
+});
+
+test('MCP attachment declarations require API 26, a permission and a public HTTP endpoint shape', () => {
+  const permissions = ['mcp:attach'];
+  const server = { id: 'search', url: 'https://mcp.example.test/tools' };
+  const read = (decl: unknown) => readManifest(pkg({ permissions, mcpServers: [decl] }));
+  assert.ok(read(server).ok);
+  assert.ok(read({ ...server, url: 'http://93.184.216.34/mcp' }).ok);
+  assert.equal(readManifest(pkg({ apiVersion: 25, permissions, mcpServers: [server] })).ok, false);
+  assert.equal(readManifest(pkg({ mcpServers: [server] })).ok, false);
+  assert.equal(readManifest(pkg({ permissions })).ok, false);
+  assert.equal(read({ ...server, type: 'stdio', command: 'tool' }).ok, false);
+  for (const url of [
+    'file://example.test/mcp', 'https://127.0.0.1/mcp', 'https://[::1]/mcp', 'https://alias.localhost/mcp',
+    'https://user:pass@mcp.example.test/tools', 'https://mcp.example.test/tools?key=example',
+    'https://mcp.example.test/tools#example',
+  ]) assert.equal(read({ ...server, url }).ok, false, url);
 });
 
 test('a minimal manifest gets safe defaults', () => {
@@ -333,6 +351,115 @@ test('icon is an SVG of the package, never a URL nor a raster', () => {
   }
 });
 
+/** Every presentation field, valid. */
+const PRESENTATION = {
+  title: 'Acme CRM sync — your contacts in every agent',
+  summary: 'Keeps the Acme CRM contacts a mission reads up to date.',
+  categories: ['productivity', 'crm'],
+  keywords: ['crm', 'contacts', 'Acme'],
+  homepage: 'https://acme.test/timon',
+  repository: 'https://github.com/acme/timon-crm-sync',
+  support: 'help@acme.test',
+  palette: ['#24292F', '#f38020'],
+};
+
+test('an invalid palette is ignored at every contract, never a refusal', () => {
+  const invalid = [
+    ['#24292F'],
+    ['#111111', '#222222', '#333333', '#444444', '#555555'],
+    ['#24292F', 'rebeccapurple'],
+    ['#24292F', '#abc'],
+    ['#24292F', '#000000;background:url(https://evil.test)'],
+    '#24292F',
+    42,
+  ];
+  for (const apiVersion of [PRESENTATION_API_VERSION - 1, PRESENTATION_API_VERSION]) {
+    for (const palette of invalid) {
+      const res = readManifest(pkg({ apiVersion, palette }));
+      assert.ok(res.ok, `${apiVersion} ${JSON.stringify(palette)}: ${res.ok ? '' : res.message}`);
+      assert.equal(res.manifest.palette, undefined, JSON.stringify(palette));
+    }
+  }
+});
+
+test('a manifest written before the presentation fields reads the same', () => {
+  const res = readManifest(pkg({ apiVersion: 1, label: 'Acme', description: 'Sync.', author: 'Acme' }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  for (const key of Object.keys(PRESENTATION)) {
+    assert.equal(key in res.manifest, false, `${key} stays absent, not defaulted`);
+  }
+  assert.equal(res.manifest.label, 'Acme');
+});
+
+test('the presentation fields are read from contract 38', () => {
+  const res = readManifest(pkg({ apiVersion: PRESENTATION_API_VERSION, ...PRESENTATION }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.deepEqual(
+    Object.fromEntries(Object.keys(PRESENTATION).map((key) => [key, res.manifest[key as keyof typeof PRESENTATION]])),
+    PRESENTATION,
+  );
+  const page = readManifest(pkg({ support: 'https://acme.test/help' }));
+  assert.ok(page.ok, page.ok ? '' : page.message);
+  assert.equal(page.manifest.support, 'https://acme.test/help');
+});
+
+test('an invalid presentation field refuses a manifest of contract 38, with its path', () => {
+  const invalid: Array<[string, unknown]> = [
+    ['title', ''],
+    ['title', 'two\nlines'],
+    ['title', 'x'.repeat(101)],
+    ['summary', 'x'.repeat(201)],
+    ['summary', 42],
+    ['categories', []],
+    ['categories', ['Productivity']],
+    ['categories', ['a', 'bb', 'cc', 'dd'].map((c) => `cat-${c}`)],
+    ['categories', ['crm', 'crm']],
+    ['keywords', ['x'.repeat(33)]],
+    ['keywords', Array.from({ length: 11 }, (_, i) => `k${i}`)],
+    ['keywords', ['CRM', 'crm']],
+    ['homepage', 'http://acme.test'],
+    ['homepage', 'javascript:alert(1)'],
+    ['homepage', 'https://user:secret@acme.test'],
+    ['homepage', 'acme.test'],
+    ['repository', { type: 'git', url: 'git+https://github.com/acme/x.git' }],
+    ['repository', 'git+https://github.com/acme/x.git'],
+    ['support', 'not an address'],
+    ['support', 'mailto:help@acme.test'],
+    ['support', 'ftp://acme.test'],
+  ];
+  for (const [key, value] of invalid) {
+    const res = readManifest(pkg({ apiVersion: PRESENTATION_API_VERSION, [key]: value }));
+    assert.ok(!res.ok, `${key}: ${JSON.stringify(value)} must be refused`);
+    assert.equal(res.code, 'manifest');
+    assert.match(res.message, new RegExp(`${key}`), `the refusal names \`${key}\``);
+  }
+});
+
+test('below contract 38 an invalid presentation field is dropped, never a refusal', () => {
+  // A key the daemon ignored before 38 cannot start refusing a plugin already installed.
+  const res = readManifest(pkg({
+    apiVersion: PRESENTATION_API_VERSION - 1,
+    repository: { type: 'git', url: 'git+https://github.com/acme/x.git' },
+    title: '',
+    summary: PRESENTATION.summary,
+  }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.equal('repository' in res.manifest, false);
+  assert.equal('title' in res.manifest, false);
+  assert.equal(res.manifest.summary, PRESENTATION.summary, 'a valid one is kept');
+  // The rest of the manifest is judged as before.
+  const broken = readManifest(pkg({ apiVersion: 10, repository: 42, icon: 'icon.png' }));
+  assert.ok(!broken.ok);
+  assert.match(broken.message, /icon/);
+  assert.doesNotMatch(broken.message, /repository/);
+});
+
+test('the presentation fields are listed once, for the manifest and for its leniency', () => {
+  const schemaKeys = Object.keys(PluginManifestSchema.shape);
+  for (const key of Object.keys(PRESENTATION_FIELDS)) assert.ok(schemaKeys.includes(key), key);
+  assert.deepEqual(Object.keys(PRESENTATION_FIELDS).sort(), Object.keys(PRESENTATION).sort());
+});
+
 test('the `examples/plugin-*` templates are accepted by the schema', async () => {
   // They are the executable documentation of the contract: if the schema refuses them,
   // the schema is wrong, not the template.
@@ -383,7 +510,7 @@ test('the permissions that act on other people\'s work or validate an action are
     'questions:answer', 'missions:control', 'missions:transcript', 'kanban:delete', 'kanban:read:project', 'triggers:write', 'triggers:execute',
     'routines:write', 'pipelines:write', 'pipelines:run', 'workflows:run', 'memory:write', 'chat:command', 'agents:manage', 'messages:send', 'host:exec',
     'projects:manage', 'memory:read', 'chat:media', 'secrets:read', 'mcp:issue', 'connections:users:read', 'accounts:manage', 'plugins:manage',
-    'browser:control', 'browser:annotations:read', 'browser:annotations:write', 'dictation:engine',
+    'browser:control', 'browser:annotations:read', 'browser:annotations:write', 'dictation:engine', 'voice:engine', 'speech:engine', 'connections:users:write',
   ]) assert.ok((SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes(permission), permission);
   // Public documentation is not a secret.
   assert.ok(!(SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes('docs:read'));
@@ -522,6 +649,27 @@ test('`provider` is read only for `kind: provider`', () => {
   const res = readManifest(pkg({ provider: { binaries: [{ name: 'agent' }] } }));
   assert.ok(!res.ok);
   assert.match(res.message, /provider/);
+});
+
+test('call slots refuse missing rights, older APIs and inconsistent destinations', () => {
+  for (const kind of ['voice', 'speech']) {
+    const engine = { id: 'my-engine', runtime: 'page', egress: 'none' };
+    const base = { kind, permissions: [kind + ':engine'], client: { slots: [kind + '.engine'] }, [kind]: { engines: [engine] } };
+    for (const invalid of [{ permissions: [] }, { apiVersion: 39 }, { client: undefined }, { kind: 'behavior' },
+      { [kind]: undefined }, { [kind]: { engines: [] } }, { [kind]: { engines: [engine, engine] } }]) {
+      refusal(pkg({ ...base, ...invalid }));
+    }
+    for (const change of [{ runtime: 'daemon' }, { webrtc: 'Service' }, { egress: ['api.example.org'] },
+      { egress: 'daemon', webrtc: ' ' }, { context: 'everything' }, { id: '?' }]) {
+      refusal(pkg({ ...base, [kind]: { engines: [{ ...engine, ...change }] } }));
+    }
+    assert.ok(readManifest(pkg(base)).ok);
+  }
+  const bubble = { kind: 'overlay', client: { slots: ['call.bubble'] }, permissions: ['call:bubble'] };
+  refusal(pkg({ ...bubble, permissions: [] }));
+  refusal(pkg({ ...bubble, apiVersion: 39 }));
+  refusal(pkg({ ...bubble, kind: 'behavior' }));
+  assert.ok(readManifest(pkg(bubble)).ok);
 });
 
 // --- kind: dictation (API 14, TODO #484). Refusals first: an engine hears the user's voice.
@@ -836,6 +984,35 @@ test('business events between plugins need API 22: a released host 21 refuses th
   assert.ok(readManifest(pkg({ apiVersion: 3, permissions: ['events:register', 'events:publish'] })).ok);
 });
 
+test('contracts between plugins need API 39, and implements needs its permission', () => {
+  const names = ['acme-notes:exporter@1', 'acme-notes:exporter@2'];
+  for (const permission of ['contracts:define', 'contracts:implement', 'contracts:call:users']) {
+    assert.match(refusal(pkg({ apiVersion: 38, permissions: [permission] })),
+      new RegExp(`permission \`${permission}\` needs \`apiVersion: 39\` or later`));
+    assert.ok(readManifest(pkg({ apiVersion: 39, permissions: [permission] })).ok);
+  }
+  assert.match(refusal(pkg({ apiVersion: 38, implements: names })), /`implements` needs `apiVersion: 39` or later/);
+  assert.match(refusal(pkg({ apiVersion: 39, implements: names })), /`implements` requires permission `contracts:implement`/);
+  const res = readManifest(pkg({ apiVersion: 39, permissions: ['contracts:implement'], implements: names }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.deepEqual(res.manifest.implements, names);
+  for (const bad of [['exporter'], ['acme-notes:exporter'], ['acme-notes:exporter@0'], ['acme-notes:*@1'], ['Acme:exporter@1'], [names[0], names[0]], 'acme-notes:exporter@1',
+    Array.from({ length: 51 }, (_, i) => `acme-notes:exporter@${i + 1}`)]) {
+    refusal(pkg({ apiVersion: 39, permissions: ['contracts:implement'], implements: bad }));
+  }
+  // Older manifests carry no trace of the field.
+  const old = readManifest(pkg({ apiVersion: 38 }));
+  assert.ok(old.ok && old.manifest.implements === undefined);
+});
+
+test('implementing and calling for a named account are sensitive, and implementing is for signed plugins', () => {
+  const sensitive: readonly string[] = SENSITIVE_PLUGIN_PERMISSIONS;
+  assert.ok(!sensitive.includes('contracts:define'));
+  assert.ok(sensitive.includes('contracts:implement'));
+  assert.ok(sensitive.includes('contracts:call:users'));
+  assert.deepEqual([...SIGNED_ONLY_PLUGIN_PERMISSIONS], ['contracts:implement']);
+});
+
 test('ctx.google needs API 22, the sensitive google:use permission and a google block, together', () => {
   // A host 21 has no `ctx.google`: the plugin would load there and find the member missing.
   const google = { scopes: ['gmail.readonly', 'gmail.compose'], why: 'Prepares replies.' };
@@ -851,6 +1028,24 @@ test('ctx.google needs API 22, the sensitive google:use permission and a google 
   const res = readManifest(pkg({ apiVersion: 22, permissions: ['google:use'], google }));
   assert.ok(res.ok, res.ok ? '' : res.message);
   assert.ok((SENSITIVE_PLUGIN_PERMISSIONS as readonly string[]).includes('google:use'));
+});
+
+test('the Kanban pipeline and approval permissions need API 37, and pipelines:* implies none of them', () => {
+  // A host 36 has no `ctx.kanban.pipelines` nor `ctx.approvals`.
+  for (const permission of ['kanban-pipelines:read', 'kanban-pipelines:write', 'kanban-pipelines:extend', 'approvals:read']) {
+    assert.match(refusal(pkg({ apiVersion: 36, permissions: [permission] })),
+      new RegExp(`permission \`${permission}\` needs \`apiVersion: 37\``));
+    const res = readManifest(pkg({ apiVersion: 37, permissions: [permission] }));
+    assert.ok(res.ok, res.ok ? '' : res.message);
+  }
+  // Writing decides what runs unattended; extending runs plugin code in the daemon.
+  const sensitive: readonly string[] = SENSITIVE_PLUGIN_PERMISSIONS;
+  assert.ok(sensitive.includes('kanban-pipelines:write'));
+  assert.ok(sensitive.includes('kanban-pipelines:extend'));
+  // The legacy permissions stay what they were: a plugin declaring them gets nothing new.
+  const legacy = readManifest(pkg({ apiVersion: 37, permissions: ['pipelines:read', 'pipelines:write', 'pipelines:run'] }));
+  assert.ok(legacy.ok);
+  if (legacy.ok) assert.ok(!legacy.manifest.permissions.some((p) => p.startsWith('kanban-pipelines:') || p === 'approvals:read'));
 });
 
 test('the job and Publish on GitHub dialogs join wave 19', () => {
@@ -897,6 +1092,38 @@ test('the agent folders slot opens in wave 20', () => {
   assert.equal(SLOT_API_VERSIONS['agent.folders'], 20);
 });
 
+test('the three marketplace slots open in wave 38', () => {
+  // `useMarketplaceCard` and `useMarketplacePage` are missing from a host 36,
+  // the last one published before them: a manifest naming one of the slots
+  // must declare 38, or its browser half would die there on a missing import.
+  for (const slot of ['marketplace.card', 'marketplace.page', 'marketplace.plugin.section']) {
+    const message = refusal(pkg({ apiVersion: 37, client: { slots: [slot] } }));
+    assert.ok(message.includes(`names \`${slot}\`, which needs \`apiVersion: 38\``), message);
+    const res = readManifest(pkg({ apiVersion: 38, client: { slots: [slot] } }));
+    assert.ok(res.ok, res.ok ? '' : res.message);
+    assert.equal(SLOT_API_VERSIONS[slot], 38);
+  }
+});
+
+test('the four shared pieces of the Plugins area open in wave 38', () => {
+  // Their hooks (`usePluginRow`…) are missing from a host 36: an occupant must declare 38.
+  for (const slot of ['plugins.tile', 'plugins.cover', 'plugins.row', 'plugins.install', 'plugins.empty', 'plugins.bento', 'items.tile', 'items.row', 'items.page']) {
+    const message = refusal(pkg({ apiVersion: 37, client: { slots: [slot] } }));
+    assert.ok(message.includes(`names \`${slot}\`, which needs \`apiVersion: 38\``), message);
+    const res = readManifest(pkg({ apiVersion: 38, client: { slots: [slot] } }));
+    assert.ok(res.ok, res.ok ? '' : res.message);
+  }
+});
+
+test('the two shared pieces of the skill screens open in wave 38', () => {
+  for (const slot of ['skills.recipients', 'skills.holders']) {
+    const message = refusal(pkg({ apiVersion: 37, client: { slots: [slot] } }));
+    assert.ok(message.includes(`names \`${slot}\`, which needs \`apiVersion: 38\``), message);
+    const res = readManifest(pkg({ apiVersion: 38, client: { slots: [slot] } }));
+    assert.ok(res.ok, res.ok ? '' : res.message);
+  }
+});
+
 test('the pull request window slot opens in wave 20', () => {
   // `usePullRequestDialog` is missing from a host 19 (0.1.10, 0.1.11), which
   // only let a bundled occupant take the slot: a manifest naming it must
@@ -906,6 +1133,16 @@ test('the pull request window slot opens in wave 20', () => {
   const res = readManifest(pkg({ apiVersion: 20, client: { slots: ['kanban.pull.dialog'] } }));
   assert.ok(res.ok, res.ok ? '' : res.message);
   assert.equal(SLOT_API_VERSIONS['kanban.pull.dialog'], 20);
+});
+
+test('the Kanban pipelines editor slot opens in wave 37', () => {
+  // `usePipelineEditor` is missing from a host 36: a manifest naming the slot
+  // must declare 37, or its browser half would die there on a missing import.
+  const message = refusal(pkg({ apiVersion: 36, client: { slots: ['kanban.pipeline.editor'] } }));
+  assert.ok(message.includes('names `kanban.pipeline.editor`, which needs `apiVersion: 37`'), message);
+  const res = readManifest(pkg({ apiVersion: 37, client: { slots: ['kanban.pipeline.editor'] } }));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.equal(SLOT_API_VERSIONS['kanban.pipeline.editor'], 37);
 });
 
 test('`root` outside a layout is refused, whatever the other kind', () => {
@@ -998,4 +1235,11 @@ test('team: the document is a JSON file of the package, never out of it', () => 
   }
   const nested = readManifest(teamPkg({ team: { manifest: 'pack/team.json' } }));
   assert.ok(nested.ok, nested.ok ? '' : nested.message);
+});
+
+test('`@timon/system` in the browser half is refused to a manifest without `system`', () => {
+  const client = { slots: ['overlay'], external: ['react', '@timon/system'] };
+  assert.match(refusal(pkg({ apiVersion: 38, client })), /`@timon\/system` .* reserved to packages signed by Timon/);
+  const read = readManifest(pkg({ apiVersion: 38, client, system: ['http'] }));
+  assert.ok(read.ok, read.ok ? '' : read.message);
 });

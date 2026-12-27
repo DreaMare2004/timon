@@ -1,0 +1,16 @@
+{
+  "panel": {
+    "empty": "설치된 스킬이 없습니다. 만들 곳:",
+    "less": "접기",
+    "attached": "연결됨 — 클릭하면 해제",
+    "attach": "클릭해 에이전트에 연결",
+    "native": "Claude Code 에이전트만 기본으로 불러오며, Codex 등 다른 백엔드는 불러오지 않습니다 (연결 불가)",
+    "notAttachable": "미션에서 사용할 수 없음: 연결하려면 Marketplace → 스킬에서 Timon(으)로 가져오세요",
+    "manage": "관리",
+    "loading": "불러오는 중…"
+  },
+  "widget": {
+    "title": "에이전트 스킬",
+    "description": "채팅에 열린 에이전트의 스킬. 켜거나 끌 수 있습니다."
+  }
+}

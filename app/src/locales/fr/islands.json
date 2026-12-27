@@ -84,7 +84,8 @@
     },
     "chat": {
       "title": "Chat",
-      "titleOf": "{agent}"
+      "titleOf": "{agent}",
+      "titleNamed": "{agent} · {title}"
     },
     "proposal": {
       "open": {
@@ -156,13 +157,6 @@
       "earlier": "Déplacer {title} à gauche",
       "later": "Déplacer {title} à droite",
       "moved": "{title} déplacé"
-    }
-  },
-  "terminal": {
-    "island": {
-      "marker": "Ouverte dans l'espace",
-      "openedThere": "Cette session est ouverte dans l'espace.",
-      "show": "L'afficher"
     }
   }
 }

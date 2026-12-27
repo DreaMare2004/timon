@@ -1,0 +1,15 @@
+{
+  "title": "Anonyme Nutzungsstatistik",
+  "share": "Anonyme Nutzungsstatistik teilen",
+  "turnOff": "Ausschalten",
+  "turnOn": "Einschalten",
+  "details": "Was gesendet wird",
+  "more": "Weitere Aktionen",
+  "close": "Schließen",
+  "sentTitle": "Was gesendet wird",
+  "sent": "App-Version, Betriebssystem, Prozessortyp und Lizenzstufe; Starts und Updates der App; welche Bereiche der App geöffnet werden; Einrichtungsschritte; genutzte Funktionen und ob sie funktioniert haben; Durchläufe mit Dauer, Ergebnis und Token-Anzahl; welche eingebauten Werkzeuge und KI-Anbieter genutzt werden; eine tägliche Zahl der Agenten, Projekte und Plugins; Aktionen zu Aufgaben, Plugins, Lizenz und Browser.",
+  "neverTitle": "Was nie gesendet wird",
+  "never": "Deine Prompts, Antworten oder Dateien; Namen deiner Projekte, Agenten, Skills, Routinen oder MCP-Server; Pfade, URLs und Befehle; Fehlermeldungen; deine E-Mail-Adresse, dein Benutzername oder Computername. Deine Netzwerkadresse steht nie in einem Ereignis, auch wenn der Server sie sieht, wie jeder Server.",
+  "learnMore": "Datenschutzhinweis lesen",
+  "loadFailed": "Diese Einstellung konnte nicht gelesen werden."
+}

@@ -24,7 +24,7 @@ function StateMark({ line }: { line: AnnotationCardLine }) {
       title={line.note ? `${label} — ${line.note}` : label}
       className={cn('inline-flex size-5 shrink-0 items-center justify-center rounded-full',
         line.state === 'resolved' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-          : line.state === 'dismissed' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' : 'bg-muted text-muted-foreground')}
+          : line.state === 'dismissed' ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground')}
     >
       <Icon aria-hidden className="size-3" />
       <span className="sr-only">{label}</span>

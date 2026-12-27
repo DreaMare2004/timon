@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { notificationHref } from './notification-href';
 
 /**
- * Same cases as the daemon's `web-push/href.test.ts`: the rail and the phone
+ * Same cases as the daemon's `web-push-href.test.ts`: the rail and the phone
  * must open the same page for one card.
  */
 const none = { mission_id: null, task_id: null };
@@ -50,12 +50,23 @@ test("a new outbound host opens the mission's chat on its Network view", () => {
 test('anything that is not a well-formed consent anchor keeps its old meaning', () => {
   assert.equal(notificationHref({ ...none, anchor: 'plugin-secret:acme:lower_case' }), null);
   assert.equal(notificationHref({ ...none, anchor: 'plugin-secret::API_KEY' }), null);
-  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:acme' }), null);
+  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:' }), null);
   assert.equal(notificationHref({ ...none, anchor: '/settings' }), '/settings');
   assert.equal(
     notificationHref({ mission_id: 'm1', task_id: null, anchor: 'plugin-secret:acme:API_KEY' }),
     '/chat?mission=m1&highlight=plugin-secret%3Aacme%3AAPI_KEY',
   );
+});
+
+test("a person's step opens its form over the board, never the task its assignee may not read", () => {
+  const id = '6f1e2b0a-3c4d-4e5f-8a9b-0c1d2e3f4a5b';
+  assert.equal(notificationHref({ mission_id: null, task_id: 't-1', anchor: `human-step:${id}` }), `/kanban?human-step=${id}`);
+  assert.equal(notificationHref({ mission_id: null, task_id: 't-1', anchor: 'human-step:not-an-id' }), '/chat?task=t-1');
+});
+
+test("a plugin's mission card opens its sheet in the gallery, as the push payload does", () => {
+  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:acme-bot' }), '/plugins?plugin=acme-bot');
+  assert.equal(notificationHref({ ...none, anchor: 'plugin-spawn:@acme/x' }), '/plugins?plugin=%40acme%2Fx');
 });
 
 test('a proposed GitHub publication opens its dialog, as the push payload does', () => {

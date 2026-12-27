@@ -17,8 +17,11 @@ import ts from 'typescript';
 
 import { DEFAULT_PATHS, lookup, readLocaleDictionary } from '../../scripts/build-locales.mjs';
 import { parseMessage } from '../../scripts/check-locales.mjs';
+import { officialPackageSources } from '../../../scripts/official-packages.mjs';
 
 const ORCHESTRATOR_SRC = join(process.cwd(), '..', 'orchestrator', 'src');
+/** The daemon halves of the official packages answer with codes too. */
+const DAEMON_SOURCES = [ORCHESTRATOR_SRC, ...officialPackageSources()];
 const english = readLocaleDictionary(join(DEFAULT_PATHS.sourceDir, 'en'));
 
 /** Codes the webview itself produces or falls back on: no daemon call names them. */
@@ -56,21 +59,25 @@ function literalKeys(node: ts.Expression): string[] | null {
 function daemonUses(): { uses: Use[]; dynamic: string[] } {
   const uses: Use[] = [];
   const dynamic: string[] = [];
-  for (const file of sourceFiles(ORCHESTRATOR_SRC)) {
+  for (const file of DAEMON_SOURCES.flatMap(sourceFiles)) {
     if (HELPERS.has(relative(ORCHESTRATOR_SRC, file).split(sep).join('/'))) continue;
     const text = readFileSync(file, 'utf8');
     if (!text.includes('apiError(') && !text.includes('sendApiError(')) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)
-        && (node.expression.text === 'apiError' || node.expression.text === 'sendApiError')) {
-        const offset = node.expression.text === 'sendApiError' ? 2 : 0;
+      // A package reaches the helper through the system API: `timon.kit.apiError(…)`.
+      const called = !ts.isCallExpression(node) ? null
+        : ts.isIdentifier(node.expression) ? node.expression.text
+          : ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : null;
+      if (ts.isCallExpression(node) && (called === 'apiError' || called === 'sendApiError')) {
+        const offset = called === 'sendApiError' ? 2 : 0;
         const codeArg = node.arguments[offset];
         const where = `${relative(ORCHESTRATOR_SRC, file).split(sep).join('/')}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
         if (codeArg && ts.isStringLiteral(codeArg)) {
           const paramsArg = node.arguments[offset + 2];
           uses.push({ code: codeArg.text, params: paramsArg ? literalKeys(paramsArg) : [], where });
-        } else if (codeArg) dynamic.push(where);
+          // A package's own `apiError` passes everything on: its callers are the ones read.
+        } else if (codeArg && !ts.isSpreadElement(codeArg)) dynamic.push(where);
       }
       ts.forEachChild(node, visit);
     };
@@ -85,7 +92,7 @@ function daemonUses(): { uses: Use[]; dynamic: string[] } {
  */
 function rawBodies(): Use[] {
   const out: Use[] = [];
-  for (const file of sourceFiles(ORCHESTRATOR_SRC)) {
+  for (const file of DAEMON_SOURCES.flatMap(sourceFiles)) {
     const text = readFileSync(file, 'utf8');
     if (!/\bcode:\s*['"]/.test(text)) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);

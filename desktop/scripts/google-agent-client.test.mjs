@@ -57,7 +57,7 @@ test('the daemon release stages the file beside the compiled connector, checked 
   syncGoogleAgentClient(orchestrator, PAIR);
   assert.equal(stageGoogleAgentClient(stage, orchestrator), true);
   assert.deepEqual(JSON.parse(readFileSync(staged, 'utf8')), PAIR);
-  assert.match(staged, /dist[\\/]plugins-bundled[\\/]google-connector[\\/]agent-client\.generated\.json$/);
+  assert.match(staged, /dist[\\/]google-agent-client\.generated\.json$/);
 
   // A malformed file stops the release, and the parser's message (which may
   // quote the secret) is not passed on.
@@ -70,7 +70,7 @@ test('the daemon release stages the file beside the compiled connector, checked 
 });
 
 test('the staged path is the one the connector reads beside its compiled module', () => {
-  const client = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'orchestrator', 'src', 'plugins-bundled', 'google-connector', 'client.ts'), 'utf8');
+  const client = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'orchestrator', 'src', 'google-agent-client.ts'), 'utf8');
   assert.match(client, new RegExp(`new URL\\('\\./${GOOGLE_AGENT_CLIENT_STAGED.at(-1).replace(/\./g, '\\.')}', import\\.meta\\.url\\)`));
-  assert.deepEqual(GOOGLE_AGENT_CLIENT_STAGED.slice(0, -1), ['dist', 'plugins-bundled', 'google-connector']);
+  assert.deepEqual(GOOGLE_AGENT_CLIENT_STAGED.slice(0, -1), ['dist']);
 });

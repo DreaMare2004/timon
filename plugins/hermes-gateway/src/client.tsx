@@ -30,7 +30,7 @@ type Report = { created: string[]; updated: string[]; kept: string[]; skipped: s
 
 const DOT: Record<Connection['state'], string> = {
   ok: 'hsl(142 71% 40%)',
-  pending: 'hsl(38 92% 50%)',
+  pending: 'hsl(var(--warning))',
   off: 'hsl(var(--muted-foreground))',
   error: 'hsl(var(--destructive))',
 };

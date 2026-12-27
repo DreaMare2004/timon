@@ -9,22 +9,62 @@ import { z } from 'zod';
 import { saveBackgroundImage, readBackgroundImage, deleteBackgroundImage } from '../../uploads.js';
 import { config } from '../../config/load.js';
 import { db, dbApi } from '../../db.js';
-import { exportTimon } from '../../export.js';
+import { exportInChild } from '../../export.js';
 import { isBetaBuild } from '../../license/build-policy.js';
-import { licenseState } from '../../license/runtime.js';
+import { licenseState } from '../../license/index.js';
 import { TIMON_HOME } from '../../paths.js';
 import { resolve, resolveAll, setSetting, settingGroups } from '../../settings.js';
 import { join, resolve as resolvePath, sep } from 'node:path';
-import { forbidden, rejectIfDenied, requireAuth, requireSuperadmin, isPersonAuth } from '../../users/identity.js';
+import { forbidden, rejectIfDenied, requireAuth, requireSuperadmin, isPersonAuth, isSessionAuth } from '../../users/identity.js';
 import { memoryPresetSettings, resourceMemoryInfo } from '../../resource-memory-presets.js';
 import { changeServiceSessionMode, runOnboardingAction } from '../../onboarding.js';
 import { SERVICE_SESSION_MODES } from '../../host/service-session-mode.js';
 import { daemonDiagnosticReport, systemInfo } from '../../system-info.js';
 import { apiError } from '../../api-error.js';
+import { ACCOUNT_CONNECTORS_POLICIES, ACCOUNT_CONNECTORS_SETTING } from '../../account-connectors.js';
+import { relaunchForAccountConnectors } from '../../agent.js';
+import { REMOTE_MCP_SETTING } from '../../remote-mcp/switch.js';
 
 const sessionModeSchema = z.object({ mode: z.enum(SERVICE_SESSION_MODES) }).strict();
 
 const memoryPresetSchema = z.object({ ramGb: z.union([z.literal(8), z.literal(16), z.literal(32), z.literal(64)]) }).strict();
+
+const accountConnectorsSchema = z.object({ value: z.enum(ACCOUNT_CONNECTORS_POLICIES).nullable() }).strict();
+
+/**
+ * Who may change the switch over the account connectors: whoever manages the
+ * installation's MCP servers, as a person or as the operator. Never a token: a
+ * mission must not give itself back the mail and files it was cut from.
+ */
+function refuseAccountConnectorsWrite(req: Request, res: Response): boolean {
+  const auth = requireAuth(req, res);
+  if (!auth) return true;
+  if (!isPersonAuth(auth) && auth.kind !== 'daemon-token') {
+    return forbidden(req, res, {
+      kind: 'scope',
+      reason: 'only a person changes which account connectors agents get',
+      hint: 'Ask the user to change it in Marketplace → MCP connectors, at the bottom of the page.',
+    });
+  }
+  return rejectIfDenied(req, res, 'mcp:manage');
+}
+
+/**
+ * Letting outside AI apps in is the administrator's own act, on their session:
+ * neither `settings:write` nor any token is enough, the daemon's included,
+ * which agents on this machine can hold. Turning it off takes the usual right.
+ */
+function refuseRemoteMcpWrite(req: Request, res: Response): boolean {
+  const auth = requireAuth(req, res);
+  if (!auth) return true;
+  const turnsOff = req.body?.value === null || String(req.body?.value) === 'false';
+  if (turnsOff || (isSessionAuth(auth) && auth.isSuperadmin)) return rejectIfDenied(req, res, 'settings:write');
+  return forbidden(req, res, {
+    kind: 'scope',
+    reason: 'only the administrator, signed in, lets outside AI apps connect',
+    hint: 'Ask the administrator to turn it on in Marketplace → MCP connectors.',
+  });
+}
 
 /**
  * Widget placement — the daemon owns it so it follows the user from one
@@ -150,6 +190,7 @@ export function registerRoutes(app: Router): void {
         advanced: r.def.advanced ?? false,
         owner: r.def.owner ?? null,
         input: r.def.input ?? null,
+        options: r.def.options,
         min: r.def.min ?? null,
         max: r.def.max ?? null,
         value: r.value,
@@ -175,11 +216,27 @@ export function registerRoutes(app: Router): void {
   });
 
   app.put('/api/settings/:key', (req, res) => {
-    if (rejectIfDenied(req, res, 'settings:write')) return;
+    const accountConnectors = req.params.key === ACCOUNT_CONNECTORS_SETTING;
+    const refused = accountConnectors ? refuseAccountConnectorsWrite(req, res)
+      : req.params.key === REMOTE_MCP_SETTING ? refuseRemoteMcpWrite(req, res)
+        : rejectIfDenied(req, res, 'settings:write');
+    if (refused) return;
+    if (accountConnectors && !accountConnectorsSchema.safeParse(req.body).success) {
+      const detail = `the value must be one of ${ACCOUNT_CONNECTORS_POLICIES.join(', ')} or null`;
+      res.status(400).json(apiError('setting_invalid', detail, { detail }));
+      return;
+    }
+    const options = resolve(req.params.key)?.def.options;
+    if (options && !z.object({ value: z.string().nullable() }).safeParse(req.body).success) {
+      const detail = `${req.params.key} must be one of ${options.join(', ')} or null`;
+      res.status(400).json(apiError('setting_invalid', detail, { detail }));
+      return;
+    }
     const raw = req.body?.value;
     const value = raw === null || raw === undefined ? null : String(raw);
     const out = setSetting(req.params.key, value);
     if (!out.ok) { res.status(400).json(apiError('setting_invalid', out.error, { detail: out.error })); return; }
+    if (accountConnectors) relaunchForAccountConnectors();
     res.json({ ok: true, setting: resolve(req.params.key) });
   });
 
@@ -206,17 +263,14 @@ export function registerRoutes(app: Router): void {
       res.status(400).json(apiError('export_out_outside_home', 'out must be a path under TIMON_HOME'));
       return;
     }
-    try {
-      const result = exportTimon({
-        out,
-        withArchive,
-        profile: config().profile,
-        vacuumInto: (dest) => { db.exec(`VACUUM INTO '${dest.replace(/'/g, "''")}'`); },
-      });
-      res.json({ ok: true, ...result });
-    } catch (e) {
-      res.status(500).json(apiError('export_failed', (e as Error).message, { detail: (e as Error).message }));
-    }
+    // In a child process: the copy and the compression of a large install took
+    // the daemon's thread for as long as they lasted, and nothing else answered.
+    exportInChild({ out, withArchive, profile: config().profile }).then(
+      (result) => { res.json({ ok: true, ...result }); },
+      (e: unknown) => {
+        res.status(500).json(apiError('export_failed', (e as Error).message, { detail: (e as Error).message }));
+      },
+    );
   });
 
   /**

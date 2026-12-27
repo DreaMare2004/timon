@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { deleteKanbanTask } from './kanban-delete';
+import { deleteKanbanTask } from '../../../plugins/kanban/src/kanban-delete';
 import { setLocale } from './i18n';
 import './i18n-test-locales';
 

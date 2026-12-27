@@ -12,7 +12,7 @@
  *
  * ## What stays here, and why
  *
- * Three gestures cannot live in a module:
+ * Four gestures cannot live in a module:
  *
  * 1. **The zombie mission sweep.** A mission still `running` in the database
  *    comes from a previous process. It is marked `failed` and
@@ -36,6 +36,9 @@
  *
  * 3. **`app.listen`**, which must come once every route is mounted — otherwise
  *    a request arriving during composition gets a 404.
+ *
+ * 4. **The mission scope sweep**, before anything mounts: it ends every scope of
+ *    this home, so no mission of this process may exist yet.
  */
 // Must stay first: it can replace timon.db before db.ts opens it.
 import './data-restore-boot.js';
@@ -45,6 +48,7 @@ import { DB_PATH, TIMON_HOME } from './paths.js';
 import { recordHomeLockPort } from './home-lock.js';
 import { createDataUpdate, ensureUpdateToken, mountDataUpdateRoutes } from './data-update.js';
 import { packagedDaemon, timonVersion } from './data-version.js';
+import { activeModuleIds, setPackagedStates } from './kernel/module-state.js';
 import { createBodyParser } from './kernel/body-parser.js';
 import { createRequestObserver } from './kernel/request-observer.js';
 import { Context } from '@deepseek-ai/cordis';
@@ -55,7 +59,7 @@ import { apiPort, recordBoundAddress } from './api-url.js';
 import { listenAll, listenHostsFor } from './listen-hosts.js';
 import { loadSecretsAtBoot } from './secrets.js';
 import { setLogLimits } from './log-file.js';
-import { settingInt } from './settings.js';
+import { settingBool, settingInt, settingStr } from './settings.js';
 import {
   authIsRequired,
   createDaemonAuthMiddleware,
@@ -69,6 +73,7 @@ import { inspectListenPort } from './host/listen-port.js';
 import { endRecordedMissionProcesses, missionProcessDir, sweepOpsFor } from './host/mission-processes.js';
 import { bus } from './bus.js';
 import { markHttpListening } from './http-ready.js';
+import { traceBootStep } from './boot-trace.js';
 import { backendNames, onBackendsChanged, onCatalogModelsChanged, primeModelDiscovery } from './backends/index.js';
 import { onProviderSignInChanged, primeProviderSignIn, setSignInEnv } from './backends/sign-in-state.js';
 import { mainAgentAuthEnv } from './doctor.js';
@@ -77,8 +82,9 @@ import { expectProviders, providersLoaded } from './backends/registry.js';
 import { dbApi } from './db.js';
 import { noticeSuspendedAccounts } from './users/suspended-accounts.js';
 import { upgradeAuth } from './users/upgrade-auth.js';
-import { endOrphanMissionLeftovers, liveMissionBackends, reattachRemoteMissions, startReaper, sweepZombieMissions } from './agent.js';
+import { endOrphanMissionLeftovers, killAgent, liveMissionBackends, reattachRemoteMissions, startReaper, sweepZombieMissions } from './agent.js';
 import { startReconcile } from './reconcile.js';
+import { stopMissionScopes } from './resources.js';
 import { createHttpPlugin } from './kernel/http-service.js';
 import { createHostPlugin } from './kernel/host-service.js';
 import { apply as applyBusBridge } from './kernel/bus-bridge.js';
@@ -92,25 +98,43 @@ import { setLiveDecisions } from './kernel/capabilities.js';
 import { SECRETS_MODULE_ID, VAULT_DISABLED_NOTICE } from './secrets/availability.js';
 import { closePluginSecretCards } from './secrets/plugins.js';
 import { attachBundledReconciler, createBundledReconciler } from './kernel/bundled-reload.js';
-import { PluginLoader } from './plugins/loader.js';
+import { PluginLoader, configuredPlugins, fromMarketplace } from './plugins/loader.js';
+import { marketplaceCacheDir } from './plugins/marketplace/store.js';
+import { sharedMarketplaceStore } from './plugins/marketplace/shared.js';
+import { MarketplaceClient, catalogBaseUrl } from './plugins/marketplace/client.js';
+import { LicensedCatalog } from './plugins/marketplace/licensed.js';
+import { installedLicence } from './plugins/marketplace/pro-download.js';
+import { ALERTS_FILE, RevocationWatch, setLiveRevocationWatch } from './plugins/marketplace/revocation-watch.js';
 import { closePluginSpawnCards, narrowLivePluginGrants } from './plugins/policy.js';
+import { expectPluginTree, pluginTreeSettled, settlePluginTree } from './plugins/plugin-activity.js';
+import { resumePluginWork, suspendPluginWork } from './plugins/plugin-standby.js';
+import { announceAccountLinkActivity } from './plugins/account-links-store.js';
+import { forgetPluginSpawnApprover, sweepPluginSpawnApprovers } from './plugins/spawn-approver.js';
+import { closePluginMcpAttachRequests } from './plugins/mcp-attach.js';
 import { narrowLiveDeveloperMode } from './plugins/install.js';
 import { settlePluginPackage } from './plugins/package-binding.js';
 import { closePluginLaunchCard } from './backends/launch-card.js';
-import { unsignedPluginsAllowed } from './plugins/pubkey.js';
-import { resolveBuiltins } from './plugins/builtin.js';
+import { PLUGIN_PUBLIC_KEYS, unsignedPluginsAllowed } from './plugins/pubkey.js';
+import { presentBuiltins } from './plugins/removed-builtins.js';
 import { daemonHost } from './plugins/context.js';
-import { attachPluginLoader, galleryPlugins, loaderFromApp, publicPlugins, setGallerySource } from './plugins/runtime.js';
+import { absentPackageAnswer } from './plugins/absent-package.js';
+import { attachPluginLoader, galleryPlugins, loaderFromApp, packagedStatesOf, publicPlugins, setGallerySource } from './plugins/runtime.js';
 import { mascotPartsOf } from './plugins/mascot-packs.js';
 import { setMascotPartSource } from './agent-look.js';
 import { applyLicensedSurfaces } from './kernel/routes/license.js';
-import { effectiveEdition } from './license/license.js';
+import { effectiveEdition, entitledTo, licenseState, whiteLabelAllowed } from './license/index.js';
 import { bootLicenseState, startLicenseRefresh } from './license/refresh.js';
-import { licenseState, setLicenseState } from './license/runtime.js';
-import { whiteLabelAllowed } from './license/capabilities.js';
+import { setLicenseState } from './license/runtime.js';
 import { createBetaGate } from './license/beta-gate.js';
+import { createProjectSharingGate } from './users/sharing-gate.js';
+import { createTeamGate } from './users/team-access.js';
 import { createMcpRelayMiddleware } from './mcp-relay-server.js';
-import { builtInBrowserBootLines, kernelBootSummary, pluginFailureNotification } from './kernel/boot-report.js';
+import { isFunnelRequest, refuseFunnelRequest } from './remote-mcp/funnel-filter.js';
+import {
+  builtInBrowserBootLines, kernelBootSummary, pluginFailureNotification, pluginsRevokedNotification, revocationsStaleNotification,
+  type DaemonNotification,
+} from './kernel/boot-report.js';
+import { builtInBrowserOn } from './browser-mcp.js';
 import { refreshBuiltInBrowser } from './built-in-browser.js';
 
 
@@ -168,8 +192,22 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   // make them predictable. A key that does not arrive must have been announced
   // at startup, not discovered ten minutes later.
   if (decisions.some((d) => d.disabled && d.id === SECRETS_MODULE_ID)) console.log(VAULT_DISABLED_NOTICE);
+  traceBootStep('config, licence and module plan ready');
+
+  // The mission scopes a previous daemon left running are not in this service's
+  // cgroup: systemd did not end them with it. Swept before any module or plugin
+  // mounts, so none of the missions of this process can be among them, and long
+  // before the zombie sweep marks their missions dead. Here rather than in the
+  // `resources-guard` package: it mounts late, can be switched on in the middle
+  // of a day's work, and removing it must not leave agents nobody reads.
+  sweepMissionScopes('boot-time');
 
   const app = express();
+  // First of all: a request that came in from the internet through Funnel
+  // reaches the MCP endpoint and its OAuth steps, and nothing else.
+  app.use((req, res, next) => {
+    if (!refuseFunnelRequest(req, res)) next();
+  });
   // Dedicated update-token auth precedes daemon auth. db.ts has already required
   // approval before opening the database, so approve is a no-op here. Keep that
   // guard: without it, this POST could snapshot a database open for writes.
@@ -190,12 +228,23 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   // A beta build that is expired or without a licence answers nothing but
   // licence, health and auth — for every identity, the daemon-token included.
   app.use(createBetaGate());
+  // Project sharing for every route about one project or one agent, whichever
+  // module serves it (`users/sharing-gate.ts`): after the caller is known,
+  // before any module, so no route of a project can be written without it.
+  app.use(createProjectSharingGate());
+  // The team boundary of a mission, for the same routes (`users/team-access.ts`):
+  // an agent of another team answers a mission the 404 of a missing one.
+  app.use(createTeamGate());
   // 25 MB: room for a few base64 screenshots pasted in the same turn. Same as
   // the historical boot.
   app.use(createBodyParser());
 
   // Bundled modules can start the dispatcher during activation, before the provider loader runs.
   expectProviders();
+  // Same for the plugins: the dispatcher and the routines start with the bundled
+  // modules, and until the loader's first pass a plugin's work waits rather than
+  // being refused or run for a plugin that may be disabled (TODO #1378).
+  expectPluginTree();
 
   const ctx = new Context();
   // Loader entries are paths relative to `dist/`: they must resolve from
@@ -205,20 +254,29 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   // packaged daemon then found no plugin and crash-looped (seen 2026-09-12).
   ctx.baseUrl = new URL('./', import.meta.url).href;
 
+  // Same scopes, same reason, at the stop: before the modules are released.
+  ctx.effect(() => onDaemonShutdown(() => sweepMissionScopes('shutdown')));
+
   await ctx.plugin(Timer);
-  await ctx.plugin(createHttpPlugin(app, { upgradeAuth }));
+  await ctx.plugin(createHttpPlugin(app, { upgradeAuth, unserved: absentPackageAnswer({ records: () => loaderFromApp(app)?.list() ?? null }) }));
   await ctx.plugin(createHostPlugin(host));
   await ctx.plugin({ name: 'timon-bus-bridge', apply: applyBusBridge });
   await ctx.plugin(Loader);
 
+  traceBootStep('kernel services mounted');
   for (const entry of toLoaderEntries(decisions)) {
+    const started = performance.now();
     await ctx.loader.create(entry);
+    // Only the slow ones: one line per module would drown the log for nothing.
+    const took = performance.now() - started;
+    if (took >= SLOW_BOOT_MODULE_MS) traceBootStep(`module ${entry.name} took ${Math.round(took)} ms`);
   }
 
   // An unsatisfied `inject` leaves a module PENDING **silently** (a pitfall
   // documented by Cordis and by dsh). The audit turns that silence into a
   // named startup failure.
   await auditActivation(ctx);
+  traceBootStep('bundled modules active');
 
   // THIRD-PARTY plugins mount after the bundled modules, never before: their
   // facades (routes, kanban, missions) rely on services the tree has just
@@ -236,8 +294,34 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   onCatalogModelsChanged(() => bus.publish({ kind: 'backends_changed' }));
 
   try {
-    const loader = new PluginLoader(ctx, {
+    // The marketplace kill switch, outside the `@timon/marketplace` module on
+    // purpose: switching the module off must not switch it off (decision 8).
+    // The cached list is read here, before the first plugin mounts.
+    const marketplaceDir = marketplaceCacheDir(TIMON_HOME);
+    // The catalog client without the module: the same address and offline switch
+    // the module reads, so a catalog the module would not reach is not reached here either.
+    const catalogUrl = (): string => settingStr('TIMON_MARKETPLACE_URL');
+    const catalogAllowed = (): boolean => !settingBool('TIMON_OFFLINE');
+    const revocationClient = new MarketplaceClient({
+      baseUrl: catalogUrl,
+      allowed: catalogAllowed,
+      licensed: new LicensedCatalog({ allowed: catalogAllowed, catalog: () => catalogBaseUrl(catalogUrl()), licence: installedLicence() }),
+    });
+    const revocationWatch: RevocationWatch = new RevocationWatch({
+      // The module's store: one holder of the replay floors in `state.json`,
+      // and an index always checked against the revocations already accepted.
+      store: sharedMarketplaceStore(),
+      source: () => revocationClient.revocations(),
+      hasMarketplacePlugins: () => loader.list().some((record) => fromMarketplace(record, PLUGIN_PUBLIC_KEYS)),
+      apply: () => loader.update(),
+      staleAfterDays: () => settingInt('TIMON_MARKETPLACE_REVOCATION_STALE_DAYS'),
+      onStale: (stale) => raiseDaemonNotification(revocationsStaleNotification(stale)),
+      alertsFile: join(marketplaceDir, ALERTS_FILE),
+    });
+    revocationWatch.loadCache();
+    const loader: PluginLoader = new PluginLoader(ctx, {
       host: daemonHost(ctx),
+      revocations: () => revocationWatch,
       allowUnsigned: () => unsignedPluginsAllowed(config().developer.unsignedPlugins),
       // Live, not the boot's `license`: `licenseState()` reflects whatever the
       // last `PUT /api/license` (or `/activate`) installed, so a plugin
@@ -247,27 +331,64 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
       // Live as well: a renewal that adds or withdraws the right recomposes
       // the tree, and the layout follows without a restart.
       whiteLabelAllowed: () => whiteLabelAllowed(licenseState()),
+      entitled: (feature) => entitledTo(licenseState(), feature),
       // Shipped with the product: re-resolved (and, packaged, re-checked
       // against the verified release manifest) on every recomposition.
-      builtins: () => resolveBuiltins(),
+      builtins: () => presentBuiltins(),
+      // Modules ship with the product: their version is Timon's.
+      hostCapabilities: () => capabilities,
+      modules: () => new Map((activeModuleIds() ?? []).map((id) => [id, timonVersion()])),
       // A provider's update waits until no mission is running on its backends.
       backendsInFlight: () => liveMissionBackends(),
       onFailure: (id, message) => notifyPluginFailure(id, message),
       // `timon plugin remove` edits the file from another process (TODO #663),
       // and so does an operator who closes developer mode by hand.
-      beforePass: () => { narrowLivePluginGrants(); narrowLiveDeveloperMode(); },
+      beforePass: () => {
+        narrowLivePluginGrants();
+        // An approval gone from the file takes its approver along: a later one never inherits it.
+        // The file, not the live copy: a CLI approval waits there for the restart, its approver with it.
+        sweepPluginSpawnApprovers();
+        narrowLiveDeveloperMode();
+      },
       // A package gone without `timon plugin remove` leaves its grants behind (TODO #671).
       settlePackage: (id, pkg) => { settlePluginPackage(id, pkg); },
       // The remover already closed them in the database; only the daemon can
       // close them on the devices and forget what it carded (TODO #661, #663).
       onRemoved: (id) => {
+        // A signed plugin's approver has no line in the file for the sweep to follow.
+        forgetPluginSpawnApprover(id);
+        closePluginMcpAttachRequests(id);
         void closePluginSecretCards(id);
         void closePluginSpawnCards(id);
         void closePluginLaunchCard(id);
       },
-      onChange: () => {
+      // Disabled or unlicensed: its missions stop, its tasks wait, its routines
+      // and triggers pause; back when it is active again (TODO #1378).
+      onActivity: ({ activated, deactivated }) => {
+        for (const { id, cause } of deactivated) {
+          try { suspendPluginWork(id, cause, killAgent); } catch (err) {
+            console.warn(`[plugins] ${id}: could not hold its work: ${(err as Error).message}`);
+          }
+          // Its accepted account links read as suspended now; the holders and the plugin hear it.
+          try { announceAccountLinkActivity(id, false); } catch (err) {
+            console.warn(`[plugins] ${id}: could not announce its suspended account links: ${(err as Error).message}`);
+          }
+        }
+        for (const id of activated) {
+          try { resumePluginWork(id); } catch (err) {
+            console.warn(`[plugins] ${id}: could not resume its work: ${(err as Error).message}`);
+          }
+          try { announceAccountLinkActivity(id, true); } catch (err) {
+            console.warn(`[plugins] ${id}: could not announce its resumed account links: ${(err as Error).message}`);
+          }
+        }
+      },
+      onChange: (records) => {
+        setPackagedStates(packagedStatesOf(records, configuredPlugins()));
         // The daemon publishes, not the plugins: the bus is read-only to them.
         bus.publish({ kind: 'plugins_changed', plugins: publicPlugins(loader) });
+        const wave = revocationWatch.observe(records);
+        if (wave.length > 0) raiseDaemonNotification(pluginsRevokedNotification(wave));
       },
     });
     attachPluginLoader(ctx.http.app, loader);
@@ -277,9 +398,17 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
     setMascotPartSource(() => mascotPartsOf(loader.list()));
     await loader.update();
     loader.watch();
+    // After the first pass, never before: the fetch never holds the boot back.
+    revocationWatch.start();
+    setLiveRevocationWatch(revocationWatch);
   } catch (err) {
     console.warn('[plugins] cannot load plugins:', (err as Error).message);
   }
+  // Whatever happened above, a former module without a record is not running.
+  setPackagedStates(packagedStatesOf(loaderFromApp(app)?.list() ?? [], configuredPlugins()));
+  // No pass ended: no plugin is active, and its work must not wait forever.
+  if (!pluginTreeSettled()) settlePluginTree([], []);
+  traceBootStep('third-party plugins loaded');
   // After the plugins: an account provider plugin that just mounted serves the accounts again.
   try { noticeSuspendedAccounts(); } catch (err) { console.warn('[users] suspended accounts notice failed:', (err as Error).message); }
   // Before anything picks a default backend (main agent seeding waits on `providersLoaded`).
@@ -290,6 +419,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   // and the models of the providers that list them. Neither blocks the boot.
   reportBackendBinaries();
   primeModelDiscovery();
+  traceBootStep('providers ready');
 
   // Bundled modules become switchable live, like third-party ones since P.3.
   // Installed AFTER the plugin loader: what it publishes describes the whole
@@ -307,10 +437,13 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
     decisions,
     onChange: () => {
       bus.publish({ kind: 'plugins_changed', plugins: galleryPlugins(loaderFromApp(app)) });
+      // A plugin may require a module that just went on or off.
+      loaderFromApp(app)?.update().catch((err: Error) => console.warn('[plugins] recomposition:', err.message));
     },
   });
   attachBundledReconciler(app, reconciler);
   reconciler.watch();
+  traceBootStep('module reconciler ready');
 
   // ── After the tree: the gestures that need EVERYTHING in place ──────────────
   // Missions of a remote backend that left a resume state still live on their
@@ -324,12 +457,14 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   } catch (err) {
     console.warn('[timon] remote mission reattachment failed:', (err as Error).message);
   }
+  traceBootStep('remote missions reattached');
   // The CLIs of the missions failed just below may still run, reparented,
   // when the previous daemon died without ending them (TODO #565). Ended
   // before the sweep announces those missions over.
   try {
     const leftovers = await endRecordedMissionProcesses(missionProcessDir(TIMON_HOME), sweepOpsFor(host));
     if (leftovers.ended.length) console.log(`[timon] ended ${leftovers.ended.length} mission process(es) a previous daemon left running`);
+    traceBootStep(`recorded mission processes checked (${leftovers.ended.length} ended, ${leftovers.dropped} dropped, ${leftovers.kept} kept)`);
   } catch (err) {
     console.warn('[timon] leftover mission process sweep failed:', (err as Error).message);
   }
@@ -339,6 +474,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   } catch (err) {
     console.warn('[timon] leftover mission descendants sweep failed:', (err as Error).message);
   }
+  traceBootStep('leftover mission processes ended');
   try {
     const ids = sweepZombieMissions(reattached, bootedAt);
     if (ids.length) console.log(`[timon] swept ${ids.length} zombie mission(s) on boot`);
@@ -352,6 +488,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   // recomposes modules and plugins, which must exist.
   startLicenseRefresh({ app, recompose: applyLicensedSurfaces });
   startMissionSearchBackfill();
+  traceBootStep('zombie sweep done, background loops started');
 
   if (opts.listen !== false) {
     const port = apiPort();
@@ -367,12 +504,21 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
       recordHomeLockPort(TIMON_HOME, port);
       for (const server of servers) {
         // WebSocket upgrades bypass Express: hand them to the modules that claimed one.
-        server.on('upgrade', (req, socket, head) => ctx.http.handleUpgrade(req, socket, head));
+        server.on('upgrade', (req, socket, head) => {
+          // No WebSocket is a connector's: none is served to a Funnel request.
+          if (isFunnelRequest(req.headers)) {
+            socket.destroy();
+            return;
+          }
+          ctx.http.handleUpgrade(req, socket, head);
+        });
       }
       console.log(`[timon] orchestrator (kernel) listening on http://localhost:${port}`);
+      traceBootStep('listening');
       markHttpListening();
       // The app and the browser host start beside the daemon: give them time to offer the browser.
       setTimeout(() => {
+        if (!builtInBrowserOn()) return;
         void refreshBuiltInBrowser().then((report) => {
           if (!report) { console.warn('[browser] the built-in browser could not be checked'); return; }
           for (const line of builtInBrowserBootLines(report)) console.log(line);
@@ -394,6 +540,18 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
   return ctx;
 }
 
+/** Ends the mission scopes of this home. Never holds back a boot or a stop. */
+function sweepMissionScopes(when: 'boot-time' | 'shutdown'): void {
+  try {
+    stopMissionScopes();
+  } catch (err) {
+    console.warn(`[resources] ${when} scope sweep failed:`, (err as Error).message);
+  }
+}
+
+/** A bundled module whose activation takes longer gets its own `[boot-trace]` line. */
+const SLOW_BOOT_MODULE_MS = 50;
+
 /** How long after the listen the start-up log says who provides the built-in browser. */
 const BROWSER_BOOT_REPORT_DELAY_MS = 30_000;
 
@@ -402,8 +560,12 @@ const BROWSER_BOOT_REPORT_DELAY_MS = 30_000;
  * has to learn it some other way than by reading the service logs (§10.5).
  */
 function notifyPluginFailure(id: string, message: string): void {
+  raiseDaemonNotification(pluginFailureNotification(id, message));
+}
+
+function raiseDaemonNotification(notification: DaemonNotification | ReturnType<typeof pluginFailureNotification>): void {
   void import('./notifications.js').then(({ createNotification }) => {
-    createNotification(pluginFailureNotification(id, message));
+    createNotification(notification);
   }).catch(() => { /* notifications unavailable: the log has already said it all */ });
 }
 
@@ -443,6 +605,8 @@ installDaemonShutdown({
   signals: stopSignalsFor(process.platform),
   release: async () => { await root?.fiber.dispose(); },
 });
+// Every module of the daemon is evaluated by now, `db.ts` and its migrations included.
+traceBootStep('modules loaded, database open');
 try {
   root = await boot();
 } catch (err) {

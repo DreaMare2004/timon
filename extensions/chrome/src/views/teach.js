@@ -125,7 +125,7 @@ export async function renderTeach() {
       } catch (err) {
         if (err?.kind === 'unauthorized') return renderFailure(err, paintReview);
         if (err?.kind === 'unreachable') return fail(t('daemonUnreachable'));
-        fail(t(err?.code === 'permission_denied' ? 'teachErr_permission' : err?.code === 'secret_in_steps' ? 'teachErr_secret' : 'teachErr_generic'), err);
+        fail(t(err?.code === 'permission_denied' ? 'teachErr_permission' : err?.code === 'secret_in_steps' ? 'teachErr_secret' : err?.code === 'triggers_absent' ? 'teachErr_noTriggers' : 'teachErr_generic'), err);
       }
     });
     const wait = el('button', { type: 'button', class: 'btn tool', onclick: () => { steps = addWait(steps); paintReview(); } }, icon('plus'), t('teachAddWait'));

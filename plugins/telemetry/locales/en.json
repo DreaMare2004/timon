@@ -1,0 +1,15 @@
+{
+  "title": "Anonymous usage statistics",
+  "share": "Share anonymous usage statistics",
+  "turnOff": "Turn off",
+  "turnOn": "Turn on",
+  "details": "What is sent",
+  "more": "More actions",
+  "close": "Close",
+  "sentTitle": "What is sent",
+  "sent": "App version, operating system, processor type and licence tier; app starts and updates; which parts of the app are opened; setup steps; features used and whether they worked; turns, their duration, outcome and token counts; which built-in tools and AI providers are used; a daily count of agents, projects and plugins; task, plugin, licence and browser actions.",
+  "neverTitle": "What is never sent",
+  "never": "Your prompts, answers or files; names of your projects, agents, skills, routines or MCP servers; paths, URLs and commands; error messages; your email, user name or computer name. Your network address is never put in an event, though the server sees it, like any server.",
+  "learnMore": "Read the privacy notice",
+  "loadFailed": "Could not read this setting."
+}

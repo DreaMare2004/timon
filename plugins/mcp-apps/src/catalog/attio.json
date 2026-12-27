@@ -1,0 +1,64 @@
+{
+  "slug": "attio",
+  "name": "Attio",
+  "publisher": "Attio",
+  "category": "marketing",
+  "tagline": {
+    "en": "CRM records, notes, tasks and meetings",
+    "fr": "Fiches CRM, notes, tâches et réunions"
+  },
+  "description": {
+    "en": "Lets your agents search, create and update people, companies and deals in your Attio workspace, read emails and call recordings, and manage notes and tasks. They can also merge records, change the data model and delete tasks, comments and views.",
+    "fr": "Vos agents cherchent, créent et mettent à jour les personnes, entreprises et affaires de votre espace Attio, lisent les e-mails et les enregistrements d’appels, et gèrent notes et tâches. Ils peuvent aussi fusionner des fiches, modifier le modèle de données et supprimer des tâches, commentaires et vues."
+  },
+  "examples": {
+    "en": [
+      "Who do we know at this company, and when did we last talk?",
+      "Add a note with the outcome of today’s call",
+      "Which deals have not moved for two weeks?"
+    ],
+    "fr": [
+      "Qui connaissons-nous dans cette entreprise, et de quand date le dernier échange ?",
+      "Ajoute une note avec le résultat de l’appel du jour",
+      "Quelles affaires n’ont pas bougé depuis deux semaines ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.attio.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://attio.com",
+    "privacy": "https://attio.com/legal/privacy",
+    "terms": "https://attio.com/legal/services-agreement"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.attio.com/mcp/overview"
+  },
+  "icon": {
+    "monogram": "At",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "-5.49 -90.99 1034.98 1034.98",
+      "paths": [
+        {
+          "d": "M758.968 184.073C780.932 216.709 780.932 269.622 758.968 302.258L714.824 367.851H850.036C870.919 367.851 890.947 380.177 905.713 402.119L1007.53 553.401C1029.49 586.037 1029.49 638.95 1007.53 671.586L908.497 818.732C893.731 840.673 873.703 853 852.82 853H668.298C647.415 853 627.387 840.673 612.621 818.732L512 669.222L411.379 818.732C396.613 840.673 376.585 853 355.702 853H171.18C150.297 853 130.269 840.673 115.503 818.732L16.473 671.586C-5.491 638.95 -5.491 586.037 16.473 553.401L365.851 34.268C380.618 12.327 400.646 0 421.528 0H602.472C623.354 0 643.382 12.327 658.149 34.268L758.968 184.073ZM630.911 83.616C620.807 68.603 604.426 68.603 594.323 83.616L256.68 585.311C246.577 600.324 246.577 624.664 256.68 639.676L345.764 772.043C355.867 787.056 372.248 787.056 382.352 772.043L719.994 270.348C730.097 255.336 730.097 230.996 719.994 215.983L630.911 83.616ZM879.469 452.944C869.366 437.931 852.985 437.931 842.882 452.944L753.798 585.311C743.695 600.324 743.695 624.664 753.798 639.676L842.882 772.043C852.985 787.056 869.366 787.056 879.469 772.043L968.553 639.676C978.656 624.664 978.656 600.324 968.553 585.311L879.469 452.944Z"
+        }
+      ],
+      "source": "https://attio.com/brand"
+    }
+  },
+  "palette": [
+    "#1C1D1F",
+    "#6F7178",
+    "#E6E7E9"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

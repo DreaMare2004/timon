@@ -98,7 +98,7 @@ export function BackgroundStep(): ReactElement | null {
               </span>
               <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{t(`onboarding.background.${mode}.description`)}</span>
               {mode === 'session' && lingering && (
-                <span data-linger-note className="mt-1 block text-[12.5px] leading-snug text-amber-700 dark:text-amber-400">
+                <span data-linger-note className="mt-1 block text-[12.5px] leading-snug text-warning">
                   {t('onboarding.background.session.lingerNote')}
                 </span>
               )}

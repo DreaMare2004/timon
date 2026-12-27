@@ -10,8 +10,8 @@
  * instead of after its upload: the daemon's answer stays the authority.
  */
 
-import { bytesToBase64 } from '@/lib/native-browser-input';
 import { apiErrorMessage } from '@/lib/api-error';
+import { bytesToBase64 } from '@/lib/base64';
 import { t } from '@/lib/i18n';
 
 /** What every stored file has, whoever owns it: all the attachments field reads. */

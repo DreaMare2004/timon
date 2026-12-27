@@ -22,13 +22,11 @@ import { getHost } from '../host/index.js';
 import { unsignedPluginsAllowed } from '../plugins/pubkey.js';
 import { CATALOG } from './catalog.js';
 import { wantedOf } from './module-config.js';
-import { setActiveModules } from './module-state.js';
+import { packagedStates, setActiveModules } from './module-state.js';
 import { capabilitiesReport, planEntries, type CapabilitiesReport, type EntryDecision, type ModuleTier } from './registry.js';
-import { effectiveEdition } from '../license/license.js';
+import { effectiveEdition, licenseState, whiteLabelAllowed } from '../license/index.js';
 import { bootLicenseState } from '../license/refresh.js';
 import { applyBuildPolicy } from '../license/build-policy.js';
-import { whiteLabelAllowed } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
 import { isFirstRun } from '../setup.js';
 import { timonVersion } from '../data-version.js';
 import { remoteMcpEnabled } from '../remote-mcp/switch.js';
@@ -88,7 +86,7 @@ export type CapabilitiesPayload = CapabilitiesReport & {
    *  features, just the answer its second barrier needs. */
   whitelabel: boolean;
   /** The MCP access for outside AI apps is switched on (`remote-mcp/switch.ts`):
-   *  the MCP page shows its address only then. */
+   *  the MCP page shows its address then, and the button that turns it on otherwise. */
   remoteMcp: boolean;
 };
 
@@ -165,8 +163,12 @@ export function capabilitiesPayload(): CapabilitiesPayload {
   const { decisions, capabilities, effectiveConfig } = resolveDecisions();
   const cfg = config();
 
+  const report = capabilitiesReport(decisions, { config: effectiveConfig, capabilities });
   return {
-    ...capabilitiesReport(decisions, { config: effectiveConfig, capabilities }),
+    ...report,
+    // Under their former ids: an interface asks by those whether a surface has something behind it.
+    modules: [...report.modules, ...[...packagedStates()].map(([id, state]) => (
+      { id, tier: 'opt' as const, active: state.active, reason: state.reason, missing: [], warning: null, options: state.options }))],
     version: timonVersion(),
     apiLevel: API_LEVEL,
     ui: { hidden: [...cfg.ui.hidden], home: cfg.ui.home },

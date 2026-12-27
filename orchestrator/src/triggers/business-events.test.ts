@@ -30,7 +30,8 @@ const { registerActionProvider } = await import('./actions.js');
 const { runWithTriggerOrigin, triggerOriginOfRunRecord } = await import('./origin.js');
 const { insertTrigger, listDeliveries, getTriggerRow, setTaskTrigger } = await import('./store.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
-const { registerRoutes } = await import('../plugins-bundled/triggers/routes.js');
+const { registerRoutes } = await import('../../../plugins/triggers/src/routes.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
 const { createBodyParser } = await import('../kernel/body-parser.js');
 
 const PUBLISHER = 'mail-publisher';
@@ -45,7 +46,8 @@ afterEach(async () => {
 function account(plugins: string[], extra: { isSuperadmin?: boolean } = {}) {
   const id = randomUUID();
   createTestAccount(dbApi, { id, email: `${id}@example.test`, name: id, passwordHash: 'unused', ...extra });
-  grantTestPermissions(dbApi, id, [...plugins.map((plugin) => `plugin:${plugin}`), 'events:publish']);
+  // The rights a trigger of this account acts with (`trigger()` below): a run re-checks them on the account.
+  grantTestPermissions(dbApi, id, [...plugins.map((plugin) => `plugin:${plugin}`), 'events:publish', 'kanban:write', 'notify', 'workflows:run']);
   return dbApi.getUserById(id)!;
 }
 

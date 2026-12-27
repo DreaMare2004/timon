@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn as nodeSpawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,9 +108,9 @@ test('model ids are also read from grouped options', () => {
   }), ['opencode/muse-spark-1.3-contributor-free', 'anthropic/claude-sonnet-4.6']);
 });
 
-test('Hermes shape: 83 models are bounded and sorted, and the ones the profile names survive', async () => {
+test('Hermes shape: an absurd list is bounded and sorted, and the ones the profile names survive', async () => {
   forgetAcpModels();
-  const all = Array.from({ length: 83 }, (_, i) => `provider/model-${String(i).padStart(2, '0')}`);
+  const all = Array.from({ length: MAX_DISCOVERED_MODELS + 23 }, (_, i) => `provider/model-${String(i).padStart(2, '0')}`);
   const agent = inlineAgent(`{ sessionId: 's', models: { currentModelId: 'provider/model-80', availableModels: ${JSON.stringify(all.map((modelId) => ({ modelId })))} } }`);
   const ids = (await discoverAcpModels(probeOf({ args: [agent], profileId: 'hermes', keep: ['provider/model-82', 'unlisted'] }))).map((m) => m.slug);
   assert.equal(ids.length, MAX_DISCOVERED_MODELS);
@@ -118,6 +118,11 @@ test('Hermes shape: 83 models are bounded and sorted, and the ones the profile n
   assert.ok(ids.includes('provider/model-82'), 'a model the profile names is never cut');
   assert.ok(ids.includes('provider/model-80'), 'the agent\'s current model is never cut');
   assert.ok(!ids.includes('unlisted'), 'a kept id the agent does not list is not invented');
+});
+
+test('a list of 78 models, the size seen on Hermes, is no longer cut (#140)', () => {
+  const ids = Array.from({ length: 78 }, (_, i) => `provider/model-${String(i).padStart(2, '0')}`);
+  assert.equal(selectModels(ids).length, 78);
 });
 
 test('selectModels: deduplicates, drops unusable ids, and stays sorted', () => {
@@ -251,4 +256,74 @@ test('an agent that cannot select a model through the protocol has no levels, an
   forgetAcpModels();
   const agent = levelsAgent("send({ id: m.id, error: { code: -32601, message: 'Method not found' } });");
   assert.deepEqual(await discoverAcpModels(probeOf({ args: [agent] })), [{ slug: 'one' }, { slug: 'three' }, { slug: 'two' }]);
+});
+
+/** An agent that records what it is asked into `log` (one JSON line per request) and says
+ *  `closeAnswer` (a JS expression, the whole reply to `session/close`) when it announced the capability. */
+function recordingAgent(log: string, announceClose: boolean, closeAnswer = '{ id: m.id, result: {} }', models = true): string {
+  const file = join(mkdtempSync(join(TMP_HOME, 'agent-')), 'recording.mjs');
+  writeFileSync(file, [
+    "import { createInterface } from 'node:readline';",
+    "import { appendFileSync, existsSync } from 'node:fs';",
+    "const send = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\\n');",
+    "createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l);",
+    `  if (m.method !== undefined) appendFileSync(${JSON.stringify(log)}, JSON.stringify({ method: m.method, params: m.params, cwdExists: m.params?.cwd ? existsSync(m.params.cwd) : null }) + '\\n');`,
+    `  if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: ${announceClose ? "{ sessionCapabilities: { close: {} } }" : '{}'}, authMethods: [] } });`,
+    `  else if (m.method === 'session/new') send({ id: m.id, result: { sessionId: 'probe-1', configOptions: [{ id: 'model', category: 'model', currentValue: 'one', options: ${models ? "[{ value: 'one' }]" : '[]'} }] } });`,
+    `  else if (m.method === 'session/close') send(${closeAnswer});`,
+    "  else if (m.id !== undefined) send({ id: m.id, error: { code: -32601, message: 'Method not found' } });",
+    '});',
+  ].join('\n'));
+  return file;
+}
+
+function recorded(log: string): Array<{ method: string; params: { sessionId?: string; cwd?: string }; cwdExists: boolean | null }> {
+  return readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+}
+
+test('the probe closes its session when the agent announced it can, and the models still come back', async () => {
+  forgetAcpModels();
+  const log = join(mkdtempSync(join(TMP_HOME, 'log-')), 'calls.jsonl');
+  const found = await discoverAcpModels(probeOf({ args: [recordingAgent(log, true)] }));
+  assert.deepEqual(found, [{ slug: 'one' }]);
+  const calls = recorded(log);
+  assert.deepEqual(calls.filter((c) => c.method === 'session/close').map((c) => c.params.sessionId), ['probe-1']);
+  assert.equal(calls.at(-1)?.method, 'session/close', 'the close is the last thing the agent is asked');
+});
+
+test('an agent that did not announce session/close is never sent one', async () => {
+  forgetAcpModels();
+  const log = join(mkdtempSync(join(TMP_HOME, 'log-')), 'calls.jsonl');
+  await discoverAcpModels(probeOf({ args: [recordingAgent(log, false)] }));
+  assert.ok(!recorded(log).some((c) => c.method === 'session/close'));
+});
+
+test('a refused session/close costs the cleanup, not the models', async () => {
+  forgetAcpModels();
+  const log = join(mkdtempSync(join(TMP_HOME, 'log-')), 'calls.jsonl');
+  const agent = recordingAgent(log, true, "{ id: m.id, error: { code: -32603, message: 'boom' } }");
+  assert.deepEqual(await discoverAcpModels(probeOf({ args: [agent] })), [{ slug: 'one' }]);
+  assert.ok(recorded(log).some((c) => c.method === 'session/close'));
+});
+
+test('the session opens in a disposable folder, removed once the probe is over', async () => {
+  forgetAcpModels();
+  const log = join(mkdtempSync(join(TMP_HOME, 'log-')), 'calls.jsonl');
+  await discoverAcpModels(probeOf({ args: [recordingAgent(log, false)] }));
+  const opened = recorded(log).find((c) => c.method === 'session/new');
+  assert.ok(opened?.params.cwd, 'session/new carries a cwd');
+  assert.notEqual(opened.params.cwd, TMP_HOME, 'not the daemon\'s home');
+  assert.equal(opened.cwdExists, true, 'it existed while the agent used it');
+  assert.equal(existsSync(opened.params.cwd), false, 'and is gone afterwards');
+});
+
+test('the disposable folder is removed when the probe fails too', async () => {
+  forgetAcpModels();
+  const log = join(mkdtempSync(join(TMP_HOME, 'log-')), 'calls.jsonl');
+  const agent = recordingAgent(log, true, undefined, false);
+  await assert.rejects(discoverAcpModels(probeOf({ args: [agent] })), /returned no model/);
+  const calls = recorded(log);
+  const cwd = calls.find((c) => c.method === 'session/new')?.params.cwd;
+  assert.ok(cwd && !existsSync(cwd));
+  assert.ok(calls.some((c) => c.method === 'session/close'), 'the session is closed on a failed probe as well');
 });

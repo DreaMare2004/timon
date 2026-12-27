@@ -3,7 +3,7 @@ import test from 'node:test';
 import { waitUntil } from './test-wait';
 
 /**
- * The outcome block of `@timon/todo-outcomes`, in the TO DO detail slot:
+ * The outcome block of the `todo-outcomes` package, in the TO DO detail slot:
  * hidden while the daemon keeps outcomes off, and sending only what changed —
  * each new outcome is announced to the author.
  */
@@ -47,16 +47,18 @@ async function mount(opts: { enabled: boolean; outcome?: Outcome }) {
     return Response.json({ item: {} });
   });
   const { declareSlot, register, slotKind } = await import('./plugin-host/slots');
-  const { TodoDetailSlot } = await import('../plugins-client/kanban/todo-detail-slot');
-  const { todoOutcomesClient } = await import('../plugins-client/todo-outcomes');
+  const { TodoDetailSlot } = await import('@/components/kanban/todo-detail-slot');
+  const { packageClient } = await import('./package-client-test-dom');
+  const todoOutcomesClient = await packageClient('todo-outcomes');
   const undo: Array<() => void> = [];
   if (slotKind('kanban.todo.detail') === null) undo.push(declareSlot('kanban.todo.detail', 'list'));
   todoOutcomesClient.apply({
     register: (o: { slot: string; order?: number }, C: React.ComponentType) => {
-      const off = register({ ...o, pluginId: '@timon/todo-outcomes' }, C);
+      const off = register({ ...o, pluginId: 'todo-outcomes' }, C);
       undo.push(off);
       return off;
     },
+    onDispose: (off: () => void) => { undo.push(off); },
   } as never);
   let saved = 0;
   const item = {
@@ -140,13 +142,14 @@ test('an outcome already given is not resent with a note edit', async () => {
 });
 
 test('every outcome has a colour and a label in both locales; a duplicate points to a TIM or SUG item', async () => {
-  const { RESOLUTION_CLASS, TODO_DUPLICATE_OF_RE, TODO_RESOLUTIONS } = await import('../plugins-client/todo-outcomes/vocabulary');
-  const en = (await import('../locales/en/core.json')).default;
-  const fr = (await import('../locales/fr/core.json')).default;
+  const { TODO_DUPLICATE_OF_RE, TODO_RESOLUTIONS } = await import('../../../plugins/todo-outcomes/src/vocabulary');
+  const { RESOLUTION_CLASS } = await import('../../../plugins/todo-outcomes/src/outcome-look');
+  const en = (await import('../../../plugins/todo-outcomes/locales/en.json')).default;
+  const fr = (await import('../../../plugins/todo-outcomes/locales/fr.json')).default;
   for (const r of TODO_RESOLUTIONS) {
     assert.ok(RESOLUTION_CLASS[r], r);
-    assert.ok(en.todoOutcomes.resolution[r], `en ${r}`);
-    assert.ok(fr.todoOutcomes.resolution[r], `fr ${r}`);
+    assert.ok(en.resolution[r], `en ${r}`);
+    assert.ok(fr.resolution[r], `fr ${r}`);
   }
   for (const ok of ['TIM-0001', 'SUG-123456']) assert.ok(TODO_DUPLICATE_OF_RE.test(ok), ok);
   for (const bad of ['TIM-12', 'BUG-0001', 'tim-0001', 'TIM-0001 ']) assert.ok(!TODO_DUPLICATE_OF_RE.test(bad), bad);

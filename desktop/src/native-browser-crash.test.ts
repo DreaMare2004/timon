@@ -6,6 +6,8 @@ import { EventEmitter } from 'node:events';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as protocol from './native-browser-protocol.js';
+import { BrowserAccessibility } from './native-browser-accessibility.js';
+import { BrowserWaits } from './native-browser-wait.js';
 
 const nodeRequire = createRequire(import.meta.url);
 const source = (await readFile(new URL('./native-browser.ts', import.meta.url), 'utf8'))
@@ -39,25 +41,39 @@ function fixture() {
     debugger: { isAttached: () => true, attach: () => {}, sendCommand: (method: string) => { contents.sent.push(method); return new Promise(() => {}); } },
     capturePage: () => new Promise(() => {}),
   });
-  const tab = { id: 'tab', view: { webContents: contents }, uiWaiters: new Set(), crashWaiters: new Set(), crash: null, crashes: [] as number[] };
-  const profile = { id: 'profile-a', stopping: false, dialogs: new Map(), tabs: new Map([['tab', tab]]), activeTabId: 'tab',
-    viewport: { width: 640, height: 480, mobile: false }, permissions: new Map(), annotation: null };
+  const tab = { id: 'tab', view: { webContents: contents }, uiWaiters: new Set(), crashWaiters: new Set(), crash: null,
+    crashes: [] as number[], accessibility: new BrowserAccessibility(), waits: new BrowserWaits() };
+  const lane = { id: 'main', stopping: false, dialogs: new Map(), tabs: new Map([['tab', tab]]), activeTabId: 'tab',
+    viewport: { width: 640, height: 480, mobile: false }, permissions: new Map() };
+  const profile = { id: 'profile-a', main: lane, lanes: new Map(), annotation: null };
   engine.profiles.set(profile.id, profile);
-  engine.watchRenderer(profile, tab);
+  engine.watchRenderer(lane, tab);
   const gone = (reason = 'killed') => contents.emit('render-process-gone', {}, { reason, exitCode: 9 });
   const close = async () => { engine.queues.clear(); engine.profiles.clear(); await engine.close(); };
-  return { engine, profile, tab, contents, warnings, gone, close };
+  return { engine, profile, lane, tab, contents, warnings, gone, close };
 }
 
 const crashed = (pattern: RegExp) => (error: unknown) =>
   error instanceof protocol.BrowserCommandError && error.statusCode === 503 && pattern.test(error.message);
+
+test('a timed out observer call drops its crash listener even if the debugger never replies', async () => {
+  const { engine, tab, close } = fixture();
+  // The CDP deadline does not keep the process alive by itself.
+  const keepAlive = setTimeout(() => {}, 1000);
+  try {
+    await assert.rejects(engine.cdp(tab, 'Runtime.callFunctionOn', {}, 20), { statusCode: 504 });
+    assert.equal(tab.crashWaiters.size, 0);
+  } finally { clearTimeout(keepAlive); await close(); }
+});
 
 test('a dead renderer fails the waiting commands at once, then the tab reloads', { timeout: 2000 }, async () => {
   const { engine, tab, contents, warnings, gone, close } = fixture();
   try {
     const evaluate = engine.cdp(tab, 'Runtime.evaluate', { expression: '1' });
     const click = engine.cdp(tab, 'Input.dispatchMouseEvent', {});
+    const navigation = tab.waits.wait(async () => assert.fail(), tab.accessibility, 'owner', '', { condition: 'url', url: '/done' });
     gone();
+    await assert.rejects(navigation, /cancelled/);
     await assert.rejects(evaluate, crashed(/crashed and is reloading/));
     await assert.rejects(click, crashed(/crashed and is reloading/));
     assert.equal(tab.crashWaiters.size, 0);
@@ -84,7 +100,7 @@ test('a screenshot waiting on a dead renderer fails at once', { timeout: 2000 },
     await assert.rejects(shot, crashed(/crashed and is reloading/));
     await assert.rejects(engine.command({ profileId: profile.id, action: 'screenshot' }), crashed(/reloading/));
     contents.emit('dom-ready');
-    assert.equal(profile.tabs.get('tab')!.crash, null);
+    assert.equal(profile.main.tabs.get('tab')!.crash, null);
   } finally { await close(); }
 });
 
@@ -111,9 +127,9 @@ test('a page that keeps crashing is reloaded three times a minute, then left for
 });
 
 test('a renderer that ends with its profile is neither reported nor reloaded', { timeout: 2000 }, async () => {
-  const { profile, tab, contents, warnings, gone, close } = fixture();
+  const { lane, tab, contents, warnings, gone, close } = fixture();
   try {
-    profile.stopping = true;
+    lane.stopping = true;
     gone('clean-exit');
     assert.equal(contents.reloads, 0);
     assert.equal(tab.crash, null);

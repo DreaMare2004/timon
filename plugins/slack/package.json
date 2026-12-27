@@ -1,0 +1,45 @@
+{
+  "name": "@timon-ai/plugin-slack",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": { ".": "./lib/index.js", "./client": "./lib/client.js" },
+  "files": ["lib", "NOTICE", "README.md", "icon.svg", "screenshots"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../app/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "slack",
+    "apiVersion": 41,
+    "categories": ["communication"],
+    "kind": ["behavior"],
+    "label": "Slack",
+    "title": "Talk to your agents from Slack",
+    "summary": "Ask an agent in a direct message or mention it in a channel. Answers stay in the thread.",
+    "keywords": ["Slack", "Socket Mode", "messaging", "threads"],
+    "homepage": "https://docs.timon-ai.com/usage/slack",
+    "icon": "icon.svg",
+    "screenshots": ["screenshots/connect.webp", "screenshots/settings.webp"],
+    "client": {
+      "slots": ["settings.section"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "system": ["kit"],
+    "description": "Talk to an agent in direct messages and channel threads with your own Slack app or the Timon app.",
+    "author": "Timon",
+    "permissions": [
+      "transports:register", "connections:read", "connections:write", "missions:spawn", "missions:read", "questions:answer",
+      "storage", "settings", "http:outbound"
+    ],
+    "settings": [{ "key": "relayUrl", "type": "string", "label": "Relay address", "default": "" }],
+    "http": { "hosts": [
+      { "host": "slack.com", "why": "Verify credentials, open Socket Mode and call the Slack Web API." },
+      { "host": "files.slack.com", "why": "Download and upload attachments." }
+    ] },
+    "license": { "required": false }
+  }
+}

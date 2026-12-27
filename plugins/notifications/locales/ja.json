@@ -1,0 +1,106 @@
+{
+  "notifications": {
+    "kind": {
+      "alert": "アラート",
+      "action_required": "要対応",
+      "report": "レポート"
+    },
+    "urgent": "緊急",
+    "dismissed": "閉じました",
+    "archiveTitle": "通知 — アーカイブ",
+    "loading": "読み込み中…",
+    "empty": "通知はありません。",
+    "emptyFiltered": "ここに表示する種類の通知はありません。",
+    "prefs": {
+      "title": "ベルのメニュー",
+      "hint": "このアカウントで、ベルのメニューと通知ウィジェットに表示する内容。",
+      "types": "表示する種類",
+      "type": {
+        "action_required": "要対応",
+        "alert": "アラート",
+        "report": "レポート"
+      },
+      "lastType": "少なくとも 1 種類は表示されます。",
+      "max": "最大表示数",
+      "maxRange": "件 ({min}〜{max})"
+    },
+    "sounds": {
+      "title": "サウンド",
+      "hint": "このアカウントで、何かが起きたときに鳴らすサウンド。開いているタブまたはウィンドウのうち 1 つで、一度クリックした後に再生されます。",
+      "volume": "音量",
+      "muted": "ミュート",
+      "sound": "サウンド",
+      "listen": "{sound} を試聴",
+      "enable": "「{event}」のサウンド",
+      "event": {
+        "taskStarted": {
+          "label": "タスク開始",
+          "description": "あなたの Kanban タスクが実行を開始したとき。タスクごとに 1 回で、再試行時には鳴りません。レビュー、マージ、ドキュメントの後続タスクは鳴りません。",
+          "toast": "通知も表示する",
+          "toastDescription": "サウンドがオフでも、タスクのタイトルを画面に表示します。"
+        },
+        "taskDone": {
+          "label": "タスク完了",
+          "description": "Kanban タスクが完了になったとき。"
+        },
+        "taskBlocked": {
+          "label": "タスクのブロックまたは失敗",
+          "description": "Kanban タスクが停止したとき: ブロック、失敗、クォータ切れ。"
+        },
+        "missionDone": {
+          "label": "ミッション終了",
+          "description": "あなたが始めた会話でエージェントがターンを終えたとき。Kanban タスクのミッションは別のサウンドがあるため対象外です。"
+        },
+        "approval": {
+          "label": "承認が必要",
+          "description": "エージェントがあなたを待っているとき: 権限カードや質問カード。"
+        }
+      },
+      "toast": {
+        "taskStarted": "タスク開始"
+      },
+      "custom": {
+        "option": "自分のファイル",
+        "browse": "「{event}」のサウンドファイルを選択",
+        "clear": "{name} を削除",
+        "error": {
+          "too_large": "このファイルは {kib} KiB を超えています。",
+          "too_long": "このサウンドは {seconds} 秒を超えています。",
+          "unsupported": "このブラウザーではこのファイルを再生できません。WAV、MP3、OGG、FLAC、M4A をお試しください。",
+          "no_audio": "利用できる音声出力がありません。",
+          "failed": "サウンドを保存できませんでした。もう一度お試しください。"
+        }
+      },
+      "name": {
+        "chime": "チャイム",
+        "bell": "ベル",
+        "pop": "ポップ",
+        "ping": "ピン",
+        "rise": "上昇",
+        "fall": "下降"
+      }
+    },
+    "bell": {
+      "open": "通知",
+      "unread": "通知 — 未読 {count} 件"
+    },
+    "ago": "前",
+    "feed": {
+      "markRead": "既読にする",
+      "markAllRead": "すべて既読にする",
+      "seeAll": "すべての通知を見る",
+      "actionOnly": "要対応のみ",
+      "actionOnlyHint": "あなたの対応を待っている通知だけを表示",
+      "emptyActionOnly": "あなたの対応を待っているものはありません。"
+    }
+  },
+  "widgetCatalog": {
+    "bell": {
+      "title": "通知ベル",
+      "description": "有効な通知の数を示すベル。クリックで一覧が開きます。"
+    }
+  },
+  "widgets": {
+    "saveError": "レイアウトを保存できませんでした。もう一度お試しください。"
+  }
+}

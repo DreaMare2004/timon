@@ -54,6 +54,14 @@ export function requestNavigation(href: string): void {
   window.dispatchEvent(new CustomEvent<string>(NAVIGATE_EVENT, { detail: href }));
 }
 
+/** Goes to a page the daemon named, in this window. `false`: not an address of the app. */
+export function openProposedPage(raw: unknown): boolean {
+  const proposal = parseNavigateProposal(raw);
+  if (!proposal || typeof window === 'undefined') return false;
+  requestNavigation(navigateHref(proposal, window.location.href));
+  return true;
+}
+
 /** SSE event the daemon sends the owner's browsers for a direct navigation. */
 export const NAVIGATE_SSE_EVENT = 'ui_navigate';
 

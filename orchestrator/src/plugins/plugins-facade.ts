@@ -16,7 +16,7 @@
  * gallery): this facade never loads new code.
  */
 import { z } from 'zod';
-import { LicenseCapabilityError } from '../license/capabilities.js';
+import { LicenseCapabilityError } from '../license/index.js';
 import { CoreModuleError } from '../kernel/module-config.js';
 import { filterGallery } from '../users/surfaces.js';
 import {

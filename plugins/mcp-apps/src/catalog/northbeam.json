@@ -1,0 +1,63 @@
+{
+  "slug": "northbeam",
+  "name": "Northbeam",
+  "publisher": "Northbeam",
+  "category": "marketing",
+  "tagline": {
+    "en": "Marketing attribution and ad performance",
+    "fr": "Attribution marketing et performance des pubs"
+  },
+  "description": {
+    "en": "Lets your agents query your Northbeam data: ad spend, attributed revenue and campaign performance across channels. The connection is read-only: nothing changes in Northbeam.",
+    "fr": "Vos agents interrogent vos données Northbeam : dépenses publicitaires, revenu attribué et performance des campagnes par canal. La connexion est en lecture seule : rien ne change dans Northbeam."
+  },
+  "examples": {
+    "en": [
+      "Which channels brought the most revenue last week?",
+      "Compare the return on ad spend of my campaigns",
+      "Summarise this month’s performance against last month"
+    ],
+    "fr": [
+      "Quels canaux ont rapporté le plus la semaine dernière ?",
+      "Compare le retour sur dépense publicitaire de mes campagnes",
+      "Résume la performance du mois face au mois précédent"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.northbeam.io",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.northbeam.io",
+    "privacy": "https://www.northbeam.io/privacy",
+    "terms": "https://www.northbeam.io/terms-conditions"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.northbeam.io/docs/connect-northbeam-to-ai-agent"
+  },
+  "icon": {
+    "monogram": "Nb",
+    "color": "#161616",
+    "logo": {
+      "viewBox": "0 -11.25 60.25 60.25",
+      "paths": [
+        {
+          "d": "M60.1613 0.712891H56.017L45.3846 22.0078L41.5457 18.1309L50.2285 0.737789L50.1752 0.712891H46.0309L38.7438 15.3067L35.5832 12.1162L41.2652 0.737789L41.2084 0.712891H37.0641L29.4361 15.9932L24.404 10.914H22.0815L19.8442 15.3601L15.4371 10.914H13.1146L0 37H4.21885L14.9115 15.7407L18.058 18.917L8.96328 37H13.1821L20.8564 21.7411L24.681 25.6039L18.9493 37H23.1682L30.4979 22.424L35.0718 27.0372H37.0996L39.7666 21.6984L45.0614 27.0408H47.0892L60.2181 0.741346L60.1613 0.712891ZM25.7555 22.0067L22.6445 18.8661L24.2213 15.7324L27.3251 18.8625L25.7555 22.0067ZM32.2852 18.8661L35.396 22.0067L36.9657 18.8625L33.8619 15.7324L32.2852 18.8661Z"
+        }
+      ],
+      "source": "https://www.northbeam.io/"
+    }
+  },
+  "palette": [
+    "#161616",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

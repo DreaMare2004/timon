@@ -1,0 +1,42 @@
+{
+  "panel": {
+    "unreachable": "无法连接 Docker 守护进程，不能读取容器状态。",
+    "stack": "容器栈",
+    "state": "状态",
+    "upCount": "{up}/{total} 个正在运行",
+    "url": "URL",
+    "building": "正在构建…",
+    "rebuildContainer": "重建 {name}",
+    "rebuildFailed": "重建失败：{error}",
+    "restartContainer": "重启 {name}",
+    "startContainer": "启动 {name}",
+    "start": "启动",
+    "starting": "正在启动…",
+    "stop": "停止",
+    "stopping": "正在停止…",
+    "restart": "重启",
+    "rebuilding": "正在重建…",
+    "rebuildStack": "重建整个容器栈（docker compose up -d --build）"
+  },
+  "widget": {
+    "title": "Docker 容器",
+    "description": "查看项目服务栈是否正在运行、可用的本地 URL，以及哪些服务已停止；可启动、重启或停止服务栈。"
+  },
+  "signal": {
+    "daemonUnreachable": "无法连接守护进程",
+    "containerCount": "{count} 个容器",
+    "dockerRunning": "{host} · 运行中",
+    "dockerPartial": "{up}/{total} 个容器运行中",
+    "dockerStopped": "已停止 · {count} 个容器",
+    "startProjectContainers": "启动项目容器",
+    "restartContainers": "重启容器",
+    "stopContainers": "停止容器",
+    "openUrl": "打开 {url}",
+    "problem": {
+      "dockerStopped": "{count, plural, other {# 个容器已停止}}"
+    },
+    "startAll": "全部启动（{count}）",
+    "dockerProjects": "{count, plural, other {个项目有已停止的容器}}",
+    "containers": "容器"
+  }
+}

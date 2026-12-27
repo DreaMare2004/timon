@@ -123,4 +123,4 @@ To use it from your phone away from home, reach Timon through a private network 
 
 The terminal starts your login shell (`bash`, `zsh`…) on Linux and macOS, and PowerShell on Windows (PowerShell 7 when it is installed, otherwise Windows PowerShell 5.1, where commands chain with `;` rather than `&&`). **Settings → Interface → Terminal → Built-in terminal shell** (advanced) starts another program instead.
 
-The older **Host terminal** module is different: it opens your computer's own terminal application, in a window of your desktop, and needs a graphical session.
+The older **Host terminal** plugin is different: it opens your computer's own terminal application, in a window of your desktop, and needs a graphical session. It also provides **Show in system explorer** in the Files widget. You can uninstall it from **Plugins** and install it again later.

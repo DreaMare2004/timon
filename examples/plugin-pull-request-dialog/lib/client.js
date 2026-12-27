@@ -31,7 +31,7 @@ const t = createTranslator({
   },
 })
 
-const DOT = { pass: 'bg-emerald-500', fail: 'bg-red-500', pending: 'bg-amber-500', skipped: 'bg-muted-foreground/40' }
+const DOT = { pass: 'bg-emerald-500', fail: 'bg-red-500', pending: 'bg-warning', skipped: 'bg-muted-foreground/40' }
 
 /** One check, one line: its state, its name, and for a failure the end of its log on demand. */
 function CheckRow({ check, readLog }) {

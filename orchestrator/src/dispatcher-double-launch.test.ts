@@ -39,7 +39,8 @@ const { decodeDaemonMessage } = await import('./daemon-message.js');
 const { runTaskChain } = await import('./task-chain.js');
 const { VERIFICATION_MAX_ITERATIONS } = await import('./verification-loop.js');
 const { liveTaskHolder } = await import('./task-launch-guard.js');
-const { registerRoutes } = await import('./plugins-bundled/kanban/routes.js');
+await import('../tests/helpers/board.js');
+const { registerRoutes } = await import('../../plugins/kanban/src/routes.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 
 type FakeChild = ChildProcessWithoutNullStreams;

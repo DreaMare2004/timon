@@ -25,7 +25,9 @@ const CATALOG_SRC = fileURLToPath(
 function catalogIds(): string[] {
   const src = readFileSync(CATALOG_SRC, 'utf8');
   const ids = [...src.matchAll(/\{ id: '([^']+)'/g)].map((m) => m[1] ?? '');
-  assert.ok(ids.length > 20, 'unreadable catalog: the shape of its entries changed');
+  // One id per entry: a count of its own, since a module that becomes a package leaves the catalog.
+  const entries = src.match(/\btier: '/g)?.length ?? 0;
+  assert.ok(ids.length > 0 && ids.length === entries, `unreadable catalog: ${ids.length} ids for ${entries} entries`);
   return ids;
 }
 

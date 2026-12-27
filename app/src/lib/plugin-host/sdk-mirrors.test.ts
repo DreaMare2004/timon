@@ -192,7 +192,7 @@ const MUTATIONS: Array<{ name: string; edit: () => Overrides; expect: string }> 
   },
   {
     name: 'the context the host builds loses a member the SDK promises',
-    edit: () => withEdit(LOADER, '    navigate: (href: string) => { window.location.assign(href); },\n', ''),
+    edit: () => withEdit(LOADER, '    navigate: (href: string) => { goTo(href); },\n', ''),
     expect: '_ContextKeys',
   },
   {

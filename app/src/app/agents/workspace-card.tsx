@@ -17,8 +17,8 @@ import { t } from '@/lib/i18n';
 import { autoColor } from '@/lib/project-visual';
 import { projectLastActivity, type ProjectsActivity } from '@/lib/projects-activity';
 import { cn } from '@/lib/utils';
-import { ProjectDisc } from '../agents-grid/project-disc';
-import { lastSeenLabel, type Agent, type Project } from '../agents-grid/types';
+import { ProjectDisc } from '@/components/project-disc';
+import { lastSeenLabel, type Agent, type Project } from '@/lib/project-records';
 import type { PoleRecord } from './agents-client';
 import { NO_WORKSPACE, workspaceCanvasHref } from './workspace-selection';
 

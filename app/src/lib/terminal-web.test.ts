@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearLineSequence, ctrlSequence, cwdLabel, insertStep, KEY_SEQUENCES, terminalStreamUrl, typedAtPrompt } from './terminal-web';
+import { clearLineSequence, ctrlSequence, cwdLabel, insertStep, KEY_SEQUENCES, terminalStreamUrl, typedAtPrompt } from '../../../plugins/terminal-web/src/sessions';
 
 test('the stream URL follows the page scheme and host', () => {
   const id = '0f8fad5b-d9cb-469f-a165-70867728950e';

@@ -1,13 +1,12 @@
 /**
- * Client contract of the browser recordings (TODO #461), served by the daemon
- * plugin `@timon/browser-recording` (`orchestrator/src/plugins-bundled/browser-recording/routes.ts`).
+ * Client contract of the browser recordings (TODO #461), served by the
+ * package `browser-recording` (`plugins/browser-recording/src/routes.ts`).
  *
  * Steps are only ever read through `GET recordings/:id`, after the daemon's
  * own masking pass: never from what a Stop returns (metadata only).
  */
 
 import { apiErrorMessage } from '@/lib/api-error';
-import { t } from '@/lib/i18n';
 
 /** What the engine reports in the browser status, to every viewer of the profile. */
 export type BrowserRecordingLive = {
@@ -38,8 +37,6 @@ export type BrowserRecordingMeta = {
 
 /** `agent` absent: the daemon's main agent, refused when its backend keeps a shell. */
 export type BrowserRecordingLearnOptions = { autoSubmit: boolean; agent?: string };
-
-export type BrowserRecordingLearnAgent = { name: string; main: boolean };
 
 /** `frame`: the user acted inside an embedded frame, which is never recorded; `origin` names its site. */
 export type RecordedStepType = 'click' | 'input' | 'secret' | 'enter' | 'navigate' | 'newTab' | 'switchTab' | 'closeTab' | 'credential' | 'frame';
@@ -73,25 +70,6 @@ export type BrowserRecordingDetail = { recording: BrowserRecordingMeta; steps: R
 export type StoppedBrowserRecording = { recording: BrowserRecordingMeta; alreadySaved?: boolean };
 export type LearnedBrowserRecording = { recording: BrowserRecordingMeta; missionId: string };
 
-export function stepCount(count: number): string {
-  return t('browserPanel.recording.steps', { count });
-}
-
-/** Same rule as the daemon (`BrowserRecordingOp`, op `param`). */
-export const PARAMETER_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
-const SECRET_PLACEHOLDER = /^\{SECRET:[^{}]*\}$/;
-
-export function isMaskedValue(value: string | undefined): boolean {
-  return typeof value === 'string' && SECRET_PLACEHOLDER.test(value);
-}
-
-/** The value a Mask would overwrite, or `null` when there is nothing left to mask. */
-export function maskableValue(step: RecordedStep): string | null {
-  if (step.value !== undefined && step.value !== '') return isMaskedValue(step.value) ? null : step.value;
-  if (step.text && !isMaskedValue(step.text)) return step.text;
-  return null;
-}
-
 /** An error that keeps the HTTP status: a 404 on the list means "not the owner". */
 export class BrowserRecordingRequestError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -120,8 +98,6 @@ export const browserRecordingApi = {
   learn: (id: string, options: BrowserRecordingLearnOptions) => request<LearnedBrowserRecording>(`${recordingPath(id)}/learn`, 'POST', {
     autoSubmit: options.autoSubmit, ...(options.agent ? { agent: options.agent } : {}),
   }),
-  /** The agents the daemon lets this conversion run on: a backend with no shell and no file writes (#469). */
-  learnAgents: (id: string) => request<{ agents: BrowserRecordingLearnAgent[] }>(`${recordingPath(id)}/learn-agents`, 'GET'),
 };
 
 // ---------------------------------------------------------------------------------------------

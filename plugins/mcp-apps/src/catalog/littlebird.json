@@ -1,0 +1,64 @@
+{
+  "slug": "littlebird",
+  "name": "Littlebird",
+  "publisher": "Littlebird",
+  "category": "productivity",
+  "tagline": {
+    "en": "Your work context, meetings and past chats",
+    "fr": "Votre contexte de travail, réunions et échanges"
+  },
+  "description": {
+    "en": "Lets your agents search what Littlebird has kept of your work, read meeting summaries and past chats, add new notes and create or update routines. Needs a paid Littlebird plan.",
+    "fr": "Vos agents cherchent dans ce que Littlebird a gardé de votre travail, lisent résumés de réunion et conversations passées, ajoutent des notes et créent ou modifient des routines. Demande un abonnement Littlebird payant."
+  },
+  "examples": {
+    "en": [
+      "What did I work on last Tuesday?",
+      "Summarise my meeting with the design team",
+      "Save this decision to my context"
+    ],
+    "fr": [
+      "Sur quoi ai-je travaillé mardi dernier ?",
+      "Résume ma réunion avec l’équipe design",
+      "Enregistre cette décision dans mon contexte"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.littlebird.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://littlebird.ai",
+    "privacy": "https://littlebird.ai/privacy-policy",
+    "terms": "https://littlebird.ai/terms-of-use"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.littlebird.ai/docs/mcp/"
+  },
+  "icon": {
+    "monogram": "Li",
+    "color": "#F4ECD4",
+    "logo": {
+      "viewBox": "0.43 -1.79 25.64 25.64",
+      "paths": [
+        {
+          "d": "M25.962 5.953C25.629 5.823 24.272 5.993 23.84 6.041C22.958 6.141 20.894 6.62 20.157 6.322C19.802 6.178 19.462 5.89 19.094 5.736C18.024 5.294 16.759 5.463 15.874 6.223C14.889 7.067 14.749 8.467 13.788 9.326L14.401 7.843C14.409 7.693 13.758 6.818 13.622 6.641C12.597 5.304 11.199 3.943 9.877 2.913C9.74 2.807 9.137 2.317 9.021 2.327C8.965 2.334 8.923 2.363 8.898 2.413C8.787 2.629 8.821 3.648 8.94 3.866C9.918 4.843 10.828 5.884 11.659 6.993L11.515 6.91C9.014 4.387 5.898 2.227 2.553 1.036C2.146 0.892 1.014 0.474 0.638 0.587C0.429 0.65 0.513 1.248 0.538 1.422C0.835 3.442 2.828 4.065 4.333 4.973L1.673 4.202C1.572 6.339 3.764 7.233 5.438 7.743C5.434 7.793 5.472 7.832 5.385 7.817C4.751 7.709 4.117 7.604 3.473 7.576C3.456 7.99 3.698 8.424 3.931 8.755C4.654 9.79 5.918 10.055 7.074 10.284L5.517 10.428C5.463 10.465 5.501 10.489 5.504 10.524C5.541 10.865 6.072 11.432 6.341 11.633C7.486 12.491 8.895 12.311 10.225 12.158C10.213 12.239 10.136 12.224 10.086 12.246C9.478 12.502 8.777 12.588 8.138 12.743C8.021 12.908 8.901 13.388 9.024 13.444C9.524 13.674 9.961 13.761 10.492 13.868C10.542 13.878 10.564 13.838 10.554 13.929C9.609 15.399 8.635 16.849 7.83 18.406C7.522 19.002 7.106 19.767 6.931 20.406C6.864 20.65 6.713 21.165 6.867 21.377C7.158 21.596 7.512 21.197 7.709 20.989C8.486 20.176 9.109 19.105 9.838 18.24L8.467 20.636C8.429 20.767 8.796 20.675 8.858 20.657C9.925 20.351 10.809 18.443 11.454 17.593C13.938 17.488 16.275 16.723 17.749 14.587C19.199 12.487 19.006 9.416 21.052 7.744C21.765 7.161 23.898 6.609 24.837 6.388C25.067 6.335 25.872 6.241 25.996 6.163C26.033 6.14 26.043 6.087 26.059 6.048C26.073 5.973 26.012 5.97 25.962 5.951L25.962 5.953ZM18.544 7.901C17.842 8.025 17.684 7.001 18.319 6.878C18.997 6.745 19.192 7.787 18.544 7.901Z",
+          "fill": "#000000"
+        }
+      ],
+      "source": "https://littlebird.ai"
+    }
+  },
+  "palette": [
+    "#000000",
+    "#F4ECD4"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201) from a Node client; curl gets 403"
+  }
+}

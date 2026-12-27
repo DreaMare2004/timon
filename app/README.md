@@ -8,16 +8,15 @@ that used to live in two separate Next.js apps:
    orchestrator without crossing origins.
 2. **Channels** — inbound endpoint `POST /api/channels/[name]/inbound`
    exposed at `channels.timon.localhost`. Authenticates webhook calls via
-   HMAC-SHA256 and Telegram worker messages via a timestamped signature plus
-   chat-id allowlist, then stores receipts before acknowledging them.
+   HMAC-SHA256, then stores receipts before acknowledging them. Telegram is
+   read by its own package (`plugins/telegram`); the signed Telegram envelope is
+   still accepted from a reader of an older version.
 3. **Remote control** — bearer-auth REST at `/api/remote/*` with short-lived
    HS256 tokens, audit trail, rate limit, and an OpenAPI spec at
    `/api/remote/openapi.json` ready to paste into Claude.ai mobile.
 
-Two background workers run in their own containers using this same image:
+One background worker runs in its own container using this same image:
 
-- `worker:telegram` — long-polls every configured Telegram bot and forwards
-  each message to `POST /api/channels/<name>/inbound`.
 - `worker:reply` — processes durable receipts, creates missions and polls their
   completed turns to send replies with persistent retries.
 
@@ -30,7 +29,7 @@ service identities, deduplication, shared storage and rollback.
 src/
   app/
     api/
-      channels/[name]/inbound/    # inbound (Telegram envelope, signed webhook)
+      channels/[name]/inbound/    # inbound (signed webhook)
       health/                      # healthcheck
       remote/                      # bearer-auth REST + OpenAPI + sessions
       ui/                          # same-origin proxy used by the maquettes
@@ -44,7 +43,6 @@ src/
     remote/                       # token signing, audit, rate limit, auth
     ui/                           # proxy helpers
   workers/
-    telegram-poll.ts
     mission-watcher.ts
 public/                            # the 8 maquette HTML files + _demo-data.js
 ```
@@ -52,7 +50,7 @@ public/                            # the 8 maquette HTML files + _demo-data.js
 ## Endpoints (summary)
 
 ```
-POST /api/channels/[name]/inbound      # webhook / Telegram envelope
+POST /api/channels/[name]/inbound      # signed webhook
 GET  /api/health                       # list configured channels
 
 POST /api/remote/issue-token           # master-bearer; mints a token

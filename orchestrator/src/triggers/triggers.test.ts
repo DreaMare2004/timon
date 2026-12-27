@@ -22,25 +22,30 @@ const { resolveMasterKey } = await import('../secrets/key.js');
 resolveMasterKey({ keyring: null });
 await import('../../tests/helpers/claude-provider.js');
 
+// Read when the settings load, which the system areas below bring in.
+process.env.TIMON_TODO_OUTCOME_ENABLED = '1';
 const { AGENTS_DIR } = await import('../paths.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
-const { registerRoutes } = await import('../plugins-bundled/triggers/routes.js');
-const { registerRoutes: registerRoutineRoutes } = await import('../plugins-bundled/routines/routes.js');
+const { registerRoutes } = await import('../../../plugins/triggers/src/routes.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
+const { registerRoutes: registerRoutineRoutes } = await import('../../../plugins/routines/src/routes.js');
+const { useTimon: useRoutinesTimon } = await import('../../../plugins/routines/src/timon.js');
 const { registerTriggerWebhook, unauthenticatedHooksPossible } = await import('./webhook.js');
 const { config, setConfig } = await import('../config/load.js');
 const { insertTrigger } = await import('./store.js');
 const { createEventDispatcher, eventFromBus } = await import('./events.js');
-const { deferredEventListener, switchOffUnapprovedAgentTriggers } = await import('../plugins-bundled/triggers/index.js');
+const { deferredEventListener, switchOffUnapprovedAgentTriggers } = await import('../../../plugins/triggers/src/index.js');
 const { flushAllCoalesced, SCHEDULE_PROVIDER_GRACE_MS, tickSchedules } = await import('./engine.js');
 const { ACTION_UNAVAILABLE, registerActionProvider } = await import('./actions.js');
 const { signGeneric } = await import('./signature.js');
-const { patchTodo } = await import('../plugins-bundled/kanban/todo-api.js');
+const { patchTodo } = await import('../kanban/todo-api.js');
 const { registerTodoExtension } = await import('../project-todo-extensions.js');
-const { outcomeExtension } = await import('../plugins-bundled/todo-outcomes/outcome.js');
-const { ensureOutcomeTable } = await import('../plugins-bundled/todo-outcomes/store.js');
-process.env.TIMON_TODO_OUTCOME_ENABLED = '1';
-ensureOutcomeTable();
-registerTodoExtension(outcomeExtension);
+const { createOutcomeExtension } = await import('../../../plugins/todo-outcomes/src/outcome.js');
+const { useTimon } = await import('../../../plugins/todo-outcomes/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('todo-outcomes'));
+useRoutinesTimon(await systemApi('routines'));
+registerTodoExtension(createOutcomeExtension());
 /** An outcome, written the way `PATCH /api/project-todo/:id` writes it. */
 const setOutcome = (id: number, body: Record<string, unknown>) => patchTodo(dbApi.getProjectTodo(id)!, {}, body);
 const { createRoutine } = await import('../routines.js');
@@ -63,11 +68,16 @@ dbApi.createMission(leadMission, 'lead', 'test', undefined, bob.id);
 const narrowMission = randomUUID();
 dbApi.createMission(narrowMission, 'narrow', 'test', undefined, bob.id);
 const FULL = ['triggers:manage', 'notify', 'kanban:write'];
+// A mission token holds the cap ∩ its account's rights: Bob's agents act with
+// FULL, so Bob's account holds it — a trigger re-checks its owner's rights at
+// every run. The rightless session is another account's.
+grantTestPermissions(dbApi, bob.id, FULL);
+const rightless = createTestAccount(dbApi, { email: 'trig-rightless@example.com', name: 'Rightless', passwordHash: 'x', isSuperadmin: false });
 
 /** Identities a real login would produce, injected to test the route logic. */
 const IDENTITIES: Record<string, RequestAuth> = {
   admin: { kind: 'session', user: admin, isSuperadmin: true },
-  bob: { kind: 'session', user: bob, isSuperadmin: false },
+  bob: { kind: 'session', user: rightless, isSuperadmin: false },
   'agent-notify': { kind: 'api-token', user: bob, isSuperadmin: false, permissions: ['triggers:manage', 'notify'], missionId: bobMission },
   'agent-full': { kind: 'api-token', user: bob, isSuperadmin: false, permissions: FULL, missionId: bobMission },
   'agent-lead': { kind: 'api-token', user: bob, isSuperadmin: false, permissions: FULL, missionId: leadMission },
@@ -194,6 +204,159 @@ test('webhook: a valid GitHub delivery creates the TO DO, a replay is a duplicat
   const journal = await api('GET', `/api/triggers/${String((created.body.trigger as Json).id)}/deliveries`);
   assert.deepEqual((journal.body.deliveries as Array<{ status: string }>).map((d) => d.status), ['ignored', 'duplicate', 'received']);
   assert.equal(JSON.stringify(journal.body).includes(headers['x-hub-signature-256']), false);
+});
+
+async function githubPulls(slug: string, filter?: Json) {
+  const created = await api('POST', '/api/triggers', {
+    source: 'webhook', name: 'Check pull requests', slug, config: { auth: 'github' }, filter,
+    actions: [{ type: 'task', agent: 'helper', prompt: 'Check PR {number} after {action}' }],
+  });
+  assert.equal(created.status, 201);
+  const id = String((created.body.trigger as Json).id);
+  return {
+    id,
+    tasks: () => db.prepare('SELECT id FROM tasks WHERE trigger_id = ?').all(id) as Array<{ id: string }>,
+    send: async (payload: Json, event = 'pull_request') => {
+      const raw = JSON.stringify(payload);
+      const response = await hook(slug, raw, {
+        'x-hub-signature-256': githubSig(String(created.body.secret), raw),
+        'x-github-delivery': randomUUID(), 'x-github-event': event,
+      });
+      assert.equal(response.status, 200);
+      return response.body;
+    },
+  };
+}
+
+function pull(action: string, draft = false, sha = 'a'.repeat(40), number = 17, repo = 'acme/app') {
+  return { action, number, repository: { full_name: repo }, pull_request: { number, draft, head: { sha } } };
+}
+
+test('webhook task action with strict_agent: stored, kept behind the route\'s auth, and forwarded to the task', async () => {
+  const definition = {
+    source: 'webhook', name: 'Strict hook', slug: 'strict-hook', config: { auth: 'github' },
+    actions: [{ type: 'task', agent: 'helper', prompt: 'Look at {issue.title}', strict_agent: true }],
+  };
+  // The management route keeps its daemon auth: nobody anonymous saves it.
+  assert.equal((await api('POST', '/api/triggers', definition, null)).status, 401);
+  assert.equal((await api('POST', '/api/triggers', {
+    ...definition, actions: [{ ...definition.actions[0], strict_agent: 'yes' }],
+  })).status, 400, 'a boolean only');
+  const created = await api('POST', '/api/triggers', definition);
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const id = String((created.body.trigger as Json).id);
+  const listed = await api('GET', '/api/triggers');
+  const stored = (listed.body.triggers as Array<{ id: string; actions: Json[] }>).find((t) => t.id === id);
+  assert.equal(stored?.actions[0]?.strict_agent, true);
+
+  const tasks = () => db.prepare('SELECT strict_agent FROM tasks WHERE trigger_id = ?').all(id) as Array<{ strict_agent: number }>;
+  const raw = JSON.stringify({ action: 'opened', issue: { title: 'crash' } });
+  // The webhook keeps its declared GitHub signature: unsigned or forged, no task.
+  assert.equal((await hook('strict-hook', raw)).status, 401);
+  assert.equal((await hook('strict-hook', raw, { 'x-hub-signature-256': githubSig('forged', raw) })).status, 401);
+  assert.deepEqual(tasks(), []);
+
+  const signed = await hook('strict-hook', raw, {
+    'x-hub-signature-256': githubSig(String(created.body.secret), raw), 'x-github-delivery': randomUUID(), 'x-github-event': 'issues',
+  });
+  assert.equal(signed.status, 200, JSON.stringify(signed.body));
+  assert.deepEqual(tasks(), [{ strict_agent: 1 }]);
+});
+
+test('GitHub pull requests: drafts stay quiet through updates and ready_for_review starts one task', async () => {
+  const trigger = await githubPulls('pull-drafts');
+  for (const action of ['opened', 'synchronize', 'edited']) {
+    assert.equal((await trigger.send(pull(action, true))).status, 'ignored');
+  }
+  assert.equal(trigger.tasks().length, 0);
+  assert.equal((await trigger.send(pull('ready_for_review'))).status, 'received');
+  assert.equal(trigger.tasks().length, 1);
+});
+
+test('GitHub trigger tests apply the same draft default and respect an explicit draft filter', async () => {
+  const trigger = await githubPulls('pull-test');
+  const payload = pull('opened', true);
+  for (const execute of [false, true]) {
+    const result = await api('POST', `/api/triggers/${trigger.id}/test`, { payload, execute });
+    assert.equal(result.body.status, 'ignored');
+  }
+  assert.equal(trigger.tasks().length, 0);
+  const drafts = await githubPulls('pull-opt-in', { op: 'equals', path: 'pull_request.draft', value: true });
+  assert.equal((await drafts.send(payload)).status, 'received');
+  assert.equal((await drafts.send(pull('ready_for_review'))).status, 'ignored');
+  assert.equal(drafts.tasks().length, 1);
+});
+
+test('GitHub review events and other webhook schemes keep their own filters', async () => {
+  const trigger = await githubPulls('pull-reviews');
+  await trigger.send(pull('submitted', true), 'pull_request_review');
+  await trigger.send(pull('edited', true), 'pull_request_review');
+  assert.equal(trigger.tasks().length, 2);
+  const changed = await api('PATCH', `/api/triggers/${trigger.id}`, { config: { auth: 'generic' } });
+  assert.equal(changed.status, 200);
+  const result = await api('POST', `/api/triggers/${trigger.id}/test`, { payload: pull('opened', true) });
+  assert.equal(result.body.status, 'dry_run');
+});
+
+test('a PR trigger keeps separate checks and still runs its notification on each event', async () => {
+  const trigger = await githubPulls('pull-checks');
+  const changed = await api('PATCH', `/api/triggers/${trigger.id}`, { actions: [
+    { type: 'task', agent: 'helper', prompt: 'Check the tests' },
+    { type: 'task', agent: 'helper', prompt: 'Check the docs' },
+    { type: 'notify', title: 'PR {action}' },
+  ] });
+  assert.equal(changed.status, 200);
+  const first = (await trigger.send(pull('opened'))).results as Json[];
+  const next = (await trigger.send(pull('edited'))).results as Json[];
+  assert.equal(trigger.tasks().length, 2);
+  assert.deepEqual(next.slice(0, 2), first.slice(0, 2));
+  assert.notEqual(next[2]!.id, first[2]!.id);
+});
+
+test('a failed PR task publication rolls back the task and its key together', async () => {
+  const { bus } = await import('../bus.js');
+  const trigger = await githubPulls('pull-retry');
+  const payload = pull('opened');
+  let failedId: string | undefined;
+  const fail = (event: import('../bus.js').BusEvent) => {
+    if (event.kind !== 'task_created') return;
+    failedId = event.taskId;
+    throw new Error('test publication failure');
+  };
+  bus.on('event', fail);
+  try {
+    const result = await api('POST', `/api/triggers/${trigger.id}/test`, { payload, execute: true });
+    assert.equal(result.body.status, 'error');
+  } finally {
+    bus.off('event', fail);
+  }
+  assert.ok(failedId);
+  assert.equal(dbApi.getTask(failedId), undefined);
+  assert.equal(db.prepare('SELECT 1 FROM trigger_pull_tasks WHERE task_id = ?').get(failedId), undefined);
+  await trigger.send(payload);
+  assert.equal(trigger.tasks().length, 1);
+});
+
+test('distinct GitHub deliveries reuse only the active task for the same trigger, repository, PR and head', async () => {
+  const trigger = await githubPulls('pull-active');
+  const first = await trigger.send(pull('opened'));
+  const task = trigger.tasks()[0]!;
+  assert.equal(dbApi.getTask(task.id)?.status, 'PENDING');
+  assert.deepEqual((await trigger.send(pull('edited'))).results, first.results);
+  dbApi.updateTaskStatus(task.id, 'IN_PROGRESS');
+  assert.deepEqual((await trigger.send(pull('labeled'))).results, first.results);
+  assert.equal(trigger.tasks().length, 1);
+  const other = await githubPulls('pull-independent');
+  await other.send(pull('opened'));
+  assert.equal(other.tasks().length, 1);
+  await trigger.send(pull('synchronize', false, 'b'.repeat(40)));
+  await trigger.send(pull('opened', false, undefined, 18));
+  await trigger.send(pull('opened', false, undefined, 17, 'acme/other'));
+  assert.equal(trigger.tasks().length, 4);
+  dbApi.updateTaskStatus(task.id, 'DONE');
+  await trigger.send(pull('reopened'));
+  assert.equal(trigger.tasks().length, 5);
+  assert.equal((await trigger.send(pull('opened'))).status, 'duplicate', 'the original signature is still protected');
 });
 
 test('webhook: generic V2 refuses a stale timestamp and a replay inside the window', async () => {
@@ -935,7 +1098,8 @@ function workflowSchedule(name: string, nextRunAt: number): string {
   return insertTrigger({
     name, slug: null, source: 'schedule', enabled: true, config: { cron: '0 8 1 1 *' }, filter: null,
     actions: [{ type: 'notify', title: `${name} notify` }, { type: 'workflow', workflow: 'wf', node: 'start' }],
-    secret: null, ownerUserId: bob.id, createdBy: 'user', creatorAgent: null, actingAgent: null, grants: ['*'], nextRunAt,
+    // Grants `*` are a superadmin's: the run re-checks them against the owner's rights.
+    secret: null, ownerUserId: admin.id, createdBy: 'user', creatorAgent: null, actingAgent: null, grants: ['*'], nextRunAt,
   }).id;
 }
 const scheduleRow = (id: string) => db.prepare(`SELECT last_run_at, next_run_at FROM triggers WHERE id = ?`)

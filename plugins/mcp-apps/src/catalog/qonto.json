@@ -1,0 +1,59 @@
+{
+  "slug": "qonto",
+  "name": "Qonto",
+  "publisher": "Qonto",
+  "category": "business",
+  "tagline": {
+    "en": "Business account, invoices, cards and expenses",
+    "fr": "Compte pro, factures, cartes et dépenses"
+  },
+  "description": {
+    "en": "Lets your agents read the transactions, statements and invoices of your Qonto account and, within your role, create, lock or discard cards, create and send invoices and quotes, create payment links, manage clients, invite members and prepare transfer requests. A transfer request is approved by a person in Qonto.",
+    "fr": "Vos agents lisent transactions, relevés et factures de votre compte Qonto et, selon votre rôle, créent, bloquent ou suppriment des cartes, émettent et envoient factures et devis, créent des liens de paiement, gèrent les clients, invitent des membres et préparent des virements, qu’une personne approuve dans Qonto."
+  },
+  "examples": {
+    "en": [
+      "Which clients have not paid us in the last 60 days?",
+      "Show last month’s transactions with no attachment",
+      "Draft an invoice for this client from their last quote"
+    ],
+    "fr": [
+      "Quels clients ne nous ont pas payés depuis 60 jours ?",
+      "Montre les transactions du mois dernier sans justificatif",
+      "Prépare la facture de ce client à partir de son dernier devis"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.qonto.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://qonto.com",
+    "privacy": "https://legal.qonto.com/fr#template-6lrfpw-ck",
+    "terms": "https://legal.qonto.com/fr#general-terms-conditions-fr"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.qonto.com/mcp/overview.md"
+  },
+  "icon": {
+    "monogram": "Qo",
+    "color": "#050505",
+    "image": {
+      "type": "webp",
+      "data": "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",
+      "source": "https://qonto.com/blog/assets/apple-touch-icon-4d8a168a3ba8d53fa08beaf4d665da32d9a43f49b88fa9f08d3017e23663ef53.png"
+    }
+  },
+  "palette": [
+    "#050505",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic registration 201 with the localhost callback"
+  }
+}

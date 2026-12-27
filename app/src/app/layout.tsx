@@ -20,21 +20,25 @@ import { PLATFORM_MODULES } from '@/lib/plugin-host/modules';
 import { PlatformGlobals } from '@/lib/plugin-host/platform-globals';
 import { ClientPluginHost } from '@/lib/plugin-host/client-plugin-host';
 import { SettingsDialogHost } from '@/components/settings/settings-dialog-host';
-import { ForgeProposalDialogHost } from '@/plugins-client/kanban/forge-proposal-host';
 import { FirstRunGate } from '@/components/first-run-gate';
 import { FIRST_RUN_ALLOWED, FIRST_RUN_SCHEME_KEY } from '@/lib/first-run-gate';
 import { BetaLockScreen } from '@/components/beta-lock-screen';
 import { betaLock, type BetaLock } from '@/lib/license';
 import { SlotSingle } from '@/lib/plugin-host/render';
+import { OverlayLayer } from '@/lib/plugin-host/ui-layout';
 import { ThemeFloor } from '@/lib/plugin-host/theme-floor';
 import { ThemeColorSync } from '@/components/theme-color-sync';
+import { ViewportHeightSync } from '@/components/viewport-height-sync';
 import { Toaster } from '@/components/ui/sonner';
 import { AgentEditorModal } from '@/components/agent-editor/agent-editor-modal';
 import { UnsavedDocumentDialog } from '@/components/chat/unsaved-document-dialog';
 import { ConfirmDialogHost } from '@/components/confirm-dialog/confirm-dialog';
+import { AgentImportFolderPicker } from '@/components/agent-import-folder-picker';
 import { NoticesHost } from '@/components/notices/notices-host';
+import { CallFrameHost } from '@/components/call/call-frame-host';
 import { ComputerUseIndicator } from '@/components/computer-use-indicator';
 import { UpdatePreviewHost } from '@/components/updates/update-preview-host';
+import { MainWindowOnly } from '@/components/standalone/main-window-only';
 import { APPEARANCE_SCOPE, DEFAULT_APPEARANCE, effectiveGlass, readNativeAppearance } from '@/plugins-client/ui-theme-variants';
 import { BACKGROUND_SCOPE } from '@/components/background/background-model';
 import { DEFAULT_USER_PREFS, type ColorScheme } from '@/lib/auth';
@@ -221,24 +225,35 @@ export default async function RootLayout({
       </html>
     );
   }
-  // Second wave: it needs the owner the first one just resolved, and the seeds
-  // need the workspace the second one resolves. Three waves on the server, on
-  // a loopback socket, instead of two in the browser with a repaint between
-  // each — that waterfall is what was being watched at every reload.
+  // Resolve account rows in parallel with the project-dependent branch.
+  // Both are still server seeds so the browser need not repaint each wave.
   // The scopes are hashed with the account the ACTIVE machine sees: on a
   // remote one, the device's account there, not the local session's — the
   // rows that machine's agents and its own interface read (TODO #646).
   const owner = workspaceOwner(me.owner, machine);
   const previousOwner = previousLayoutOwner(me.owner, owner);
-  const initialWorkspace = await resolveWorkspace(owner, previousOwner);
-  // The rail's pinned state is per account: seeded with the canvas, so a
-  // reload paints a pinned rail pinned instead of widening it after hydration.
-  // On a remote machine, from the row its rail had before when it holds none yet.
-  const navScope = owner ? { owner, scope: await sharedNavScope(owner) } : null;
-  const navHandover = rowHandover(previousOwner ? await sharedNavScope(previousOwner) : null);
-  const seeds = owner
-    ? await resolveLayoutSeeds(initialWorkspace, navScope ? [BACKGROUND_SCOPE, { scope: navScope.scope, legacy: navHandover }] : [BACKGROUND_SCOPE])
-    : {};
+  // The account background and pinned rail do not depend on the agent.
+  // Both branches start only after the account, target and licence checks.
+  const [{ initialWorkspace, workspaceSeeds }, { navScope, accountSeeds }] = await Promise.all([
+    (async () => {
+      const initialWorkspace = await resolveWorkspace(owner, previousOwner);
+      const workspaceSeeds: Record<string, unknown> = initialWorkspace && owner
+        ? await resolveLayoutSeeds(initialWorkspace, []) : {};
+      return { initialWorkspace, workspaceSeeds };
+    })(),
+    (async () => {
+      if (!owner) return { navScope: null, accountSeeds: {} as Record<string, unknown> };
+      const [scope, previous] = await Promise.all([
+        sharedNavScope(owner), previousOwner ? sharedNavScope(previousOwner) : null,
+      ]);
+      const navScope = { owner, scope };
+      const accountSeeds = await resolveLayoutSeeds(null, [
+        BACKGROUND_SCOPE, { scope, legacy: rowHandover(previous) },
+      ]);
+      return { navScope, accountSeeds };
+    })(),
+  ]);
+  const seeds: Record<string, unknown> = { ...accountSeeds, ...workspaceSeeds };
   const navPinned = !!navScope && navPinnedOf(seeds[navScope.scope]);
   return (
     <html
@@ -337,6 +352,7 @@ export default async function RootLayout({
           {/* Under the slot, always: `@layer timon-floor` loses to whatever
               paints the slot, and catches the tokens nobody defined. */}
           <ThemeFloor appearance={initialAppearance} theme={me.theme} />
+          <ViewportHeightSync />
           <ThemeColorSync>
             <SlotSingle name="theme" />
           </ThemeColorSync>
@@ -354,11 +370,24 @@ export default async function RootLayout({
               one host for every page, beside the toaster, inside the shell
               so they follow it when the browser panel is pinned. */}
           <NoticesHost />
-          {/* Shown only while an agent controls the mouse and keyboard, with the stop button. */}
-          <ComputerUseIndicator />
-          {/* The update window's preview (`?update-preview=1`): paints
-              nothing unless the address asks for it. */}
-          <UpdatePreviewHost />
+          {/* The overlay slot (a mascot with no route filtering of its own),
+              mounted here rather than inside `AppFrame`: Agents, Multichat,
+              Chat, Notifications, Events and Projects render their own
+              chrome without going through it, and an overlay plugin never
+              painted there. `OverlayLayer` gates itself off the
+              unauthenticated/onboarding/standalone surfaces on its own. */}
+          <OverlayLayer />
+          {/* Shown only while an agent controls the mouse and keyboard, with
+              the stop button. Then the update window's preview
+              (`?update-preview=1`): paints nothing unless the address asks
+              for it. None of this belongs in a standalone app's window. */}
+          <MainWindowOnly>
+            <ComputerUseIndicator />
+            <UpdatePreviewHost />
+            {/* The voice call, held outside the pages: going from one to
+                another neither mounts its bubble again nor cuts it. */}
+            <CallFrameHost />
+          </MainWindowOnly>
           {/* "Save changes?" before a document closes: asked by an island
               tab that may be unmounted, so it lives here, once. */}
           <UnsavedDocumentDialog />
@@ -366,6 +395,10 @@ export default async function RootLayout({
               from handlers and helpers outside any component: one host,
               here, for the same reason. */}
           <ConfirmDialogHost />
+          {/* The folder browser the agent import asks for ("Choose a
+              folder"): its assistant paints on several pages, so one
+              listener, here. */}
+          <AgentImportFolderPicker />
           {/* Agent editor, opened over whatever page you're on. Mounted
               here for the same reason as the toaster: its entry points are
               scattered across layouts that don't share a frame. */}
@@ -376,18 +409,15 @@ export default async function RootLayout({
           <Suspense fallback={null}>
             <SettingsDialogHost />
           </Suspense>
-          {/* "Publish on GitHub", same reason: the notification card of a
-              proposal opens it over any page, by `?forge-proposal=`. */}
-          <Suspense fallback={null}>
-            <ForgeProposalDialogHost />
-          </Suspense>
         </BackgroundProvider>
         </ThemeProvider>
         </div>
         {/* Global right-hand rail: mounted outside the pages so the
             built-in browser survives navigation (unmounting = reconnect).
             Suspense required: the component reads useSearchParams to
-            preselect the current chat's project. */}
+            preselect the current chat's project. A standalone app's window
+            opens neither Timon's browser nor its terminal over its page. */}
+        <MainWindowOnly>
         <Suspense fallback={null}>
           <BrowserOpener />
         </Suspense>
@@ -396,6 +426,7 @@ export default async function RootLayout({
         <Suspense fallback={null}>
           <TerminalOpener />
         </Suspense>
+        </MainWindowOnly>
         <RegisterSW />
         <EgressRefusedNotice />
         <RadixPointerEventsReset />

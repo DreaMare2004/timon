@@ -20,8 +20,10 @@
 import {
   createContext,
   memo,
+  useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type Dispatch,
   type ReactNode,
@@ -51,7 +53,7 @@ import {
   type PendingFile,
 } from '@/lib/attachments';
 import { t as i18n } from '@/lib/i18n';
-import type { GptLiveState } from '@/lib/gpt-live/use-gpt-live';
+import type { ComposerCall } from '@/app/chat/use-chat-call';
 import { BRAND } from '@/lib/brand';
 import { BrandMark } from '@/components/brand-mark';
 import { LlmMenu, type SwitchContextChoice } from '@/components/chat/llm-menu';
@@ -73,7 +75,8 @@ import { QuoteSelection } from './quote-selection';
 import { ReplyStrip } from './reply-quote';
 import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
 import { ComposerProjectMenu } from './composer-project-menu';
-import { isModuleOn, isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
+import { composerColumnClass } from './composer-stack';
+import { isModuleExplicitlyOn, isModuleOn, isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
 import { fetchTerminalStatus, openConversationTerminal } from '@/lib/terminal-web';
 import { backendLabel, capabilitiesFor, isAccountInstance, nativeCompactFor, useBackendCatalog, type BackendName } from '@/lib/backends';
 import { AccountStateBadge } from '@/components/account-state-badge';
@@ -85,10 +88,11 @@ import { useProviderAccess } from '@/hooks/use-me';
 import { useAfterConversation } from '@/lib/load-priority';
 import { agentGitId, useGit } from '@/lib/git-store';
 import { projectSlugOf } from '@/lib/project-slug';
-import { GitBranchPicker } from '@/plugins-client/git/git-branch-picker';
-import { COMPOSER_MAX_HEIGHT, observeTextareaWidth } from '@/lib/textarea-autosize';
+import { GitBranchPicker } from './git-branch-picker';
+import { COMPOSER_MAX_HEIGHT, fitTextarea, observeTextareaWidth } from '@/lib/textarea-autosize';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
-import type { ComposerDraftSetter } from '@/lib/composer-draft';
+import { textWithQuotes, useDraftText, type ComposerDraftSetter, type ComposerDraftStore, type ComposerQuote } from '@/lib/composer-draft';
+import { useSlashMenu } from './use-slash-menu';
 import type {
   Agent,
   LiveStats,
@@ -102,9 +106,10 @@ import { apiErrorMessage } from '@/lib/api-error';
 /**
  * What the page used to pass to the composer as props.
  *
- * A single object, mounted at the level where the state lives (the page): the
- * composer re-renders at every keystroke anyway, since `input` is page state;
- * splitting it into several contexts would save no render.
+ * A single object, built by the slot host from what the page gives it
+ * (`ChatComposerPageValue`) plus the draft's text: the composer re-renders at
+ * every keystroke anyway, so splitting it into several contexts would save no
+ * render.
  */
 export type ChatComposerValue = {
   agent: Agent;
@@ -133,11 +138,16 @@ export type ChatComposerValue = {
   input: string;
   /** `store: false`: shown, not kept as the draft (a recalled prompt). */
   setInput: ComposerDraftSetter;
+  quotes: readonly ComposerQuote[];
+  setQuotes: Dispatch<SetStateAction<ComposerQuote[]>>;
   placeholder: string;
   /** Sends the draft. `mode` only counts while a turn runs (TODO #488):
    *  `steer` redirects it now, `queue` waits for its end. Absent = the
    *  user's preference. */
   send: (mode?: WorkingEnterMode) => void;
+  /** `false` while the conversation and its agent are still being resolved
+   *  (`chatSendReady`): typing works, sending waits. Absent = ready. */
+  sendReady?: boolean;
   taRef: RefObject<HTMLTextAreaElement | null>;
   threadRef: RefObject<HTMLDivElement | null>;
   fileRef: RefObject<HTMLInputElement | null>;
@@ -170,8 +180,8 @@ export type ChatComposerValue = {
   audioLevels: number[];
   visualizerActive: boolean;
   missionCwd: string | null;
-  /** GPT-Live conversation: null while the feature is off or has no key. */
-  gptLive: { state: GptLiveState; toggle: () => void } | null;
+  /** The voice call of this conversation: null without an engine to carry one. */
+  call: ComposerCall | null;
   thinking: boolean;
   stopping: boolean;
   turnResumable: boolean;
@@ -181,11 +191,27 @@ export type ChatComposerValue = {
   /** The project's agents the New button offers instead (TODO #344). */
   newMission?: NewMissionOptions | null;
   /** The page's buttons that open its side columns as drawers, when the
-   *  chat is too narrow to show them: drawn on each side of the tab. */
+   *  chat is too narrow to show them: drawn at each end of the tab. */
   columnToggles?: ComposerColumnToggles | null;
 };
 
 export type ComposerColumnToggles = { left?: ReactNode; right?: ReactNode };
+
+/**
+ * What the page hands the slot. The draft's text, the caret and the slash
+ * menu that follows them are derived under the page, in the slot host: a
+ * keystroke then renders the composer only, never the conversation around it.
+ */
+export type ChatComposerPageValue =
+  Omit<ChatComposerValue, 'input' | keyof ReturnType<typeof useSlashMenu>> & {
+    draft: ComposerDraftStore;
+    allSkills: SkillItem[];
+    /** Called when a slash is typed, so the page can start loading the skills. */
+    onSlashTyped?: () => void;
+    /** Called when the input gets the focus or a keystroke, so the page can
+     *  start loading the skills before a slash is typed. */
+    onComposerEngaged?: () => void;
+  };
 
 const ChatComposerContext = createContext<ChatComposerValue | null>(null);
 
@@ -252,8 +278,33 @@ export function mountComposerSlot(): () => void {
  * alongside what the component reads. Replacing the input thus needs no
  * change here.
  */
-export function ChatComposerSlot({ value, variant }: { value: ChatComposerValue; variant?: 'setup' }) {
+export function ChatComposerSlot({ value: page, variant }: { value: ChatComposerPageValue; variant?: 'setup' }) {
   useEffect(() => mountComposerSlot(), []);
+  const input = useDraftText(page.draft);
+  const slash = useSlashMenu(input, page.setInput, page.allSkills, page.taRef, page.onSlashTyped);
+  const { taRef } = page;
+  // Watched here, around whatever occupies the slot, so a replacement input
+  // that keeps `taRef` warns the page as the bundled one does. A keystroke
+  // counts too: the input may already hold the focus when the agent changes.
+  const engaged = page.onComposerEngaged;
+  useEffect(() => {
+    if (!engaged) return;
+    const onEvent = (e: Event) => { if (e.target === taRef.current) engaged(); };
+    document.addEventListener('focusin', onEvent);
+    document.addEventListener('keydown', onEvent);
+    return () => {
+      document.removeEventListener('focusin', onEvent);
+      document.removeEventListener('keydown', onEvent);
+    };
+  }, [engaged, taRef]);
+  const lastInputLen = useRef(0);
+  useEffect(() => {
+    const t = taRef.current;
+    if (!t) return;
+    fitTextarea(t, COMPOSER_MAX_HEIGHT, input.length < lastInputLen.current);
+    lastInputLen.current = input.length;
+  }, [input, taRef]);
+  const value: ChatComposerValue = { ...page, input, ...slash };
   // The first-run conversation: nothing but the model, the voice and send. A
   // variant of THIS slot's host rather than a second occupant — the occupant
   // is the product's, and a plugin may still replace it everywhere else.
@@ -267,8 +318,12 @@ export function ChatComposerSlot({ value, variant }: { value: ChatComposerValue;
 
 function QuoteSelectionAction() {
   const c = useContext(ChatComposerContext);
+  const setQuotes = c?.setQuotes;
+  const onQuote = useCallback((quote: ComposerQuote) => {
+    setQuotes?.((draft) => [quote, ...draft]);
+  }, [setQuotes]);
   if (!c) return null;
-  return <QuoteSelection key={c.currentMissionId} threadRef={c.threadRef} composerRef={c.taRef} setInput={c.setInput} />;
+  return <QuoteSelection key={c.currentMissionId} threadRef={c.threadRef} composerRef={c.taRef} onQuote={onQuote} />;
 }
 
 /** The chat input. Without a context (outside the chat) it paints nothing. */
@@ -302,42 +357,48 @@ function ChatComposer() {
     agent, liveStats, currentMissionId, pendingModelOverride, pendingBackendOverride,
     effBackend, effModel, modelSwitching, setLlmOpen, applyLlm, pendingReasoningEffort,
     missionReasoningEffort, applyReasoningEffort, dense, narrow, input, setInput,
-    placeholder, send, fileRef, pendingImages, setPendingImages, addImageFiles,
+    placeholder, send, fileRef, pendingImages, setPendingImages, addImageFiles, quotes, setQuotes,
     pendingFiles, setPendingFiles, addAnyFiles, capturePastedText, setCaret,
     slashOpen, slashSuggestions, slashSel, setSlashSel, setSlashDismissed, acceptSlash,
     recording, toggleDictation, dictationUnavailable, audioLevels, visualizerActive, missionCwd,
-    gptLive, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
+    call, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
     columnToggles,
   } = c;
   // Declared by the backend: a remote agent cannot open a file announced by
   // its path on this disk. Images still go inline (paste, drop).
   const acceptsFiles = capabilitiesFor(catalog, effBackend).attachments;
-  const hasDraft = !!input.trim() || pendingImages.length > 0 || pendingFiles.length > 0 || boxed.length > 0;
+  const hasDraft = !!input.trim() || quotes.length > 0 || pendingImages.length > 0 || pendingFiles.length > 0 || boxed.length > 0;
   // `send` empties the field: the prompt is taken before it goes.
   // `alternate` = Ctrl/Cmd+Enter: while the agent works, the other of steer
   // and queue than Enter does.
+  // An early draft stays in the field: nothing leaves before the conversation is known.
+  const canSend = c.sendReady !== false;
   const submit = (alternate = false) => {
-    promptHistory.record(input);
+    if (!canSend) return;
+    promptHistory.record(textWithQuotes(input, quotes));
     send(workingSendMode(appearance.enterWhileWorking, alternate));
+  };
+  const removeQuote = (id: string) => {
+    setQuotes((draft) => draft.filter((quote) => quote.id !== id));
+    taRef?.current?.focus({ preventScroll: true });
   };
   const workingPlaceholder = thinking
     ? i18n(appearance.enterWhileWorking === 'steer' ? 'chatPage.workingHintSteer' : 'chatPage.workingHintQueue', {
       mod: detectTerminalPlatform() === 'mac' ? '⌘' : 'Ctrl',
     })
     : placeholder;
-  const liveOn = gptLive !== null && gptLive.state !== 'idle';
-  // The sphere over the input no longer says what the session is doing: this
-  // button, which ends it, is the one place that names its state.
-  const gptLiveLabel = !gptLive || gptLive.state === 'idle'
-    ? i18n('gptLive.start')
-    : gptLive.state === 'connecting'
-      ? i18n('gptLive.connecting')
-      : gptLive.state === 'closing'
-        ? i18n('gptLive.closing')
-        : `${i18n('gptLive.live')} · ${i18n('gptLive.stop')}`;
+  const liveOn = call !== null && call.state !== 'idle';
+  // The sphere does not say what the call is doing: this button, which ends
+  // it, names its state.
+  const callConnects = call?.state === 'connecting' || call?.state === 'reconnecting';
+  const callLabel = !call || call.state === 'idle'
+    ? i18n('voiceCall.start')
+    : callConnects
+      ? i18n('voiceCall.connecting')
+      : `${i18n('voiceCall.live')} · ${i18n('voiceCall.stop')}`;
 
   return (
-    <div data-composer-dock="" className={cn(
+    <div data-composer-dock="" data-send-ready={canSend ? 'true' : 'false'} className={cn(
       // shrink-0: without this, a height-constrained flex-col (short
       // viewport) clipped the composer — and with it the small
       // decorative strip, pushed out of view below the fold. Only
@@ -414,6 +475,14 @@ function ChatComposer() {
       </div>
     )}
     {reply && <ReplyStrip reply={reply} onCancel={() => setReply(null)} compact={dense} />}
+    {quotes.length > 0 && (
+      <div className="max-h-36 overflow-y-auto">
+        {quotes.map((quote) => (
+          <ReplyStrip key={quote.id} quote={quote} threadRef={c.threadRef}
+            onCancel={() => removeQuote(quote.id)} compact={dense} />
+        ))}
+      </div>
+    )}
     <PendingImageStack
       images={pendingImages}
       onRemove={(im) => {
@@ -476,6 +545,10 @@ function ChatComposer() {
           setCaret(e.target.selectionStart);
         }}
         onKeyDown={(e) => {
+          // Let the IME handle Escape before the popup, reply or quote acts on it.
+          const ne = e.nativeEvent as KeyboardEvent;
+          const isComposing = e.key === 'Process' || ne.isComposing || ne.keyCode === 229;
+          if (e.key === 'Escape' && isComposing) return;
           // Slash autocomplete popup open: keyboard navigation takes
           // priority (and never triggers send).
           if (slashOpen) {
@@ -506,13 +579,16 @@ function ChatComposer() {
             setReply(null);
             return;
           }
+          if (e.key === 'Escape' && quotes[0]) {
+            e.preventDefault();
+            removeQuote(quotes[0].id);
+            return;
+          }
           // Mobile (virtual keyboard): Enter = newline, send only via
           // the Send button. Detection without user-agent sniffing:
           //   - pointer: coarse → touch screen (iPhone PWA, Android Brave…)
           //   - e.nativeEvent.isComposing / keyCode 229 → active IME
           //     (Gboard / Android predictive keyboard sends 229 on Enter)
-          const ne = e.nativeEvent as KeyboardEvent;
-          const isComposing = e.key === 'Process' || ne.isComposing || ne.keyCode === 229;
           const isTouch = typeof window !== 'undefined'
             && window.matchMedia?.('(pointer: coarse)').matches;
           // Prompt history (SUG-0021). Any modifier keeps its native meaning
@@ -663,24 +739,24 @@ function ChatComposer() {
             <Paperclip className="size-4" />
           </button>
         </span>
-        {gptLive && (
+        {call && (
           <button
             type="button"
-            onClick={gptLive.toggle}
-            disabled={gptLive.state === 'closing'}
+            onClick={call.toggle}
+            data-call-button=""
             className={cn(
-              'relative grid size-8 place-items-center rounded-full transition-colors disabled:opacity-60',
+              'relative grid size-8 place-items-center rounded-full transition-colors',
               liveOn
                 ? 'bg-primary/15 text-primary'
                 : 'text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground',
             )}
-            title={gptLiveLabel}
-            aria-label={gptLiveLabel}
+            title={callLabel}
+            aria-label={callLabel}
             aria-pressed={liveOn}
           >
-            {gptLive.state === 'connecting' || gptLive.state === 'closing'
+            {callConnects
               ? <Loader2 className="size-4 animate-spin" />
-              : <AudioLines className={cn('size-4', gptLive.state === 'live' && 'motion-safe:animate-pulse')} />}
+              : <AudioLines className={cn('size-4', liveOn && 'motion-safe:animate-pulse')} />}
           </button>
         )}
         <Slot name="chat.composer.action" />
@@ -696,7 +772,7 @@ function ChatComposer() {
             <MicOff className="size-4" />
           </ActionButton>
         ) : hasDraft ? (
-          <SendButton onClick={() => submit()} disabled={false} label={i18n('chatPage.send')} />
+          <SendButton onClick={() => submit()} disabled={!canSend} label={canSend ? i18n('chatPage.send') : i18n('chatPage.sendWhenLoaded')} />
         ) : thinking ? (
           <ActionButton
             onClick={() => void stopTurn()}
@@ -850,12 +926,12 @@ export function TerminalButton({ cwd, agent, small = false }: {
 }) {
   const caps = useCapabilities();
   const builtIn = useBuiltInTerminal(isModuleOn(caps, '@timon/terminal-web'));
-  const terminalEnabled = useTerminalEnabled();
   // Double condition, two directions: `terminalEnabled` says the machine
   // has a graphical session, the zone says the user wants the button. A
   // `ui.hidden` containing `chat.terminal` removes it even on a capable
   // machine.
   const terminalZone = isZoneVisible(caps, 'chat.terminal');
+  const terminalEnabled = useTerminalEnabled(terminalZone);
   const zoneHidden = Boolean(caps?.ui.hidden.includes('chat.terminal'));
   const [busy, setBusy] = useState(false);
 
@@ -940,26 +1016,29 @@ function useBuiltInTerminal(moduleOn: boolean): boolean {
   return moduleOn && enabled;
 }
 
-function useTerminalEnabled(): boolean {
+/** Can the machine open its own terminal? Asked only when the plugin that opens it runs. */
+function useTerminalEnabled(offered: boolean): boolean {
   const [enabled, setEnabled] = useState(terminalEnabledCache ?? false);
   // A button that appears a beat later costs nothing; its read taking a
   // connection from the conversation does (`lib/load-priority.ts`).
   const later = useAfterConversation();
   useEffect(() => {
-    if (terminalEnabledCache !== null || !later) return;
+    if (!offered || terminalEnabledCache !== null || !later) return;
     let alive = true;
     void fetch('/api/ui/terminal', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        terminalEnabledCache = Boolean(j?.enabled);
+        // No answer is not a no: the plugin may be installed again before the page is reloaded.
+        if (!j) return;
+        terminalEnabledCache = Boolean(j.enabled);
         if (alive) setEnabled(terminalEnabledCache);
       })
       .catch(() => {
         /* silent orchestrator: no button, no error shown */
       });
     return () => { alive = false; };
-  }, [later]);
-  return enabled;
+  }, [offered, later]);
+  return offered && enabled;
 }
 
 /** An icon button of the composer's toolbar, round like the send beside it. */
@@ -1045,7 +1124,8 @@ function ActionButton({
  * refused the read (TODO #689), so it shows no bar rather than a broken one.
  */
 export function composerGitAllowed(caps: Capabilities | null): boolean {
-  return isModuleOn(caps, '@timon/git') && isWidgetSurfaceAllowed(caps, '@timon/git', 'branches');
+  // A package absent from the installation is named by no capability: only an explicit one says its routes answer.
+  return isModuleExplicitlyOn(caps, '@timon/git') && isWidgetSurfaceAllowed(caps, '@timon/git', 'branches');
 }
 
 /**
@@ -1079,8 +1159,7 @@ function ComposerHeader({
   const appearance = useChatAppearance();
   // The cwd's branch comes from the shared Git store: a checkout in the Git
   // panel, a push or the end of a turn refreshes it with the panels. Nothing
-  // is asked while `@timon/git` is off (step 5.9.5: the route belongs to that
-  // module) or before the conversation has loaded (`lib/load-priority.ts`).
+  // is asked while the `git` package is off or absent (the route is its own) or before the conversation has loaded (`lib/load-priority.ts`).
   const gitOn = composerGitAllowed(useCapabilities());
   const later = useAfterConversation();
   // Same derivation as the chat's Git widget: the picker reads its keys.
@@ -1091,26 +1170,24 @@ function ComposerHeader({
 
   const sides = !compact && columnToggles && (columnToggles.left || columnToggles.right);
   return (
-    <div className={cn(
-      !compact && !narrow && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]',
-      // The column buttons flank the tab, outside it, on its own line: they
-      // no longer float over the thread's last line.
-      sides && 'relative z-0 -mb-3 flex items-start gap-1',
-    )}>
-      {sides && <div className="flex shrink-0 gap-1 pt-0.5">{columnToggles.left}</div>}
-      <div className={cn(
+    <div className={compact ? undefined : composerColumnClass(narrow)}>
+      <div data-composer-header="" className={cn(
         'group/composer-bar relative z-0 flex items-center justify-between gap-2 tabular-nums text-muted-foreground',
         compact
           ? 'px-1 pb-1 pt-0.5 text-[9.5px]'
           : cn(
-              sides ? 'min-w-0 flex-1' : 'mx-3 -mb-3',
-              'rounded-t-xl bg-foreground/[0.05] px-3 pb-[1.125rem] pt-1.5 text-[11.5px]',
-              // Outlined with the card, a shade softer than its edge. Its foot
-              // hides under the card, so the two outlines never double.
-              appearance.showInputBorder ? 'border border-border/60' : 'border border-transparent',
+              // As wide as the card, and 1rem under it: past the card's rounded
+              // corners, which would open on the thread otherwise. The tint is
+              // an image, so the stack can put an opaque colour behind it. Never
+              // outlined: `showInputBorder` is the field's own border.
+              '-mb-4 rounded-t-xl bg-[linear-gradient(hsl(var(--foreground)/0.05),hsl(var(--foreground)/0.05))] px-3 pb-[1.375rem] pt-1.5 text-[11.5px]',
             ),
       )}>
         <div className="flex min-w-0 items-center gap-1.5">
+          {/* The column buttons sit in the tab: beside it, they would make it
+            * narrower than the card and the stack, and only show where the
+            * chat has no margin left to hold them. */}
+          {sides && columnToggles.left}
           {/* Only a project the agent declares: the name prefix guess is good
             * enough for a Git key, not for a title shown to the user. */}
           <ComposerProjectMenu project={agent.project ?? null} />
@@ -1135,9 +1212,9 @@ function ComposerHeader({
               <SquarePen className="size-3.5" />
             </button>
           </NewMissionMenu>
+          {sides && columnToggles.right}
         </div>
       </div>
-      {sides && <div className="flex shrink-0 gap-1 pt-0.5">{columnToggles.right}</div>}
     </div>
   );
 }
@@ -1220,6 +1297,8 @@ function ComposerSettingsPills({
   // the right. The word stays for screen readers.
   const foldedLabel = '[@container_(max-width:30rem)]:sr-only';
   const foldedPill = '[@container_(max-width:30rem)]:px-1.5';
+  const foldedProvider = '[@container_(max-width:30rem)]:hidden';
+  const modelIconSize = compact ? 'size-3' : 'size-3.5';
 
   async function setEffort(level: string | null): Promise<void> {
     if (effortBusy || level === (reasoningEffort ?? null)) return;
@@ -1263,8 +1342,16 @@ function ComposerSettingsPills({
               !currentMissionId && hasOverride ? i18n('chatPage.perMissionOverride') : null,
             ].filter(Boolean).join('\n')}
           >
-            {/* The model's logo says which vendor is answering. */}
-            <BrandMark slug={effModel} className={cn('shrink-0', compact ? 'size-3' : 'size-3.5')} />
+            {/* Provider logo then model logo, plain currentColor, no separator.
+              * Under 30rem the provider logo folds first so the model stays visible. */}
+            {(effEntry?.icon || effEntry?.brand) && (
+              <BrandMark
+                icon={effEntry.icon}
+                brand={effEntry.brand}
+                className={cn('shrink-0', modelIconSize, foldedProvider)}
+              />
+            )}
+            <BrandMark slug={effModel} className={cn('shrink-0', modelIconSize)} />
             <span className="block min-w-0 truncate">{llmLabel}</span>
             <AccountStateBadge backend={effEntry} />
             {!currentMissionId && hasOverride && (

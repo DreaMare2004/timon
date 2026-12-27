@@ -11,6 +11,7 @@ sidebar_position: 2
 |---|---|
 | **Canvas** | The map of your workspaces, projects and agents. The page opens on it. |
 | **Projects** | One card per project, with its agents, grouped in one section per workspace (see [Projects](projects.md)). |
+| **Company** | An org chart of your agents, with a job title each. It comes with the **Company** plugin, switched off until you enable it on the Plugins page. |
 
 The address follows the view (`/agents?view=projects`), so a view can be bookmarked, opened in a new tab or reached with the browser's back button. The top bar, the side menu and the two widget columns of the page stay in place whatever the view.
 
@@ -20,7 +21,7 @@ An account whose role may see the former **Projects** page but not the **Agents*
 
 What you had arranged on the former **Projects** page follows you once: if you had not placed the cards of the **Agents** page yet, it takes the cards of **Projects** the first time you open it, and the arrangements you had saved under a name on **Projects** join those of the **Agents** page in the appearance menu (one with the same name already there is kept instead).
 
-The **Projects** view can be switched off on its own in **Plugins**; a plugin can add a view of its own to the selector (see [Slots](../plugins/slots.md#special-surfaces)).
+The **Projects** view is a plugin: switch it off or uninstall it on its own in **Marketplace**. The **Agents** page then opens on the canvas, `/projects` included, and your projects, workspaces and sort choices are kept for the day you install it again. A plugin can add a view of its own to the selector (see [Slots](../plugins/slots.md#special-surfaces)).
 
 A notice card at the bottom left stacks above the canvas's arrangement buttons.
 
@@ -64,7 +65,7 @@ Right-click an agent on the **Canvas**, on a **Projects** card or on a chat card
 
 ## The canvas
 
-The **Canvas** view draws the reporting graph: the main agent in the centre, each workspace and project lead around it, and a line from every agent to the one it reports to. A working agent has a status ring, and the main agent has a larger, accented avatar. When two agents exchange a message, or while one works on a mission or a task another agent delegated to it, a thin glint slides along the branches from the sender to the receiver, through the agents in between: two glints for a message, one every few seconds for a delegation. The stretch it has travelled lights faintly behind it, then fades, and a thin ring opens once around the receiver when the last glint arrives. Two agents no branch joins get a gentle arc between them, drawn only while the glint passes. A folded node stands in for the agents it hides, and its ring opens when both agents are hidden behind it. The glint keeps its size and its pace on screen whatever the zoom, so a longer way takes longer. If your system asks for reduced motion, nothing moves: the branches between the two agents light faintly for a moment instead.
+The **Canvas** view draws the reporting graph: the main agent in the centre, each workspace and project lead around it, and a line from every agent to the one it reports to. A project that has agents but no orchestrator gets a dashed node of its own, in the project's colour and icon and captioned with its name and its number of agents: its agents hang from it, and it hangs from its workspace's lead (or the workspace itself, or the main agent). It is not an agent, so a click on it opens no chat; its menu folds or unfolds its agents, and an agent dropped on it joins the project. A working agent has a status ring, and the main agent has a larger, accented avatar. When two agents exchange a message, or while one works on a mission or a task another agent delegated to it, a thin glint slides along the branches from the sender to the receiver, through the agents in between: two glints for a message, one every few seconds for a delegation. The stretch it has travelled lights faintly behind it, then fades, and a thin ring opens once around the receiver when the last glint arrives. Two agents no branch joins get a gentle arc between them, drawn only while the glint passes. A folded node stands in for the agents it hides, and its ring opens when both agents are hidden behind it. The glint keeps its size and its pace on screen whatever the zoom, so a longer way takes longer. If your system asks for reduced motion, nothing moves: the branches between the two agents light faintly for a moment instead.
 
 An agent without a project that reports to someone in a workspace belongs to that workspace: it stays bright when you focus the workspace.
 
@@ -174,6 +175,8 @@ Open an agent's editor by selecting its avatar or name in the chat, or from the 
 
 The header shows the avatar and the name only; select the avatar to open the **Avatar** tab. **Save** sits at the bottom right. Closing the editor with changes you have not saved, the Orchestration selection included, asks **Discard unsaved changes?**.
 
+**Save** keeps the agent's memory scope and denied tools when you edit other settings. In **Permissions → Denied tools**, type a tool name or pattern and press **Enter** to add it. Remove every entry and select **Save** to clear the list. To change the memory scope, use `timon agent set-scope <name> <scope>` ([CLI reference](cli-reference.md#timon-agent-set-scope-name-nonesessionagentglobal)).
+
 ### Change an agent's avatar
 
 Open the **Avatar** tab of the agent editor, or right-click the agent's avatar in a chat card or its node in the Agents graph and choose **Change avatar** (shown only if your account may edit agents). The head shows on the left; on the right, pick one of three heads, then set it:
@@ -201,7 +204,7 @@ When an agent's head is its mascot, the mascot shows what the agent is doing, wh
 | Happy, briefly | The agent just finished its turn. |
 | Celebrating, briefly | One of the agent's tasks was just marked done. |
 
-Menus and long lists show the mascot's plain look, without its state. A mascot that is off screen, or whose agent is asleep, does not move.
+Menus and long lists show the mascot's plain look, without its state. A mascot that is off screen, or whose agent is asleep, does not move. While you work in another window and Timon stays in view, mascots keep moving with fewer frames per second, to spare your computer; they move smoothly again as soon as you come back.
 
 To keep the mascots still, turn off **Settings → Appearance → Animate mascots**: they still show their state with their eyes, without moving. If your system asks to reduce motion, mascots never move, whatever this setting says.
 
@@ -218,6 +221,12 @@ From a terminal, `timon agent doc list|get|put|rm <agent> [<file>]` does the sam
 The agent's role is picked in the same tab. There is no separate Role tab.
 
 For `timon agent update`, each daemon request and any read from piped stdin have a 60-second limit. Set a different limit with `--timeout SECONDS`. Close stdin in scripts that only change settings, or pass `--prompt-file` when replacing the prompt from a file. If the daemon times out while saving, check the agent's settings before retrying. The change may already be saved.
+
+### Changing an agent while its missions run
+
+A change to how an agent starts (its model, permission mode, tools, skills, MCP servers, role or reasoning level) does not interrupt the missions it is running. They keep going on the settings they started with and pick the change up at their next start: a chat mission is relaunched on its own conversation just before its next message, and every new mission gets it at once. `timon agent update` prints how many running missions it left alone, and the `agent_update` tool and the save in the app say the same.
+
+Add `--restart-missions` (the `restart_missions` field of `agent_update`) to restart the running missions now. Each resumes its conversation, but a turn in progress is lost, so use it when the change must reach a mission immediately, for instance a tool you want it to stop using.
 
 ### Thinking level
 
@@ -288,7 +297,7 @@ Imported agents are named `timon.<name>`, or `import.<name>` when agents that th
 - **Arrange.** Dragging an agent carries its sub-agents with it. A group you drag by its top agent stays where you drop it, even after a reload; right-click it and choose **Reset position** to put it back.
 - **Keyboard.** Press Tab to reach a node, Enter to open its chat, and Shift+F10 or the menu key to open its menu. Its card opens after a moment: Tab moves into it, Escape closes it.
 - **Node menu.** Right-click a node to open its chat, configure it, duplicate it, change who it reports to, move its project to another workspace, edit the workspace or delete the agent.
-- **Reporting line in the editor.** The **Orchestration** tab of the agent editor opens on **Reports to**: the agent it reports to, or **Default:** followed by where it hangs without one (its project's lead, its workspace, or the top of the chart). **Change** picks another agent or **Back to the default line**. When the agent reports to an agent outside its project, the tab warns that it shows in that agent's group instead of its project's. Moving an agent to another project, or making it an orchestrator, drops a reporting line that points outside its new project, whether you do it from the canvas, the editor, the CLI or an agent's tools.
+- **Reporting line in the editor.** The **Orchestration** tab of the agent editor opens on **Reports to**: the agent it reports to, or **Default:** followed by where it hangs without one (its project's lead, its project when nobody leads it, its workspace, or the top of the chart). **Change** picks another agent or **Back to the default line**. When the agent reports to an agent outside its project, the tab warns that it shows in that agent's group instead of its project's. Moving an agent to another project, or making it an orchestrator, drops a reporting line that points outside its new project, whether you do it from the canvas, the editor, the CLI or an agent's tools.
 
 ## See what an agent is given at start
 
@@ -299,6 +308,8 @@ An agent that drifts is often following an instruction you forgot it had. Add th
 3. `SOUL.md`, the other identity docs, the role, then the agent's custom directives;
 4. `system-prompt.md`, then the skills — imported ones whole, then the catalogue, one line per skill (each entry is badged **imported** or **catalogue**, with where it comes from);
 5. the memory: the global digest, the curated rules that apply to the project, the role and the agent, then the recent pitfalls.
+
+The memory is a plugin that ships with Timon. While it is off or uninstalled, prompts carry no memory, the Memory tab of Activity disappears and nothing new is learned; the rules already recorded are kept, and come back with it.
 
 The stable text comes first and what is recalled for each mission comes last, so a memory that differs from one mission to the next never breaks the identical start of the prompt.
 
@@ -392,11 +403,17 @@ Until you change it, the list is inherited — the agents that report to it, or 
 
 Skills are `SKILL.md` instruction packages attached to an agent; [Skills](#skills) below explains how they reach it. MCP servers expose tools. Attach the ones the agent actually needs; a backend's hosted account connectors and Timon's configured MCP servers are different sources of tools.
 
-On the MCP servers page, a server Claude Code loads by itself is read-only and badged **claude.ai** when it is a connector of your claude.ai account, or **claude (local config)** when it comes from Claude Code's own configuration on the machine (`~/.claude.json`, a project's `.mcp.json`, a plugin). Turn either off per agent from the chat sidebar.
+Under **Marketplace → MCP connectors → My connectors**, in the **From Claude** block, a server Claude Code loads from its own configuration on the machine (`~/.claude.json`, a project's `.mcp.json`, a plugin) is read-only and marked **From your local Claude setup**. Turn it off per agent from the chat sidebar.
 
-An agent working a Kanban task does not inherit those account connectors: Timon turns them off for it unless its role lists them. Two advanced settings widen that:
+The connectors of your claude.ai account are [blocked for every agent by default](connectors.md#connectors-of-your-claudeai-account). While they are blocked, their switches in the chat sidebar and the agent's settings stay off; once they are removed from Timon, they are not shown at all. The rest of this section applies when you allow them.
 
-- **Notes connector kept for task agents** (**Settings → Memory → Obsidian**) names one connector, by its id on the MCP servers page, that every task agent and the librarian keep. It is meant for the connector that serves your notes.
+To cut every claude.ai connector for one agent, turn on **Block all account connectors** on the MCP servers card of the chat sidebar. Unlike turning connectors off one by one, it also covers a connector Timon has not discovered yet. While it is on, the connector buttons of that card stay off. The same setting is `no_account_connectors` in `agent_update` and `timon agent update --no-account-connectors true`.
+
+From the first turn of a Kanban task, Timon blocks known claude.ai connectors unless the project role or the task requests them, or you keep one for notes. A connector you turned off for the agent stays off. These task restrictions leave the agent's regular chats unchanged.
+
+Two advanced settings control access and approval separately.
+
+- **Notes connector kept for task agents** (**Settings → Memory → Obsidian**) names one connector, by the identifier its page in **Marketplace → MCP connectors** shows, that every task agent and the librarian keep. It is meant for the connector that serves your notes. A connector of your claude.ai account is kept only while those are allowed.
 - **MCP tools allowed without asking** (**Settings → Missions → Permissions**) lists tool names (`mcp__server__tool`, comma-separated) that any agent may call without a permission card. List read tools only: a tool that writes should stay behind a decision.
 
 Every agent also gets Timon's own tools without any setup — the Kanban, missions, and the forms it uses to ask you a question or to plan work. [Tools Timon gives agents](agent-tools.md) lists them.
@@ -444,15 +461,28 @@ An agent's **allowed tools** (`timon agent update <name> --allowed-tools …`) r
 
 Claude Code, Copilot and Pi receive these rules in their own CLI. Antigravity and Hermes never see them: Timon applies the allowed and denied tools to each command and MCP tool they ask about, with the same patterns (`Bash(...)`, `PowerShell(...)`, `mcp__<server>__<tool>`, `mcp__<server>__*`). An allowed one skips the card in every mode but **Plan**; a denied one is refused before any card, in every mode, **Bypass** included, as Claude Code does ([examples](./antigravity.md)).
 
-In **auto** mode, a Claude Code mission edits the files of its project folder, its memory folder and its extra folders with write access without asking its classifier. Claude Code ignores a rule that pre-allows every shell command (`Bash`, `Bash(*)`, `PowerShell`) and lets its classifier judge each command instead. A command the classifier finds doubtful then goes to Timon, which never approves it on its own: it waits for your approval on a card, and an unattended mission is refused it. In every mode but **Bypass**, Claude Code refuses the few commands forbidden on every backend (`sudo`, restarting the Timon service…). Bypass blocks no command: whoever picks it takes the risk. To keep such a rule, run the agent in **acceptEdits**, and its project role too if that role sets a mode: a Kanban task runs in its role's mode, not in the agent's. Narrow patterns such as `Bash(git:*)` keep working in auto mode. An agent that sets no permission mode starts in the default mode of Claude Code's own settings (`permissions.defaultMode` in its `settings.json`): where that is auto, the same rule is ignored, so give such an agent an explicit mode. A Kanban task can also run on another agent than the one it names (a role pinned to an agent, or a task the agent created for itself goes to the project's agent for that role): it then has that agent's allowed tools, not the named one's. Timon warns you when you save such an agent, on the **Permissions** tab of the agent editor (and in the answer of `timon agent create|update`), and once per agent in the notifications when one of its missions starts in auto mode or when its task runs on an agent without the rule.
+In **auto** mode, a Claude Code mission edits the files of its project folder, its memory folder and its extra folders with write access without asking its classifier. Claude Code ignores a rule that pre-allows every shell command (`Bash`, `Bash(*)`, `PowerShell`), since it would let every command run without its classifier ever judging it, and lets the classifier judge each command instead. A command the classifier finds doubtful then goes to Timon, which never approves it on its own: it waits for your approval on a card, and an unattended mission is refused it. In every mode but **Bypass**, Claude Code refuses the few commands forbidden on every backend (`sudo`, restarting the Timon service…). Bypass blocks no command: whoever picks it takes the risk. To keep such a rule, run the agent in **acceptEdits**, and its project role too if that role sets a mode: a Kanban task runs in its role's mode, not in the agent's, unless the task sets its own ([Which permission mode wins](#which-permission-mode-wins)). Narrow patterns such as `Bash(git:*)` keep working in auto mode. An agent that sets no permission mode starts in the default mode of Claude Code's own settings (`permissions.defaultMode` in its `settings.json`): where that is auto, the same rule is ignored, so give such an agent an explicit mode. A Kanban task can also run on another agent than the one it names (a role pinned to an agent, or a task the agent created for itself goes to the project's agent for that role): it then has that agent's allowed tools, not the named one's. Timon warns you when you save such an agent, on the **Permissions** tab of the agent editor (and in the answer of `timon agent create|update`), and once per agent in the notifications when one of its missions starts in auto mode or when its task runs on an agent without the rule.
 
 Agents that remember approvals themselves, such as Hermes, keep doing so on their side.
+
+### Which permission mode wins
+
+The mode set on an agent is not always the one a mission runs in. The first of these that sets a mode wins:
+
+1. The mode of the mission itself: the one picked with the [shield of its conversation](./missions.md#permission-mode-of-a-conversation) or given to `timon spawn --permission-mode`, and for a Kanban task the task's own permission mode.
+2. For a Kanban task with no mode of its own, the mode of the [project role](./projects.md) that matches its type (`code`, `review`, `merge`…). A series can choose the backend and the model of a role, not its permission mode.
+3. The agent's permission mode.
+4. When nothing above sets one, the default of the agent's CLI: on Claude Code, `permissions.defaultMode` in the `settings.json` of the account or the project; on a provider that lists its modes, **auto** as described below.
+
+`timon mission permission-mode get <mission_id>` shows the mode a mission runs in and where it comes from.
+
+This matters for [pre-allowed tools](#pre-allowed-tools): a bare `Bash` that works for an agent set to **acceptEdits** is ignored in a task whose project role is set to **auto**.
 
 ### Auto mode needs the CLI's own judge
 
 **Auto** hands each action to a judge built into the agent's CLI (a classifier, or a model that reviews the action), which lets the safe ones through and only sends up the doubtful ones. Timon offers it only on providers whose CLI has such a judge. Elsewhere, an agent set to **auto**, by you or before the provider stopped offering it, runs in **acceptEdits** and shows that mode: it still edits its project without asking, and is never sent to read-only for it. Agents Timon creates on such a provider (project agents seeded for a Kanban role, the first main agent) start in **acceptEdits**. The agent keeps **auto** in its settings, so it gets it back as soon as it moves to a provider that offers it.
 
-Auto is offered on Claude Code (with a Claude model), Codex and Ollama Cloud (Codex's Auto-review, [below](#codex-auto-review), only where missions are not fenced), GitHub Copilot (assisted approval) and Qwen Code. It is not offered on Grok, Antigravity, Hermes, opencode or Pi, nor on Kimi and GLM (Z.ai): they run Claude Code on models that are not Claude's, and Claude Code's Auto needs a Claude model. An agent with no permission mode set, on a provider that lists its modes, runs as if it were set to **auto**: in Auto where the provider offers it, in **acceptEdits** elsewhere, never in read-only.
+Auto is offered on Claude Code (with a Claude model), Codex and Ollama Cloud (Codex's Auto-review, [below](#codex-auto-review), only where missions are not fenced), GitHub Copilot (assisted approval) and Qwen Code. It is not offered on Grok, Antigravity, Hermes, opencode, Pi or Kimi Code (whose own auto mode has no judge), nor on Kimi and GLM (Z.ai): they run Claude Code on models that are not Claude's, and Claude Code's Auto needs a Claude model. An agent with no permission mode set, on a provider that lists its modes, runs as if it were set to **auto**: in Auto where the provider offers it, in **acceptEdits** elsewhere, never in read-only.
 
 Agents installed from the ACP catalogue follow the same rules. Mistral Vibe and Devin have their permission modes mapped to modes of their own; Auto is offered only for Mistral Vibe. Any other catalogue agent is held in the mode where it asks before acting (`ask` or `default`), whatever its permission mode: every edit and command then comes to Timon, which settles it by the agent's permission mode (Bypass allows it without a card, Read-only refuses edits). A catalogue agent with no such mode keeps its own, and its provider shows the **Unverified** badge.
 
@@ -485,7 +515,9 @@ Use [Projects](projects.md) to share role defaults across a project and [Mission
 
 ## Skills
 
-A skill is a folder holding a `SKILL.md` file: a short header, then the instructions the agent follows. Timon keeps its skills in the `skills` folder of the Timon home and lists them in the **Skills** tab of **Capabilities**, one row per skill, grouped by where it comes from (Timon, your global Claude skills, the project, plugins); on a wide screen, a column on the left jumps to a group. A `SKILL.md` follows the standard Agent Skills format, so the same file works in other tools; Timon adds nothing to it, and which agents receive a skill is stored by Timon, not in the file.
+A skill is a folder holding a `SKILL.md` file: a short header, then the instructions the agent follows. Timon keeps its skills in the `skills` folder of the Timon home and lists them in **Marketplace**, under the **Skills** type at the top of the page, one card per skill with what it is for and the agents that hold it. The cards are filed by origin: **Timon** (your Timon skills, imported copies and the ones shipped with Timon), **Global** (your global Claude skills), **Project** and **Plugins** (the ones a plugin brought). The page shows the first six cards of each origin and **See all** leads to the origin's own page, which holds them all; the side column (**Filters** on a narrow window) leads there too, with the number of skills in each. A skill a plugin created says **Provided by** and the plugin's name, which leads to the plugin's page. A `SKILL.md` follows the standard Agent Skills format, so the same file works in other tools; Timon adds nothing to it, and which agents receive a skill is stored by Timon, not in the file.
+
+Select a card to open the skill's page: **Overview** shows the instructions as the agent reads them, the tools the skill asks for and where its file is, and **Agents** lists who has it.
 
 ### How a skill reaches the agent
 
@@ -508,11 +540,13 @@ A Timon skill can reach agents at four scopes:
 | Agent role | Agents with the chosen role, such as coder or reviewer, across projects |
 | Agent | One named agent |
 
-On the **Skills** page, open a Timon skill, then expand **Who receives this skill** below its header. This section lists its attachments by scope. Choose a scope, a target and **Catalogue**, **Import** or **Exclude**, then **Add**. Each existing attachment lets you change the mode or remove it. Global attachments offer Catalogue and Import only: there is no wider scope to exclude.
+To give a skill to some agents, choose **Give to an agent** on its card or its page: **Who can use it?** lists your agents, and you tick those who may. The **Agents** tab of the page does the same with one switch per agent, saved at once. Ticking an agent that lacks a tool the skill asks for tells you so before you save. Unticking an agent that has the skill from every agent, its project or its role excludes it for that agent only.
+
+For a whole project, a role or every agent, open **Who receives this skill**, below the list of agents. It lists the attachments by scope: choose a scope, a target and **Catalogue**, **Import** or **Exclude**, then **Add**. Each existing attachment lets you change the mode or remove it. Global attachments offer Catalogue and Import only: there is no wider scope to exclude.
 
 The narrowest attachment decides, from widest to narrowest: every agent, project, agent role, agent. An **Exclude** attachment removes a skill inherited from a wider scope for that target. A more specific Catalogue or Import attachment can include it again. Removing an attachment reveals the choice from the wider scopes; removing an exclusion can therefore bring the skill back. Skills Timon adds specifically for a mission are always imported and cannot be removed by an exclusion.
 
-In the agent editor's **Skills** tab, **Inherited** lists skills received from every agent, the project or the role. Click a skill to open **Who receives this skill** on its Timon copy. From the editor popup, opening it closes the editor, with a warning if you have unsaved changes. **Exclude for this agent** saves an agent-only exclusion immediately, preserving the other fields you are editing and refreshing the prompt estimate. Save a new agent before excluding a skill for it. To restore an excluded skill, open it from the Skills page and remove its agent exclusion.
+In the agent editor's **Skills** tab, **Inherited** lists skills received from every agent, the project or the role. Click a skill to open **Who receives this skill** on its Timon copy. From the editor popup, opening it closes the editor, with a warning if you have unsaved changes. **Exclude for this agent** saves an agent-only exclusion immediately, preserving the other fields you are editing and refreshing the prompt estimate. Save a new agent before excluding a skill for it. To restore an excluded skill, open it from **Marketplace → Skills** and remove its agent exclusion.
 
 Attachment edits and exclusions are saved immediately and apply at the **next launch** of the affected agents; they do not change instructions already sent to a running turn. Changes to the editor's checked skills and Catalogue / Import choices still require **Save**. An agent-only attachment change can interrupt that agent's running process so that its next turn starts with the new instructions. Changes for every agent, a project or a role let running processes finish. When an agent changes its own skills or settings (`skill_attach`, `skill_detach`, `agent_update`), the conversation that made the change is not interrupted: it gets the answer, finishes its turn, and runs with the change from its next turn; the agent's other running conversations restart as above.
 
@@ -550,12 +584,14 @@ A procedure the agent must follow on every task, whatever the request says, belo
 
 ### Create a skill
 
-Open **Skills** and choose **New Timon skill**, then enter an ID: lowercase
-letters, digits, dots, underscores and hyphens; `.` and `..` alone are not
-valid IDs, and an ID already used by a Timon skill is refused. Timon creates
-the skill from a short template and opens its `SKILL.md` in the editor: write
-the instructions, then **Save** (or Ctrl+S / Cmd+S). Saving with no
-instructions is refused, and your text stays in the editor until it is saved.
+At the top of **Marketplace → Skills**, **Create with an agent** opens a
+conversation that writes the skill with you, and **Write it yourself** asks for
+an ID: lowercase letters, digits, dots, underscores and hyphens; `.` and `..`
+alone are not valid IDs, and an ID already used by a Timon skill is refused.
+Timon creates the skill from a short template and opens its `SKILL.md` in the
+editor: write the instructions, then **Save** (or Ctrl+S / Cmd+S). Saving with
+no instructions is refused, and your text stays in the editor until it is
+saved.
 
 The header holds the standard fields:
 
@@ -588,16 +624,17 @@ account holds `agents:privileged-config`.
 
 ### Read or edit a skill
 
-Select a skill card to open its `SKILL.md` in a popup, rendered as Markdown.
-The eye and pencil buttons switch between the preview and the editor. Above
-them, the skill shows where it comes from, where its file is stored (with a
-button to copy the path) and, when you may change it, a button to delete it.
-Skills provided by plugins open read-only. The popup belongs to the page's
-workspace, like a file opened from the Files panel.
+The page of a skill renders its `SKILL.md`. Next to its main action, the icons
+edit it, open it in a window and delete it; deleting asks first and names the
+agents that will lose it. The window switches between the preview and the
+editor with its eye and pencil buttons, shows where the file is stored (with a
+button to copy the path), and belongs to the page's workspace, like a file
+opened from the Files panel. Skills brought by a plugin are read-only, and so
+are those shipped with Timon, except for the superadmin.
 
 ### Skills from Claude Code
 
-The Skills page also lists Claude Code's own skills and commands
+**Marketplace → Skills** also lists Claude Code's own skills and commands
 (`~/.claude/skills`, `~/.claude/commands`) and those of the Claude Code plugins
 installed on the computer. Agents do not see them: a mission runs with its own
 Claude Code configuration, not yours, so these cards are marked **Not available
@@ -616,7 +653,8 @@ folder path comes first alphabetically is used and the other is shown as
 shadowed. In a message, `/review` can stand for `code-review:review` when no
 other plugin has a skill called `review`; when several do, type the full name.
 
-To use one of them in missions, open it and choose **Import into Timon**. Pick
+To use one of them in missions, choose **Import into Timon** on its card, its page or under **Import** at the top of
+**Marketplace → Skills**. Pick
 the ID of the copy (the original ID by default, with a plugin's prefix joined
 by a hyphen, as in `code-review-review`), then **Import**. Timon copies the
 skill's folder into its own skills, where you can edit it and attach it to an

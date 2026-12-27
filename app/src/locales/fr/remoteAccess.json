@@ -8,38 +8,53 @@
     "copyFailed": "Impossible de copier l'adresse",
     "guide": "Guide",
     "badge": {
-      "funnel": "Accessible à Claude et ChatGPT",
+      "off": "Désactivé",
+      "internet": "Ouvert à internet",
       "tailnet": "Joignable sur votre tailnet",
       "public": "Adresse publique",
       "local": "Sur cet ordinateur seulement"
     },
     "note": {
-      "funnel": "Seules les routes MCP sont sur internet, et chaque app demande votre accord.",
-      "tailnet": "La copier l'ouvre aussi à Claude et ChatGPT : seules les routes MCP vont sur internet, et chaque app demande votre accord.",
-      "tailnetMember": "Claude et ChatGPT appellent depuis leurs serveurs : l'administrateur peut leur ouvrir une adresse internet.",
+      "off": "Désactivé, aucune app extérieure n'utilise les outils de Timon. Activé, Timon leur répond aux adresses qu'il a déjà, et chaque app demande votre accord. Aucune nouvelle adresse n'est ouverte.",
+      "offMember": "Seul l'administrateur peut laisser des apps extérieures se connecter.",
+      "internet": "Sur internet : cette adresse et les étapes de connexion d'une app. L'interface, ses fichiers et le terminal ne répondent que sur votre tailnet.",
+      "tailnet": "Claude et ChatGPT appellent depuis leurs serveurs, qui ne sont pas sur votre tailnet. Pour eux, ouvrez cette même adresse à internet.",
+      "tailnetMember": "Claude et ChatGPT appellent depuis leurs serveurs : l'administrateur peut leur ouvrir cette adresse à internet.",
       "public": "Chaque app demande votre accord avant d'entrer.",
       "local": "Les apps des autres machines ne peuvent pas encore joindre ce Timon."
     },
+    "switch": {
+      "on": "Activer",
+      "off": "Désactiver",
+      "offTitle": "Désactiver l'accès des apps extérieures ?",
+      "offDetail": "Les apps connectées cessent de marcher tout de suite. Leurs autorisations sont gardées si vous le réactivez.",
+      "locked": "Ce réglage est fixé par l'environnement ou timon.config.json sur la machine : changez-le là."
+    },
     "publish": "Rendre joignable",
-    "public": {
+    "internet": {
+      "open": "Ouvrir à internet",
+      "openTitle": "Ouvrir cette adresse à internet ?",
+      "openDetail": "N'importe qui sur internet pourra appeler {address} et les étapes de connexion d'une app. Utiliser les outils de Timon demande toujours une app que vous avez autorisée. L'interface, ses fichiers, le terminal et la page d'autorisation restent sur votre tailnet. L'interface garde son adresse et son port : rien à changer sur vos appareils.",
       "opened": "Claude et ChatGPT peuvent joindre Timon",
-      "openedDetail": "Collez la nouvelle adresse dans votre app, à la place de l'ancienne.",
-      "close": "Fermer l'accès public",
-      "closeTitle": "Fermer l'accès public ?",
-      "closeDetail": "Claude et ChatGPT ne joindront plus Timon. L'adresse du tailnet continue de marcher.",
-      "closed": "Accès public fermé",
+      "close": "Fermer à internet",
+      "closeTitle": "Fermer cette adresse à internet ?",
+      "closeDetail": "Claude et ChatGPT ne joindront plus Timon. L'interface et les apps de votre tailnet continuent de marcher à la même adresse.",
+      "closed": "L'adresse n'est plus sur internet",
       "enableFunnel": "Activer Funnel dans Tailscale",
       "commandLabel": "Commande à lancer dans un terminal",
       "errors": {
         "funnel_disabled": "Funnel n'est pas activé sur votre tailnet. Activez-le dans la console Tailscale, puis réessayez.",
         "not_installed": "Tailscale n'est pas installé sur cette machine.",
         "not_connected": "Tailscale n'est pas connecté. Connectez-le, puis réessayez.",
-        "permission": "Tailscale a refusé Timon. Lancez une fois cette commande dans un terminal, puis réessayez.",
-        "no_free_port": "Tous les ports acceptés par Funnel (443, 8443, 10000) servent déjà autre chose sur cette machine.",
-        "listen_not_loopback": "Le daemon écoute sur une adresse extérieure : Timon ne publie qu'un daemon qui écoute sur cette machine.",
+        "tailscale_too_old": "Ce Tailscale est trop ancien pour distinguer un visiteur d'internet de vos appareils. Mettez-le à jour (1.72 ou plus), puis réessayez.",
+        "interface_not_published": "L'interface n'est pas encore sur le port 443 de votre tailnet, le seul que les serveurs de Claude utilisent. Lancez cette commande, puis réessayez : elle reste sur votre tailnet.",
+        "port_not_ours": "Le port 443 de cette machine sert autre chose que Timon, qui irait aussi sur internet. Rien n'a été changé.",
+        "not_answering": "Timon ne répond pas derrière le port 443. Vérifiez que l'interface s'ouvre à son adresse du tailnet, puis réessayez.",
+        "not_filtered": "Le serveur derrière le port 443 ne garde pas l'interface hors d'internet. Mettez Timon à jour, redémarrez-le, puis réessayez. Rien n'a été changé.",
+        "permission": "Tailscale a refusé Timon. Lancez cette commande dans un terminal, puis rechargez cette page.",
         "unreadable": "Timon n'a pas pu lire la configuration de Tailscale. Lancez cette commande pour voir pourquoi.",
-        "superadmin_required": "Seul l'administrateur peut ouvrir l'accès public.",
-        "failed": "Tailscale n'a pas pu ouvrir l'adresse. Réessayez, ou lancez cette commande dans un terminal."
+        "superadmin_required": "Seul l'administrateur peut changer cela.",
+        "failed": "Tailscale n'a pas fait le changement. Réessayez."
       }
     },
     "steps": {
@@ -73,7 +88,7 @@
       "actsAs": "Elle agira en tant que {email}.",
       "grants": "Elle peut utiliser les outils Timon que votre compte permet : missions, Kanban, agents, mémoire.",
       "returnsTo": "Vous revenez ensuite sur {host}.",
-      "revocable": "Vous pouvez retirer cet accès à tout moment depuis la page MCP.",
+      "revocable": "Vous pouvez le révoquer à tout moment depuis la page Connecteurs.",
       "allow": "Autoriser",
       "deny": "Refuser",
       "allowedTitle": "Accès autorisé",

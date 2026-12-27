@@ -55,8 +55,11 @@ const { dbApi } = await import('./db.js');
 const { CATALOG } = await import('./kernel/catalog.js');
 const { planEntries } = await import('./kernel/registry.js');
 const { config } = await import('./config/load.js');
+const { degradation, PACKAGE_RECOMMENDS } = await import('./kernel/degradation.js');
+const { presentBuiltinManifests } = await import('./plugins/removed-builtins.js');
 const { diagnose, formatDoctor, moduleNotes, BINARIES } = await import('./doctor.js');
-const { registerRoutes } = await import('./plugins-bundled/kanban/routes.js');
+await import('../tests/helpers/board.js');
+const { registerRoutes } = await import('../../plugins/kanban/src/routes.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 
 test('the pinned dead git really leaves the host without the capability', () => {
@@ -133,17 +136,14 @@ test('a stray .git in a parent is not a repository: the projects below it stay n
   assert.equal(insideGitRepository(join(nested, 'src')), true);
 });
 
-test('without git the Kanban runs, warns, and its git half is off', () => {
+test('without git the board is reduced, not off, and the code half is off', () => {
   const decisions = new Map(planEntries(CATALOG, { config: config(), capabilities: [] }).map((d) => [d.id, d]));
-  const kanban = decisions.get('@timon/kanban')!;
-  assert.equal(kanban.disabled, false);
-  assert.match(kanban.warning ?? '', /^git not found on this host: code, review and merge tasks of a git project are refused/);
-  for (const id of ['@timon/routines', '@timon/triggers']) assert.equal(decisions.get(id)?.disabled, false, id);
-  assert.equal(decisions.get('@timon/git')?.disabled, true);
-  assert.equal(decisions.get('@timon/kanban-code')?.disabled, true);
-
-  const withGit = planEntries(CATALOG, { config: config(), capabilities: ['git'] }).find((d) => d.id === '@timon/kanban')!;
-  assert.equal(withGit.warning ?? null, null);
+  assert.equal(decisions.get('@timon/settings')?.disabled, false);
+  const manifests = new Map(presentBuiltinManifests().map((m) => [m.id, m]));
+  assert.equal(manifests.get('kanban')?.hostCapabilities, undefined, 'the board does not ask for git');
+  assert.match(degradation({ recommends: PACKAGE_RECOMMENDS.kanban }, new Set()) ?? '', /^git not found on this host: code, review and merge tasks of a git project are refused/);
+  assert.equal(degradation({ recommends: PACKAGE_RECOMMENDS.kanban }, new Set(['git'])), null);
+  assert.deepEqual(manifests.get('kanban-code')?.hostCapabilities, ['git']);
 });
 
 test('the dispatcher blocks a code task with the reason instead of spawning it in the shared checkout', () => {
@@ -181,7 +181,6 @@ test('without git the machine has no global blocker: git is optional in the repo
 
 test('timon doctor names what the missing git costs', () => {
   const notes = moduleNotes([]);
-  assert.ok(notes.includes('@timon/git off: host capability unavailable: git'), notes.join('\n'));
   assert.ok(notes.some((n) => n.startsWith('@timon/kanban reduced: git not found on this host')), notes.join('\n'));
   assert.equal(moduleNotes(['git', 'grepai', 'systemd', 'uvx', 'containers', 'gui']).length, 0);
   assert.match(formatDoctor(diagnose()), /modules limited by this machine:\n(?:.*\n)*\s+- @timon\/kanban reduced: git not found/);

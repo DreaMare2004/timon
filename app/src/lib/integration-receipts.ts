@@ -23,6 +23,8 @@ export type IntegrationReceiptConnection = {
   transport: string;
   agent: string;
   enabled: boolean;
+  /** The outgoing connection of a transport that listens; `off` for one that does not. Absent from an older daemon. */
+  listener?: { state: 'off' | 'connecting' | 'online' | 'error'; reason: string | null };
   /** Set for an administrator looking at someone else's connection. */
   owner: { id: string; name: string | null; email: string | null } | null;
   counts: { queued: number; retrying: number; failed: number };

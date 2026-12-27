@@ -12,6 +12,8 @@
  * distinction matters (a stopped turn is resumable, it is not a crash). With
  * the union, adding a cause to the daemon and forgetting it here fails `tsc`.
  */
+import { t } from './i18n';
+
 export const INTERRUPTION_REASONS = [
   'rate_limit',
   'exhausted',
@@ -24,6 +26,8 @@ export const INTERRUPTION_REASONS = [
   'timeout',
   'turn_budget',
   'tool_loop',
+  'step_limit',
+  'token_budget',
   'crash',
   'unknown',
 ] as const;
@@ -42,8 +46,17 @@ export const INTERRUPTION_LABEL_KEYS: Record<InterruptionReason, string> = {
   timeout: 'kanbanPage.interruptionTimeout',
   turn_budget: 'kanbanPage.interruptionTurnBudget',
   tool_loop: 'kanbanPage.interruptionToolLoop',
+  step_limit: 'kanbanPage.interruptionStepLimit',
+  token_budget: 'kanbanPage.interruptionTokenBudget',
   crash: 'kanbanPage.interruptionCrash',
   // Explicit, and above all NOT empty: a missing cause reads as a business
   // block set by the agent, which it is not.
   unknown: 'kanbanPage.interruptionUnknown',
 };
+
+/** The system death cause, as a sentence for the reader who doesn't know the
+ *  nomenclature; the badge beside it keeps the raw, grepable value. */
+export function interruptionLabel(reason: string): string {
+  const key = (INTERRUPTION_LABEL_KEYS as Record<string, string | undefined>)[reason];
+  return key ? t(key) : t('kanbanPage.interruptionDefault');
+}

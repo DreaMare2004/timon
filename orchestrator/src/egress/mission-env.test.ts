@@ -23,6 +23,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 'NO_PROXY', 'no_proxy']) delete process.env[name];
 
 await import('../../tests/helpers/paid-license.js');
+await import('../../tests/helpers/trusted-members.js');
 await import('../../tests/helpers/claude-provider.js');
 const { getHost } = await import('../host/index.js');
 const { spawnAgent, upsertAgent, missionEnv } = await import('../agent.js');
@@ -258,14 +259,15 @@ test("one mission's proxy credential is refused under another mission's id", asy
   assert.match(await connectStatus(basic(b, tokenB)), / 200 /);
 });
 
-test('issuing the API token keeps the proxy credential, re-issuing the proxy credential replaces it', () => {
+test('issuing the API token keeps the proxy credential, and so does a later launch issuing another one', () => {
   const id = runningMission();
   const first = credentialsOf(missionEgressEnv(id, {}).HTTPS_PROXY).token;
   issued.push(first, issueMissionApiToken(id));
   assert.equal(authenticateMissionToken(id, first), true);
   const second = credentialsOf(missionEgressEnv(id, {}).HTTPS_PROXY).token;
   issued.push(second);
-  assert.equal(authenticateMissionToken(id, first), false);
+  assert.notEqual(first, second);
+  assert.equal(authenticateMissionToken(id, first), true);
   assert.equal(authenticateMissionToken(id, second), true);
 });
 

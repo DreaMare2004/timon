@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { FILE_EDIT_GUIDANCE } from '../../official-providers/provider-claude/lib/claude.js';
+import { BACKGROUND_GUIDANCE, FILE_EDIT_GUIDANCE } from '../../official-providers/provider-claude/lib/claude.js';
 const { mountOfficialProviders, buildUnderSeal } = await import('../../tests/helpers/official-providers.js');
 await mountOfficialProviders();
 const { TIMON_HOME } = await import('../paths.js');
@@ -31,9 +31,12 @@ test('Claude launch preserves arguments, stdin and the system prompt of the old 
     // The write guard's hook (TODO #1239) and the permission rules came after the golden capture:
     // checked here, then left out, so the rest of the line is still held to the old dialect.
     const settingsAt = args.indexOf('--settings');
-    // Bypass carries no write guard and no deny rule (decision of 06/12/2026): no settings at all.
-    if (c.name === 'bypass') assert.equal(settingsAt, -1, 'bypass blocks no command');
-    else {
+    // Bypass carries no write guard and no deny rule (decision of 06/12/2026): its settings only cut
+    // the account connectors, blocked by default.
+    if (c.name === 'bypass') {
+      assert.deepEqual(JSON.parse(args[settingsAt + 1]!), { disableClaudeAiConnectors: true }, 'bypass blocks no command');
+      args.splice(settingsAt, 2);
+    } else {
       assert.notEqual(settingsAt, -1, 'the product\'s deny list travels in the settings');
       const settings = JSON.parse(args[settingsAt + 1]!) as {
         hooks?: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] };
@@ -53,10 +56,10 @@ test('Claude launch preserves arguments, stdin and the system prompt of the old 
       args.splice(settingsAt, 2);
     }
     const promptIndex = args.indexOf('--append-system-prompt-file') + 1;
-    // The file-editing rule came after the golden capture too: checked, then cut off.
+    // Both tool instructions came after the golden capture: checked, then cut off.
     const appended = readFileSync(args[promptIndex]!, 'utf8');
-    const guidance = `\n\n${FILE_EDIT_GUIDANCE}\n`;
-    assert.ok(appended.endsWith(guidance), `${c.name}: the prompt file ends with the file-editing rule`);
+    const guidance = `\n\n${FILE_EDIT_GUIDANCE}\n\n${BACKGROUND_GUIDANCE}\n`;
+    assert.ok(appended.endsWith(guidance), `${c.name}: the prompt file ends with the tool instructions`);
     const systemPrompt = appended.slice(0, -guidance.length);
     args[promptIndex] = '<PROMPT_FILE>';
     const mi = args.indexOf('--mcp-config') + 1;

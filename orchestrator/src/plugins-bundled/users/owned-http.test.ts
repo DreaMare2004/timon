@@ -22,11 +22,19 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('./routes.js');
-const { registerRoutes: registerKanban } = await import('../kanban/routes.js');
-const { registerRoutes: registerNotifs } = await import('../notifications/routes.js');
-const { registerRoutes: registerBacklog } = await import('../kanban/project-todo-routes.js');
-const { registerRoutes: registerMemory } = await import('../memory/routes.js');
-const { registerRoutes: registerDreams } = await import('../dreams/routes.js');
+await import('../../../tests/helpers/board.js');
+const { registerRoutes: registerKanban } = await import('../../../../plugins/kanban/src/routes.js');
+const { systemApi } = await import('../../../tests/helpers/system-api.js');
+const { useTimon: useNotificationCentre } = await import('../../../../plugins/notifications/src/timon.js');
+useNotificationCentre(await systemApi('notifications'));
+const { registerRoutes: registerNotifs } = await import('../../../../plugins/notifications/src/routes.js');
+const { registerRoutes: registerBacklog } = await import('../../../../plugins/kanban/src/project-todo-routes.js');
+const { useTimon: useMemory } = await import('../../../../plugins/memory/src/timon.js');
+useMemory(await systemApi('memory'));
+const { useTimon: useDreams } = await import('../../../../plugins/dreams/src/timon.js');
+useDreams(await systemApi('dreams'));
+const { registerRoutes: registerMemory } = await import('../../../../plugins/memory/src/routes.js');
+const { registerRoutes: registerDreams } = await import('../../../../plugins/dreams/src/routes.js');
 const { registerRoutes: registerMissions } = await import('../missions/routes.js');
 const { registerRoutes: registerHttp } = await import('../http/routes.js');
 const { dbApi } = await import('../../db.js');
@@ -169,7 +177,7 @@ test('Ada does not see the superadmin\'s project-todo items', async () => {
 });
 
 test('external links of an idea follow its visibility; an anonymous caller is refused', async () => {
-  const { todoApi } = await import('../kanban/todo-api.js');
+  const { todoApi } = await import('../../kanban/todo-api.js');
   todoApi.links.set(adaPending.id, { provider: 'gh', ref: 'ada-issue', url: 'https://example.com/ada' });
   todoApi.links.set(adminTodo.id, { provider: 'gh', ref: 'admin-issue', url: 'https://example.com/admin' });
   const system = todoApi.create({ text: 'system ticket' }, [{ provider: 'gh', ref: 'system-issue' }]).item;

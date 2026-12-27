@@ -1,0 +1,64 @@
+{
+  "agentChat": {
+    "newCard": "Nowy czat z agentem",
+    "newCardHint": "Wybierz agenta, którego pokazuje ta karta. Kolejną kartę dodasz z palety widżetów, gdy ta zostanie utworzona.",
+    "shortcuts": "Skróty agentów",
+    "shortcut": "Przełącz na {name}",
+    "addAgent": "Dodaj agenta do tej karty",
+    "picker": {
+      "label": "Szukaj agenta",
+      "placeholder": "Dodaj agenta…",
+      "empty": "Brak pasującego agenta",
+      "onCard": "Na karcie"
+    },
+    "config": {
+      "agent": "Agent",
+      "agentPlaceholder": "np. alice.main",
+      "title": "Tytuł karty",
+      "titlePlaceholder": "Nazwa agenta",
+      "subAgents": "Inni agenci na karcie",
+      "subAgentsHint": "Jeszcze brak. Wyszukaj poniżej lub użyj + na końcu rzędu awatarów.",
+      "removeSubAgent": "Usuń {name} z karty",
+      "moveUp": "Przesuń {name} w górę",
+      "moveDown": "Przesuń {name} w dół",
+      "save": "Zapisz",
+      "create": "Utwórz kartę",
+      "cancel": "Anuluj",
+      "delete": "Usuń tę kartę",
+      "saveError": "Nie udało się zapisać układu. Spróbuj ponownie."
+    },
+    "menu": {
+      "customize": "Dostosuj agenta",
+      "changeAvatar": "Zmień awatar",
+      "edit": "Edytuj agenta",
+      "remove": "Usuń",
+      "stop": "Zatrzymaj wszystko",
+      "makeMain": "Ustaw jako głównego orkiestratora",
+      "makeMainDone": "{name} jest teraz głównym orkiestratorem: trafiają do niego podsumowania wybudzeń i powiadomienia",
+      "makeMainFailed": "Nie udało się ustawić {name} jako głównego orkiestratora: {error}",
+      "stopConfirm": "Naprawdę zatrzymać {name}? Jego trwające misje zostaną zakończone, skrzynka opróżniona, oczekujące zadania zablokowane, a wyzwalacze i przepływy, które by go wybudziły, wyłączone.",
+      "stopped": "Zatrzymano {name}. Zneutralizowano — misje: {missions}, wiadomości: {messages}, zadania: {tasks}, wyzwalacze: {triggers}, uruchomienia przepływów: {runs}, przepływy: {workflows}",
+      "stopFailed": "Nie udało się zatrzymać {name}: {error}",
+      "duplicate": "Duplikuj agenta",
+      "stopNow": "Zatrzymaj"
+    },
+    "customize": {
+      "title": "Dostosuj agenta",
+      "description": "Pseudonim i zdjęcie dla {name}, tylko na tej karcie. Sam agent się nie zmienia.",
+      "nickname": "Pseudonim",
+      "photo": "Zdjęcie",
+      "save": "Zapisz",
+      "reset": "Przywróć"
+    }
+  },
+  "widgetCatalog": {
+    "newAgentChat": {
+      "title": "Nowy czat z agentem",
+      "description": "Pusta karta do utworzenia karty czatu dla kolejnego agenta."
+    },
+    "agentChat": {
+      "title": "Czat z agentem",
+      "description": "Rozmawiaj z {agent} z kokpitu; dodaj awatary innych agentów u góry, aby przełączać się między nimi."
+    }
+  }
+}

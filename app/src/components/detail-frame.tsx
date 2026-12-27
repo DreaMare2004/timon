@@ -13,6 +13,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { usePackageScope } from '@/lib/plugin-host/package-scope';
 import { NativeViewCover } from '@/lib/native-view-cover';
 
 export type DetailFrameProps = {
@@ -27,6 +28,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
 
 export function DetailFrame({ labelledBy, onClose, children }: DetailFrameProps): ReactElement {
   const frame = useRef<HTMLDivElement>(null);
+  const scope = usePackageScope();
   const pressedOnBackdrop = useRef(false);
   const close = onClose;
 
@@ -83,6 +85,7 @@ export function DetailFrame({ labelledBy, onClose, children }: DetailFrameProps)
     >
       <div
         ref={frame}
+        {...scope}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}

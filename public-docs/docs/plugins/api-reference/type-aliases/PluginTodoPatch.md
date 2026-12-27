@@ -7,7 +7,7 @@
 
 An edit of an idea, as `PATCH /api/project-todo/:id` takes it: the core
 fields below, plus the fields of the plugins extending the notebook — e.g.
-`resolution`, `public_note`, `duplicate_of` of `@timon/todo-outcomes`. A key
+`resolution`, `public_note`, `duplicate_of` of the `todo-outcomes` package. A key
 no one owns is refused (`invalid`).
 
 ## Indexable

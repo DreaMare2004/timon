@@ -1,0 +1,26 @@
+{
+  "name": "@timon-ai/plugin-jobs",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": { ".": "./lib/index.js" },
+  "files": ["lib", "icon.svg", "README.md", "NOTICE"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+  },
+  "timon": {
+    "id": "jobs",
+    "apiVersion": 40,
+    "categories": ["development"],
+    "kind": ["behavior"],
+    "label": "Jobs",
+    "description": "Follow a request across projects, see what finished and find decisions waiting for you.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": ["missions:read", "kanban:read", "questions:read", "approvals:read", "mcp-servers:write"],
+    "license": { "required": false }
+  }
+}
