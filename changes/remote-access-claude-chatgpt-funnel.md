@@ -1,4 +1,4 @@
 ---
 type: added
 ---
-On a tailnet, copying the address in Capabilities → Connectors also makes Timon reachable by Claude and ChatGPT: only the MCP endpoint goes on the internet, through Tailscale Funnel, and a link closes it again.
+Claude, ChatGPT, Cursor and other AI apps can use Timon's tools with one address and your approval: off by default, the administrator turns it on in Marketplace → MCP connectors. For Claude and ChatGPT, one more button opens that address to the internet through Tailscale; the interface keeps its address and stays on your tailnet.

@@ -18,9 +18,9 @@ const RemoteAccessSection = dynamic(() => import('./mcp-remote-access/remote-acc
 export const remoteAccessClient: BundledClientPlugin = {
   module: '@timon/http',
   apply(ctx) {
-    // Switched off on the daemon (the default): no trace on screen. The
-    // halves are mounted again when the capabilities change.
-    if (ctx.caps?.remoteMcp !== true) return;
+    // Off (the default), the section is the button that turns it on. A daemon
+    // that says nothing of it is too old to have the feature.
+    if (typeof ctx.caps?.remoteMcp !== 'boolean') return;
     ctx.register({ slot: MCP_FEATURED_SLOT, order: 30 }, RemoteAccessSection);
   },
 };

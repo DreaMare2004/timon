@@ -193,6 +193,8 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   TIMON_MISSION_MEM_MAX_GB: { category: 'resources', tab: 'confinement' },
   TIMON_RESOURCE_WATCH_MS: { category: 'resources', tab: 'confinement' },
   TIMON_ORCH_URL: { category: 'network', tab: 'urls' },
+  // Turned on from its card in the MCP connectors, which says what it opens.
+  TIMON_REMOTE_MCP: { category: 'network', tab: 'urls' },
   TIMON_PUBLIC_API_URL: { category: 'network', tab: 'urls' },
   TIMON_PUBLIC_APP_URL: { category: 'network', tab: 'urls' },
   TIMON_ALLOW_HTTP: { category: 'network', tab: 'urls' },
