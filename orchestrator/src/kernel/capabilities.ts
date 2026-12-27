@@ -86,7 +86,7 @@ export type CapabilitiesPayload = CapabilitiesReport & {
    *  features, just the answer its second barrier needs. */
   whitelabel: boolean;
   /** The MCP access for outside AI apps is switched on (`remote-mcp/switch.ts`):
-   *  the MCP page shows its address only then. */
+   *  the MCP page shows its address then, and the button that turns it on otherwise. */
   remoteMcp: boolean;
 };
 

@@ -9,8 +9,8 @@
  *    the person's session, which lives on the web app).
  *
  * Nothing here publishes anything: `tailscale serve` is run by the existing
- * Machines flow (`tailnet-publish.ts`), and the narrow Funnel of the MCP and
- * OAuth paths by `funnel.ts`, on a person's click.
+ * Machines flow (`tailnet-publish.ts`), and Funnel is opened on the very same
+ * address by `funnel.ts`, on an administrator's click.
  */
 import type { Request } from 'express';
 import { isIP } from 'node:net';
@@ -19,12 +19,13 @@ import { hostnameOfHeader } from '../http-host.js';
 import { resolve as resolveSetting } from '../settings.js';
 import { tailscaleReport, type ServeHandler } from '../web-access.js';
 import { MCP_PATH } from './auth.js';
-import { publicMcpOrigin, readServeConfig } from './funnel.js';
+import { FUNNEL_PORT } from './funnel.js';
 
 const LOOPBACK_TARGETS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const DEFAULT_APP_URL = 'http://timon.localhost';
 
-export type McpAddressSource = 'funnel' | 'tailnet' | 'public';
+/** `internet`: the tailnet address, open to the internet for the connector's paths (`funnel.ts`). */
+export type McpAddressSource = 'internet' | 'tailnet' | 'public';
 
 export type McpAddress = {
   /** The address to paste in an outside client, `null` when none is known. */
@@ -32,8 +33,6 @@ export type McpAddress = {
   source: McpAddressSource | null;
   /** The daemon on this machine: for a client running here (an editor, a CLI). */
   localUrl: string;
-  /** The tailnet address, kept when the funnelled one leads: the consent page and tailnet clients use it. */
-  tailnetUrl: string | null;
 };
 
 function originOf(raw: string): string | null {
@@ -84,53 +83,34 @@ function tailnetOriginFor(handlers: readonly ServeHandler[], port: number): stri
   return null;
 }
 
-function serveHandlers(): ServeHandler[] {
-  try { return tailscaleReport().serve; } catch { return []; }
+type TailnetFacts = { serve: readonly ServeHandler[]; funnel: readonly string[] };
+
+function tailnetFacts(): TailnetFacts {
+  try { return tailscaleReport(); } catch { return { serve: [], funnel: [] }; }
 }
 
-function funnelOriginNow(): string | null {
-  const raw = readServeConfig();
-  return raw === null ? null : publicMcpOrigin(raw, config().daemon.listen.port);
+function serveHandlers(): readonly ServeHandler[] {
+  return tailnetFacts().serve;
 }
 
 /**
- * The funnelled address first (the only one Claude's and ChatGPT's servers
- * reach), then the web app's tailnet address (the consent page is then on the
- * same origin as the session), the daemon's own next (published by Machines),
- * then the configured public address.
+ * The address open to the internet first, the only one every client reaches.
+ * Then the web app's tailnet address (the consent page is then on the same
+ * origin as the session), the daemon's own next (published by Machines), then
+ * the configured public address.
  */
-export function mcpAddress(given?: readonly ServeHandler[], givenFunnel: string | null = null): McpAddress {
-  // The facts are passed in (tests, a caller that already read them) or all read live.
-  const handlers = given ?? serveHandlers();
-  const funnelOrigin = given ? givenFunnel : funnelOriginNow();
+export function mcpAddress({ serve, funnel }: TailnetFacts = tailnetFacts()): McpAddress {
   const cfg = config();
   const localUrl = `http://127.0.0.1:${cfg.daemon.listen.port}${MCP_PATH}`;
-  const tailnet = tailnetOriginFor(handlers, cfg.app.listen.port) ?? tailnetOriginFor(handlers, cfg.daemon.listen.port);
-  const tailnetUrl = tailnet ? `${tailnet}${MCP_PATH}` : null;
-  if (funnelOrigin) return { url: `${funnelOrigin}${MCP_PATH}`, source: 'funnel', localUrl, tailnetUrl };
-  if (tailnetUrl) return { url: tailnetUrl, source: 'tailnet', localUrl, tailnetUrl };
+  const timonOrigin = (handlers: readonly ServeHandler[]): string | null =>
+    tailnetOriginFor(handlers, cfg.app.listen.port) ?? tailnetOriginFor(handlers, cfg.daemon.listen.port);
+  const open = timonOrigin(serve.filter(({ host }) => host.endsWith(`:${FUNNEL_PORT}`) && funnel.includes(host)));
+  if (open) return { url: `${open}${MCP_PATH}`, source: 'internet', localUrl };
+  const tailnet = timonOrigin(serve);
+  if (tailnet) return { url: `${tailnet}${MCP_PATH}`, source: 'tailnet', localUrl };
   const published = configuredPublicOrigin();
-  if (published) return { url: `${published}${MCP_PATH}`, source: 'public', localUrl, tailnetUrl };
-  return { url: null, source: null, localUrl, tailnetUrl };
-}
-
-/**
- * Where the authorization endpoint lives for a client that read the metadata
- * on `origin`. On the funnelled origin the consent page is NOT published (only
- * the routes a server calls are): the person's browser, on the tailnet, opens
- * it on the web app's tailnet address instead.
- */
-export function authorizationOrigin(origin: string, given?: readonly ServeHandler[], givenFunnel: string | null = null): string {
-  // Only a `.ts.net` origin can be the funnelled one: any other skips reading tailscale.
-  if (!new URL(origin).hostname.endsWith('.ts.net')) return origin;
-  const funnelOrigin = given ? givenFunnel : funnelOriginNow();
-  if (!funnelOrigin || origin !== funnelOrigin) return origin;
-  const cfg = config();
-  const list = given ?? serveHandlers();
-  return tailnetOriginFor(list, cfg.app.listen.port)
-    ?? tailnetOriginFor(list, cfg.daemon.listen.port)
-    ?? configuredPublicOrigin()
-    ?? `http://localhost:${cfg.app.listen.port}`;
+  if (published) return { url: `${published}${MCP_PATH}`, source: 'public', localUrl };
+  return { url: null, source: null, localUrl };
 }
 
 function requestHostname(req: Request): string | null {
