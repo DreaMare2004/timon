@@ -15,7 +15,7 @@
       "local": "Sur cet ordinateur seulement"
     },
     "note": {
-      "off": "Désactivé, aucune app extérieure n'utilise les outils de Timon. Activé, Timon leur répond aux adresses qu'il a déjà, et chaque app demande votre accord. Rien ne va sur internet.",
+      "off": "Désactivé, aucune app extérieure n'utilise les outils de Timon. Activé, Timon leur répond aux adresses qu'il a déjà, et chaque app demande votre accord. Aucune nouvelle adresse n'est ouverte.",
       "offMember": "Seul l'administrateur peut laisser des apps extérieures se connecter.",
       "internet": "Sur internet : cette adresse et les étapes de connexion d'une app. L'interface, ses fichiers et le terminal ne répondent que sur votre tailnet.",
       "tailnet": "Claude et ChatGPT appellent depuis leurs serveurs, qui ne sont pas sur votre tailnet. Pour eux, ouvrez cette même adresse à internet.",

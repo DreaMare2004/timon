@@ -696,7 +696,7 @@ export const SETTINGS: SettingDef[] = [
   // The settings route lets the administrator alone do so.
   { key: 'TIMON_REMOTE_MCP', type: 'bool', default: false, group: 'Infra', advanced: true,
     label: 'MCP access for outside AI apps',
-    description: "Off by default. On: Claude, ChatGPT, Cursor and other AI apps can connect to this Timon at the address shown in Marketplace → MCP connectors, once a signed-in person approves each of them. It answers on the addresses Timon already has: nothing goes on the internet until you open it there. Only the administrator turns it on." },
+    description: "Off by default. On: Claude, ChatGPT, Cursor and other AI apps can connect to this Timon at the address shown in Marketplace → MCP connectors, once a signed-in person approves each of them. It answers on the addresses Timon already has and opens no new one. Only the administrator turns it on." },
   // Hidden: `db.ts` reads them before the database opens (`sqlite-memory.ts`),
   // so a value saved in the table could never be the one in force.
   { key: SQLITE_CACHE_SETTING, type: 'int', default: SQLITE_CACHE_DEFAULT_MB, group: 'Infra', hidden: true,
