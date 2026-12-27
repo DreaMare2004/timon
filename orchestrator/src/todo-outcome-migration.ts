@@ -1,6 +1,6 @@
 /**
  * Moves the outcome of TO DO ideas out of `project_todo` into the table of the
- * `@timon/todo-outcomes` plugin, then drops the three columns.
+ * `todo-outcomes` package, then drops the three columns.
  *
  * Runs at every boot from `db.ts`, and does nothing once the columns are gone.
  * It lives in the core on purpose: it must run whether the plugin is enabled
@@ -9,7 +9,7 @@
  */
 import type Database from 'better-sqlite3';
 
-/** Keep identical to the DDL in `plugins-bundled/todo-outcomes/store.ts`. */
+/** Also what `todo-outcomes.ts` creates on a fresh install. */
 export const TODO_OUTCOME_DDL = `
 CREATE TABLE IF NOT EXISTS todo_outcome (
   todo_id INTEGER PRIMARY KEY REFERENCES project_todo(id) ON DELETE CASCADE,

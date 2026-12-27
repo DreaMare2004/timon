@@ -24,3 +24,7 @@ The **TIMs** card is in the widget gallery: drop it on the cockpit, in a sidebar
 The bar at the foot of the list searches every agent of the list by name or role, and a project by its name, and holds **New TIM** (the agent editor), **New team** and **Import agents**.
 
 The **…** of a TIM, or a right click on it, opens its menu: **Move to a team** lists the teams (with **Back** to return), **Leave its team** takes it out, and **Export** downloads it alone as a `.zip` another Timon imports. You can also drag a TIM onto a team, or onto **No team**. Teams are for TIMs: an agent of a project is neither moved into a team nor dragged, and its menu only holds what plugins add there, such as **Export**. A right click on the empty space of the list offers **New TIM** and **New team**. The **…** of a team's heading, or a right click on it, renames or deletes the team; deleting a team keeps its TIMs.
+
+## Switch it off or remove it
+
+TIMs is a plugin that ships with Timon: you can disable it or uninstall it from **Plugins**, and reinstall it later. Your TIMs, their teams and their conversations are kept, and you still reach them from **Agents** and **Chat**. Without it, Timon opens on the cockpit, and the welcome of your main TIM takes place on a screen of its own.

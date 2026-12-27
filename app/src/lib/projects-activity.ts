@@ -3,7 +3,7 @@
 /**
  * Activity of the projects and workspaces, as `/api/projects/activity`
  * answers it. Mirrors `projectsActivityResponseSchema`
- * (orchestrator/src/plugins-bundled/projects/activity.ts): the app and the
+ * (plugins/projects/src/activity.ts): the app and the
  * daemon are separate packages, no import possible.
  */
 import { useEffect, useState } from 'react';
@@ -70,7 +70,8 @@ export function agentsInMission(activity: ProjectsActivity, slug: string): strin
 
 /**
  * The activity, polled, and refetched as soon as a mission starts or ends or
- * the agents change. `null` until the first answer.
+ * the agents change. `null` until the first answer,
+ * and for as long as the Projects plugin is absent or turned off.
  */
 export function useProjectsActivity(): ProjectsActivity | null {
   const [activity, setActivity] = useState<ProjectsActivity | null>(null);

@@ -1,51 +1,10 @@
 {
   "terminal": {
-    "title": "终端",
-    "tabs": "终端会话",
-    "state": {
-      "connecting": "正在连接…",
-      "retrying": "连接已断开，正在重新连接…",
-      "unauthorized": "会话已过期，请重新登录。",
-      "ended": "会话已结束。",
-      "exited": "Shell 已退出（退出码 {code}）。"
-    },
-    "actions": {
-      "new": "新建终端",
-      "kill": "关闭 {name}（将停止其 Shell）",
-      "reconnect": "立即重新连接",
-      "popOut": "在浮动窗口中打开"
-    },
-    "keys": {
-      "toolbar": "扩展按键",
-      "up": "上",
-      "down": "下",
-      "left": "左",
-      "right": "右",
-      "copy": "复制"
-    },
     "clipboard": {
-      "menu": "终端剪贴板",
-      "copy": "复制",
-      "paste": "粘贴",
-      "copied": "已复制到剪贴板。",
-      "copyFailed": "无法复制：浏览器拒绝访问剪贴板。",
-      "pasteFailed": "无法读取剪贴板：请允许访问剪贴板，或按 Ctrl+Shift+V（Mac 上为 Cmd+V）粘贴。"
-    },
-    "errors": {
-      "create": "无法启动终端：{error}",
-      "kill": "无法关闭终端：{error}",
-      "load": "无法连接终端服务：{error}"
-    },
-    "unavailable": {
-      "disabled": "内置终端已关闭。管理员可在 {settingsPath} 中启用。",
-      "forbidden": "你的账号没有打开终端的权限（terminal:open）。",
-      "session_required": "请在浏览器中登录后打开终端。",
-      "unauthorized": "请登录后打开终端。",
-      "pty_unavailable": "此设备无法启动终端：伪终端组件加载失败。请查看守护进程日志。"
+      "copyFailed": "无法复制：浏览器拒绝访问剪贴板。"
     },
     "scopes": {
-      "none": "无项目",
-      "label": "项目"
+      "none": "无项目"
     },
     "request": {
       "title": "{agent} 请求你运行一条命令",

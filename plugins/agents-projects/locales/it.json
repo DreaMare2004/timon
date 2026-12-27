@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "archiviati · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, one {# progetto completato} other {# progetti completati}}",
+        "doneWithFailures": "{done} completati · {failed} non riusciti",
+        "oneByOne": "Da confermare progetto per progetto",
+        "running": "{done}/{total}…"
+      },
+      "filter": "Mostra solo: {label}",
+      "filterBar": "Filtro attivo",
+      "layout": {
+        "cards": "Schede",
+        "label": "Vista",
+        "list": "Elenco"
+      },
+      "showAll": "Mostra tutto",
+      "showing": "{count, plural, one {# progetto mostrato} other {# progetti mostrati}}",
+      "signals": {
+        "hide": "Nascondi le indicazioni (git, container…)",
+        "label": "Indicazioni",
+        "show": "Mostra le indicazioni (git, container…)"
+      },
+      "sort": {
+        "activity": "Attività",
+        "current": "Ordine: {mode}",
+        "label": "Ordine",
+        "name": "Nome",
+        "urgency": "Urgenza"
+      },
+      "title": "Da fare"
+    },
+    "card": {
+      "actions": "Azioni per {name}",
+      "agentTip": "{name} · {role}",
+      "archived": "Archiviato",
+      "atWork": "{count, plural, one {# agente al lavoro} other {# agenti al lavoro}}",
+      "decideCommands": "Decidi i comandi in attesa con {name}",
+      "decideCommandsHere": "Apri il progetto per vedere i comandi in attesa",
+      "edit": "Modifica il progetto",
+      "hidden": "Nascosto dalla griglia",
+      "moreAgents": "{count, plural, one {# altro agente} other {# altri agenti}}",
+      "open": "Apri {name}",
+      "openTerminal": "Apri un terminale nella sua cartella",
+      "terminalRefused": "In questa pagina non si può aprire alcun terminale."
+    },
+    "filterProject": "Filtra un progetto…",
+    "hiddenProjects": "nascosti · {count}",
+    "hideArchivedProjects": "Nascondi di nuovo i progetti archiviati",
+    "hideHiddenProjects": "Nascondi di nuovo i progetti messi da parte",
+    "hideProject": "Nascondi questo progetto dalla griglia",
+    "loading": "Caricamento…",
+    "noMatchingProject": "Nessun progetto corrisponde al filtro.",
+    "openAgent": "Apri {name}",
+    "showArchivedProjects": "Mostra i progetti archiviati",
+    "showHiddenProjects": "Mostra i progetti nascosti",
+    "showProject": "Mostra questo progetto",
+    "workspaceBar": {
+      "all": "Tutti",
+      "label": "Aree di lavoro"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "Impossibile applicare la modifica: {error}",
+    "confirmApply": "Conferma",
+    "confirmNoPole": "nessuna area di lavoro",
+    "removedProject": "Il progetto {project} non è più in un'area di lavoro",
+    "undo": "Annulla",
+    "undone": "Modifica annullata"
+  },
+  "agentsViews": {
+    "projects": "Progetti",
+    "workspaceActions": "Azioni per {name}"
+  },
+  "confirmDialog": {
+    "delete": "Elimina"
+  },
+  "nav": {
+    "projects": "Progetti"
+  },
+  "projectSections": {
+    "asleepSince": "Nessuna attività da più di 30 giorni",
+    "collapse": "Comprimi",
+    "counts": "{projects, plural, one {# progetto} other {# progetti}} · {agents, plural, one {# agente} other {# agenti}}",
+    "curve": "{count, plural, one {# missione} other {# missioni}} negli ultimi 7 giorni",
+    "edit": "Modifica",
+    "empty": "Ancora nessun progetto.",
+    "emptyDrop": "Ancora nessun progetto. Rilascia qui la scheda di un progetto per spostarlo in quest’area di lavoro.",
+    "expand": "Espandi",
+    "fold": "Comprimi {count, plural, one {# progetto inattivo} other {# progetti inattivi}}",
+    "lead": "Responsabile: {name}",
+    "show": "Mostra {count, plural, one {# progetto inattivo} other {# progetti inattivi}}",
+    "unsorted": "Da ordinare",
+    "working": "{count, number} al lavoro"
+  }
+}

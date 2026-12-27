@@ -99,7 +99,7 @@ function paintForm(projects, lastUsed, read) {
       submit.disabled = false;
       if (err?.kind === 'unauthorized') return renderFailure(err);
       message.hidden = false;
-      message.lastChild.textContent = err?.kind === 'unreachable' ? t('daemonUnreachable') : err?.status === 403 ? t('taskNotAllowed') : t('taskFailed');
+      message.lastChild.textContent = err?.kind === 'unreachable' ? t('daemonUnreachable') : err?.status === 403 ? t('taskNotAllowed') : t(err?.code === 'board_absent' ? 'taskNoBoard' : 'taskFailed');
     }
   } },
   source,

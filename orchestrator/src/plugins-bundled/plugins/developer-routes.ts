@@ -18,7 +18,7 @@
  */
 import type { Router } from 'express';
 import { z } from 'zod';
-import { LicenseCapabilityError } from '../../license/capabilities.js';
+import { LicenseCapabilityError } from '../../license/index.js';
 import { developerModeState, setUnsignedPluginsSetting } from '../../plugins/install.js';
 import { loaderFromApp } from '../../plugins/runtime.js';
 import { auditRequest } from '../../users/audit-actor.js';

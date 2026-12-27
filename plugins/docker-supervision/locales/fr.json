@@ -1,0 +1,42 @@
+{
+  "panel": {
+    "unreachable": "Daemon Docker injoignable — impossible de lire l’état des conteneurs.",
+    "stack": "stack",
+    "state": "état",
+    "upCount": "{up}/{total} en marche",
+    "url": "url",
+    "building": "build…",
+    "rebuildContainer": "Rebuild {name}",
+    "rebuildFailed": "Rebuild : {error}",
+    "restartContainer": "Redémarrer {name}",
+    "startContainer": "Démarrer {name}",
+    "start": "Démarrer",
+    "starting": "Démarrage…",
+    "stop": "Arrêter",
+    "stopping": "Arrêt…",
+    "restart": "Redémarrer",
+    "rebuilding": "Rebuild…",
+    "rebuildStack": "Rebuild (docker compose up -d --build, toute la stack)"
+  },
+  "widget": {
+    "title": "Conteneurs Docker",
+    "description": "Si la stack du projet tourne, sur quelle URL locale, et quel service est tombé ; la démarrer, redémarrer ou arrêter."
+  },
+  "signal": {
+    "daemonUnreachable": "daemon injoignable",
+    "containerCount": "{count, plural, one {# conteneur} other {# conteneurs}}",
+    "dockerRunning": "{host} · en marche",
+    "dockerPartial": "{up}/{total} en marche",
+    "dockerStopped": "arrêté · {count, plural, one {# conteneur} other {# conteneurs}}",
+    "startProjectContainers": "Démarrer les conteneurs du projet",
+    "restartContainers": "Redémarrer les conteneurs",
+    "stopContainers": "Arrêter les conteneurs",
+    "openUrl": "Ouvrir {url}",
+    "problem": {
+      "dockerStopped": "{count, plural, one {# conteneur arrêté} other {# conteneurs arrêtés}}"
+    },
+    "startAll": "Tout démarrer ({count})",
+    "dockerProjects": "{count, plural, one {projet aux conteneurs arrêtés} other {projets aux conteneurs arrêtés}}",
+    "containers": "Conteneurs"
+  }
+}

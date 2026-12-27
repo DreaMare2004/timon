@@ -1,0 +1,38 @@
+{
+  "name": "@timon-ai/plugin-files-widget",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "files-widget",
+    "apiVersion": 38,
+    "categories": ["agents"],
+    "kind": ["widget"],
+    "label": "Files",
+    "description": "The chat's Files card: browse and edit the files of the agent's working folder.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "requires": {
+      "@timon/agents": "0.1.18"
+    },
+    "system": ["kit"],
+    "client": {
+      "slots": ["chat.left.widget"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

@@ -1,13 +1,13 @@
 /**
  * The Google "agents" OAuth client a package ships with
- * (docs: orchestrator/src/plugins-bundled/google-connector/client.ts).
+ * (docs: orchestrator/src/google-agent-client.ts).
  *
  * The official pair is never committed: Google's API terms ask us to keep our
  * client credentials to ourselves, and a fork reusing them would act under
  * Timon's verified brand and quota. A build gets it through two environment
  * variables (a CI secret, or the maintainers' vault), writes it to a
- * git-ignored file beside the connector's source, and the daemon release
- * stages that file into its signed `dist/`, where the connector reads it after
+ * git-ignored file beside the daemon module that reads it, and the daemon release
+ * stages that file into its signed `dist/`, where that module reads it after
  * the environment and the config file. No pair: the build goes on, and the
  * connector is hidden altogether, its row, its page and `ctx.google` alike (a
  * fork brings its own client through `google.agentClient`).
@@ -26,11 +26,11 @@ export const GOOGLE_AGENT_CLIENT_ENV = Object.freeze({
   clientSecret: 'TIMON_BUILD_GOOGLE_AGENT_CLIENT_SECRET',
 });
 
-export const GOOGLE_AGENT_CLIENT_FILE = 'agent-client.generated.json';
+export const GOOGLE_AGENT_CLIENT_FILE = 'google-agent-client.generated.json';
 /** Under orchestrator/: where the build writes it (git-ignored). */
-export const GOOGLE_AGENT_CLIENT_SOURCE = ['src', 'plugins-bundled', 'google-connector', GOOGLE_AGENT_CLIENT_FILE];
-/** Under the daemon release: beside the compiled client.js, which resolves it from its own URL. */
-export const GOOGLE_AGENT_CLIENT_STAGED = ['dist', 'plugins-bundled', 'google-connector', GOOGLE_AGENT_CLIENT_FILE];
+export const GOOGLE_AGENT_CLIENT_SOURCE = ['src', GOOGLE_AGENT_CLIENT_FILE];
+/** Under the daemon release: beside the compiled google-agent-client.js, which resolves it from its own URL. */
+export const GOOGLE_AGENT_CLIENT_STAGED = ['dist', GOOGLE_AGENT_CLIENT_FILE];
 
 // Shapes only, so that a value pasted in the wrong variable (the secret in the
 // id, a stray quote or newline) stops the build instead of shipping a client

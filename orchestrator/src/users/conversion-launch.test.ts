@@ -37,9 +37,15 @@ const { mountOfficialProviders } = await import('../../tests/helpers/official-pr
 const { sbplString } = await import('../host/seatbelt.js');
 const { getHost } = await import('../host/index.js');
 const { spawnAgent, upsertAgent } = await import('../agent.js');
+const { callerFromRequest } = await import('../plugins-bundled/secrets-vault/caller.js');
 const { dbApi } = await import('../db.js');
 const { CONVERSION_BACKEND_REFUSAL, conversionAgentRefusal } = await import('./conversion-mission.js');
 const { refreshToolsCacheFromInit } = await import('../mcp.js');
+const { setSetting } = await import('../settings.js');
+
+// What a conversion cuts is under test against a mission that keeps them: the global switch allows.
+delete process.env.TIMON_ACCOUNT_CONNECTORS;
+setSetting('TIMON_ACCOUNT_CONNECTORS', 'allowed');
 
 // Two account connectors claude reported, the notes connector among them (the one kept for every task mission).
 refreshToolsCacheFromInit({ tools: [], mcp_servers: [{ name: 'claude.ai Notes', status: 'connected' }, { name: 'claude.ai Gmail', status: 'connected' }] });
@@ -76,11 +82,13 @@ function fakeChild(): FakeChild {
 
 const CONVERSION = { channel: 'chat', meta: { browser_recording_id: 'br-00000000-0000-4000-8000-000000000469' } };
 
-async function launch(agent: string, source?: { channel: string; meta?: unknown }): Promise<{ spawned: boolean; args: string[]; missionId: string; policy: string | null; error?: Error }> {
+async function launch(agent: string, source?: { channel: string; meta?: unknown }): Promise<{
+  spawned: boolean; args: string[]; missionId: string; policy: string | null; hasUploadScope: boolean; error?: Error;
+}> {
   const host = getHost();
   const original = host.spawn;
   const child = fakeChild();
-  const seen = { spawned: false, args: [] as string[], missionId: randomUUID(), policy: null as string | null };
+  const seen = { spawned: false, args: [] as string[], missionId: randomUUID(), policy: null as string | null, hasUploadScope: false };
   host.spawn = ((_cmd: string, args: string[]) => {
     seen.spawned = true; seen.args = args;
     // A Seatbelt launch (`-f <policy> -- cli …`): its policy file is gone once the mission ends.
@@ -89,6 +97,11 @@ async function launch(agent: string, source?: { channel: string; meta?: unknown 
   }) as typeof host.spawn;
   try {
     await spawnAgent(agent, 'ping', source, { missionId: seen.missionId });
+    const request = {
+      auth: { kind: 'api-token', missionId: seen.missionId },
+      header: () => 'another-mission',
+    } as unknown as Parameters<typeof callerFromRequest>[0];
+    seen.hasUploadScope = callerFromRequest(request).uploadScope?.() != null;
     return seen;
   } catch (error) {
     return { ...seen, error: error as Error };
@@ -105,6 +118,7 @@ test('a claude conversion offers no built-in tool, no file reader included, its 
   assert.ok(run.args.includes('--tools='));
   assert.equal(run.args.some((arg) => /^--tools(=.+)?$/.test(arg) && arg !== '--tools='), false);
   assert.ok(run.args.includes('--strict-mcp-config'));
+  assert.equal(run.hasUploadScope, false);
 });
 
 /** The comma-separated values of an option that takes a list (`--disallowedTools a,b`). */
@@ -160,6 +174,7 @@ test('an ordinary mission of the same agents keeps its own tools', async () => {
   const claude = await launch('claude.learner');
   assert.equal(claude.args.some((arg) => arg.startsWith('--tools')), false);
   assert.equal(claude.args.includes('--strict-mcp-config'), false);
+  assert.equal(claude.hasUploadScope, true);
   const codex = await launch('codex.learner');
   assert.equal(codex.args.includes('--disable'), false);
   assert.equal(codex.args[codex.args.indexOf('--sandbox') + 1], 'danger-full-access');

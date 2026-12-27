@@ -10,7 +10,7 @@ import { registerRoutes as registerLicenseRoutes } from '../../kernel/routes/lic
 import { registerRoutes } from './routes.js';
 import { registerRemoteMcpRoutes } from '../../remote-mcp/routes.js';
 import { registerOAuthRoutes } from '../../remote-mcp/oauth-routes.js';
-import { registerRoutes as registerAppRearmRoute } from '../web-app/routes.js';
+import { registerRoutes as registerAppRearmRoute } from '../../web-app/routes.js';
 import { registerShutdownRoute } from './shutdown-route.js';
 
 export const manifest: ModuleManifest = {

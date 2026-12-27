@@ -134,6 +134,8 @@ sudo tailscale serve reset
 
 :::warning Serve, not Funnel
 `tailscale serve` shares with your tailnet only. **Tailscale Funnel** publishes the same service on the public internet: do not use it for Timon's web interface.
+
+If a Funnel does point at Timon, for instance so that Claude or ChatGPT on the web can reach the MCP address, Timon protects itself: a request that arrives through Funnel only reaches `/mcp` and the sign-in steps an AI connector needs (`/oauth/register`, `/oauth/token`, `/oauth/revoke` and the `.well-known` metadata). Every other address, the web interface, the API and the approval page `/oauth/authorize` included, answers `404`. You approve a connector from a device of your tailnet.
 :::
 
 Remove devices you no longer use from the tailnet: every device on it can reach the sign-in page.
@@ -306,7 +308,7 @@ Only now edit `~/.timon/timon.config.json`:
 
 `0.0.0.0` means every interface, public ones included, which is why the firewall had to be right first. [Restart the daemon](#apply-a-configuration-change), then confirm from a machine **outside** the allowed addresses that `http://<server-ip>:3100` does not answer.
 
-If you set a specific address instead (for example `10.0.0.5`), the web interface answers on that address **only**: it no longer answers on `127.0.0.1`. Your SSH tunnel must then target `10.0.0.5:3100`, and integrations that call the web interface on the loopback, such as the Telegram channel, stop working. `0.0.0.0` avoids both.
+If you set a specific address instead (for example `10.0.0.5`), the web interface answers on that address **only**: it no longer answers on `127.0.0.1`. Your SSH tunnel must then target `10.0.0.5:3100`, and integrations that call the web interface on the loopback stop working. `0.0.0.0` avoids both.
 
 **Change `app.listen.host`, not `daemon.listen.host`.** The first one exposes the web interface, which has a sign-in page. The second one exposes the whole daemon API, which is for the command line, agents and the web interface itself. If you set the daemon beyond the loopback anyway, Timon requires authentication (`daemon.auth` cannot be `"off"`), refuses to create the first account without the daemon token, and forces the *Secure* flag on session cookies, which a plain-HTTP page cannot keep. A daemon bound beyond the loopback is for a private network only.
 

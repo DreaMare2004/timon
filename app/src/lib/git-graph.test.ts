@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutGraph, pathTail, pillsFor } from './git-graph';
+import { layoutGraph, pathTail, pillsFor } from '../../../plugins/git/src/git-graph';
 import type { GitCommit, GitRef, GitWorktree } from './git-store';
 
 const c = (hash: string, parents: string[], refs: GitRef[] = []): GitCommit => ({

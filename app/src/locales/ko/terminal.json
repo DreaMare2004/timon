@@ -1,51 +1,10 @@
 {
   "terminal": {
-    "title": "터미널",
-    "tabs": "터미널 세션",
-    "state": {
-      "connecting": "연결 중…",
-      "retrying": "연결이 끊어졌습니다. 다시 연결 중…",
-      "unauthorized": "세션이 만료되었습니다: 다시 로그인하세요.",
-      "ended": "세션이 끝났습니다.",
-      "exited": "셸이 종료되었습니다 (코드 {code})."
-    },
-    "actions": {
-      "new": "새 터미널",
-      "kill": "{name} 닫기 (셸 중지)",
-      "reconnect": "지금 다시 연결",
-      "popOut": "플로팅 창에서 열기"
-    },
-    "keys": {
-      "toolbar": "추가 키",
-      "up": "위",
-      "down": "아래",
-      "left": "왼쪽",
-      "right": "오른쪽",
-      "copy": "복사"
-    },
     "clipboard": {
-      "menu": "터미널 클립보드",
-      "copy": "복사",
-      "paste": "붙여넣기",
-      "copied": "클립보드에 복사했습니다.",
-      "copyFailed": "복사할 수 없음: 브라우저가 클립보드 접근을 거부했습니다.",
-      "pasteFailed": "클립보드를 읽을 수 없음: 접근을 허용하거나 Ctrl+Shift+V(Mac에서는 Cmd+V)로 붙여넣으세요."
-    },
-    "errors": {
-      "create": "터미널을 시작할 수 없습니다: {error}",
-      "kill": "터미널을 닫을 수 없습니다: {error}",
-      "load": "터미널 서비스에 연결할 수 없습니다: {error}"
-    },
-    "unavailable": {
-      "disabled": "내장 터미널이 꺼져 있습니다. 관리자가 {settingsPath}에서 켤 수 있습니다.",
-      "forbidden": "계정으로 터미널을 열 수 없습니다 (권한 \"terminal:open\").",
-      "session_required": "터미널을 열려면 브라우저에서 로그인하세요.",
-      "unauthorized": "터미널을 열려면 로그인하세요.",
-      "pty_unavailable": "이 컴퓨터에서 터미널을 시작할 수 없습니다: 의사 터미널 구성 요소를 불러오지 못했습니다. 데몬 로그를 확인하세요."
+      "copyFailed": "복사할 수 없음: 브라우저가 클립보드 접근을 거부했습니다."
     },
     "scopes": {
-      "none": "프로젝트 없음",
-      "label": "프로젝트"
+      "none": "프로젝트 없음"
     },
     "request": {
       "title": "{agent}이(가) 명령 실행을 요청합니다",

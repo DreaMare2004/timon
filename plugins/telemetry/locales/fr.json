@@ -1,0 +1,15 @@
+{
+  "title": "Statistiques d'usage anonymes",
+  "share": "Partager des statistiques d'usage anonymes",
+  "turnOff": "Désactiver",
+  "turnOn": "Activer",
+  "details": "Ce qui est envoyé",
+  "more": "Plus d'actions",
+  "close": "Fermer",
+  "sentTitle": "Ce qui est envoyé",
+  "sent": "Version de l'app, système d'exploitation, type de processeur et niveau de licence ; démarrages et mises à jour ; parties de l'app ouvertes ; étapes de l'installation ; fonctionnalités utilisées et leur réussite ; tours, leur durée, leur issue et leur nombre de jetons ; outils intégrés et fournisseurs d'IA utilisés ; un décompte quotidien des agents, projets et plugins ; actions sur les tâches, plugins, licence et navigateur.",
+  "neverTitle": "Ce qui n'est jamais envoyé",
+  "never": "Vos prompts, réponses ou fichiers ; les noms de vos projets, agents, skills, routines ou serveurs MCP ; chemins, URL et commandes ; messages d'erreur ; votre e-mail, nom d'utilisateur ou nom d'ordinateur. Votre adresse réseau n'est jamais mise dans un événement, même si le serveur la voit, comme tout serveur.",
+  "learnMore": "Lire la notice de confidentialité",
+  "loadFailed": "Impossible de lire ce réglage."
+}

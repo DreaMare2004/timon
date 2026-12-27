@@ -31,7 +31,7 @@ await stubCliBinaries('grok');
 await mountOfficialProviders();
 const { registerRoutes: registerUserRoutes } = await import('../users/routes.js');
 const { registerRoutes: registerAgentRoutes } = await import('./routes.js');
-const { registerRoutes: registerProjectRoutes } = await import('../projects/routes.js');
+const { registerProjectRoutes } = await import('../agents/project-routes.js');
 const { dbApi } = await import('../../db.js');
 const { issueMissionApiToken } = await import('../../users/api-tokens.js');
 const { catalogBackend } = await import('../../backends/catalog.js');

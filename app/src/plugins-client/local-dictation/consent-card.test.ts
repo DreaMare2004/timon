@@ -122,6 +122,23 @@ test('offline at the first click: the card says so, and Retry starts the downloa
   } finally { await card.unmount(); }
 });
 
+test('opening Settings dismisses the floating card without cancelling a download', async () => {
+  const card = await mount();
+  const { registerSettingsOverlay } = await import('@/lib/secondary-poll');
+  const { act } = await import('react');
+  let close = () => {};
+  try {
+    await card.click('Download');
+    await act(async () => { close = registerSettingsOverlay(); });
+    assert.equal(card.closed(), 1);
+    assert.equal(card.text(), '');
+    assert.deepEqual(card.calls, ['download']);
+  } finally {
+    await card.unmount();
+    close();
+  }
+});
+
 test('a full disk names the space the model needs', async () => {
   const card = await mount();
   try {

@@ -1,0 +1,17 @@
+{
+  "enable": "会話モードを有効にする",
+  "toggleFailed": "設定を変更できませんでした。",
+  "pace": "話す速さ",
+  "paceCalm": "ゆっくり",
+  "paceNormal": "標準",
+  "paceFast": "速い",
+  "codexChecking": "Codex を確認しています…",
+  "codexUnavailable": "Codex の状態を読み取れませんでした。",
+  "codexCliMissing": "このコンピューターに Codex CLI がインストールされていません。",
+  "codexCliOutdated": "Codex {version} は古すぎます。{required} 以降に更新してください。",
+  "codexNoAccount": "利用できる Codex アカウントがありません。",
+  "hostAccount": "このコンピューターの Codex",
+  "codexSignedOut": "Codex が ChatGPT でサインインしていません。",
+  "codexReady": "準備完了：ChatGPT のサインインを使用します（Codex {version}）。",
+  "disabled": "GPT-Live は設定でオフになっています。"
+}

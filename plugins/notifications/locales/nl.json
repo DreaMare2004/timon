@@ -1,0 +1,106 @@
+{
+  "notifications": {
+    "kind": {
+      "alert": "Waarschuwing",
+      "action_required": "Heeft jou nodig",
+      "report": "Rapport"
+    },
+    "urgent": "Dringend",
+    "dismissed": "Gesloten",
+    "archiveTitle": "Meldingen — Archief",
+    "loading": "Laden…",
+    "empty": "Geen meldingen.",
+    "emptyFiltered": "Geen meldingen van de soorten die hier worden getoond.",
+    "prefs": {
+      "title": "Belmenu",
+      "hint": "Wat het belmenu en de widget Meldingen voor dit account tonen.",
+      "types": "Getoonde soorten",
+      "type": {
+        "action_required": "Hebben jou nodig",
+        "alert": "Waarschuwingen",
+        "report": "Rapporten"
+      },
+      "lastType": "Minstens één soort blijft zichtbaar.",
+      "max": "Hooguit tonen",
+      "maxRange": "meldingen ({min}–{max})"
+    },
+    "sounds": {
+      "title": "Geluiden",
+      "hint": "Een geluid als er iets gebeurt, voor dit account. Eén geopend tabblad of venster speelt het af, zodra je erin hebt geklikt.",
+      "volume": "Volume",
+      "muted": "Gedempt",
+      "sound": "Geluid",
+      "listen": "{sound} beluisteren",
+      "enable": "Geluid voor ‘{event}’",
+      "event": {
+        "taskStarted": {
+          "label": "Taak gestart",
+          "description": "Een van je Kanban-taken begint te draaien: één keer per taak, niet opnieuw bij een nieuwe poging. Vervolgstappen voor review, merge en documentatie blijven stil.",
+          "toast": "Ook een melding tonen",
+          "toastDescription": "Een melding op het scherm met de titel van de taak, ook als het geluid uit staat."
+        },
+        "taskDone": {
+          "label": "Taak klaar",
+          "description": "Een Kanban-taak wordt als klaar gemarkeerd."
+        },
+        "taskBlocked": {
+          "label": "Taak geblokkeerd of mislukt",
+          "description": "Een Kanban-taak stopt: geblokkeerd, mislukt of zonder quotum."
+        },
+        "missionDone": {
+          "label": "Missie voltooid",
+          "description": "Een agent beëindigt zijn beurt in een gesprek dat jij bent begonnen — niet de missies van Kanban-taken, die eigen geluiden hebben."
+        },
+        "approval": {
+          "label": "Goedkeuring nodig",
+          "description": "Een agent wacht op jou: een toestemmings- of vraagkaart."
+        }
+      },
+      "toast": {
+        "taskStarted": "Taak gestart"
+      },
+      "custom": {
+        "option": "Mijn bestand",
+        "browse": "Een geluidsbestand kiezen voor ‘{event}’",
+        "clear": "{name} verwijderen",
+        "error": {
+          "too_large": "Dat bestand is groter dan {kib} KiB.",
+          "too_long": "Dat geluid duurt langer dan {seconds} seconden.",
+          "unsupported": "Deze browser kan dat bestand niet afspelen. Probeer WAV, MP3, OGG, FLAC of M4A.",
+          "no_audio": "Er is geen audio-uitvoer beschikbaar.",
+          "failed": "Het geluid kon niet worden opgeslagen. Probeer het opnieuw."
+        }
+      },
+      "name": {
+        "chime": "Gong",
+        "bell": "Bel",
+        "pop": "Plop",
+        "ping": "Ping",
+        "rise": "Stijgend",
+        "fall": "Dalend"
+      }
+    },
+    "bell": {
+      "open": "Meldingen",
+      "unread": "Meldingen — {count} ongelezen"
+    },
+    "ago": "geleden",
+    "feed": {
+      "markRead": "Als gelezen markeren",
+      "markAllRead": "Alles als gelezen markeren",
+      "seeAll": "Alle meldingen bekijken",
+      "actionOnly": "Alleen wat jou nodig heeft",
+      "actionOnlyHint": "Alleen de meldingen tonen die op een actie van jou wachten",
+      "emptyActionOnly": "Er wacht niets op jou."
+    }
+  },
+  "widgetCatalog": {
+    "bell": {
+      "title": "Meldingenbel",
+      "description": "Een bel met het aantal actieve meldingen; de lijst opent bij een klik."
+    }
+  },
+  "widgets": {
+    "saveError": "De indeling kon niet worden opgeslagen. Probeer het opnieuw."
+  }
+}

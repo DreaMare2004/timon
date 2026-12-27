@@ -1,0 +1,20 @@
+{
+  "panel": {
+    "state": "状態",
+    "rebuilding": "再ビルド…",
+    "since": "起動",
+    "mem": "メモリ",
+    "build": "ビルド",
+    "restartTitle": "オーケストレーターのプロセスを再起動します — 実行中のミッションはすべて終了します。確認が必要です。",
+    "rebuildTitle": "npm run build を実行し、ビルドが通れば再起動します — 実行中のミッションはすべて終了します。確認が必要です。",
+    "confirm": "確認しますか？",
+    "restarting": "再起動中…",
+    "restart": "再起動",
+    "building": "ビルド中…",
+    "rebuild": "再ビルド"
+  },
+  "widget": {
+    "title": "Timon デーモン",
+    "description": "timon プロジェクト用の、Timon 自体の状態。"
+  }
+}

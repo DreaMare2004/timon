@@ -17,7 +17,7 @@ import { sep } from 'node:path';
 const { CATALOG } = await import('./catalog.js');
 const { PLUGINS_DATA_DIR, pluginDataDir, childPidFile, RUN_DIR } = await import('../paths.js');
 const { dbApi } = await import('../db.js');
-const { LABEL, MODULE_ID } = await import('../plugins-bundled/web-app/control.js');
+const { LABEL, MODULE_ID } = await import('../web-app/control.js');
 
 const SCOPED = '@timon/secrets-vault';
 

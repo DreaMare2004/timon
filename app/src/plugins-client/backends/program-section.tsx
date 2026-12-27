@@ -202,7 +202,7 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
         </p>
       ) : null}
       {otherCopy ? (
-        <p className="m-0 text-xs text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300" data-other-copy>{otherCopy}</p>
+        <p className="m-0 text-xs text-warning [overflow-wrap:anywhere]" data-other-copy>{otherCopy}</p>
       ) : null}
       {advanced ? (
         <div className="space-y-4 rounded-lg bg-background/60 p-3" data-program-advanced>
@@ -231,7 +231,7 @@ function Program({ program, titled, plugin, authorization, busy, onReview, onRec
             </div>
           ) : null}
           {program.unsupportedVersion ? (
-            <p className="m-0 text-xs text-amber-700 dark:text-amber-300">
+            <p className="m-0 text-xs text-warning">
               {t('providerClis.unsupportedVersion', { name: page?.provider.name ?? program.name, version: program.version ?? '' })}
             </p>
           ) : null}
@@ -392,7 +392,7 @@ function PinnedPath({ program, pinKey }: { program: ProviderProgramView; pinKey:
       <p className="m-0 text-xs font-medium text-foreground">{t('providerPage.program.pin.title', { name: pinKey })}</p>
       <p className="m-0 text-xs leading-relaxed text-muted-foreground">{t('providerPage.program.pin.description', { name: pinKey })}</p>
       {program.pin !== null && program.path === null ? (
-        <p className="m-0 break-all text-xs text-amber-700 dark:text-amber-300">{t('binariesSettings.brokenPin', { path: program.pin })}</p>
+        <p className="m-0 break-all text-xs text-warning">{t('binariesSettings.brokenPin', { path: program.pin })}</p>
       ) : null}
       <form
         className="flex flex-wrap items-center gap-2"

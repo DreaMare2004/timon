@@ -1,0 +1,55 @@
+{
+  "slug": "pipedrive",
+  "name": "Pipedrive",
+  "publisher": "Pipedrive",
+  "category": "marketing",
+  "tagline": {
+    "en": "Sales CRM: deals, contacts and pipeline",
+    "fr": "CRM de vente : affaires, contacts et pipeline"
+  },
+  "description": {
+    "en": "Lets your agents find deals, contacts and organisations, read the pipeline and linked emails, and create or update records and activities. The tools listed neither delete records nor send emails.",
+    "fr": "Vos agents trouvent affaires, contacts et organisations, lisent le pipeline et les e-mails liés, créent ou mettent à jour fiches et activités. Les outils listés ne suppriment pas de fiches et n’envoient pas d’e-mails."
+  },
+  "examples": {
+    "en": [
+      "Which deals have had no activity for two weeks?",
+      "Create a follow-up call for this deal on Friday",
+      "Update the value of the Acme deal"
+    ],
+    "fr": [
+      "Quelles affaires sont sans activité depuis deux semaines ?",
+      "Crée un appel de relance vendredi pour cette affaire",
+      "Mets à jour le montant de l’affaire Acme"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.pipedrive.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.pipedrive.com",
+    "privacy": "https://www.pipedrive.com/en/privacy",
+    "terms": "https://www.pipedrive.com/en/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://support.pipedrive.com/en/article/mcp"
+  },
+  "icon": {
+    "monogram": "Pi",
+    "color": "#017737",
+    "image": {
+      "type": "webp",
+      "data": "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",
+      "source": "https://cdn.dub-1.pipedriveassets.com/www-main-renderer/_next/static/media/favicon-196x196.98c71512.png"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

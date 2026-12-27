@@ -16,12 +16,13 @@ import type { BusEvent } from './bus.js';
 const { dbApi } = await import('./db.js');
 const { bus } = await import('./bus.js');
 const { eventFromBus } = await import('./triggers/events.js');
-const { patchTodo } = await import('./plugins-bundled/kanban/todo-api.js');
+const { patchTodo } = await import('./kanban/todo-api.js');
 const { registerTodoExtension } = await import('./project-todo-extensions.js');
-const { outcomeExtension } = await import('./plugins-bundled/todo-outcomes/outcome.js');
-const { ensureOutcomeTable } = await import('./plugins-bundled/todo-outcomes/store.js');
-ensureOutcomeTable();
-registerTodoExtension(outcomeExtension);
+const { createOutcomeExtension } = await import('../../plugins/todo-outcomes/src/outcome.js');
+const { useTimon } = await import('../../plugins/todo-outcomes/src/timon.js');
+const { systemApi } = await import('../tests/helpers/system-api.js');
+useTimon(await systemApi('todo-outcomes'));
+registerTodoExtension(createOutcomeExtension());
 
 type Outcome = { resolution?: string | null; public_note?: string | null; duplicate_of?: string | null };
 type Extra = { progress?: 'todo' | 'analyzed' | 'partial' | 'to_test' | 'done'; status?: 'open' | 'done' };

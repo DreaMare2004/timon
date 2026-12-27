@@ -1,0 +1,64 @@
+{
+  "slug": "fellow",
+  "name": "Fellow",
+  "publisher": "Fellow",
+  "category": "productivity",
+  "tagline": {
+    "en": "Meeting notes, agendas and action items",
+    "fr": "Notes de réunion, ordres du jour et actions"
+  },
+  "description": {
+    "en": "Lets your agents read your Fellow meetings, notes and transcripts, edit agendas, and complete or archive action items. They see only what you can see. A workspace admin must enable the server first and decides which tools may write or delete.",
+    "fr": "Vos agents lisent vos réunions, notes et transcriptions Fellow, modifient les ordres du jour, et terminent ou archivent des actions. Ils ne voient que ce que vous voyez. Un administrateur doit d’abord activer le serveur et choisit les outils qui écrivent ou suppriment."
+  },
+  "examples": {
+    "en": [
+      "What were my action items this week?",
+      "What did we decide in last month’s standup?",
+      "Add this topic to the agenda of the next one-on-one"
+    ],
+    "fr": [
+      "Quelles étaient mes actions cette semaine ?",
+      "Qu’avons-nous décidé au point du mois dernier ?",
+      "Ajoute ce sujet à l’ordre du jour du prochain tête-à-tête"
+    ]
+  },
+  "mcp": {
+    "url": "https://fellow.app/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://fellow.ai",
+    "privacy": "https://fellow.ai/privacy-policy",
+    "terms": "https://fellow.ai/terms-of-use"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://help.fellow.ai/en/articles/12622641-fellow-s-mcp-server"
+  },
+  "icon": {
+    "monogram": "Fe",
+    "color": "#12161F",
+    "logo": {
+      "viewBox": "64.14 -1.09 34.18 34.18",
+      "paths": [
+        {
+          "d": "M82.222 13.823A0.76 0.76 0 0 0 83.223 14.033C85.597 12.62 93.784 7.985 96.243 3.365C98.322 -0.535 93.97 -0.204 91.471 0.27A6.95 6.95 0 0 0 88.466 1.657C86.158 3.493 82.532 6.894 82.076 13.257C82.058 13.457 82.11 13.657 82.222 13.823M91.862 10.825A55 55 0 0 1 87.205 13.431A6.79 6.79 0 0 1 86.687 19.584C86.121 20.491 85.347 21.246 84.433 21.784S82.491 22.628 81.436 22.674A16 16 0 0 1 79.568 27.962Q80.338 28.064 81.115 28.064A11.6 11.6 0 0 0 85.668 27.168C87.112 26.565 88.425 25.678 89.529 24.555S91.509 22.098 92.104 20.628S93.001 17.584 92.994 15.995C92.994 14.208 92.607 12.443 91.862 10.825M75.051 18.544A6.7 6.7 0 0 1 74.551 15.994A6.82 6.82 0 0 1 76.453 11.269A6.58 6.58 0 0 1 81.06 9.249A16.8 16.8 0 0 1 83.063 4.038A11.65 11.65 0 0 0 76.562 4.791A11.8 11.8 0 0 0 72.712 7.422A12.1 12.1 0 0 0 70.15 11.358A12.2 12.2 0 0 0 69.272 15.994A12.4 12.4 0 0 0 70.319 21.001C71.849 20.091 73.429 19.271 75.051 18.544M80.054 18.121A0.76 0.76 0 0 0 79.052 17.917C76.679 19.324 68.682 24.036 66.222 28.624C64.144 32.524 68.501 32.194 71 31.719A6.9 6.9 0 0 0 74.004 30.337A15.6 15.6 0 0 0 78.379 25.212A15.9 15.9 0 0 0 80.209 18.682A0.85 0.85 0 0 0 80.054 18.121M81.14 17.504C81.97 17.504 82.642 16.819 82.642 15.974S81.97 14.444 81.14 14.444S79.638 15.13 79.638 15.974S80.31 17.504 81.14 17.504"
+        }
+      ],
+      "source": "https://fellow.ai"
+    }
+  },
+  "palette": [
+    "#12161F",
+    "#7C5CFF",
+    "#6AD1E3"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

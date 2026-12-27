@@ -1,0 +1,447 @@
+{
+  "workflows": {
+    "agent": "主控智能体",
+    "agentHint": "选择一个现有智能体。它会在画布聊天中回复，并在每次运行时被唤醒。",
+    "agentRequired": "请选择负责此工作流的主控智能体。",
+    "noAgent": "未分配智能体",
+    "agentSaveError": "无法更换智能体。",
+    "runNeedsAgent": "运行前，请先在设置中分配主控智能体。",
+    "runNeedsPublish": "请先发布工作流，再运行已发布的版本。",
+    "issuesTitle": "工作流暂时无法运行。",
+    "issuesHint": "请修正以下节点，再重新发布或运行。",
+    "triggerNativeHint": "此节点是原生触发器。请前往触发器页面查看日志、速率限制和筛选条件。",
+    "regenerateSecret": "重新生成签名密钥",
+    "secretShownOnce": "签名密钥仅显示一次，请将它交给发送方。",
+    "secretError": "无法重新生成密钥。",
+    "title": "工作流",
+    "description": "构建、运行和检查由智能体自主执行的工作流。",
+    "new": "新建工作流",
+    "createTitle": "新建工作流",
+    "create": "创建",
+    "name": "名称",
+    "slug": "工作流标识",
+    "slugHint": "仅可使用小写字母、数字、点号、连字符和下划线。",
+    "creating": "正在创建…",
+    "createError": "无法创建工作流。",
+    "notFound": "此工作流不存在。",
+    "backToList": "返回工作流列表",
+    "emptyTitle": "暂无工作流",
+    "emptyHint": "工作流是由触发器、智能体和条件组成的流程图。绘制并发布后，即可在每次运行中查看各智能体的操作。",
+    "neverRun": "尚未运行",
+    "runCount": "运行 {n} 次",
+    "draftOnly": "草稿",
+    "enabled": "已启用",
+    "disabled": "已禁用",
+    "add": "添加",
+    "nodeCount": "{n} 个节点",
+    "label": "标签",
+    "deleteNode": "删除节点",
+    "identityRef": "现有智能体",
+    "identityInline": "内联身份",
+    "agentRef": "智能体",
+    "agentRefHint": "运行时会读取该智能体的 config.json 和系统提示词，并应用下方的覆盖设置。",
+    "inline": "内联身份",
+    "instructions": "指令",
+    "instructionsHint": "发布时创建的临时智能体所用的系统提示词。",
+    "model": "模型",
+    "modelInheritRef": "引用的智能体所用的模型",
+    "modelInheritPilot": "运行工作流的任务会话所用的模型",
+    "reasoning": "推理",
+    "permissionMode": "权限模式",
+    "inherit": "继承",
+    "skills": "技能",
+    "mcpServers": "MCP 服务器",
+    "allowedTools": "工具",
+    "allowedToolsHint": "用逗号分隔工具名称或匹配模式。这些工具将与智能体自身的工具列表合并。",
+    "noCatalogue": "目录中暂无内容。",
+    "filter": "筛选…",
+    "execution": "执行",
+    "inputHint": "发送给智能体的任务说明。模板：'{{input.x}}'、'{{vars.x}}'、'{{nodes.<id>.output}}'。",
+    "routesHint": "额外的输出端口，智能体可通过 ```json timon:output 代码块（'{ \"route\": \"…\" }'）选择。",
+    "headersHint": "请以 '{{secrets.NAME}}' 的形式在请求头的值中引用保管库密钥，切勿放在 URL 或请求体中。",
+    "allowPrivateNetworkHint": "允许请求访问本机、本地网络或 Tailscale。只有管理员的工作流可以启用此选项。",
+    "completionHint": "turn：节点在收到首轮结果后结束。explicit：智能体调用 `timon workflow node done` 完成节点。",
+    "triggerState": "触发器",
+    "triggerNotArmed": "发布时创建。发布工作流后即可获得其原生触发器。",
+    "webhookHint": "向此原生路由发送带 JSON 请求体的 POST 请求，并使用其密钥签名（默认采用 Standard Webhooks）。",
+    "copied": "已复制",
+    "nextRun": "下次运行",
+    "lastRun": "上次运行",
+    "nativeStartedBy": "由以下原生触发器启动：",
+    "nativeNone": "没有原生触发器启动此节点。请为触发器添加“运行工作流”操作：",
+    "nativeOpen": "打开触发器",
+    "nativeDisabled": "已关闭",
+    "connections": "连接",
+    "noConnections": "尚未连接。从一个端口拖到另一个节点即可连接。",
+    "incoming": "传入连接",
+    "outgoing": "传出连接",
+    "removeEdge": "移除连接",
+    "ports": "端口",
+    "edge": "连接",
+    "condition": "条件",
+    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
+    "conditionHint": "可选。支持路径、字面量、== != < <= > >= contains matches exists，以及 and / or / not。",
+    "loopEdge": "循环连接",
+    "loopHint": "每次走这条连接时，目标节点及其后续节点都会重新运行，直至达到迭代次数上限（最多 100 次）。",
+    "maxIterations": "最大迭代次数",
+    "invalidJson": "JSON 格式无效。",
+    "tidy": "整理布局",
+    "variables": "变量",
+    "variablesHint": "在所有模板和条件中均可通过 '{{vars.name}}' 引用。",
+    "noVariables": "暂无变量。",
+    "addVariable": "添加变量",
+    "settings": "设置",
+    "settingsHint": "onError：fail 会在首个节点失败时停止运行；continue 允许其他分支继续运行直至结束。overlap：指定已有运行尚未结束时如何处理新的触发。",
+    "runs": "运行记录",
+    "noRuns": "暂无运行记录。",
+    "runVersion": "运行 v{n}",
+    "neverPublished": "未发布",
+    "runDraft": "运行草稿",
+    "publish": "发布",
+    "published": "已发布 v{n}",
+    "publishError": "无法发布工作流。",
+    "runError": "无法启动运行。",
+    "deleteWorkflow": "删除工作流",
+    "deleteConfirm": "要删除“{name}”及其所有版本和运行记录吗？此操作无法撤销。",
+    "deleteError": "无法删除工作流。",
+    "save": {
+      "dirty": "未保存",
+      "saving": "正在保存…",
+      "saved": "已保存",
+      "error": "保存失败"
+    },
+    "trace": "追踪",
+    "openTrace": "打开追踪",
+    "openRun": "查看运行",
+    "wholeRun": "整次运行",
+    "spansTruncated": "共 {total} 条跨度，当前显示最近的 {shown} 条。选择一个任务会话即可查看其中的所有跨度。",
+    "runSpansTruncated": "本次运行共有 {total} 条跨度，当前显示其中 {shown} 条，包括工作流步骤和最近的其他跨度。",
+    "tracePruned": "此追踪中有 {count} 条较早的跨度已按保留策略清理。请选择任务会话以重建其时间线。",
+    "noSpans": "暂无跨度记录。",
+    "traceWaiting": "正在等待首条跨度记录…",
+    "run": "运行",
+    "draft": "草稿",
+    "runNotFound": "此运行记录不存在。",
+    "backToBuilder": "返回工作流编辑器",
+    "cancelRun": "取消运行",
+    "cancelConfirm": "确认取消运行",
+    "cancelError": "无法取消运行。",
+    "openInBuilder": "在工作流编辑器中打开",
+    "noAgentNode": "此工作流没有智能体节点。",
+    "traceNotFound": "此追踪不存在。",
+    "backToMissions": "任务会话",
+    "allMissions": "所有任务会话",
+    "tasks": "任务",
+    "messages": "消息",
+    "mode": {
+      "graph": "流程图",
+      "agent": "智能体"
+    },
+    "status": {
+      "ok": "已完成",
+      "running": "运行中",
+      "waiting": "等待中",
+      "error": "失败",
+      "cancelled": "已取消",
+      "skipped": "已跳过",
+      "idle": "空闲"
+    },
+    "human": {
+      "title": "等待你的回应",
+      "stale": "此问题已不再等待回答。"
+    },
+    "kpi": {
+      "missions": "任务会话",
+      "tools": "工具",
+      "errors": "错误",
+      "duration": "耗时",
+      "tokens": "词元",
+      "cost": "费用"
+    },
+    "facets": {
+      "agent": "智能体",
+      "instructions": "指令",
+      "noInstructions": "暂无指令。",
+      "refInstructions": "@{agent} 的系统提示词（system-prompt.md）。",
+      "schedule": "定时计划",
+      "noSchedule": "没有定时触发器。",
+      "triggers": "触发器",
+      "noTriggers": "未连接触发器。",
+      "channels": "渠道",
+      "channelWorkflow": "由工作流引擎启动",
+      "channelChat": "运行结束后可在聊天中继续",
+      "setIdentity": "设置身份",
+      "memory": "记忆",
+      "noMemory": "附近没有记忆节点。",
+      "memoryScope": "记忆范围",
+      "tools": "工具",
+      "inherited": "继承自智能体配置。",
+      "subagents": "子智能体",
+      "noSubagents": "没有子智能体。",
+      "observed": "运行中已观测到",
+      "skills": "技能",
+      "noSkills": "没有技能。"
+    },
+    "buildWithAi": "用 AI 构建",
+    "resizeChat": "调整工作流聊天区域大小",
+    "chatAgentError": "无法加载工作流智能体。",
+    "retryChatAgent": "重试",
+    "architectError": "无法连接到工作流设计智能体。",
+    "proposal": "提案",
+    "accept": "接受",
+    "reject": "拒绝",
+    "noDiff": "提案未包含改动。",
+    "nodesAdded": "新增",
+    "nodesRemoved": "移除",
+    "nodesModified": "修改",
+    "widget": {
+      "title": "工作流运行记录",
+      "all": "所有工作流",
+      "empty": "暂无运行记录。"
+    },
+    "palette": {
+      "search": "搜索节点…",
+      "hint": "拖到画布上，或点击以添加到所选节点旁。",
+      "noMatch": "没有匹配的节点。"
+    },
+    "cat": {
+      "trigger": "触发器",
+      "agent": "智能体",
+      "logic": "逻辑",
+      "action": "操作",
+      "human": "人工交互",
+      "memory": "记忆",
+      "end": "输出"
+    },
+    "cron": {
+      "hourly": "每小时",
+      "daily": "每天上午 9 点",
+      "night": "每天凌晨 2 点",
+      "weekly": "每周一上午 9 点",
+      "monthly": "每月 1 日"
+    },
+    "summary": {
+      "manual": "通过运行按钮、CLI 或 API 启动",
+      "noCron": "未设置定时计划",
+      "webhook": "POST /api/triggers/hooks/…",
+      "noEvent": "未设置事件种类",
+      "explicit": "显式完成",
+      "noSkill": "未设置技能",
+      "noExpr": "未设置表达式",
+      "cases": "{n} 个匹配分支",
+      "noBin": "未设置命令",
+      "noUrl": "未设置 URL",
+      "parallel": "分流至所有传出连接",
+      "noQuestion": "未设置问题",
+      "noDelay": "未设置延迟",
+      "noTemplate": "未设置模板"
+    },
+    "fields": {
+      "slug": "路由",
+      "auth": "签名",
+      "cron": "Cron",
+      "tz": "时区",
+      "kind": "种类",
+      "filter": "筛选条件",
+      "input": "任务说明",
+      "completion": "完成方式",
+      "routes": "输出路由",
+      "timeoutMs": "超时（毫秒）",
+      "retries": "重试次数",
+      "skillId": "技能",
+      "expr": "表达式",
+      "on": "值路径",
+      "cases": "匹配分支",
+      "bin": "命令",
+      "url": "URL",
+      "method": "请求方法",
+      "headers": "请求头",
+      "allowPrivateNetwork": "私有网络（仅管理员）",
+      "args": "参数",
+      "cwd": "工作目录",
+      "env": "密钥（名称）",
+      "mode": "模式",
+      "n": "N",
+      "question": "问题",
+      "options": "选项",
+      "type": "类型",
+      "title": "标题",
+      "body": "内容",
+      "scope": "范围",
+      "query": "查询",
+      "text": "文本",
+      "agent": "智能体",
+      "project": "项目",
+      "role": "角色",
+      "ms": "延迟（毫秒）",
+      "template": "模板",
+      "name": "名称",
+      "default": "默认值",
+      "description": "说明"
+    },
+    "settingsKeys": {
+      "maxParallel": "最大并行节点数",
+      "onError": "错误处理",
+      "overlap": "运行重叠处理",
+      "timeoutMs": "运行超时（毫秒）",
+      "maxCostUsd": "费用上限（美元）"
+    },
+    "node": {
+      "trigger_manual": {
+        "label": "手动启动",
+        "desc": "通过运行按钮、CLI 或 API 启动。"
+      },
+      "trigger_schedule": {
+        "label": "定时计划",
+        "desc": "原生定时触发器，可设置 Cron 表达式和时区。"
+      },
+      "trigger_webhook": {
+        "label": "Webhook",
+        "desc": "带签名验证的原生 Webhook 路由，以 JSON 请求体作为输入。"
+      },
+      "trigger_event": {
+        "label": "事件",
+        "desc": "原生事件触发器，支持任务会话完成、任务完成、待办等事件。"
+      },
+      "agent": {
+        "label": "智能体",
+        "desc": "使用现有智能体或内联智能体运行任务会话。"
+      },
+      "skill": {
+        "label": "技能",
+        "desc": "由智能体使用一项技能处理输入。"
+      },
+      "condition": {
+        "label": "条件",
+        "desc": "根据表达式的 true 或 false 结果分流。"
+      },
+      "switch": {
+        "label": "多路分支",
+        "desc": "每个匹配的分支对应一个端口。"
+      },
+      "script": {
+        "label": "脚本",
+        "desc": "在限制条件下执行命令，并将标准输出作为节点输出。"
+      },
+      "http": {
+        "label": "HTTP 请求",
+        "desc": "在限制条件下调用一次 Web 服务，并将响应作为输出。"
+      },
+      "parallel": {
+        "label": "并行",
+        "desc": "分流至所有传出连接。"
+      },
+      "join": {
+        "label": "汇合",
+        "desc": "等待全部分支、任意一个分支或 N 个分支汇合。"
+      },
+      "human": {
+        "label": "人工交互",
+        "desc": "提出问题并等待回答。"
+      },
+      "notify": {
+        "label": "通知",
+        "desc": "在通知中心发送报告或提醒。"
+      },
+      "memory_read": {
+        "label": "读取记忆",
+        "desc": "搜索记忆中的规则。"
+      },
+      "memory_write": {
+        "label": "写入记忆",
+        "desc": "记录一条经验或规则。"
+      },
+      "wait": {
+        "label": "等待",
+        "desc": "暂停指定时长，重启后仍可继续等待。"
+      },
+      "output": {
+        "label": "输出",
+        "desc": "根据模板生成输出并结束本次运行。"
+      },
+      "kanban_pipeline": {
+        "label": "Pipeline",
+        "desc": "运行看板流水线并等待其结果。"
+      }
+    },
+    "noMission": "未打开任务会话。",
+    "pipelineBlock": {
+      "pipeline": "看板流水线",
+      "pickProject": "请先选择项目：列表随后会显示可在其中运行的流水线。",
+      "optionUnavailable": "{name} — {reason}",
+      "missing": "{id}（未找到）",
+      "missingHint": "此流水线已不存在，或你无法使用它：请选择其他流水线。",
+      "noPipeline": "无流水线",
+      "open": "打开此流水线",
+      "new": "新建流水线…",
+      "titleHint": "看板上根任务的标题。与智能体的输入一样，可读取本次运行的值。",
+      "base": "基础分支",
+      "baseHint": "可选：链条起始的分支，与 timon task create --base 相同。",
+      "explain": "此节点在看板上启动流水线并等待其结束。其步骤、智能体和设置均来自流水线和项目。"
+    },
+    "pipelineRun": {
+      "state": {
+        "running": "流水线正在看板上运行。",
+        "done": "流水线已运行到终点。",
+        "failed": "流水线已停止。",
+        "cancelled": "运行已取消。"
+      },
+      "reason": {
+        "pipeline_unknown": "流水线不存在，或工作流所有者无法使用它。",
+        "project_unknown": "项目不存在。",
+        "pipeline_unavailable": "流水线无法在此项目中运行。",
+        "not_permitted": "工作流所有者无权启动此流水线。",
+        "no_agent": "项目中没有智能体可以执行第一步。",
+        "task_refused": "看板拒绝了根任务。",
+        "root_deleted": "根任务已删除。",
+        "root_blocked": "根任务已阻塞。",
+        "step_blocked": "链条中的一个任务已阻塞。",
+        "chain_stopped": "链条在最后一步之前结束。"
+      },
+      "cancelledHint": "取消运行并未停止流水线：它仍在看板上运行，请在那里停止。",
+      "cancelKeepsChain": "本次运行启动的流水线会继续在看板上运行。",
+      "merged": "已合并为 {sha}",
+      "openTask": "在看板上打开根任务"
+    },
+    "builder": {
+      "variableName": "名称",
+      "onError": {
+        "fail": "失败",
+        "continue": "继续"
+      },
+      "overlap": {
+        "skip": "跳过",
+        "queue": "排队",
+        "parallel": "并行"
+      },
+      "tokens": "{n} tok",
+      "undo": "撤销 (⌘Z)",
+      "redo": "重做 (⇧⌘Z)"
+    }
+  },
+  "agentChat": {
+    "newConversation": "新建对话"
+  },
+  "browserPanel": {
+    "native": {
+      "profile": "浏览器配置"
+    }
+  },
+  "common": {
+    "cancel": "取消",
+    "close": "关闭",
+    "loading": "正在加载…",
+    "save": "保存"
+  },
+  "nav": {
+    "workflows": "工作流"
+  },
+  "traceCard": {
+    "title": "任务会话追踪",
+    "description": "逐步查看当前聊天中任务会话的对话轮次和工具调用。"
+  },
+  "runsCard": {
+    "title": "工作流运行记录",
+    "description": "查看各工作流最近的运行记录和结果。"
+  }
+}

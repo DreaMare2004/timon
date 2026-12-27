@@ -58,6 +58,7 @@ The events themselves, each with exactly what it adds:
 | Request answered | an agent's question, plan or permission request answered or expired | the kind of request, whether it was allowed, refused or expired, who resolved it (you or Timon), and how long it waited, in ranges; for a permission, the built-in tool concerned. Never what it asked |
 | Task created, changed, completed | each Kanban task created, changing status, deleted or done | its kind (code, review, merge…), its pipeline and status; when done, how long it took in ranges, a review's verdict and whether the work was merged. Never its title |
 | Plugin | a plugin installed, removed, turned on or off | which plugin if it ships with Timon, otherwise only *third party* |
+| Catalog plugin installed, uninstalled | a plugin from the [plugin catalog](find-and-install-plugins.md#discover-plugins) installed or removed | its catalog name and version, and the few facts every event carries; sent **without** the random identifier of your installation, so the catalog can count installs without knowing who runs what |
 | Licence | a licence activated, renewed or lost | what happened, and why from a fixed list (expired, revoked…) |
 | Built-in browser | a recording or an annotation action | the kind and the action (for example *start* or *stop*) |
 | Feature used | each use of a listed feature: creating or deleting an agent, a project, a routine, a workflow, a trigger, a pipeline, a skill, an MCP server, a secret, a memory rule or a team; activating a licence; turning on backups; running a workflow or a pipeline; forking or interrupting a mission; dictating… | the feature, who used it (a person, an agent or the command line), whether it worked, and when it did not a short fixed code (for example *not found*, *account limit reached*) — never the error message |
@@ -67,7 +68,7 @@ The events themselves, each with exactly what it adds:
 | Licence page | the plans shown, the purchase link opened, an account refused because of the licence | what happened, and from where (for example the licence page or a banner) |
 | Statistics turned off or on | when you change the setting | on or off, and whether the app or the configuration file changed it |
 
-The AI model is sent only when it is one of the models Timon lists for that provider; any other is *other*, as is a provider you added yourself. A plugin you installed yourself is only ever counted as *third party*, never by name. Each event is checked against this list before it leaves: an event with anything else in it is dropped, never sent.
+The AI model is sent only when it is one of the models Timon lists for that provider; any other is *other*, as is a provider you added yourself. A plugin you installed yourself from a file or a folder is only ever counted as *third party*, never by name; only a plugin the catalog published, whose name the catalog already shows to everyone, is counted by name. Each event is checked against this list before it leaves: an event with anything else in it is dropped, never sent.
 
 ### What statistics never contain
 
@@ -91,7 +92,7 @@ Any one of these stops all sending:
 - **Settings → System → Privacy**: on the **Share anonymous usage statistics** row, click **Turn off** (or **Turn them off** on the setup screen). It takes effect at once, without restarting: what was waiting is dropped, one last message says you turned it off, and nothing leaves after it. An administrator of your Timon can change it; an agent cannot.
 - In `timon.config.json`: `"telemetry": { "enabled": false }`. This wins over the setting in the app.
 - The environment variable `TIMON_TELEMETRY=0`. This wins over everything else, and nothing is sent at all, not even the last message.
-- Turning off the **Usage statistics** plugin (`@timon/telemetry`) in **Settings → Plugins**. With the plugin off, nothing is sent at all. The **Share anonymous usage statistics** row stays in **Settings → System → Privacy** and says so: *Off: nothing is sent · The telemetry plugin is disabled*. The superadmin gets **Turn the plugin back on** there; anyone else only reads the state. A plugin Timon refused or failed to start reads *The telemetry plugin is not running*, with no button.
+- Turning off the **Usage statistics** plugin (`telemetry`) in **Settings → Plugins**, or uninstalling it. Either way, nothing is sent at all. With the plugin turned off, the **Share anonymous usage statistics** row stays in **Settings → System → Privacy** and says so: *Off: nothing is sent · The telemetry plugin is disabled*. The superadmin gets **Turn the plugin back on** there; anyone else only reads the state. A plugin Timon refused or failed to start reads *The telemetry plugin is not running*, with no button. With the plugin uninstalled, the row is gone; your choice is kept if you install it again.
 
 A value that is neither a clear yes nor a clear no (`"telemetry": { "enabled": "maybe" }`) is read as **off**. When the configuration file or the environment decides, the row in Settings says which one and offers no button; changing it from the app answers where to change it.
 

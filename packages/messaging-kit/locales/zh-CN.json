@@ -1,0 +1,135 @@
+{
+  "chat": {
+    "claimed": "你现在是此连接的所有者。随时可以给我发消息。",
+    "requested": "你的请求已转达。在 Timon 中获准后，你就可以在这里发消息。",
+    "nothingToStop": "这里没有正在进行的任务。",
+    "needsTimon": "智能体正在 Timon 中等待答复。",
+    "settled": "已在 Timon 中处理。",
+    "closed": "此问题已关闭。",
+    "notYours": "你无权做出此选择。",
+    "typeNumber": "请回复所选项的编号。",
+    "typeNumbers": "请回复所选项的编号，例如 1, 3。",
+    "ownWords": "你也可以用自己的话回复。",
+    "done": "确认",
+    "allow": "允许一次",
+    "deny": "拒绝",
+    "filesSkipped": "未读取：{names}。每条消息最多可附带 10 个文件，共 18 MB。",
+    "failed": "智能体未能答复。详情请见 Timon。"
+  },
+  "mode": {
+    "title": "连接 {name}",
+    "another": "添加连接",
+    "official": "Timon 应用",
+    "officialHint": "通过 Timon 中继一键连接",
+    "own": "你自己的机器人",
+    "ownHint": "直接连接，不经过我们的服务器",
+    "checking": "正在检查…",
+    "off": "Timon 应用暂不支持 {name}。",
+    "unreachable": "目前无法连接 Timon 中继。"
+  },
+  "state": {
+    "row": "接收消息",
+    "connecting": "正在连接…",
+    "online": "已连接",
+    "error": "无法连接",
+    "off": "已关闭"
+  },
+  "agent": {
+    "row": "负责答复的智能体",
+    "choose": "选择智能体"
+  },
+  "owner": {
+    "row": "所有者",
+    "none": "暂无"
+  },
+  "chats": {
+    "section": "已关联",
+    "none": "暂无",
+    "offline": "中继没有响应"
+  },
+  "key": {
+    "row": "机器人凭据",
+    "kept": "已存入保险库"
+  },
+  "leave": {
+    "row": "断开 {name}",
+    "title": "断开 {name}？",
+    "detail": "智能体将不再在那里答复，已允许的人员和位置也会被清除。"
+  },
+  "requests": {
+    "section": "请求"
+  },
+  "people": {
+    "section": "人员",
+    "direct": "私聊",
+    "refused": "已拒绝"
+  },
+  "places": {
+    "section": "频道和群组",
+    "none": "尚未开放",
+    "members": "谁可以与智能体对话",
+    "listed": "你允许的人",
+    "everyone": "所有成员",
+    "warning": "任何能在那里发言的人都可以让智能体在这台电脑上工作。",
+    "post": "智能体可以主动在那里发言",
+    "posts": "主动发言",
+    "pick": "选择频道或群组",
+    "empty": "机器人还看不到任何频道或群组。"
+  },
+  "link": {
+    "title": "关联 {name}",
+    "check": "仅当 {name} 显示相同数字时才确认",
+    "asked": "只打开你自己请求的链接。",
+    "code": "或将此代码发送给机器人",
+    "waiting": "正在等待你在 {name} 中确认…",
+    "done": "已关联：{label}",
+    "expired": "此链接已过期。"
+  },
+  "claim": {
+    "title": "成为所有者",
+    "send": "将此代码发送给机器人",
+    "sendTo": "将此代码发送给 {bot}",
+    "waiting": "正在等待代码…",
+    "done": "{name} 是所有者",
+    "expired": "此代码已过期。"
+  },
+  "action": {
+    "connect": "连接",
+    "cancel": "取消",
+    "close": "关闭",
+    "save": "保存",
+    "open": "打开 {name}",
+    "openGroup": "关联群组",
+    "openDirect": "打开私聊",
+    "link": "关联",
+    "unlink": "取消关联 {name}",
+    "claim": "显示代码",
+    "change": "更改",
+    "replace": "替换",
+    "disconnect": "断开",
+    "allow": "允许 {name}",
+    "refuse": "拒绝 {name}",
+    "forget": "移除 {name}",
+    "edit": "更改 {name}",
+    "add": "添加",
+    "remove": "移除",
+    "more": "显示更多",
+    "again": "重新开始",
+    "copy": "复制",
+    "copied": "已复制"
+  },
+  "error": {
+    "person_required": "请先登录再执行此操作。",
+    "not_found": "此连接已不存在。",
+    "invalid": "你输入的内容有缺失或错误。",
+    "bot_refused": "凭据被拒绝。请检查是否已完整复制。",
+    "bot_unreachable": "目前无法连接 {name}。",
+    "host_closed": "Timon 尚未允许此插件访问 {name}。请在插件页面中允许，然后重试。",
+    "bot_taken": "另一个连接已在使用此机器人。",
+    "bot_other": "这些凭据属于另一个机器人。请为它添加一个连接。",
+    "official_off": "Timon 应用暂不支持 {name}。",
+    "relay_unreachable": "目前无法连接 Timon 中继。",
+    "relay_busy": "请求过多，请稍候。",
+    "failed": "操作失败。详情请见 Timon 日志。"
+  }
+}

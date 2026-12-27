@@ -18,6 +18,7 @@ import { agentDir } from './paths.js';
 import { canonicalAgentName, loadConfig } from './agent-config.js';
 import { dbApi, type AgentMessageRow, type MessageKind } from './db.js';
 import { openRequestFor } from './agent-request-replies.js';
+import { RETURN_OWED } from './mission-wait.js';
 
 /** Recipient absent from this home. Carries the name so the caller can name
  *  it back to the agent that typed it. */
@@ -142,20 +143,23 @@ export function sendAgentMessage(
       throw new CrossTeamError(sender.agent_name, input.toAgent);
     }
   }
+  // The account its messages are filed under: the person a plugin's mission acts
+  // for, which is not the owner of its row.
+  const worksFor = dbApi.missionWorkOwnerId(sender);
   // A free-form message to the agent whose request this mission is handling is
   // its answer: correlated, it reaches the asking mission and stands in for
   // the automatic end-of-turn reply instead of preceding a duplicate of it.
   const message = !input.inReplyTo && !input.toMission && input.fromAgent === sender.agent_name
     && (input.kind === undefined || input.kind === 'msg' || input.kind === 'response')
     ? (() => {
-      const request = openRequestFor(sender.id, toAgent, sender.owner_user_id);
+      const request = openRequestFor(sender.id, toAgent, worksFor);
       return request ? { ...input, kind: 'response' as const, inReplyTo: request.id } : input;
     })()
     : input;
   const sent = (() => {
     if (message.kind === 'response' && message.inReplyTo) {
       const request = validReplyTarget(dbApi.getMessage(message.inReplyTo), {
-        senderAgent: sender.agent_name, fromAgent: message.fromAgent, ownerUserId: sender.owner_user_id, toAgent,
+        senderAgent: sender.agent_name, fromAgent: message.fromAgent, ownerUserId: worksFor, toAgent,
       });
       return enqueue({ ...message, toAgent, toMission: request.from_mission });
     }
@@ -166,6 +170,11 @@ export function sendAgentMessage(
   // callsForTurn`): it waits in the inbox, unpinned, until the 2 h expiry. A
   // reviewer that posted its verdict that way set the marker, the end-of-turn
   // return stayed silent, and the pilot never received anything (11/11/2026).
-  if (reportsToPilot && reachesPilotMission(sent)) dbApi.markMissionReturnNotified(sender.id);
+  // Nor does a question stand in for a return already owed: its answer can be
+  // read in this same turn, which then ends on the work itself.
+  if (reportsToPilot && reachesPilotMission(sent)
+      && (sent.kind === 'response' || sender.return_owed !== RETURN_OWED)) {
+    dbApi.markMissionReturnNotified(sender.id);
+  }
   return sent;
 }

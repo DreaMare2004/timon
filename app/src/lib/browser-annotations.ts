@@ -1,6 +1,6 @@
 /**
- * Client contract of the browser annotations (TODO #468), served by the daemon plugin
- * `@timon/browser-annotations` (`orchestrator/src/plugins-bundled/browser-annotations/routes.ts`).
+ * Client contract of the browser annotations (TODO #468), served by the package
+ * `browser-annotations` (`plugins/browser-annotations/src/routes.ts`).
  *
  * What the page said (title, element, text, source) is read here for the owner's own drawer,
  * rendered as text and never sent anywhere from the app. What an agent receives is the daemon's

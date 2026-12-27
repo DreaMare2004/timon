@@ -1,0 +1,16 @@
+{
+  "denied": "이 사이트의 알림이 차단되어 있습니다. 브라우저 설정에서 다시 허용한 뒤 페이지를 새로 고치세요.",
+  "disabled": "서버에 푸시가 설정되지 않았습니다: VAPID 키가 없습니다 (TIMON_VAPID_PUBLIC_KEY, 볼트의 TIMON_VAPID_PRIVATE_KEY). 설정한 뒤 서비스를 다시 시작하세요.",
+  "disabledHere": "이 기기의 알림을 껐습니다.",
+  "enabled": "이 기기의 알림을 켰습니다.",
+  "failed": "실패",
+  "loading": "푸시…",
+  "off": "이 기기의 알림이 꺼져 있습니다",
+  "on": "이 기기의 알림이 켜져 있습니다",
+  "sent": "기기 {count}대로 보냈습니다.",
+  "serverRefused": "서버가 구독을 거부했습니다.",
+  "test": "테스트",
+  "turnOff": "끄기",
+  "turnOn": "이 기기의 알림 켜기",
+  "unsupported": "여기서는 푸시를 사용할 수 없습니다: HTTPS 출처(예: Tailscale 주소) 또는 localhost가 필요합니다."
+}

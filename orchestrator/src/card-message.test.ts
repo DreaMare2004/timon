@@ -37,12 +37,22 @@ const { registerNavRoutes } = await import('./plugins-bundled/settings/nav-route
 const { registerNavigateRoutes } = await import('./plugins-bundled/settings/navigate-routes.js');
 const { registerWidgetRoutes } = await import('./plugins-bundled/settings/widget-routes.js');
 const { registerIslandRoutes } = await import('./plugins-bundled/settings/island-routes.js');
-const { registerComputerRoutes } = await import('./plugins-bundled/computer-use/routes.js');
-const { registerProposalRoute } = await import('./plugins-bundled/terminal-web/proposals.js');
+const { registerComputerRoutes } = await import('../../plugins/computer-use/src/routes.js');
+const { useTimon: useComputer } = await import('../../plugins/computer-use/src/timon.js');
+const { systemApi: computerApi } = await import('../tests/helpers/system-api.js');
+useComputer(await computerApi('computer-use'));
+const { registerProposalRoute } = await import('./command-requests/routes.js');
 const { registerRoutes: registerSecretRoutes } = await import('./plugins-bundled/secrets-vault/routes.js');
-const { registerRoutes: registerUiDocumentRoutes } = await import('./plugins-bundled/ui-documents/routes.js');
-const { registerRoutes: registerWorkflowRoutes } = await import('./plugins-bundled/workflows/routes.js');
-const { registerRoutes: registerTriggerRoutes } = await import('./plugins-bundled/triggers/routes.js');
+const { registerRoutes: registerUiDocumentRoutes } = await import('../../plugins/ui-documents/src/routes.js');
+const { useTimon: useDocuments } = await import('../../plugins/ui-documents/src/timon.js');
+const { systemApi: documentsApi } = await import('../tests/helpers/system-api.js');
+useDocuments(await documentsApi('ui-documents'));
+const { useTimon: useWorkflows } = await import('../../plugins/workflows/src/timon.js');
+const { registerRoutes: registerWorkflowRoutes } = await import('../../plugins/workflows/src/routes.js');
+const { registerRoutes: registerTriggerRoutes } = await import('../../plugins/triggers/src/routes.js');
+(await import('../../plugins/triggers/src/timon.js')).useTimon(await (await import('../tests/helpers/system-api.js')).systemApi('triggers'));
+await import('../tests/helpers/board.js');
+const { registerKanbanProposalRoutes } = await import('../../plugins/kanban/src/kanban-proposal-routes.js');
 
 type CardTool = (typeof CARD_TOOLS)[number];
 
@@ -77,8 +87,10 @@ registerComputerRoutes(app, { call: async () => ({}) });
 registerProposalRoute(app, { waitMs: () => 1, permissionModel: () => 'mcp-bridge', deliverLate: () => {} });
 registerSecretRoutes(app);
 registerUiDocumentRoutes(app, { waitMs: () => 1 });
+useWorkflows(await computerApi('workflows'));
 registerWorkflowRoutes(app);
 registerTriggerRoutes(app, { listensOnLoopback: () => true });
+registerKanbanProposalRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -163,6 +175,24 @@ const CASES: Record<CardTool, { args: Record<string, unknown>; isCard: (ev: BusE
       source: 'schedule', name: 'nightly script', config: { cron: '*/5 7-22 * * *' },
       actions: [{ type: 'script', command: process.execPath, args: ['-e', '1'], cwd: projectDir }],
     },
+    isCard: eventOf('layout_proposal'),
+  },
+  kanban_pipeline_propose: {
+    args: {
+      name: 'Card flow',
+      steps: [
+        { id: 'code', kind: 'code', role: 'code', on: { pass: 'merge' } },
+        {
+          id: 'merge', kind: 'merge', role: 'merge', terminal: true,
+          output: { merged_sha: { type: 'git_sha' } }, proof: [{ id: 'merged_sha', field: 'merged_sha' }],
+        },
+      ],
+      rationale: 'code then merge, no review',
+    },
+    isCard: eventOf('layout_proposal'),
+  },
+  kanban_step_propose: {
+    args: { template: { name: 'Card audit', executor: 'agent', kind: 'code', instructions: 'Look for secrets.' }, rationale: 'a security pass' },
     isCard: eventOf('layout_proposal'),
   },
 };

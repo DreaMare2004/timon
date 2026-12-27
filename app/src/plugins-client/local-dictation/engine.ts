@@ -74,6 +74,7 @@ export function createLocalDictationEngine(store: Store, settings: () => VoiceSe
   return {
     id: LOCAL_ENGINE_ID,
     get label() { return t('dictation.localEngine.label'); },
+    get settingsPageTitle() { return t('dictation.catalog.title'); },
     /** The desktop picks the model that fits the language, and detects it when none fits. */
     get languages() {
       const codes = new Set((store.models() ?? []).flatMap((entry) => entry.languages.codes));

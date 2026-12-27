@@ -37,7 +37,7 @@ async function relay(promise) {
     return await promise;
   } catch (err) {
     const text = String(err?.message ?? err);
-    if (moduleOff(err)) throw new Error('module @timon/chrome-extension is disabled on this Timon: no tab can be reached');
+    if (moduleOff(err)) throw new Error('the Chrome extension plugin is off or uninstalled on this Timon: no tab can be reached');
     const code = /\[([a-z_]+)\]/.exec(text)?.[1];
     if (code === 'chrome_turn_required') {
       const said = /\[chrome_turn_required\]\s*—\s*(.+)$/s.exec(text)?.[1]?.trim();

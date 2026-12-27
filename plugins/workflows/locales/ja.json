@@ -1,0 +1,447 @@
+{
+  "workflows": {
+    "agent": "パイロットエージェント",
+    "agentHint": "既存のエージェントです。キャンバスのチャットで応答し、実行のたびに起こされます。",
+    "agentRequired": "このワークフローを操縦するエージェントを選んでください。",
+    "noAgent": "エージェント未割り当て",
+    "agentSaveError": "エージェントを変更できませんでした。",
+    "runNeedsAgent": "実行する前に、設定でパイロットエージェントを割り当ててください。",
+    "runNeedsPublish": "バージョンを実行するにはワークフローを公開してください。",
+    "issuesTitle": "ワークフローはまだ実行できません。",
+    "issuesHint": "下のノードを修正してから、もう一度公開または実行してください。",
+    "triggerNativeHint": "このノードはネイティブトリガーです。ログ、レート制限、フィルターは「トリガー」ページにあります。",
+    "regenerateSecret": "署名シークレットを再生成",
+    "secretShownOnce": "署名シークレット (一度だけ表示): 送信元に渡してください。",
+    "secretError": "シークレットを再生成できませんでした。",
+    "title": "ワークフロー",
+    "description": "自律的なエージェントフローを構築、実行、検査します。",
+    "new": "新しいワークフロー",
+    "createTitle": "新しいワークフロー",
+    "create": "作成",
+    "name": "名前",
+    "slug": "ワークフローのスラッグ",
+    "slugHint": "小文字の英字、数字、ドット、ハイフン、アンダースコア。",
+    "creating": "作成中…",
+    "createError": "ワークフローを作成できませんでした。",
+    "notFound": "このワークフローは存在しません。",
+    "backToList": "ワークフロー一覧に戻る",
+    "emptyTitle": "ワークフローはまだありません",
+    "emptyHint": "ワークフローは、トリガー、エージェント、条件からなるグラフです。描いて公開すれば、実行ごとに各エージェントが何をしたかが表示されます。",
+    "neverRun": "未実行",
+    "runCount": "実行 {n} 回",
+    "draftOnly": "下書き",
+    "enabled": "有効",
+    "disabled": "無効",
+    "add": "追加",
+    "nodeCount": "ノード {n} 個",
+    "label": "ラベル",
+    "deleteNode": "ノードを削除",
+    "identityRef": "既存のエージェント",
+    "identityInline": "インラインのアイデンティティ",
+    "agentRef": "エージェント",
+    "agentRefHint": "config.json とシステムプロンプトは実行時に読み込まれ、下の設定がそれらを上書きします。",
+    "inline": "インラインのアイデンティティ",
+    "instructions": "指示",
+    "instructionsHint": "公開時に作成される一時エージェントのシステムプロンプト。",
+    "model": "モデル",
+    "modelInheritRef": "参照先エージェントのモデル",
+    "modelInheritPilot": "ワークフローを実行するミッションのモデル",
+    "reasoning": "推論",
+    "permissionMode": "権限モード",
+    "inherit": "継承",
+    "skills": "スキル",
+    "mcpServers": "MCP サーバー",
+    "allowedTools": "ツール",
+    "allowedToolsHint": "ツール名またはパターンをカンマ区切りで指定します。エージェント自身のリストと統合されます。",
+    "noCatalogue": "カタログにはまだ何もありません。",
+    "filter": "絞り込み…",
+    "execution": "実行",
+    "inputHint": "エージェントに送る指示。テンプレート: '{{input.x}}'、'{{vars.x}}'、'{{nodes.<id>.output}}'。",
+    "routesHint": "エージェントが ```json timon:output ブロック ('{ \"route\": \"…\" }') で選べる追加の出力ポート。",
+    "headersHint": "ボールトのシークレットは '{{secrets.NAME}}' としてヘッダーの値に入れます。URL や本文には決して入れません。",
+    "allowPrivateNetworkHint": "このマシン、ローカルネットワーク、Tailscale へのリクエストを許可します。有効にできるのは管理者のワークフローだけです。",
+    "completionHint": "turn: 最初のターン結果でノードが終了します。explicit: エージェントが `timon workflow node done` を呼び出します。",
+    "triggerState": "トリガー",
+    "triggerNotArmed": "公開時に作成されます。ネイティブトリガーを得るにはワークフローを公開してください。",
+    "webhookHint": "このネイティブルートに JSON 本文を POST し、そのシークレットで署名します (既定は Standard Webhooks)。",
+    "copied": "コピーしました",
+    "nextRun": "次回の実行",
+    "lastRun": "前回の実行",
+    "nativeStartedBy": "次のネイティブトリガーで開始されます:",
+    "nativeNone": "このノードを開始するネイティブトリガーはありません。トリガーに「ワークフローを実行」アクションを追加してください:",
+    "nativeOpen": "トリガーを開く",
+    "nativeDisabled": "オフ",
+    "connections": "接続",
+    "noConnections": "まだ接続されていません。ポートから別のノードへドラッグしてください。",
+    "incoming": "受信",
+    "outgoing": "送信",
+    "removeEdge": "接続を削除",
+    "ports": "ポート",
+    "edge": "接続",
+    "condition": "条件",
+    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
+    "conditionHint": "任意。パス、リテラル、== != < <= > >= contains matches exists、and / or / not。",
+    "loopEdge": "ループエッジ",
+    "loopHint": "このエッジを通るたびに、接続先とその後のノードが再実行されます (最大反復回数まで、上限 100)。",
+    "maxIterations": "最大反復回数",
+    "invalidJson": "無効な JSON です。",
+    "tidy": "整列",
+    "variables": "変数",
+    "variablesHint": "すべてのテンプレートと条件で '{{vars.name}}' として使えます。",
+    "noVariables": "変数はまだありません。",
+    "addVariable": "変数を追加",
+    "settings": "設定",
+    "settingsHint": "onError: fail は最初に失敗したノードで実行を停止し、continue は他のブランチを最後まで実行します。overlap: 実行がまだ有効なときにトリガーがどうするか。",
+    "runs": "実行",
+    "noRuns": "実行はまだありません。",
+    "runVersion": "v{n} を実行",
+    "neverPublished": "未公開",
+    "runDraft": "下書きを実行",
+    "publish": "公開",
+    "published": "v{n} を公開しました",
+    "publishError": "ワークフローを公開できませんでした。",
+    "runError": "実行を開始できませんでした。",
+    "deleteWorkflow": "ワークフローを削除",
+    "deleteConfirm": "「{name}」と、そのすべてのバージョンと実行を削除しますか？この操作は元に戻せません。",
+    "deleteError": "ワークフローを削除できませんでした。",
+    "save": {
+      "dirty": "未保存",
+      "saving": "保存中…",
+      "saved": "保存済み",
+      "error": "保存に失敗しました"
+    },
+    "trace": "トレース",
+    "openTrace": "トレースを開く",
+    "openRun": "実行を開く",
+    "wholeRun": "実行全体",
+    "spansTruncated": "{total} 個のスパンのうち最新の {shown} 個を表示しています。ミッションを選ぶと、そのすべてのスパンを閲覧できます。",
+    "runSpansTruncated": "この実行の {total} 個のスパンのうち {shown} 個を表示しています: ワークフローのステップと、その他の最新のもの。",
+    "tracePruned": "このトレースの古いスパン {count} 個が保持期間により削除されました。ミッションを選んでタイムラインを再構築してください。",
+    "noSpans": "記録されたスパンはありません。",
+    "traceWaiting": "最初のスパンを待っています…",
+    "run": "実行",
+    "draft": "下書き",
+    "runNotFound": "この実行は存在しません。",
+    "backToBuilder": "ビルダーに戻る",
+    "cancelRun": "実行をキャンセル",
+    "cancelConfirm": "キャンセルを確認",
+    "cancelError": "実行をキャンセルできませんでした。",
+    "openInBuilder": "ビルダーで開く",
+    "noAgentNode": "このワークフローにはエージェントノードがありません。",
+    "traceNotFound": "このトレースは存在しません。",
+    "backToMissions": "ミッション",
+    "allMissions": "すべてのミッション",
+    "tasks": "タスク",
+    "messages": "メッセージ",
+    "mode": {
+      "graph": "グラフ",
+      "agent": "エージェント"
+    },
+    "status": {
+      "ok": "完了",
+      "running": "実行中",
+      "waiting": "待機中",
+      "error": "失敗",
+      "cancelled": "キャンセル済み",
+      "skipped": "スキップ",
+      "idle": "アイドル"
+    },
+    "human": {
+      "title": "あなたの対応待ち",
+      "stale": "この質問はもう回答を待っていません。"
+    },
+    "kpi": {
+      "missions": "ミッション",
+      "tools": "ツール",
+      "errors": "エラー",
+      "duration": "所要時間",
+      "tokens": "トークン",
+      "cost": "コスト"
+    },
+    "facets": {
+      "agent": "エージェント",
+      "instructions": "指示",
+      "noInstructions": "指示はまだありません。",
+      "refInstructions": "@{agent} のシステムプロンプト (system-prompt.md)。",
+      "schedule": "スケジュール",
+      "noSchedule": "スケジュールトリガーはありません。",
+      "triggers": "トリガー",
+      "noTriggers": "接続されたトリガーはありません。",
+      "channels": "チャネル",
+      "channelWorkflow": "ワークフローエンジンが開始",
+      "channelChat": "実行後にチャットで再開可能",
+      "setIdentity": "アイデンティティを設定",
+      "memory": "メモリ",
+      "noMemory": "近くにメモリノードはありません。",
+      "memoryScope": "メモリのスコープ",
+      "tools": "ツール",
+      "inherited": "エージェントの設定から継承。",
+      "subagents": "サブエージェント",
+      "noSubagents": "サブエージェントはありません。",
+      "observed": "実行中に観測",
+      "skills": "スキル",
+      "noSkills": "スキルはありません。"
+    },
+    "buildWithAi": "AI で構築",
+    "resizeChat": "ワークフローチャットのサイズを変更",
+    "chatAgentError": "ワークフローエージェントを読み込めませんでした。",
+    "retryChatAgent": "再試行",
+    "architectError": "アーキテクトに接続できませんでした。",
+    "proposal": "提案",
+    "accept": "承認",
+    "reject": "却下",
+    "noDiff": "提案された変更はありません。",
+    "nodesAdded": "追加",
+    "nodesRemoved": "削除",
+    "nodesModified": "変更",
+    "widget": {
+      "title": "ワークフローの実行",
+      "all": "すべてのワークフロー",
+      "empty": "実行はまだありません。"
+    },
+    "palette": {
+      "search": "ノードを検索…",
+      "hint": "キャンバスにドラッグするか、クリックして選択範囲の隣に追加します。",
+      "noMatch": "一致するノードはありません。"
+    },
+    "cat": {
+      "trigger": "トリガー",
+      "agent": "エージェント",
+      "logic": "ロジック",
+      "action": "アクション",
+      "human": "人間",
+      "memory": "メモリ",
+      "end": "出力"
+    },
+    "cron": {
+      "hourly": "毎時",
+      "daily": "毎日 9:00",
+      "night": "毎晩 2:00",
+      "weekly": "月曜 9:00",
+      "monthly": "毎月 1 日"
+    },
+    "summary": {
+      "manual": "実行ボタン、CLI、API",
+      "noCron": "スケジュール未設定",
+      "webhook": "POST /api/triggers/hooks/…",
+      "noEvent": "イベント種別なし",
+      "explicit": "明示的な完了",
+      "noSkill": "スキル未設定",
+      "noExpr": "式なし",
+      "cases": "ケース {n} 個",
+      "noBin": "コマンドなし",
+      "noUrl": "URL なし",
+      "parallel": "すべての出力エッジに分岐",
+      "noQuestion": "質問なし",
+      "noDelay": "遅延なし",
+      "noTemplate": "テンプレートなし"
+    },
+    "fields": {
+      "slug": "ルート",
+      "auth": "署名",
+      "cron": "Cron",
+      "tz": "タイムゾーン",
+      "kind": "種別",
+      "filter": "フィルター",
+      "input": "指示",
+      "completion": "完了条件",
+      "routes": "出力ルート",
+      "timeoutMs": "タイムアウト (ms)",
+      "retries": "再試行",
+      "skillId": "スキル",
+      "expr": "式",
+      "on": "値のパス",
+      "cases": "ケース",
+      "bin": "コマンド",
+      "url": "URL",
+      "method": "メソッド",
+      "headers": "ヘッダー",
+      "allowPrivateNetwork": "プライベートネットワーク (管理者)",
+      "args": "引数",
+      "cwd": "作業ディレクトリ",
+      "env": "シークレット (名前)",
+      "mode": "モード",
+      "n": "N",
+      "question": "質問",
+      "options": "選択肢",
+      "type": "種類",
+      "title": "タイトル",
+      "body": "本文",
+      "scope": "スコープ",
+      "query": "クエリ",
+      "text": "テキスト",
+      "agent": "エージェント",
+      "project": "プロジェクト",
+      "role": "ロール",
+      "ms": "遅延 (ms)",
+      "template": "テンプレート",
+      "name": "名前",
+      "default": "既定値",
+      "description": "説明"
+    },
+    "settingsKeys": {
+      "maxParallel": "最大並列ノード数",
+      "onError": "エラー時",
+      "overlap": "重複時",
+      "timeoutMs": "実行のタイムアウト (ms)",
+      "maxCostUsd": "最大コスト (USD)"
+    },
+    "node": {
+      "trigger_manual": {
+        "label": "手動開始",
+        "desc": "実行ボタン、CLI、API。"
+      },
+      "trigger_schedule": {
+        "label": "スケジュール",
+        "desc": "ネイティブのスケジュール: タイムゾーン付きの cron 式。"
+      },
+      "trigger_webhook": {
+        "label": "Webhook",
+        "desc": "署名付きのネイティブ Webhook ルート。JSON 本文が入力になります。"
+      },
+      "trigger_event": {
+        "label": "イベント",
+        "desc": "ネイティブのイベントトリガー: ミッション完了、タスク完了、TO DO…"
+      },
+      "agent": {
+        "label": "エージェント",
+        "desc": "既存またはインラインのエージェントによるミッション。"
+      },
+      "skill": {
+        "label": "スキル",
+        "desc": "入力に 1 つのスキルを適用するエージェント。"
+      },
+      "condition": {
+        "label": "条件",
+        "desc": "式に対する true / false。"
+      },
+      "switch": {
+        "label": "スイッチ",
+        "desc": "一致したケースごとに 1 つのポート。"
+      },
+      "script": {
+        "label": "スクリプト",
+        "desc": "制限付きのコマンド。stdout が出力になります。"
+      },
+      "http": {
+        "label": "HTTP リクエスト",
+        "desc": "Web サービスへの制限付きの 1 回の呼び出し。レスポンスが出力になります。"
+      },
+      "parallel": {
+        "label": "並列",
+        "desc": "すべての出力エッジに分岐します。"
+      },
+      "join": {
+        "label": "合流",
+        "desc": "合流: all、any、または n 個のブランチ。"
+      },
+      "human": {
+        "label": "人間",
+        "desc": "質問して回答を待ちます。"
+      },
+      "notify": {
+        "label": "通知",
+        "desc": "通知センターへのレポートまたはアラート。"
+      },
+      "memory_read": {
+        "label": "メモリを読む",
+        "desc": "メモリのルールを検索します。"
+      },
+      "memory_write": {
+        "label": "メモリに書く",
+        "desc": "学びやルールを記録します。"
+      },
+      "wait": {
+        "label": "待機",
+        "desc": "一定時間停止します。再起動しても安全です。"
+      },
+      "output": {
+        "label": "出力",
+        "desc": "テンプレート化した出力で実行を終了します。"
+      },
+      "kanban_pipeline": {
+        "label": "Pipeline",
+        "desc": "Kanbanパイプラインを実行し、結果を待ちます。"
+      }
+    },
+    "noMission": "開いているミッションはありません。",
+    "pipelineBlock": {
+      "pipeline": "Kanbanパイプライン",
+      "pickProject": "先にプロジェクトを選んでください。そこで実行できるパイプラインが一覧に表示されます。",
+      "optionUnavailable": "{name} — {reason}",
+      "missing": "{id}(見つかりません)",
+      "missingHint": "このパイプラインはもう存在しないか、使用できません。別のものを選んでください。",
+      "noPipeline": "パイプラインなし",
+      "open": "このパイプラインを開く",
+      "new": "新しいパイプライン…",
+      "titleHint": "ボード上のルートタスクのタイトル。エージェントの入力と同じように、実行の値を読み取ります。",
+      "base": "ベースブランチ",
+      "baseHint": "任意: チェーンの開始元となるブランチ。timon task create --baseと同じです。",
+      "explain": "このブロックは、ボードでパイプラインを開始し、終了を待ちます。手順、担当エージェント、設定は、パイプラインとプロジェクトのものが使われます。"
+    },
+    "pipelineRun": {
+      "state": {
+        "running": "パイプラインはボードで実行中です。",
+        "done": "パイプラインが最後まで完了しました。",
+        "failed": "パイプラインが停止しました。",
+        "cancelled": "実行をキャンセルしました。"
+      },
+      "reason": {
+        "pipeline_unknown": "パイプラインが存在しないか、ワークフローの所有者が使用できません。",
+        "project_unknown": "プロジェクトが存在しません。",
+        "pipeline_unavailable": "このプロジェクトではパイプラインを実行できません。",
+        "not_permitted": "ワークフローの所有者には、このパイプラインを開始する権限がありません。",
+        "no_agent": "最初の手順を実行できるエージェントがプロジェクトにいません。",
+        "task_refused": "ボードがルートタスクを拒否しました。",
+        "root_deleted": "ルートタスクが削除されました。",
+        "root_blocked": "ルートタスクがブロックされています。",
+        "step_blocked": "チェーン内のタスクがブロックされています。",
+        "chain_stopped": "チェーンが最後の手順の前に終了しました。"
+      },
+      "cancelledHint": "実行をキャンセルしてもパイプラインは停止していません。ボードで動き続けているので、ボードで停止してください。",
+      "cancelKeepsChain": "この実行が開始したパイプラインは、ボードで動き続けます。",
+      "merged": "{sha}としてマージ済み",
+      "openTask": "ボードでルートタスクを開く"
+    },
+    "builder": {
+      "variableName": "名前",
+      "onError": {
+        "fail": "失敗にする",
+        "continue": "続行"
+      },
+      "overlap": {
+        "skip": "スキップ",
+        "queue": "キューに追加",
+        "parallel": "並列実行"
+      },
+      "tokens": "{n} tok",
+      "undo": "元に戻す(⌘Z)",
+      "redo": "やり直す(⇧⌘Z)"
+    }
+  },
+  "agentChat": {
+    "newConversation": "新しい会話"
+  },
+  "browserPanel": {
+    "native": {
+      "profile": "ブラウザープロファイル"
+    }
+  },
+  "common": {
+    "cancel": "キャンセル",
+    "close": "閉じる",
+    "loading": "読み込み中…",
+    "save": "保存"
+  },
+  "nav": {
+    "workflows": "ワークフロー"
+  },
+  "traceCard": {
+    "title": "ミッションのトレース",
+    "description": "チャットで開いているミッションの詳細なトレース: ターンとツール呼び出し。"
+  },
+  "runsCard": {
+    "title": "ワークフローの実行",
+    "description": "ワークフローの最新の実行と、それぞれの結果。"
+  }
+}

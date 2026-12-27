@@ -1,0 +1,66 @@
+{
+  "slug": "fal",
+  "name": "fal",
+  "publisher": "fal",
+  "category": "design",
+  "tagline": {
+    "en": "Image, video, audio and 3D generation models",
+    "fr": "Modèles de génération d’images, vidéos, audio et 3D"
+  },
+  "description": {
+    "en": "Lets your agents search the fal model catalogue, check prices, upload inputs and run generations of images, videos, audio and 3D. Each generation spends the credits of your fal account: ask the agent to show the estimated price first.",
+    "fr": "Vos agents parcourent le catalogue de modèles fal, consultent les prix, envoient des fichiers et lancent des générations d’images, de vidéos, d’audio et de 3D. Chaque génération consomme les crédits de votre compte fal : demandez à l’agent d’afficher d’abord le prix estimé."
+  },
+  "examples": {
+    "en": [
+      "Which models can remove the background of a video, and at what price?",
+      "Generate a warm, minimal hero image for a coffee website",
+      "Turn this photo into a short video"
+    ],
+    "fr": [
+      "Quels modèles détourent le fond d’une vidéo, et à quel prix ?",
+      "Génère une image d’accueil chaleureuse et sobre pour un site de café",
+      "Fais de cette photo une courte vidéo"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.fal.ai/mcp-relay",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://fal.ai",
+    "privacy": "https://fal.ai/legal/privacy-policy",
+    "terms": "https://fal.ai/legal/terms-of-service"
+  },
+  "registry": {
+    "name": "io.github.fal-ai-community/mcp",
+    "proof": "documented",
+    "evidence": "https://fal.ai/docs/documentation/setting-up/mcp.md"
+  },
+  "icon": {
+    "monogram": "fa",
+    "color": "#F57EC3",
+    "logo": {
+      "viewBox": "-0.02 0.72 46.79 46.79",
+      "paths": [
+        {
+          "d": "M30.1572 0.740234C30.9673 0.740234 31.6167 1.39887 31.6943 2.20508C32.3852 9.39826 38.1101 15.1235 45.3037 15.8145C46.1101 15.8919 46.7693 16.5406 46.7695 17.3506V30.8955C46.7695 31.7057 46.1102 32.3552 45.3037 32.4326C38.1102 33.1235 32.3853 38.848 31.6943 46.041C31.6169 46.8474 30.9674 47.5068 30.1572 47.5068H16.6123C15.8021 47.5068 15.1526 46.8474 15.0752 46.041C14.3842 38.8479 8.6585 33.1234 1.46484 32.4326C0.658559 32.355 0 31.7055 0 30.8955V17.3506C0.000233303 16.5408 0.658715 15.8921 1.46484 15.8145C8.65857 15.1236 14.3843 9.39832 15.0752 2.20508C15.1529 1.39888 15.8023 0.740234 16.6123 0.740234H30.1572ZM23.4648 9.99512C15.6919 9.99512 9.39062 16.3029 9.39062 24.084C9.39072 31.865 15.692 38.1729 23.4648 38.1729C31.2375 38.1726 37.538 31.8649 37.5381 24.084C37.5381 16.303 31.2375 9.99535 23.4648 9.99512Z",
+          "fill": "#000000"
+        }
+      ],
+      "source": "https://fal.ai"
+    }
+  },
+  "palette": [
+    "#5718C0",
+    "#F57EC3",
+    "#ADFF00"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

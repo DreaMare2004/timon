@@ -1,0 +1,70 @@
+{
+  "slug": "era",
+  "name": "Era",
+  "publisher": "Era",
+  "category": "business",
+  "tagline": {
+    "en": "Your accounts, transactions and budgets",
+    "fr": "Vos comptes, transactions et budgets"
+  },
+  "description": {
+    "en": "Lets your agents read the balances, transactions and holdings of the accounts linked to Era, and organise them with tags, categories and rules. With extra consent they can change your Era plan. Money transfers between your own accounts are in private beta and need your approval.",
+    "fr": "Vos agents lisent les soldes, transactions et placements des comptes reliés à Era, et les classent avec des étiquettes, catégories et règles. Avec un accord séparé, ils peuvent changer votre offre Era. Les virements entre vos comptes sont en bêta privée et demandent votre validation."
+  },
+  "examples": {
+    "en": [
+      "What did I spend on subscriptions this month?",
+      "Tag this year’s coffee purchases and make a rule for the next ones",
+      "Can I afford this trip without touching my savings?"
+    ],
+    "fr": [
+      "Combien ai-je dépensé en abonnements ce mois-ci ?",
+      "Étiquette les cafés de l’année et crée une règle pour les suivants",
+      "Puis-je me payer ce voyage sans toucher à mon épargne ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://context.era.app/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://era.app",
+    "privacy": "https://era.app/privacy/",
+    "terms": "https://era.app/terms/"
+  },
+  "registry": {
+    "name": "app.era/context",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Er",
+    "color": "#F3F3F0",
+    "logo": {
+      "viewBox": "0 -9.08 29 29",
+      "paths": [
+        {
+          "d": "M0 5.412C0 2.676 1.682 0 5.128 0C8.574 0 10.236 2.595 10.236 5.128C10.236 5.554 10.196 6.061 10.196 6.061H2.513C2.736 7.743 3.79 8.696 5.331 8.696C6.507 8.696 7.398 8.169 7.642 7.236H10.175C9.831 9.527 7.865 10.844 5.27 10.844C1.804 10.844 0 8.169 0 5.412ZM2.595 4.135H7.479C7.378 2.878 6.567 1.946 5.128 1.946C3.811 1.946 2.919 2.736 2.595 4.135Z"
+        },
+        {
+          "d": "M18.355 2.493C18.132 2.453 17.767 2.372 17.342 2.372C15.862 2.372 14.484 3.649 14.484 6.811V10.682H11.93V0.162H14.484V2.088C14.95 0.892 16.369 0 17.646 0C18.011 0 18.234 0.041 18.355 0.061V2.493Z"
+        },
+        {
+          "d": "M22.493 10.844C20.365 10.844 18.824 9.567 18.824 7.804C18.824 5.959 20.162 4.824 22.493 4.52L24.601 4.236C25.169 4.155 25.452 3.872 25.452 3.405C25.452 2.635 24.702 1.986 23.466 1.986C22.311 1.986 21.439 2.595 21.358 3.669H18.885C19.128 1.419 20.831 0 23.466 0C26.243 0 28.006 1.581 28.006 4.074V7.784C28.006 8.371 28.229 8.635 28.655 8.635C28.797 8.635 29 8.594 29 8.594V10.682C29 10.682 28.392 10.804 27.783 10.804C26.709 10.804 25.919 10.297 25.797 9.304C25.331 10.236 24.054 10.844 22.493 10.844ZM22.919 8.898C24.561 8.898 25.513 7.723 25.513 6.142V5.838L22.919 6.263C21.885 6.425 21.378 6.912 21.378 7.682C21.378 8.392 21.986 8.898 22.919 8.898Z"
+        }
+      ],
+      "source": "https://era.app"
+    }
+  },
+  "palette": [
+    "#111827",
+    "#4B5563",
+    "#F3F3F0"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

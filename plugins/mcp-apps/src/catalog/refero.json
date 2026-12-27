@@ -1,0 +1,67 @@
+{
+  "slug": "refero",
+  "name": "Refero",
+  "publisher": "Refero",
+  "category": "design",
+  "tagline": {
+    "en": "Design references from real products",
+    "fr": "Références de design tirées de vrais produits"
+  },
+  "description": {
+    "en": "Lets your agents search Refero’s catalogue of design styles, real web and iOS screens and user flows, so that what they design starts from shipped products. Read only. Refero requires a paid plan for this access.",
+    "fr": "Vos agents cherchent dans le catalogue Refero de styles graphiques, d’écrans web et iOS réels et de parcours, pour que leurs maquettes partent de produits existants. Lecture seule. Refero exige une offre payante pour cet accès."
+  },
+  "examples": {
+    "en": [
+      "Find fintech products with a strong dashboard design",
+      "Show me subscription cancellation flows with a retention offer",
+      "Which styles suit the website of a developer tool?"
+    ],
+    "fr": [
+      "Trouve des produits de fintech au tableau de bord réussi",
+      "Montre-moi des parcours de résiliation avec une offre de rétention",
+      "Quels styles conviennent au site d’un outil pour développeurs ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.refero.design/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://refero.design",
+    "privacy": "https://doc.refero.design/legal/privacy-policy",
+    "terms": "https://doc.refero.design/legal/terms-of-use"
+  },
+  "registry": {
+    "name": "io.github.referodesign/refero",
+    "proof": "documented",
+    "evidence": "https://doc.refero.design/mcp/getting-started.md"
+  },
+  "icon": {
+    "monogram": "Re",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 0 48 48",
+      "paths": [
+        {
+          "d": "M0 24a24 24 0 1 1 48 0a24 24 0 1 1 -48 0ZM4.571400000000001 24a19.4286 19.4286 0 1 0 38.8572 0a19.4286 19.4286 0 1 0 -38.8572 0Z"
+        },
+        {
+          "d": "M17.85 35.4286H13.1429L17.497 11.4286H27.3427C31.5007 11.4286 34.2857 14.819 34.2857 18.2857C34.2857 21.4857 32.599 23.5048 30.9515 24.6095C29.9708 25.2571 28.8725 25.7524 27.6565 26.0952L31.7752 35.4286H26.4797L22.9886 26.6667H19.4583L17.85 35.4286ZM21.4196 15.8095L20.2428 22.2857H25.6952C27.735 22.2857 29.5394 20.7238 29.5394 18.8571C29.5394 17.3333 28.3233 15.8095 26.5582 15.8095H21.4196Z"
+        }
+      ],
+      "source": "https://styles.refero.design/refero-logo.svg"
+    }
+  },
+  "palette": [
+    "#0D0F15",
+    "#FCFCFC"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

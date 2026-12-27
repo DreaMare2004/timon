@@ -164,7 +164,7 @@ test('the product card: a brand logo or the tone\'s icon, the main action filled
     assert.ok(document.querySelector('[data-notice="acme:chat"] [data-notice-glyph] svg'), 'the logo is drawn inline');
     assert.ok(!document.querySelector('[data-notice] img'), 'no image is loaded');
     const late = document.querySelector<HTMLElement>('[data-notice="acme:late"] [data-notice-card]')!;
-    assert.equal(late.style.getPropertyValue('--notice-accent'), '#f59e0b', 'a warning keeps the amber accent whatever its logo');
+    assert.equal(late.style.getPropertyValue('--notice-accent'), 'hsl(var(--warning))', 'a warning keeps the warning accent whatever its logo');
     const order = Array.from(document.querySelectorAll('[data-notice="acme:chat"] [data-notice-action]'), (el) => el.getAttribute('data-notice-action'));
     assert.deepEqual(order, ['1', '0'], 'the main action comes last, in the corner');
     assert.equal(m.notices.visibleNotices().find((n) => n.id === 'chat')?.icon, 'discord');

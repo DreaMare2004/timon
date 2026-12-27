@@ -24,13 +24,15 @@ writeFileSync(join(home, 'agents', 'e2e-coder', 'config.json'), JSON.stringify({
 await import('./paid-license.js');
 const { createDaemonAuthMiddleware } = await import('../../src/plugins-bundled/http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../../src/plugins-bundled/users/routes.js');
-const { registerChromeExtensionRoutes } = await import('../../src/plugins-bundled/chrome-extension/routes.js');
-const { registerAutonomousRoutes } = await import('../../src/plugins-bundled/chrome-extension/autonomous-routes.js');
-const { registerPairingRoutes } = await import('../../src/plugins-bundled/chrome-extension/pairing-routes.js');
+const { systemApi } = await import('./system-api.js');
+(await import('../../../plugins/chrome-extension/src/timon.js')).useTimon(await systemApi('chrome-extension'));
+const { registerChromeExtensionRoutes } = await import('../../../plugins/chrome-extension/src/routes.js');
+const { registerAutonomousRoutes } = await import('../../../plugins/chrome-extension/src/autonomous-routes.js');
+const { registerPairingRoutes } = await import('../../../plugins/chrome-extension/src/pairing-routes.js');
 // The panel's other doors, so e2e/real-run.mjs can drive its views (watches, taught skills, messages to a group) against the witness too.
-const { registerWatchRoutes } = await import('../../src/plugins-bundled/chrome-extension/watch-routes.js');
-const { registerSkillsRoutes } = await import('../../src/plugins-bundled/chrome-extension/skills-routes.js');
-const { registerGroupRoutes } = await import('../../src/plugins-bundled/chrome-extension/group-routes.js');
+const { registerWatchRoutes } = await import('../../../plugins/chrome-extension/src/watch-routes.js');
+const { registerSkillsRoutes } = await import('../../../plugins/chrome-extension/src/skills-routes.js');
+const { registerGroupRoutes } = await import('../../../plugins/chrome-extension/src/group-routes.js');
 const { dbApi } = await import('../../src/db.js');
 const { hashSessionToken, SESSION_COOKIE } = await import('../../src/users/session.js');
 

@@ -1,0 +1,43 @@
+{
+  "name": "@timon-ai/plugin-gpt-live",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "gpt-live",
+    "apiVersion": 40,
+    "categories": ["voice"],
+    "kind": ["voice"],
+    "label": "GPT-Live voice",
+    "description": "Talk out loud with a mission, through OpenAI GPT-Live.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": ["voice:engine", "realtime:publish"],
+    "requires": { "call": "0.1.0" },
+    "system": ["backends", "host", "identity", "kit", "settings"],
+    "voice": {
+      "engines": [
+        { "id": "gpt-live", "runtime": "page", "egress": "daemon", "webrtc": "OpenAI", "context": "history" }
+      ]
+    },
+    "client": {
+      "slots": ["voice.engine"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

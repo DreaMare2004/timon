@@ -80,7 +80,9 @@ test("the desktop's coded refusal of a Chrome sign-in with no screen reaches the
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify(action === 'chromeSigninStart'
       ? { error: 'No screen here.', code: 'browser_signin_needs_screen' }
-      : { error: 'Something else.', code: 'browser_made_up' }));
+      : action === 'reload' || action === 'back'
+        ? { error: 'Desktop words.', code: action === 'reload' ? 'browser_user_driving' : 'browser_tab_changed' }
+        : { error: 'Something else.', code: 'browser_made_up' }));
   });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   t.after(() => server.close());
@@ -93,9 +95,63 @@ test("the desktop's coded refusal of a Chrome sign-in with no screen reaches the
     assert.match(err.body.error, /no screen/);
     return true;
   });
+  for (const [action, code] of [['reload', 'browser_user_driving'], ['back', 'browser_tab_changed']] as const) {
+    await assert.rejects(callNativeBrowser('chosen', { action }, { home }),
+      (err: NativeBrowserError) => err.status === 409 && err.body.code === code);
+  }
   await assert.rejects(callNativeBrowser('chosen', { action: 'navigate' }, { home }), (err: NativeBrowserError) => {
     assert.equal(err.body.code, 'browser_command_failed');
     assert.deepEqual(err.body.params, { detail: 'Something else.' });
+    return true;
+  });
+});
+
+test('a slow read times out, a lost click reply is inconclusive, and an expired click never leaves', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'timon-native-provider-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(join(home, 'browser-native'));
+  // Reads the request, then never answers: the page behind it is busy.
+  const received: { deadlineMs?: number }[] = [];
+  const silent = createServer(async (req) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    received.push(JSON.parse(raw));
+  });
+  silent.listen(0, '127.0.0.1'); await once(silent, 'listening');
+  t.after(() => { silent.closeAllConnections(); silent.close(); });
+  const file = join(home, 'browser-native/provider.json');
+  const provider = { version: 1, origin: `http://127.0.0.1:${(silent.address() as AddressInfo).port}`, token: 'provider-only-secret'.repeat(3), pid: process.pid };
+  writeFileSync(file, JSON.stringify(provider));
+  await assert.rejects(callNativeBrowser('chosen', { action: 'input' }, { home, timeoutMs: 150 }), (err: NativeBrowserError) => {
+    assert.equal(err.status, 504);
+    assert.equal(err.body.code, 'browser_command_timeout');
+    assert.match(err.body.error, /Check the page/);
+    assert.doesNotMatch(err.body.error, /Open Timon desktop|Reopen Timon|provider-only-secret/);
+    return true;
+  });
+  const click ={ action: 'input', event: { type: 'click' }, deadlineMs: Number.MAX_SAFE_INTEGER };
+  await assert.rejects(callNativeBrowser('chosen', click, { home, deadlineMs: Date.now() - 1 }), { status: 504 });
+  const before = Date.now();
+  await assert.rejects(callNativeBrowser('chosen', click, { home, timeoutMs: 150 }), (err: NativeBrowserError) => {
+    assert.equal(err.body.code, 'browser_result_unknown');
+    return true;
+  });
+  assert.equal(received.length, 2);
+  assert.ok(received[1]!.deadlineMs! >= before && received[1]!.deadlineMs! <= Date.now() + 150);
+  // A key and a fill are gestures too: a lost reply is inconclusive, and each carries the deadline.
+  for (const gesture of [{ action: 'input', event: { type: 'key', key: 'Enter' } }, { action: 'target', operation: 'fill', uid: '1', value: 'x' }]) {
+    await assert.rejects(callNativeBrowser('chosen', gesture, { home, timeoutMs: 150 }), (err: NativeBrowserError) => err.body.code === 'browser_result_unknown');
+  }
+  assert.equal(received.length, 4);
+  assert.ok(received.slice(2).every(({ deadlineMs }) => typeof deadlineMs === 'number'));
+  // A hover presses nothing: it stays a plain timeout.
+  await assert.rejects(callNativeBrowser('chosen', { action: 'target', operation: 'hover', uid: '1' }, { home, timeoutMs: 150 }), (err: NativeBrowserError) => err.body.code === 'browser_command_timeout');
+  await assert.rejects(callNativeBrowser('chosen', { action: 'wait' }, { home, signal: AbortSignal.abort() }),
+    { status: 409, message: 'Browser wait cancelled.' });
+  // A port nobody listens on is still a desktop that is gone.
+  writeFileSync(file, JSON.stringify({ ...provider, origin: 'http://127.0.0.1:1' }));
+  await assert.rejects(callNativeBrowser('chosen', { action: 'input' }, { home, timeoutMs: 150 }), (err: NativeBrowserError) => {
+    assert.equal(err.body.code, 'browser_desktop_unavailable');
     return true;
   });
 });

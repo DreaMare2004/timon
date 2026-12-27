@@ -41,7 +41,7 @@ type Verdict = ReturnType<typeof outcomeMessage>;
 
 const TONE_CLASS: Readonly<Record<Verdict['tone'], string>> = {
   ok: 'text-emerald-600 dark:text-emerald-400',
-  warn: 'text-amber-600 dark:text-amber-400',
+  warn: 'text-warning',
   error: 'text-destructive',
 };
 
@@ -122,7 +122,7 @@ function BackendSettings({ backend, protocols, onSaved, onRemoved }: {
         ) : null}
       >
         {backend.warnings.length > 0 ? backend.warnings.map((warning) => (
-          <p key={warning} className="m-0 flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400" data-backend-warning>
+          <p key={warning} className="m-0 flex items-start gap-1.5 text-xs text-warning" data-backend-warning>
             <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
             <span>{warning}</span>
           </p>

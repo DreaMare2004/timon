@@ -6,8 +6,9 @@
  * browser half — whose trust comes from WHERE they live rather than from a
  * signature: they are part of the release, so they run offline and whatever
  * the licence (a fixed composition included). Disabling them goes through
- * `plugins[<id>] = false`, like any plugin; removing them is not possible,
- * the installer owns their files.
+ * `plugins[<id>] = false`, like any plugin. Their files belong to the
+ * installer, so removing one writes a mark instead (`removed-builtins.ts`): this
+ * file says what the release ships, not what the install still has.
  *
  * ## One list, two layouts
  *

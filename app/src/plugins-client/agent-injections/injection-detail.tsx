@@ -131,7 +131,7 @@ export function BlockBadges({ block, reads = null }: {
   );
 }
 
-const NEVER_READ_STYLE = 'shrink-0 rounded border border-amber-500/50 bg-amber-500/15 px-1 text-[10px] font-medium tabular-nums text-amber-300';
+const NEVER_READ_STYLE = 'shrink-0 rounded border border-warning/40 bg-warning/10 px-1 text-[10px] font-medium tabular-nums text-warning';
 const QUIET_READ_STYLE = 'shrink-0 rounded border border-border px-1 text-[10px] tabular-nums text-muted-foreground';
 
 /** How often the agent's missions read a catalogue skill; a skill never read stands out. */
@@ -209,7 +209,7 @@ export function Body({ content, note, editableText, target, onSaved, fill = fals
           aria-label={t('agentInjections.editor')}
           spellCheck={false}
           // code-font: raw source of a prompt file, edited as text
-          className="min-h-64 w-full resize-y rounded-md border border-border bg-background p-2 font-mono text-[12px] leading-snug outline-none focus:border-primary/60 [@media_(pointer:coarse)]:text-[16px]"
+          className="min-h-64 w-full resize-y rounded-md border border-border bg-field-page p-2 font-mono text-[12px] leading-snug outline-none focus:border-primary/60 [@media_(pointer:coarse)]:text-[16px]"
         />
         {error && <p role="alert" className="text-[11px] text-destructive">{error}</p>}
         <div className="flex gap-2">
@@ -293,7 +293,7 @@ export function BlockDetail({ agent, block, onSaved, reads = null }: { agent: st
         </div>
         {block.source_path && <SourcePath path={block.source_path} />}
         {masking && (
-          <p role="note" className={cn('text-[11px] leading-snug', masking === 'sent' ? 'text-muted-foreground' : 'text-amber-300/90')}>
+          <p role="note" className={cn('text-[11px] leading-snug', masking === 'sent' ? 'text-muted-foreground' : 'text-warning')}>
             {t(`agentInjections.masking.${masking}`)}
           </p>
         )}
@@ -304,7 +304,7 @@ export function BlockDetail({ agent, block, onSaved, reads = null }: { agent: st
             // Only a catalogue line is read on demand: an imported body is always there.
             const readState = reads && it.skill_mode === 'include' ? skillReadState(reads, it.label) : null;
             return (
-            <li key={it.id} className="flex flex-col gap-1.5 rounded-lg border border-border bg-card/40 p-2.5">
+            <li key={it.id} className="flex flex-col gap-1.5 rounded-lg border border-border bg-panel-card/40 p-2.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-xs font-medium">{it.label}</span>
                 {it.skill_mode && <Badge>{t(`agentInjections.skillMode.${it.skill_mode}`)}</Badge>}
@@ -319,7 +319,7 @@ export function BlockDetail({ agent, block, onSaved, reads = null }: { agent: st
                 )}
               </div>
               {readState?.kind === 'never' && (
-                <p className="text-[11px] leading-snug text-amber-300/90">{t('agentInjections.skillReads.neverHint', { days: readState.days })}</p>
+                <p className="text-[11px] leading-snug text-warning">{t('agentInjections.skillReads.neverHint', { days: readState.days })}</p>
               )}
               {it.skill_promoted && (
                 <p className="text-[11px] leading-snug text-muted-foreground">{t('agentInjections.skillPromotedHint')}</p>

@@ -3,10 +3,6 @@
     "common": {
       "loading": "불러오는 중…"
     },
-    "dreams": {
-      "pending": "대기 중 {count}",
-      "empty": "대기 중인 드림이 없습니다"
-    },
     "accountUsage": {
       "disconnected": "로그인 안 됨",
       "connectCliThen": "CLI에서 {name}에 로그인하세요: {command}을(를) 실행한 뒤 {then}.",

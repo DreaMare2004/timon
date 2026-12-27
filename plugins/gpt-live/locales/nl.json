@@ -1,0 +1,17 @@
+{
+  "enable": "Gespreksmodus inschakelen",
+  "toggleFailed": "De instelling kon niet worden gewijzigd.",
+  "pace": "Spreektempo",
+  "paceCalm": "Rustig",
+  "paceNormal": "Normaal",
+  "paceFast": "Snel",
+  "codexChecking": "Codex controleren…",
+  "codexUnavailable": "De status van Codex kon niet worden gelezen.",
+  "codexCliMissing": "De Codex CLI is niet geïnstalleerd op deze computer.",
+  "codexCliOutdated": "Codex {version} is te oud: werk bij naar {required} of nieuwer.",
+  "codexNoAccount": "Je hebt geen Codex-account om te gebruiken.",
+  "hostAccount": "Codex op deze computer",
+  "codexSignedOut": "Codex is niet aangemeld met ChatGPT.",
+  "codexReady": "Klaar: je ChatGPT-aanmelding wordt gebruikt (Codex {version}).",
+  "disabled": "GPT-Live staat uit in de instellingen."
+}

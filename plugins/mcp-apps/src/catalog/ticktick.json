@@ -1,0 +1,65 @@
+{
+  "slug": "ticktick",
+  "name": "TickTick",
+  "publisher": "TickTick",
+  "category": "productivity",
+  "tagline": {
+    "en": "Tasks, lists and habits",
+    "fr": "Tâches, listes et habitudes"
+  },
+  "description": {
+    "en": "Lets your agents read, create, edit and complete your TickTick tasks, organise lists and tags, and follow habits. They can also delete: a task goes to the trash, and comments or tags can be removed.",
+    "fr": "Vos agents lisent, créent, modifient et terminent vos tâches TickTick, organisent listes et tags, et suivent vos habitudes. Ils peuvent aussi supprimer : une tâche va à la corbeille, et des commentaires ou des tags peuvent être effacés."
+  },
+  "examples": {
+    "en": [
+      "What do I have to do today?",
+      "Add “Prepare the meeting” tomorrow at 3 pm, high priority",
+      "Mark “Buy milk” as done"
+    ],
+    "fr": [
+      "Qu’ai-je à faire aujourd’hui ?",
+      "Ajoute « Préparer la réunion » demain à 15 h, priorité haute",
+      "Coche « Acheter du lait »"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.ticktick.com",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://ticktick.com",
+    "privacy": "https://ticktick.com/privacy",
+    "terms": "https://ticktick.com/tos"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://help.ticktick.com/articles/7438129581631995904"
+  },
+  "icon": {
+    "monogram": "Tt",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M12 0C5.383 0 0 5.383 0 12s5.383 12 12 12 12-5.383 12-12h-2.7c0 5.128-4.172 9.3-9.3 9.3-5.128 0-9.3-4.172-9.3-9.3 0-5.128 4.172-9.3 9.3-9.3V0Z",
+          "fill": "#4772FA"
+        },
+        {
+          "d": "M19.4 2.583l-7.505 9.371L8.388 9.08l-2.002 2.436 4.741 3.888a1.573 1.573 0 0 0 2.231-.233l8.504-10.617L19.4 2.583Z",
+          "fill": "#FFB000"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=ticktick"
+    }
+  },
+  "palette": ["#4772FA", "#FFB000"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

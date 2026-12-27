@@ -461,7 +461,7 @@ function DataGroup({ info }: { info: SystemInfo }): ReactElement {
 
 function Group({ title, children }: { title: string; children: ReactNode }): ReactElement {
   return (
-    <div className="rounded-xl bg-muted/40 px-4 py-3">
+    <div className="rounded-xl bg-panel/40 px-4 py-3">
       <h3 className="mb-2 text-[14px] font-semibold tracking-[-0.01em]">{title}</h3>
       <div className="space-y-2">{children}</div>
     </div>
@@ -487,7 +487,7 @@ function Hint({ children }: { children: ReactNode }): ReactElement {
 
 function Warning({ children }: { children: ReactNode }): ReactElement {
   return (
-    <span className="mt-1 flex items-start gap-1.5 text-[12px] leading-snug text-amber-700 dark:text-amber-400">
+    <span className="mt-1 flex items-start gap-1.5 text-[12px] leading-snug text-warning">
       <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       <span>{children}</span>
     </span>

@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  driftOf, githubNamespace, hostedByNamespace, httpRemotes, namespaceDomain, proposalFrom,
-  readCatalog, registryServers, usableEndpoint,
+  driftOf, evidenceProblems, githubNamespace, hostedByNamespace, httpRemotes, namesAddress, namespaceDomain,
+  probeEntry, proposalFrom, readCatalog, registryServers, usableEndpoint,
 } from './mcp-apps-catalog.mjs';
 
 test('a namespace reads as its domain; a GitHub namespace has none', () => {
@@ -67,6 +67,78 @@ test('drift: a server gone, an endpoint removed, a proof that no longer holds', 
   assert.match(driftOf(moved, record(['https://acme.vercel.app/mcp'])).join(), /not hosted on the namespace domain/);
   const documented = { ...entry, registry: { name: 'io.github.acme/mcp', proof: 'documented', evidence: 'https://acme.com/docs/mcp' } };
   assert.deepEqual(driftOf(documented, record(['https://mcp.acme.com/mcp'])), []);
+});
+
+const published = (evidence, extra = {}) => ({
+  mcp: { url: 'https://mcp.acme.io/mcp' },
+  links: { website: 'https://www.acme.com' },
+  auth: { type: 'none' },
+  registry: { proof: 'publisher', evidence },
+  ...extra,
+});
+
+test('proof "publisher": the evidence is on the publisher\'s website or endpoint domain', () => {
+  for (const page of ['https://acme.com/mcp', 'https://docs.acme.com/mcp', 'https://www.acme.com/docs', 'https://developers.acme.io/mcp']) {
+    assert.deepEqual(evidenceProblems(published(page)), [], page);
+  }
+  for (const page of [
+    'https://acme.org/mcp', 'https://evil-acme.com/mcp', 'https://acme.com.evil.test/mcp',
+    'https://mcp.so/server/acme', 'https://glama.ai/mcp/acme', 'https://github.com/acme/mcp',
+    'https://acme.github.io/mcp', 'https://acme.gitbook.io/docs', 'http://acme.com/mcp', 'not a url', undefined,
+  ]) {
+    assert.notDeepEqual(evidenceProblems(published(page)), [], String(page));
+  }
+  // A forge is a publisher too: its own documentation host is not user content.
+  const forge = published('https://docs.github.com/mcp', { mcp: { url: 'https://api.github.com/mcp' }, links: { website: 'https://github.com' } });
+  assert.deepEqual(evidenceProblems(forge), []);
+  // A website on a forge or a shared host never widens what counts as the publisher's.
+  assert.notDeepEqual(evidenceProblems(published('https://github.com/x/y', { links: { website: 'https://github.com/acme' } })), []);
+  assert.notDeepEqual(evidenceProblems(published('https://x.vercel.app/', { links: { website: 'https://vercel.app' } })), []);
+});
+
+test('proof "publisher": no shared endpoint, no registry name, and no call to the registry', () => {
+  const shared = published('https://acme.com/mcp', { mcp: { url: 'https://acme.vercel.app/mcp' } });
+  assert.match(evidenceProblems(shared).join(), /shared host/);
+  const named = published('https://acme.com/mcp', { registry: { proof: 'publisher', evidence: 'https://acme.com/mcp', name: 'com.acme/mcp' } });
+  assert.match(evidenceProblems(named).join(), /no registry name/);
+  assert.deepEqual(driftOf(published('https://acme.com/mcp'), null), []);
+});
+
+test('an evidence page gives the whole address, not only a host', () => {
+  const url = 'https://mcp.acme.io/mcp';
+  assert.equal(namesAddress('Add https://mcp.acme.io/mcp to your client.', url), true);
+  assert.equal(namesAddress('{"url":"https:\\/\\/mcp.acme.io\\/mcp\\/"}', url), true);
+  for (const page of ['mcp.acme.io', 'https://mcp.acme.io/mcp-docs', 'https://evil-mcp.acme.io/mcp', 'https://mcp.acme.io/v2/mcp']) {
+    assert.equal(namesAddress(page, url), false, page);
+  }
+  assert.equal(namesAddress('see https://mcp.acme.io.', 'https://mcp.acme.io'), true);
+  assert.equal(namesAddress('see https://mcp.acme.io.evil.test', 'https://mcp.acme.io'), false);
+});
+
+test('probe reads the evidence of a "publisher" entry, and follows no redirect off the publisher', async (t) => {
+  const entry = published('https://acme.com/mcp');
+  const answer = (body, url) => ({ ok: true, status: 200, url, text: async () => body, headers: new Headers() });
+  let page = answer('Connect to https://mcp.acme.io/mcp', 'https://acme.com/mcp');
+  t.mock.method(globalThis, 'fetch', async (asked) => (asked === entry.registry.evidence ? page : answer('', asked)));
+  assert.equal((await probeEntry(entry)).ok, true);
+  page = answer('Nothing here', 'https://acme.com/mcp');
+  assert.match((await probeEntry(entry)).detail, /does not give the address/);
+  page = answer('https://mcp.acme.io/mcp', 'https://mcp.so/server/acme');
+  assert.match((await probeEntry(entry)).detail, /not a page of the publisher/);
+});
+
+test('probe finds the OAuth metadata the daemon would: the path\'s own before the origin\'s', async (t) => {
+  const answers = {
+    'https://acme.com/.well-known/oauth-protected-resource/mcp': { authorization_servers: ['https://auth.acme.com'] },
+    'https://auth.acme.com/.well-known/oauth-authorization-server': {
+      authorization_endpoint: 'https://auth.acme.com/a', token_endpoint: 'https://auth.acme.com/t', registration_endpoint: 'https://auth.acme.com/r',
+    },
+  };
+  t.mock.method(globalThis, 'fetch', async (asked) => (answers[asked]
+    ? { ok: true, status: 200, json: async () => answers[asked], headers: new Headers() }
+    : { ok: false, status: asked.endsWith('/mcp') ? 401 : 404, headers: new Headers() }));
+  const result = await probeEntry({ mcp: { url: 'https://acme.com/mcp' }, auth: { type: 'oauth' }, registry: { proof: 'domain' } });
+  assert.equal(result.ok, true, result.detail);
 });
 
 test('the registry is read to the end of its cursor', async () => {

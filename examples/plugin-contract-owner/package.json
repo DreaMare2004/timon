@@ -1,0 +1,22 @@
+{
+  "name": "@timon-ai/plugin-contract-owner",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "files": ["lib", "README.md", "SIGNATURE"],
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.42.0"
+  },
+  "timon": {
+    "id": "contract-owner-example",
+    "apiVersion": 39,
+    "kind": "behavior",
+    "label": "Contract owner (template)",
+    "description": "Template: defines a text codec contract, lists the plugins that implement it and calls the one you choose. Public SDK only.",
+    "author": "Timon",
+    "permissions": ["contracts:define"],
+    "license": { "required": false }
+  }
+}

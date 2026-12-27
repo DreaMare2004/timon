@@ -6,8 +6,10 @@ import { EventEmitter } from 'node:events';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import * as protocol from './native-browser-protocol.js';
+import { BrowserWaits } from './native-browser-wait.js';
 import * as credentials from './native-browser-credentials.js';
 import * as recorder from './native-browser-recorder.js';
+import { HUMAN_HOLD_MS } from './native-browser-driving.js';
 
 const nodeRequire = createRequire(import.meta.url);
 const source = (await readFile(new URL('./native-browser.ts', import.meta.url), 'utf8'))
@@ -49,12 +51,15 @@ function fixture() {
   });
   const engine = new exports.NativeBrowserEngine('/unused');
   const tabs = {
-    a: { id: 'tab-a', view: { webContents: contentsAt('https://app.test/login?code=4/0secret&lang=fr') }, crashWaiters: new Set(), crash: null, crashes: [] },
-    b: { id: 'tab-b', view: { webContents: contentsAt('https://app.test/b') }, crashWaiters: new Set(), crash: null, crashes: [] },
+    a: { id: 'tab-a', view: { webContents: contentsAt('https://app.test/login?code=4/0secret&lang=fr') },
+      crashWaiters: new Set(), crash: null, crashes: [], waits: new BrowserWaits() },
+    b: { id: 'tab-b', view: { webContents: contentsAt('https://app.test/b') },
+      crashWaiters: new Set(), crash: null, crashes: [], waits: new BrowserWaits() },
   };
-  const profile = { id: 'profile-a', dialogs: new Map(), tabs: new Map(Object.values(tabs).map((tab) => [tab.id, tab])),
+  const main = { id: 'main', dialogs: new Map(), tabs: new Map(Object.values(tabs).map((tab) => [tab.id, tab])),
     activeTabId: 'tab-a', viewport: { width: 640, height: 480, mobile: false }, fileChooser: null, permissions: new Map(),
-    downloads: new Map(), contextMenu: null, audioMuted: true, stopping: false, recording: null, recordingTimer: null,
+    contextMenu: null, audioMuted: true, stopping: false };
+  const profile = { id: 'profile-a', main, lanes: new Map(), downloads: new Map(), stopping: false, recording: null, recordingTimer: null,
     annotation: null, annotationTimer: null, annotationPicks: [], annotationCapturing: 0, annotationWork: Promise.resolve(), annotationWaiters: new Map() };
   engine.profiles.set(profile.id, profile);
   const cdpCalls: string[] = [];
@@ -107,7 +112,8 @@ test('starting turns every tab preload on and opens with the masked start page',
   } finally { await close(); }
 });
 
-test('while recording, the agent cannot move the page; the user can, and reads stay open', { timeout: 2000 }, async () => {
+test('while recording, the agent cannot move the page; the user can, and reads stay open', { timeout: 2000 }, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
   const { command, cdpCalls, close } = fixture();
   try {
     await command('recordStart', human);
@@ -125,6 +131,9 @@ test('while recording, the agent cannot move the page; the user can, and reads s
     await command('navigate', { url: 'https://x.test/', ...human });
     assert.deepEqual(cdpCalls, ['Page.navigate']);
     await command('recordStop', human);
+    // The user moved the page meanwhile: the agent looks again before it changes it.
+    t.mock.timers.tick(HUMAN_HOLD_MS);
+    await command('screenshot');
     await command('navigate', { url: 'https://x.test/next' });
     assert.equal(cdpCalls.at(-1), 'Page.navigate', 'the agent resumes once the recording stops');
   } finally { await close(); }
@@ -211,7 +220,8 @@ test('secrets from the page are masked again on the host', { timeout: 2000 }, as
   } finally { await close(); }
 });
 
-test('tab switches, closes and the user\'s credential fills become steps; the agent\'s fills never', { timeout: 2000 }, async () => {
+test('tab switches, closes and the user\'s credential fills become steps; the agent\'s fills never', { timeout: 2000 }, async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
   const { command, close } = fixture();
   try {
     await command('recordStart', human);
@@ -225,6 +235,8 @@ test('tab switches, closes and the user\'s credential fills become steps; the ag
       { type: 'closeTab', tabId: 'tab-a' },
     ]);
     assert.ok(!JSON.stringify(steps).includes('hunter2') && !JSON.stringify(steps).includes('alice'));
+    t.mock.timers.tick(HUMAN_HOLD_MS);
+    await command('screenshot');
     await command('fillCredential', { origin: 'https://app.test', username: 'alice', password: 'hunter2', credentialId: 'cred_2' });
     assert.equal((await command('recordStatus')).recording.steps, 0, 'not recording: nothing is buffered');
   } finally { await close(); }

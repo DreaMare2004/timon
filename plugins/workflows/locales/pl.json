@@ -1,0 +1,447 @@
+{
+  "workflows": {
+    "agent": "Agent pilotujący",
+    "agentHint": "Istniejący agent: odpowiada w czacie płótna i jest wybudzany przy każdym uruchomieniu.",
+    "agentRequired": "Wybierz agenta, który pilotuje ten przepływ.",
+    "noAgent": "Nie przypisano agenta",
+    "agentSaveError": "Nie udało się zmienić agenta.",
+    "runNeedsAgent": "Przed uruchomieniem przypisz agenta pilotującego w Ustawieniach.",
+    "runNeedsPublish": "Opublikuj przepływ, aby uruchomić wersję.",
+    "issuesTitle": "Przepływu nie można jeszcze uruchomić.",
+    "issuesHint": "Popraw poniższe węzły, a następnie ponownie opublikuj lub uruchom.",
+    "triggerNativeHint": "Ten węzeł to natywny wyzwalacz: jego dziennik, limit częstotliwości i filtr są na stronie Wyzwalacze.",
+    "regenerateSecret": "Wygeneruj ponownie sekret podpisu",
+    "secretShownOnce": "Sekret podpisu, pokazany jednorazowo: przekaż go nadawcy.",
+    "secretError": "Nie udało się wygenerować ponownie sekretu.",
+    "title": "Przepływy",
+    "description": "Twórz, uruchamiaj i analizuj autonomiczne przepływy agentów.",
+    "new": "Nowy przepływ",
+    "createTitle": "Nowy przepływ",
+    "create": "Utwórz",
+    "name": "Nazwa",
+    "slug": "Slug przepływu",
+    "slugHint": "Małe litery, cyfry, kropki, myślniki i podkreślenia.",
+    "creating": "Tworzenie…",
+    "createError": "Nie udało się utworzyć przepływu.",
+    "notFound": "Ten przepływ nie istnieje.",
+    "backToList": "Wróć do przepływów",
+    "emptyTitle": "Brak przepływów",
+    "emptyHint": "Przepływ to graf wyzwalaczy, agentów i warunków. Narysuj go, opublikuj, a każde uruchomienie pokaże, co zrobił każdy agent.",
+    "neverRun": "Nigdy nie uruchomiono",
+    "runCount": "{n} {n, plural, one {uruchomienie} few {uruchomienia} many {uruchomień} other {uruchomienia}}",
+    "draftOnly": "Szkic",
+    "enabled": "Włączony",
+    "disabled": "Wyłączony",
+    "add": "Dodaj",
+    "nodeCount": "{n} {n, plural, one {węzeł} few {węzły} many {węzłów} other {węzła}}",
+    "label": "Etykieta",
+    "deleteNode": "Usuń węzeł",
+    "identityRef": "Istniejący agent",
+    "identityInline": "Tożsamość wbudowana",
+    "agentRef": "Agent",
+    "agentRefHint": "Jego config.json i prompt systemowy są wczytywane w chwili uruchomienia; poniższe ustawienia je nadpisują.",
+    "inline": "Tożsamość wbudowana",
+    "instructions": "Instrukcje",
+    "instructionsHint": "Prompt systemowy efemerycznego agenta tworzonego przy publikacji.",
+    "model": "Model",
+    "modelInheritRef": "Model wskazanego agenta",
+    "modelInheritPilot": "Model misji, która uruchamia przepływ",
+    "reasoning": "Rozumowanie",
+    "permissionMode": "Tryb uprawnień",
+    "inherit": "Dziedzicz",
+    "skills": "Umiejętności",
+    "mcpServers": "Serwery MCP",
+    "allowedTools": "Narzędzia",
+    "allowedToolsHint": "Nazwy narzędzi lub wzorce oddzielone przecinkami, łączone z własną listą agenta.",
+    "noCatalogue": "Katalog jest jeszcze pusty.",
+    "filter": "Filtruj…",
+    "execution": "Wykonanie",
+    "inputHint": "Instrukcja wysyłana do agenta. Szablony: '{{input.x}}', '{{vars.x}}', '{{nodes.<id>.output}}'.",
+    "routesHint": "Dodatkowe porty wyjściowe, które agent może wybrać blokiem ```json timon:output ('{ \"route\": \"…\" }').",
+    "headersHint": "Sekret z sejfu wstawia się w wartość nagłówka jako '{{secrets.NAME}}', nigdy w URL ani w treść.",
+    "allowPrivateNetworkHint": "Pozwala żądaniu dotrzeć do tej maszyny, sieci lokalnej lub Tailscale. Włączyć to może tylko przepływ administratora.",
+    "completionHint": "turn: węzeł kończy się na pierwszym wyniku tury. explicit: agent wywołuje `timon workflow node done`.",
+    "triggerState": "Wyzwalacz",
+    "triggerNotArmed": "Tworzony przy publikacji. Opublikuj przepływ, aby otrzymać jego natywny wyzwalacz.",
+    "webhookHint": "Wyślij POST z treścią JSON na tę natywną trasę, podpisaną jej sekretem (domyślnie Standard Webhooks).",
+    "copied": "Skopiowano",
+    "nextRun": "Następne uruchomienie",
+    "lastRun": "Ostatnie uruchomienie",
+    "nativeStartedBy": "Uruchamiany przez te natywne wyzwalacze:",
+    "nativeNone": "Żaden natywny wyzwalacz nie uruchamia tego węzła. Dodaj akcję „Uruchom przepływ” do wyzwalacza:",
+    "nativeOpen": "otwórz Wyzwalacze",
+    "nativeDisabled": "wył.",
+    "connections": "Połączenia",
+    "noConnections": "Jeszcze niepołączony. Przeciągnij z portu do innego węzła.",
+    "incoming": "Przychodzące",
+    "outgoing": "Wychodzące",
+    "removeEdge": "Usuń połączenie",
+    "ports": "Porty",
+    "edge": "Połączenie",
+    "condition": "Warunek",
+    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
+    "conditionHint": "Opcjonalny. Ścieżki, literały, == != < <= > >= contains matches exists oraz and / or / not.",
+    "loopEdge": "Krawędź pętli",
+    "loopHint": "Za każdym razem, gdy ta krawędź zostanie wybrana, jej cel i następujące po nim węzły uruchamiają się ponownie, do maksymalnej liczby iteracji (najwyżej 100).",
+    "maxIterations": "Maks. iteracji",
+    "invalidJson": "Nieprawidłowy JSON.",
+    "tidy": "Uporządkuj",
+    "variables": "Zmienne",
+    "variablesHint": "Dostępne jako '{{vars.name}}' w każdym szablonie i warunku.",
+    "noVariables": "Brak zmiennych.",
+    "addVariable": "Dodaj zmienną",
+    "settings": "Ustawienia",
+    "settingsHint": "onError: fail zatrzymuje uruchomienie na pierwszym nieudanym węźle; continue pozwala dokończyć pozostałe gałęzie. overlap: co robi wyzwalacz, gdy uruchomienie jeszcze trwa.",
+    "runs": "Uruchomienia",
+    "noRuns": "Brak uruchomień.",
+    "runVersion": "Uruchom v{n}",
+    "neverPublished": "Nieopublikowany",
+    "runDraft": "Uruchom szkic",
+    "publish": "Opublikuj",
+    "published": "Opublikowano v{n}",
+    "publishError": "Nie udało się opublikować przepływu.",
+    "runError": "Nie udało się rozpocząć uruchomienia.",
+    "deleteWorkflow": "Usuń przepływ",
+    "deleteConfirm": "Usunąć „{name}” wraz ze wszystkimi wersjami i uruchomieniami? Tego nie można cofnąć.",
+    "deleteError": "Nie udało się usunąć przepływu.",
+    "save": {
+      "dirty": "Niezapisane",
+      "saving": "Zapisywanie…",
+      "saved": "Zapisano",
+      "error": "Zapis nie powiódł się"
+    },
+    "trace": "Ślad",
+    "openTrace": "Otwórz ślad",
+    "openRun": "Otwórz uruchomienie",
+    "wholeRun": "Całe uruchomienie",
+    "spansTruncated": "Pokazano najnowsze odcinki: {shown} z {total}. Wybierz misję, aby przeglądać wszystkie jej odcinki.",
+    "runSpansTruncated": "Pokazano {shown} z {total} odcinków tego uruchomienia: kroki przepływu i najnowsze pozostałe.",
+    "tracePruned": "Retencja usunęła starsze odcinki tego śladu: {count}. Wybierz misję, aby odbudować jej oś czasu.",
+    "noSpans": "Nie zarejestrowano żadnego odcinka.",
+    "traceWaiting": "Oczekiwanie na pierwszy odcinek…",
+    "run": "Uruchomienie",
+    "draft": "szkic",
+    "runNotFound": "To uruchomienie nie istnieje.",
+    "backToBuilder": "Wróć do edytora",
+    "cancelRun": "Anuluj uruchomienie",
+    "cancelConfirm": "Potwierdź anulowanie",
+    "cancelError": "Nie udało się anulować uruchomienia.",
+    "openInBuilder": "Otwórz w edytorze",
+    "noAgentNode": "Ten przepływ nie ma węzła agenta.",
+    "traceNotFound": "Ten ślad nie istnieje.",
+    "backToMissions": "Misje",
+    "allMissions": "Wszystkie misje",
+    "tasks": "Zadania",
+    "messages": "Wiadomości",
+    "mode": {
+      "graph": "Graf",
+      "agent": "Agent"
+    },
+    "status": {
+      "ok": "Zakończony",
+      "running": "W toku",
+      "waiting": "Oczekuje",
+      "error": "Błąd",
+      "cancelled": "Anulowany",
+      "skipped": "Pominięty",
+      "idle": "Bezczynny"
+    },
+    "human": {
+      "title": "Czeka na ciebie",
+      "stale": "To pytanie już nie czeka."
+    },
+    "kpi": {
+      "missions": "Misje",
+      "tools": "Narzędzia",
+      "errors": "Błędy",
+      "duration": "Czas trwania",
+      "tokens": "Tokeny",
+      "cost": "Koszt"
+    },
+    "facets": {
+      "agent": "Agent",
+      "instructions": "Instrukcje",
+      "noInstructions": "Brak instrukcji.",
+      "refInstructions": "Prompt systemowy @{agent} (system-prompt.md).",
+      "schedule": "Harmonogram",
+      "noSchedule": "Brak wyzwalacza harmonogramu.",
+      "triggers": "Wyzwalacze",
+      "noTriggers": "Brak połączonego wyzwalacza.",
+      "channels": "Kanały",
+      "channelWorkflow": "Uruchamiany przez silnik przepływów",
+      "channelChat": "Do wznowienia w czacie po uruchomieniu",
+      "setIdentity": "Ustaw tożsamość",
+      "memory": "Pamięć",
+      "noMemory": "Brak węzła pamięci w pobliżu.",
+      "memoryScope": "Zakres pamięci",
+      "tools": "Narzędzia",
+      "inherited": "Dziedziczone z konfiguracji agenta.",
+      "subagents": "Podagenci",
+      "noSubagents": "Brak podagentów.",
+      "observed": "zaobserwowane w uruchomieniu",
+      "skills": "Umiejętności",
+      "noSkills": "Brak umiejętności."
+    },
+    "buildWithAi": "Zbuduj z AI",
+    "resizeChat": "Zmień rozmiar czatu przepływu",
+    "chatAgentError": "Nie udało się wczytać agenta przepływu.",
+    "retryChatAgent": "Ponów",
+    "architectError": "Nie udało się połączyć z architektem.",
+    "proposal": "Propozycja",
+    "accept": "Akceptuj",
+    "reject": "Odrzuć",
+    "noDiff": "Nie zaproponowano zmian.",
+    "nodesAdded": "Dodane",
+    "nodesRemoved": "Usunięte",
+    "nodesModified": "Zmienione",
+    "widget": {
+      "title": "Uruchomienia przepływów",
+      "all": "Wszystkie przepływy",
+      "empty": "Brak uruchomień."
+    },
+    "palette": {
+      "search": "Szukaj węzłów…",
+      "hint": "Przeciągnij na płótno lub kliknij, aby dodać obok zaznaczenia.",
+      "noMatch": "Żaden węzeł nie pasuje."
+    },
+    "cat": {
+      "trigger": "Wyzwalacze",
+      "agent": "Agenci",
+      "logic": "Logika",
+      "action": "Akcje",
+      "human": "Człowiek",
+      "memory": "Pamięć",
+      "end": "Wyjście"
+    },
+    "cron": {
+      "hourly": "Co godzinę",
+      "daily": "Codziennie 9:00",
+      "night": "Co noc 2:00",
+      "weekly": "Poniedziałek 9:00",
+      "monthly": "1. dzień miesiąca"
+    },
+    "summary": {
+      "manual": "Przycisk Uruchom, CLI lub API",
+      "noCron": "Nie ustawiono harmonogramu",
+      "webhook": "POST /api/triggers/hooks/…",
+      "noEvent": "Brak rodzaju zdarzenia",
+      "explicit": "zakończenie jawne",
+      "noSkill": "Nie ustawiono umiejętności",
+      "noExpr": "Brak wyrażenia",
+      "cases": "{n} {n, plural, one {przypadek} few {przypadki} many {przypadków} other {przypadku}}",
+      "noBin": "Brak polecenia",
+      "noUrl": "Brak URL",
+      "parallel": "Rozgałęzienie na każdą wychodzącą krawędź",
+      "noQuestion": "Brak pytania",
+      "noDelay": "Brak opóźnienia",
+      "noTemplate": "Brak szablonu"
+    },
+    "fields": {
+      "slug": "Trasa",
+      "auth": "Podpis",
+      "cron": "Cron",
+      "tz": "Strefa czasowa",
+      "kind": "Rodzaj",
+      "filter": "Filtr",
+      "input": "Instrukcja",
+      "completion": "Zakończenie",
+      "routes": "Trasy wyjściowe",
+      "timeoutMs": "Limit czasu (ms)",
+      "retries": "Ponowienia",
+      "skillId": "Umiejętność",
+      "expr": "Wyrażenie",
+      "on": "Ścieżka wartości",
+      "cases": "Przypadki",
+      "bin": "Polecenie",
+      "url": "URL",
+      "method": "Metoda",
+      "headers": "Nagłówki",
+      "allowPrivateNetwork": "Sieć prywatna (administratorzy)",
+      "args": "Argumenty",
+      "cwd": "Katalog roboczy",
+      "env": "Sekrety (nazwy)",
+      "mode": "Tryb",
+      "n": "N",
+      "question": "Pytanie",
+      "options": "Opcje",
+      "type": "Typ",
+      "title": "Tytuł",
+      "body": "Treść",
+      "scope": "Zakres",
+      "query": "Zapytanie",
+      "text": "Tekst",
+      "agent": "Agent",
+      "project": "Projekt",
+      "role": "Rola",
+      "ms": "Opóźnienie (ms)",
+      "template": "Szablon",
+      "name": "Nazwa",
+      "default": "Domyślnie",
+      "description": "Opis"
+    },
+    "settingsKeys": {
+      "maxParallel": "Maks. równoległych węzłów",
+      "onError": "W razie błędu",
+      "overlap": "Nakładanie",
+      "timeoutMs": "Limit czasu uruchomienia (ms)",
+      "maxCostUsd": "Maks. koszt (USD)"
+    },
+    "node": {
+      "trigger_manual": {
+        "label": "Start ręczny",
+        "desc": "Przycisk Uruchom, CLI lub API."
+      },
+      "trigger_schedule": {
+        "label": "Harmonogram",
+        "desc": "Natywny harmonogram: wyrażenie cron ze strefą czasową."
+      },
+      "trigger_webhook": {
+        "label": "Webhook",
+        "desc": "Natywna, podpisana trasa webhooka z treścią JSON jako wejściem."
+      },
+      "trigger_event": {
+        "label": "Zdarzenie",
+        "desc": "Natywny wyzwalacz zdarzenia: misja zakończona, zadanie wykonane, TO DO…"
+      },
+      "agent": {
+        "label": "Agent",
+        "desc": "Misja na istniejącym lub wbudowanym agencie."
+      },
+      "skill": {
+        "label": "Umiejętność",
+        "desc": "Agent stosujący jedną umiejętność do wejścia."
+      },
+      "condition": {
+        "label": "Warunek",
+        "desc": "prawda / fałsz dla wyrażenia."
+      },
+      "switch": {
+        "label": "Przełącznik",
+        "desc": "Jeden port na każdy dopasowany przypadek."
+      },
+      "script": {
+        "label": "Skrypt",
+        "desc": "Ograniczone polecenie; stdout staje się wyjściem."
+      },
+      "http": {
+        "label": "Żądanie HTTP",
+        "desc": "Jedno ograniczone wywołanie usługi sieciowej; odpowiedź staje się wyjściem."
+      },
+      "parallel": {
+        "label": "Równolegle",
+        "desc": "Rozgałęzienie na każdą wychodzącą krawędź."
+      },
+      "join": {
+        "label": "Złączenie",
+        "desc": "Scalenie: wszystkie, dowolna lub n gałęzi."
+      },
+      "human": {
+        "label": "Człowiek",
+        "desc": "Zadaj pytanie i poczekaj na odpowiedź."
+      },
+      "notify": {
+        "label": "Powiadom",
+        "desc": "Raport lub alert w centrum powiadomień."
+      },
+      "memory_read": {
+        "label": "Odczyt pamięci",
+        "desc": "Przeszukaj reguły pamięci."
+      },
+      "memory_write": {
+        "label": "Zapis pamięci",
+        "desc": "Zapisz wniosek lub regułę."
+      },
+      "wait": {
+        "label": "Czekaj",
+        "desc": "Pauza na określony czas, odporna na restart."
+      },
+      "output": {
+        "label": "Wyjście",
+        "desc": "Zakończ uruchomienie wyjściem z szablonu."
+      },
+      "kanban_pipeline": {
+        "label": "Pipeline",
+        "desc": "Uruchamia potok Kanban i czeka na jego wynik."
+      }
+    },
+    "noMission": "Brak otwartej misji.",
+    "pipelineBlock": {
+      "pipeline": "Potok Kanban",
+      "pickProject": "Najpierw wybierz projekt: lista pokaże wtedy, które potoki mogą w nim działać.",
+      "optionUnavailable": "{name} — {reason}",
+      "missing": "{id} (nie znaleziono)",
+      "missingHint": "Ten potok już nie istnieje lub nie możesz go używać: wybierz inny.",
+      "noPipeline": "Brak potoku",
+      "open": "Otwórz ten potok",
+      "new": "Nowy potok…",
+      "titleHint": "Tytuł zadania głównego na tablicy. Odczytuje przebieg tak jak dane wejściowe agenta.",
+      "base": "Gałąź bazowa",
+      "baseHint": "Opcjonalnie: gałąź, od której zaczyna się łańcuch, jak w timon task create --base.",
+      "explain": "Blok uruchamia potok na tablicy i czeka na jego koniec. Kroki, ich agenci i ustawienia pochodzą z potoku i projektu."
+    },
+    "pipelineRun": {
+      "state": {
+        "running": "Potok działa na tablicy.",
+        "done": "Potok dotarł do końca.",
+        "failed": "Potok się zatrzymał.",
+        "cancelled": "Przebieg anulowany."
+      },
+      "reason": {
+        "pipeline_unknown": "Potok nie istnieje lub właściciel przepływu nie może go używać.",
+        "project_unknown": "Projekt nie istnieje.",
+        "pipeline_unavailable": "Potok nie może działać w tym projekcie.",
+        "not_permitted": "Właściciel przepływu nie może uruchomić tego potoku.",
+        "no_agent": "Żaden agent projektu nie może wykonać pierwszego kroku.",
+        "task_refused": "Tablica odrzuciła zadanie główne.",
+        "root_deleted": "Zadanie główne zostało usunięte.",
+        "root_blocked": "Zadanie główne jest zablokowane.",
+        "step_blocked": "Zadanie z łańcucha jest zablokowane.",
+        "chain_stopped": "Łańcuch zakończył się przed ostatnim krokiem."
+      },
+      "cancelledHint": "Anulowanie przebiegu nie zatrzymało potoku: nadal działa na tablicy, zatrzymaj go tam.",
+      "cancelKeepsChain": "Potoki uruchomione przez ten przebieg nadal działają na tablicy.",
+      "merged": "Scalono jako {sha}",
+      "openTask": "Otwórz zadanie główne na tablicy"
+    },
+    "builder": {
+      "variableName": "nazwa",
+      "onError": {
+        "fail": "zakończ błędem",
+        "continue": "kontynuuj"
+      },
+      "overlap": {
+        "skip": "pomiń",
+        "queue": "dodaj do kolejki",
+        "parallel": "równolegle"
+      },
+      "tokens": "{n} tok",
+      "undo": "Cofnij (⌘Z)",
+      "redo": "Ponów (⇧⌘Z)"
+    }
+  },
+  "agentChat": {
+    "newConversation": "Nowa rozmowa"
+  },
+  "browserPanel": {
+    "native": {
+      "profile": "Profil przeglądarki"
+    }
+  },
+  "common": {
+    "cancel": "Anuluj",
+    "close": "Zamknij",
+    "loading": "Wczytywanie…",
+    "save": "Zapisz"
+  },
+  "nav": {
+    "workflows": "Przepływy"
+  },
+  "traceCard": {
+    "title": "Ślad misji",
+    "description": "Ślad krok po kroku misji otwartej w czacie: jej tury i wywołania narzędzi."
+  },
+  "runsCard": {
+    "title": "Uruchomienia przepływów",
+    "description": "Najnowsze uruchomienia twoich przepływów i jak każde się zakończyło."
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "slug": "runway",
+  "name": "Runway",
+  "publisher": "Runway",
+  "category": "design",
+  "tagline": {
+    "en": "Video, image, audio and 3D generation",
+    "fr": "Génération de vidéos, d’images, de sons et de 3D"
+  },
+  "description": {
+    "en": "Lets your agents generate and edit videos, images, audio and 3D with the models available in Runway, and follow the generations they start. Each generation spends the credits of your Runway account.",
+    "fr": "Vos agents génèrent et modifient des vidéos, des images, de l’audio et de la 3D avec les modèles disponibles dans Runway, et suivent les générations lancées. Chaque génération consomme les crédits de votre compte Runway."
+  },
+  "examples": {
+    "en": [
+      "Create a 15-second social video for this product",
+      "Make headshots of new models from this casting brief",
+      "Compose a short music track for this video"
+    ],
+    "fr": [
+      "Crée une vidéo de 15 secondes pour ce produit",
+      "Fais des portraits de mannequins fictifs d’après ce brief de casting",
+      "Compose une courte musique pour cette vidéo"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.runwayml.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://runway.com",
+    "privacy": "https://runway.com/privacy-policy",
+    "terms": "https://runway.com/terms-of-use"
+  },
+  "registry": {
+    "name": "com.runwayml/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Ru",
+    "color": "#0C0C0C",
+    "logo": {
+      "viewBox": "-0.01 -0.01 200.02 200.02",
+      "paths": [
+        {
+          "d": "M153.324 199.878C129.093 202.093 108.833 173.699 93.3023 159.297C85.4492 215.882 -0.058357 210.518 2.98872e-05 153.117C0.0292233 129.008 2.98872e-05 70.0909 2.98872e-05 46.7398C2.98872e-05 38.3439 2.30631 29.8897 6.62694 22.7182C14.8303 8.81245 30.6823 -0.166499 46.8263 0.00841558C71.1444 0.037568 129.706 -0.0207369 153.324 0.00841558C210.777 0.00841558 216.236 85.4834 159.455 93.1796L186.4 120.087C216.002 147.928 193.786 201.102 153.324 199.878ZM140.275 166.206C156.973 183.406 183.627 156.761 166.432 140.086L119.722 93.442H93.5942C93.5942 95.9782 93.5942 117.726 93.5942 119.563L133.969 159.88L140.275 166.206ZM28.2885 153.146C27.909 177.051 65.6561 177.139 65.2766 153.146V46.7398C65.5977 34.8164 52.9861 25.3419 41.6007 29.0151C41.1044 29.1609 40.6373 29.3066 40.1994 29.4815C33.047 32.1344 28.0841 39.4517 28.2885 47.0896V153.146ZM153.324 65.1933C177.321 65.5723 177.292 27.8781 153.324 28.2571H89.8866C94.7036 38.4022 93.4774 54.2028 93.565 65.1933C97.0098 65.1933 151.631 65.1933 153.324 65.1933Z",
+          "fill": "#EFEEE6"
+        }
+      ],
+      "source": "https://runway.com"
+    }
+  },
+  "palette": [
+    "#0C0C0C",
+    "#EFEEE6"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

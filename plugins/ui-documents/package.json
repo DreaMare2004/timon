@@ -1,0 +1,40 @@
+{
+  "name": "@timon-ai/plugin-ui-documents",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "ui-documents",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["behavior"],
+    "label": "Documents in the chat",
+    "description": "Shows interactive documents in a conversation, kept apart from the rest of Timon.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "requires": {
+      "@timon/missions": "0.1.18"
+    },
+    "system": ["documents", "http", "identity", "kit"],
+    "client": {
+      "slots": ["chat.document"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

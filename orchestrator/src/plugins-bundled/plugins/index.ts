@@ -13,11 +13,13 @@ import type { ModuleManifest } from '../../kernel/registry.js';
 import { registerRoutes } from './routes.js';
 import { startIntegrationRuntime } from '../../plugins/integration-runtime.js';
 import { registerIntegrationWebhook } from '../../plugins/integration-http.js';
+import { registerIntegrationConnectionRoutes } from '../../plugins/integration-connections-http.js';
 import { registerIntegrationReceiptRoutes } from '../../plugins/integration-receipts-http.js';
 import { registerPluginWebhookRoute } from '../../plugins/webhooks.js';
 import { daemonUserConnectionHost } from '../../plugins/user-connections-host.js';
 import { startUserConnections } from '../../plugins/user-connections.js';
 import { registerUserConnectionRoutes } from '../../plugins/user-connections-http.js';
+import { registerStandaloneAppRoutes } from '../../standalone-apps/routes.js';
 
 export const manifest: ModuleManifest = {
   name: '@timon/plugins',
@@ -34,9 +36,12 @@ export function apply(ctx: Context): void {
   const runtime = startIntegrationRuntime();
   ctx.effect(() => runtime.stop);
   registerIntegrationWebhook(router, runtime.service);
-  registerIntegrationReceiptRoutes(router, runtime.service.store);
+  registerIntegrationReceiptRoutes(router, runtime.service.store, (id) => runtime.service.listeners.status(id));
+  registerIntegrationConnectionRoutes(router, runtime.service);
   const connections = startUserConnections(runtime.service.store.db, daemonUserConnectionHost());
   ctx.effect(() => connections.stop);
   registerUserConnectionRoutes(router, connections.service);
   registerPluginWebhookRoute(router);
+  // The apps a person installs from `page` plugins: they read the loader, which this module serves.
+  registerStandaloneAppRoutes(router);
 }

@@ -28,6 +28,7 @@ import { settingNum } from './settings.js';
 import { purgeShell, unlinkWorktreeLinks } from './worktree-shell.js';
 import { diskGate, diskGateMessage, type DiskGate } from './disk-gate.js';
 import { invalidateGitReads } from './git-read-cache.js';
+import { contentLandedAsync } from './squash-proof.js';
 
 const exec = execFileHost;
 
@@ -222,14 +223,6 @@ export async function headSha(cwd: string): Promise<string | null> {
 }
 
 /**
- * Creates a worktree for a task. Idempotent: if a worktree for this
- * `taskId` already exists on disk, returns its info without recreating it.
- *
- * `repoCwd` must point to the main repo (typically the agent's cfg.cwd).
- * `git worktree add` runs there; the worktree lands
- * in WORKTREES_ROOT/<taskId>.
- */
-/**
  * Free space where new worktrees land, against `TIMON_DISK_MIN_FREE_MB`. The
  * dispatcher pauses on it; `createWorktree` refuses on it.
  */
@@ -241,7 +234,39 @@ export function worktreeDiskGate(free?: (dir: string) => number | null): DiskGat
   return diskGate([WORKTREES_ROOT, TIMON_HOME], Math.max(0, floorMb) * 1024 * 1024, free);
 }
 
-export async function createWorktree(
+/** The preparation of each worktree folder in flight, to queue the next one behind it. */
+const preparing = new Map<string, Promise<unknown>>();
+
+/**
+ * Creates a worktree for a task. Idempotent: if a worktree for this
+ * `taskId` already exists on disk, returns its info without recreating it.
+ *
+ * `repoCwd` must point to the main repo (typically the agent's cfg.cwd).
+ * `git worktree add` runs there; the worktree lands
+ * in WORKTREES_ROOT/<taskId>.
+ *
+ * One preparation at a time per task worktree. Two callers that read the same
+ * PENDING task (two dispatch passes, a pass and `worktree_create`) both saw no
+ * branch, and the second `git worktree add -b` failed on "reference already
+ * exists", blocking a task whose mission the first one launched (TODO #1350).
+ * Queued, the second finds the first one's complete worktree and reuses it.
+ */
+export function createWorktree(
+  taskId: string,
+  repoCwd: string,
+  base?: string,
+  branchName?: string,
+): Promise<WorktreeInfo> {
+  const path = join(WORKTREES_ROOT, taskId);
+  const previous = preparing.get(path) ?? Promise.resolve();
+  const run = previous.then(() => prepareWorktree(taskId, repoCwd, base, branchName));
+  const settled = run.then(() => undefined, () => undefined);
+  preparing.set(path, settled);
+  void settled.then(() => { if (preparing.get(path) === settled) preparing.delete(path); });
+  return run;
+}
+
+async function prepareWorktree(
   taskId: string,
   repoCwd: string,
   base?: string,
@@ -281,6 +306,11 @@ export async function createWorktree(
     // was ever committed from it; its branch is kept and the folder made again.
     console.warn(`[worktree] ${path} holds a checkout that never finished: making it again`);
     await discardHalfMadeWorktree(repoCwd, path);
+  } else if (existsSync(path)) {
+    // A folder without `.git` (a removal cut short, an index a watcher wrote
+    // back) made `git worktree add` refuse the path on every retry, and the
+    // task stayed BLOCKED until someone deleted the folder by hand.
+    await clearLeftover(repoCwd, path);
   }
   // Only a new checkout: an existing worktree above costs nothing more. A full
   // disk mid-checkout leaves a half-made folder, then SQLite fails next.
@@ -384,6 +414,26 @@ async function discardHalfMadeWorktree(repoCwd: string, path: string): Promise<v
     console.warn(`[worktree] could not delete the half-made worktree ${path}: ${(error as Error).message}`);
   }
   try { await exec('git', ['-C', repoCwd, 'worktree', 'prune'], { timeout: 30_000 }); } catch { /* the next prune will do */ }
+}
+
+/**
+ * Removes a leftover folder that is no worktree from a task's worktree path,
+ * through the same guards as the garbage collector's shell purge: a `.git`,
+ * even a dangling one, keeps the folder, and links inside are removed one by
+ * one, never followed. The prune drops a registration git may still hold for
+ * the path, which `git worktree add` refuses as well.
+ */
+async function clearLeftover(repoCwd: string, path: string): Promise<void> {
+  const verdict = purgeShell(WORKTREES_ROOT, path, 0, Date.now());
+  if (verdict !== 'purged') {
+    // `grace` with no grace means the removal itself failed (a file still open).
+    const why = verdict === 'held' ? 'a grepai process still works in it'
+      : verdict === 'not-shell' ? 'it holds a .git, or is not a folder'
+        : 'a file or a link inside could not be removed';
+    throw worktreeError(`the folder ${path} is in the way and was kept: ${why}. Delete it or move it away, then move the task back to Pending.`);
+  }
+  console.warn(`[worktree] ${path} was a leftover without .git: removed before making the worktree`);
+  try { await exec('git', ['-C', repoCwd, 'worktree', 'prune'], { timeout: 30_000 }); } catch { /* git worktree add reports what remains */ }
 }
 
 /**
@@ -559,6 +609,15 @@ export async function unlinkBeforeRemoval(worktreePath: string, check: () => voi
 }
 
 /**
+ * The daemon's environment with git's messages forced to English. A refusal is
+ * recognised by its text (the submodule case below): on a machine whose git
+ * speaks another language the pattern would miss and the worktree be kept forever.
+ */
+function untranslatedGitEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, LC_ALL: 'C', LANGUAGE: 'C' };
+}
+
+/**
  * Removes a task's worktree folder and KEEPS its branch: its commits stay, and
  * the next dispatch reattaches to it (`createWorktree`). Run from the worktree
  * itself, so it needs neither the agent's cwd nor the source repo (TIM-0113: a
@@ -640,6 +699,7 @@ async function containedIn(repo: string, sha: string, holders: readonly string[]
     const r = await gitProbe(repo, ['merge-base', '--is-ancestor', sha, target]);
     if (r.code === 0 && !r.timedOut) return 'yes';
     if (r.code !== 1 || r.timedOut) unknown = true;
+    else if (await contentLandedAsync(repo, sha, target)) return 'yes'; // squash-merged: the content is in the holder
     else if (gc) {
       gcNonAncestors.delete(key);
       gcNonAncestors.set(key, Date.now() + GC_NON_ANCESTOR_TTL_MS);
@@ -650,7 +710,12 @@ async function containedIn(repo: string, sha: string, holders: readonly string[]
 }
 
 /** Why a guarded removal kept something. `retry`: the next pass may decide otherwise without anyone acting. */
-export type RemovalRefusal = { reason: string; retry: boolean };
+export type RemovalRefusal = {
+  reason: string;
+  retry: boolean;
+  /** Git itself failed to remove a folder every guard accepted (a lock, a submodule): the GC backs off instead of probing it each pass. */
+  gitFailed?: boolean;
+};
 
 const GENERATED_CACHE_DIRS = ['.grepai', 'node_modules', '__pycache__', '.pytest_cache'];
 
@@ -666,6 +731,28 @@ async function worktreeChangesRefusal(path: string): Promise<RemovalRefusal | nu
   ]);
   if (untracked.code !== 0 || untracked.timedOut) return { reason: 'git cannot read its state', retry: true };
   return untracked.stdout ? { reason: 'it holds changes never committed', retry: false } : null;
+}
+
+/**
+ * Null when every initialized submodule of the worktree is at the commit the
+ * parent records, with no change and no untracked file; a refusal otherwise.
+ * `git submodule status` marks a submodule that moved with `+`, a conflicted
+ * one with `U`, an uninitialized one with `-`.
+ */
+async function submodulesRefusal(path: string): Promise<RemovalRefusal | null> {
+  const status = await gitProbe(path, ['submodule', 'status', '--recursive']);
+  if (status.code !== 0 || status.timedOut) return { reason: 'git cannot read its submodules', retry: true };
+  for (const line of status.stdout.split('\n')) {
+    if (!line.trim()) continue;
+    const mark = line[0];
+    if (mark === '-') continue;
+    const sub = line.slice(1).trim().split(' ')[1];
+    if (mark !== ' ' || !sub) return { reason: `its submodule ${sub ?? '?'} is not at the commit the parent records`, retry: false };
+    const dirty = await gitProbe(join(path, sub), ['status', '--porcelain', '-z', '--untracked-files=all']);
+    if (dirty.code !== 0 || dirty.timedOut) return { reason: 'git cannot read the state of a submodule', retry: true };
+    if (dirty.stdout) return { reason: `its submodule ${sub} holds changes never committed`, retry: false };
+  }
+  return null;
 }
 
 async function cleanGeneratedCaches(path: string, check: () => void): Promise<void> {
@@ -772,12 +859,27 @@ export async function removeWorktreeGuarded(r: GuardedRemoval): Promise<GuardedR
       await cleanGeneratedCaches(r.path, check);
       check();
       // From the common dir, never from inside the folder: Windows locks a process's current directory.
-      await exec('git', ['-C', own, 'worktree', 'remove', r.path], { timeout: 15_000 });
+      try {
+        await exec('git', ['-C', own, 'worktree', 'remove', r.path], { timeout: 15_000, env: untranslatedGitEnv() });
+      } catch (err) {
+        // Git refuses a worktree holding an initialized submodule unless forced,
+        // and that refusal repeats forever. It is only overridden once every
+        // submodule is proven clean and at the commit the parent records, so
+        // the force can discard nothing but what the parent already has.
+        if (!/submodules? cannot be (moved or )?removed|contain(s|ing)? .*submodule/i.test(String((err as Error).message))) throw err;
+        const dirty = await submodulesRefusal(r.path);
+        if (dirty) {
+          late.refusal = dirty;
+          throw new Error(dirty.reason);
+        }
+        check();
+        await exec('git', ['-C', own, 'worktree', 'remove', '--force', r.path], { timeout: 30_000 });
+      }
       invalidateGitReads();
     } catch (err) {
       giveBack();
       if (existsSync(r.path)) await prepareWorktreeDependencies(r.sourceRepo, r.path);
-      return { ok: false, ...(late.refusal ?? { reason: (err as Error).message.split('\n')[0] ?? 'git refused', retry: false }) };
+      return { ok: false, ...(late.refusal ?? { reason: (err as Error).message.split('\n')[0] ?? 'git refused', retry: false, gitFailed: true }) };
     }
     // No grace: git has just let go of this folder. A failed remove leaves its `.git`, which purgeShell refuses to touch.
     purgeShell(root, r.path, 0, Date.now());

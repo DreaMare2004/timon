@@ -5,6 +5,8 @@ sidebar_position: 4.6
 
 A workflow is a graph you draw in **Workflows**: triggers start it, agents, conditions and actions run in turn, and every run shows what each node did. You build it on a draft, **Publish** it to freeze a version, and runs always execute a published version (or the draft, when you run the draft explicitly).
 
+Workflows is a plugin that ships with Timon: you can disable it or uninstall it from **Plugins**, and reinstall it later. Your workflows and their runs are kept: a run in progress waits, and goes on when the plugin is back.
+
 ## Nodes
 
 The **Add** palette lists every node type the daemon knows, grouped by family: triggers, agents, logic, actions, human, memory and output. A node has one input and one or more output ports; an edge leaves a port and enters the next node.
@@ -17,10 +19,41 @@ A workflow can have several triggers, and each run starts from one of them: the 
 
 ### Done and failed ports
 
-Agents, skills, scripts and HTTP requests have a `done` and a `failed` port. When the node succeeds it leaves by `done`. When it fails:
+Agents, skills, pipelines, scripts and HTTP requests have a `done` and a `failed` port. When the node succeeds it leaves by `done`. When it fails:
 
 - if an edge leaves its `failed` port, the run follows that edge and carries on: the node shows its error, and the run can still complete;
 - otherwise the run fails, unless the workflow's **On error** setting is **continue**.
+
+## Run a Kanban pipeline
+
+The **Pipeline** node, in the agents family of the palette, starts a [Kanban pipeline](kanban.md#custom-pipelines) and waits for its result. It is one block: the pipeline's own steps, the agents that run them and your [project adjustments](kanban.md#adjust-a-pipeline-for-one-project) decide everything that happens on the board, and the workflow adds no step, condition or branch inside the pipeline.
+
+| Field | |
+|---|---|
+| **Project** | The project the work runs in. |
+| **Kanban pipeline** | A built-in pipeline or one of yours. Once the project is chosen, the list greys out the pipelines that cannot run there, with the reason (a step's agent type has no agent in the project, for instance). |
+| **Title** and **Description** | The title and description of the first task of the chain on the board, with templates such as `{{input.text}}` or `{{nodes.<id>.output.text}}`. |
+| **Base branch** | Optional: the branch the chain starts from, as `timon task create --base` takes it. |
+
+**Open this pipeline** and **New pipeline…** take you to the **Pipelines** page. **Back to the workflow**, at the top of that page, brings you back to the block; a pipeline you created meanwhile is then selected in it.
+
+When the run reaches the node, Timon creates the chain's first task on the board for the workflow's owner, with the same checks as a task you create yourself: the pipeline must be one the owner can use and must be able to run in the project, and the owner needs the right to write on the Kanban. If it cannot start, the node fails with the reason. Otherwise the node waits, as for a person's answer, while the chain runs on the board, and resumes when the chain ends, even if Timon restarted in between:
+
+- by `done` when the chain reached its last step (merged, for a pipeline that lands its work);
+- by `failed` when the chain stopped for good: its first task blocked (a loop or a visit budget reached, a step no agent can run), another task of it blocked, a chain that ended before its last step, or its first task deleted.
+
+The node's output, for the nodes after it:
+
+| Field | |
+|---|---|
+| `taskId` | The first task of the chain. |
+| `pipeline`, `project` | What the node ran. |
+| `outcome` | `done` or `failed`. |
+| `reason` | Why it failed, as a code: `pipeline_unknown`, `project_unknown`, `pipeline_unavailable`, `not_permitted`, `no_agent`, `task_refused`, `root_deleted`, `root_blocked`, `step_blocked` or `chain_stopped`. |
+| `mergedSha` | The commit the work was merged as, when there is one. |
+| `output` | What the last step handed over, as its task closed it, for a step with a [contract](kanban.md#steps-contracts-and-proofs). |
+
+The run's page shows each Pipeline node's first task, with a link to it on the board, and how the chain ended. **Cancelling the run does not stop the chain**: it keeps running on the board, and the run's page says so. Stop it from the board if you no longer want it.
 
 ## HTTP request
 

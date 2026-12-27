@@ -1,0 +1,22 @@
+{
+  "fieldResolution": "결과",
+  "resolutionHint": "변경할 때마다 공개 메모와 함께 작성자의 채널로 알립니다. 활성화된 결과를 클릭하면 지워집니다.",
+  "resolutionClosesHint": "이 결과는 아이디어도 닫습니다. 공개 메모와 함께 작성자의 채널로 알립니다.",
+  "fieldDuplicateOf": "중복 대상",
+  "duplicateOfInvalid": "TIM-0001 또는 SUG-0001 형식이어야 합니다.",
+  "fieldPublicNote": "공개 메모",
+  "publicNotePlaceholder": "작성자에게 남길 짧은 한마디: 바뀐 점, 부족한 점…",
+  "publicNoteWarning": "아이디어의 출처와 상관없이 작성자에게 표시됩니다. 비공개 내용은 설명에 적으세요.",
+  "noteOnlyWarning": "메모는 저장되지만 작성자에게 알려지지 않습니다 — 알리려면 결과를 함께 설정하세요.",
+  "resolution": {
+    "fixed": "수정됨",
+    "declined": "거절됨",
+    "duplicate": "중복",
+    "needs_info": "정보 필요",
+    "in_progress": "진행 중",
+    "planned": "계획됨"
+  },
+  "save": "결과 저장",
+  "saved": "결과가 저장되었습니다",
+  "saveError": "결과를 저장할 수 없습니다"
+}

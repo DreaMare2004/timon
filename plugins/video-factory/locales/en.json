@@ -1,0 +1,10 @@
+{
+  "panel": {
+    "remaining": "~{duration} left",
+    "stalledFor": "stalled for {duration}"
+  },
+  "widget": {
+    "title": "Video factory",
+    "description": "The progress of each video job inside its current step."
+  }
+}

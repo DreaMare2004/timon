@@ -17,14 +17,14 @@ Your plugin can schedule work without touching Timon's database: recurring **rou
 | --- | --- | --- |
 | `ctx.routines` | `routines:read`, `routines:write` | `list`, `create`, `update`, `delete` |
 | `ctx.triggers` | `triggers:disable`, `triggers:read`, `triggers:write`, `triggers:execute` | `list`, `disable`, `get`, `create`, `remove`, `test` |
-| `ctx.pipelines` | `pipelines:read`, `pipelines:write`, `pipelines:run` | `list`, `get`, `create`, `delete`, `run`, `runStatus` |
+| `ctx.pipelines` (deprecated, see [Pipelines](#pipelines)) | `pipelines:read`, `pipelines:write`, `pipelines:run` | `list`, `get`, `create`, `delete`, `run`, `runStatus` |
 | `ctx.workflows` | `workflows:read`, `workflows:run` | `list`, `get`, `status`, `run`, `cancel` |
 
 Writing also lets you read. The powerful permissions — `routines:write`, `triggers:write`, `triggers:execute`, `pipelines:write`, `pipelines:run`, `workflows:run` — start work nobody is watching: ask for them only if you use them.
 
 ## What your plugin owns
 
-Whatever your plugin creates belongs to it: its owner is `plugin:<your-id>`, in a request as in a background job. You read what the caller can see plus what you own, and you change only what you own. Anything else answers as if it did not exist (`not_found`, `false` or `undefined`), or fails with `forbidden` when you can see it without having created it. Rows that belong to the system — the nightly backup, anything made before owners existed — are visible to a superadmin only and are never yours to change. Pipelines are the exception: a system pipeline such as `feature-flow` is one every account can read and run, so in a user's request you see and run it as that user can; a background job still does not see it, and you never change it.
+Whatever your plugin creates belongs to it: its owner is `plugin:<your-id>`, in a request as in a background job. You read what the caller can see plus what you own, and you change only what you own. Anything else answers as if it did not exist (`not_found`, `false` or `undefined`), or fails with `forbidden` when you can see it without having created it. Rows that belong to the system — the nightly backup, anything made before owners existed — are visible to a superadmin only and are never yours to change. Pipelines are the exception: a system pipeline such as `feature-flow` is one every account can read and run, so in a user's request you see and run it as that user can; a background job still does not see it, and you never change it. On an install whose projects are shared, a user's request also sees the pipelines of the projects that user is a member of, and creating or running one asks the user's role on each of its projects ([Project sharing](project-sharing.md#where-timon-applies-it)).
 
 A pipeline you create in a request **a person** made is the other exception: it belongs to that person, as if they had made it on their Pipelines page, so they see, run and delete it. Your plugin still manages it (`mine` is true, you see its prompts and may delete it) in a background job and in that person's requests, never in another account's. In a request an agent or the daemon token made, the pipeline is your plugin's, as above.
 
@@ -54,12 +54,15 @@ const routine = await ctx.routines.create({
   prompt: 'Summarise the week',
   cron: '0 8 * * 1',               // never more often than every 5 minutes
   project: 'acme',                 // optional, an existing project
+  strictAgent: true,               // optional: only this agent runs its tasks
 })
 await ctx.routines.update(routine.id, { enabled: false })
 await ctx.routines.delete(routine.id)
 ```
 
 A plugin owns at most 50 routines. `create` and `update` need `kanban:write` in your manifest too.
+
+With `strictAgent: true`, the routine's tasks run on `agent` or not at all: they are never handed to the agent that holds their role. The agent is checked when you save, as for a strict task: the project's orchestrator is accepted, an agent that holds another role is refused with `code: 'invalid'`. Every routine you read carries `strictAgent`.
 
 ## Triggers
 
@@ -84,6 +87,10 @@ const dry = await ctx.triggers.test(trigger.id, { payload: { order: { id: 7 } } 
 - A plugin owns at most 100 triggers.
 
 ## Pipelines
+
+:::caution Deprecated
+`ctx.pipelines`, the `pipelines:read`, `pipelines:write` and `pipelines:run` permissions and the `pipeline_*` events are deprecated: [Kanban pipelines](../usage/kanban.md#custom-pipelines) replace these legacy templates, and your plugin reaches them through `ctx.kanban.pipelines` ([Kanban pipelines](kanban-pipelines.md)). They keep working unchanged, and a manifest that declares them still installs. Removing them would be a major SDK version.
+:::
 
 ```js
 const pipeline = await ctx.pipelines.create({
@@ -110,9 +117,11 @@ await ctx.workflows.cancel(run.id)
 
 A plugin never creates, edits or publishes a workflow; it runs the **published** version of one the caller can see. A background job owns no workflow and therefore sees none.
 
-## When your plugin is removed
+## When your plugin is disabled or removed
 
-Removing a plugin (`timon plugin remove`) switches off the routines and triggers it owned — they run unattended, and nobody answers for them once the plugin is gone. The rows stay, the command names them, and an administrator can delete or re-enable them from the Routines and Triggers pages. The pipelines it defined only run on request, so they are kept. Disabling a plugin without removing it changes nothing. Editing a plugin's trigger by hand (renaming, re-enabling) never gives it more rights than your manifest did.
+Disabling your plugin, or a licence that stops covering it, stops the work it owns, right away: its running missions (the ones it spawned in a job or for a request) are stopped and their tokens answer nothing, its tasks waiting or running are blocked with the reason `plugin_inactive`, and its routines and triggers are paused. No spawn, task or routine of a plugin that is off goes through, even if the operator approved it in `pluginPolicy.spawn.approved`, and a restart does not change that. When your plugin is active again, its `plugin_inactive` tasks go back to the queue and what was paused resumes, except a routine or trigger someone edited or switched off meanwhile. Your plugin is not told: read the state of your work again when `apply` runs.
+
+Removing a plugin (`timon plugin remove`) switches off the routines and triggers it owned — they run unattended, and nobody answers for them once the plugin is gone. The rows stay, the command names them (paused ones included), and an administrator can delete or re-enable them from the Routines and Triggers pages. Its paused tasks stay blocked for good. The pipelines it defined only run on request, so they are kept. Editing a plugin's trigger by hand (renaming, re-enabling) never gives it more rights than your manifest did.
 
 ## Errors
 

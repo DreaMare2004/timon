@@ -12,6 +12,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { NavLink } from '@/components/nav-link';
 import { isNavSurfaceAllowed } from '@/lib/capabilities';
+import { nameNavPageByKey } from '@/lib/nav-labels';
 import type { BundledClientContext } from './types';
 
 /**
@@ -30,31 +31,23 @@ export type NavEntry = {
   zone?: string;
   /** Extra routes that light this entry (a route with no menu entry of its own). */
   activeRoutes?: readonly string[];
+  /** The caller checked the viewer's access itself: an entry open through more than its own route. */
+  allowed?: boolean;
+  /** Routes below `href` with an entry of their own: this one stays unlit there. */
+  exceptRoutes?: readonly string[];
 };
-
-/** Label key of each registered entry, by route: what the island workspace names the route's tab. */
-const labelKeys = new Map<string, string>();
-
-/** Label key of the nav entry for `pathname` (longest matching route), or `null`. */
-export function navLabelKeyOf(pathname: string): string | null {
-  let best: string | null = null;
-  for (const href of labelKeys.keys()) {
-    const match = href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
-    if (match && (!best || href.length > best.length)) best = href;
-  }
-  return best ? labelKeys.get(best) ?? null : null;
-}
 
 export function registerNavItem(ctx: BundledClientContext, entry: NavEntry): void {
   if (entry.zone && !ctx.zoneVisible(entry.zone)) return;
-  if (!isNavSurfaceAllowed(ctx.caps, entry.href, ctx.id)) return;
-  const { href, labelKey, icon, activeRoutes } = entry;
-  labelKeys.set(href, labelKey);
+  if (!entry.allowed && !isNavSurfaceAllowed(ctx.caps, entry.href, ctx.id)) return;
+  const { href, labelKey, icon, activeRoutes, exceptRoutes } = entry;
+  // Never forgotten: a tab keeps its name when the entry is hidden or its module goes.
+  nameNavPageByKey(href, labelKey);
   ctx.register(
     // `key` is the path: what a person's menu order refers to (`lib/nav-order.ts`).
     { slot: 'nav.item', key: href, order: entry.order },
     function ModuleNavItem() {
-      return <NavLink href={href} labelKey={labelKey} icon={icon} activeRoutes={activeRoutes} />;
+      return <NavLink href={href} labelKey={labelKey} icon={icon} activeRoutes={activeRoutes} exceptRoutes={exceptRoutes} />;
     },
   );
 }

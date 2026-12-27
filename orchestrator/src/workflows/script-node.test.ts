@@ -24,7 +24,7 @@ const { getHost } = await import('../host/index.js');
 const { describeWorkflowError } = await import('./schema.js');
 const { proposeWorkflow } = await import('./proposals.js');
 const { assertScriptNodesAllowed, changedScriptNodes, pinWorkflowScripts, scriptNodeDenied } = await import('./nodes/script.js');
-const { registerRoutes } = await import('../plugins-bundled/workflows/routes.js');
+const { registerRoutes } = await import('../../../plugins/workflows/src/routes.js');
 
 function account(name: string, permissions: string[], superadmin = false) {
   const user = createTestAccount(dbApi, { email: `${name}-${randomUUID()}@example.test`, name, passwordHash: 'unused', isSuperadmin: superadmin });
@@ -155,6 +155,9 @@ const IDENTITIES: Record<string, RequestAuth> = {
 const app = express();
 app.use(express.json());
 app.use((req, _res, next) => { req.auth = IDENTITIES[req.header('x-test-as') ?? 'admin']; next(); });
+const { useTimon } = await import('../../../plugins/workflows/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('workflows'));
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

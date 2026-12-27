@@ -1,0 +1,10 @@
+{
+  "panel": {
+    "remaining": "残り約{duration}",
+    "stalledFor": "{duration}停滞中"
+  },
+  "widget": {
+    "title": "動画ファクトリー",
+    "description": "各動画ジョブの、現在のステップ内での進捗。"
+  }
+}

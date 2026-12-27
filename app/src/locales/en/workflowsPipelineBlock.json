@@ -1,0 +1,7 @@
+{
+  "workflows": {
+    "pipelineBlock": {
+      "backToWorkflow": "Back to the workflow"
+    }
+  }
+}

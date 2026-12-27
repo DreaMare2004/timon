@@ -22,7 +22,7 @@ const { createRun } = await import('./engine.js');
 const { getWorkflowScriptPins } = await import('./nodes/script.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 const { createBodyParser } = await import('../kernel/body-parser.js');
-const { registerRoutes } = await import('../plugins-bundled/workflows/routes.js');
+const { registerRoutes } = await import('../../../plugins/workflows/src/routes.js');
 
 const admin = createTestAccount(dbApi, { email: `pins-admin-${randomUUID()}@example.test`, name: 'Admin', passwordHash: 'x', isSuperadmin: true });
 const bob = createTestAccount(dbApi, { email: `pins-bob-${randomUUID()}@example.test`, name: 'Bob', passwordHash: 'x', isSuperadmin: false });
@@ -48,6 +48,9 @@ app.use((req, res, next) => {
   createDaemonAuthMiddleware({ token: DAEMON_TOKEN, required: true })(req, res, next);
 });
 app.use(createBodyParser());
+const { useTimon } = await import('../../../plugins/workflows/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('workflows'));
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

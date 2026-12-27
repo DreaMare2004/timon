@@ -22,6 +22,7 @@ import { grantTestPermissions, postTestAccount } from '../../../tests/helpers/ac
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-agent-identity-'));
 await import('../../../tests/helpers/paid-license.js');
+await import('../../../tests/helpers/trusted-members.js');
 await import('../../../tests/helpers/claude-provider.js');
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
@@ -31,7 +32,8 @@ writeFileSync(join(process.env.TIMON_HOME, 'daemon-token'), TOKEN, { encoding: '
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('./routes.js');
 const { registerRoutes: registerMissions } = await import('../missions/routes.js');
-const { registerRoutes: registerKanban } = await import('../kanban/routes.js');
+await import('../../../tests/helpers/board.js');
+const { registerRoutes: registerKanban } = await import('../../../../plugins/kanban/src/routes.js');
 const { registerRoutes: registerHttp } = await import('../http/routes.js');
 const { dbApi } = await import('../../db.js');
 const { SESSION_COOKIE } = await import('../../users/session.js');

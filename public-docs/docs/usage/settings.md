@@ -3,7 +3,7 @@ title: Settings
 sidebar_position: 8
 ---
 
-Open **Settings** from the navigation rail, or press **Ctrl+,** (**Cmd+,** on macOS) from any page: it opens as a dialog over the page you are on. Close it with the **×** at the top right, with Escape, with the Back button, or by clicking the dimmed page outside it. If a field holds a value you typed and did not save, a click outside leaves the dialog open and says so; the **×** and Escape still close it and drop that value. The left column groups the categories: **Interface** first; under **Agents**, AI models, Instructions, Memory, Missions and Resources; under **This computer**, Access & network, Secrets and System; then **Plugins**. Each category splits into tabs across the top; on a phone, the column becomes a drop-down list at the top of the dialog and your account comes at the end of the page. A plugin's settings appear in the category they concern, or under **Plugins** otherwise, and disappear while the plugin is disabled. Each registry setting shows where its effective value comes from.
+Open **Settings** from the navigation rail, or press **Ctrl+,** (**Cmd+,** on macOS) from any page: it opens as a dialog over the page you are on. Close it with the **×** at the top right, with Escape, with the Back button, or by clicking the dimmed page outside it. If a field holds a value you typed and did not save, a click outside leaves the dialog open and says so; the **×** and Escape still close it and drop that value. The left column groups the categories: **Interface** first; under **Agents**, AI models, Instructions, Memory, Missions and Resources; under **This computer**, Access & network, Secrets, Security and System; then **Plugins**. Each category splits into tabs across the top; on a phone, the column becomes a drop-down list at the top of the dialog and your account comes at the end of the page. A plugin's settings appear in the category they concern, or under **Plugins** otherwise, and disappear while the plugin is disabled. Each registry setting shows where its effective value comes from.
 
 ## Search
 
@@ -37,6 +37,8 @@ Stored secrets are never displayed by default. To read one again, open it from t
 
 The **Obsidian** tab is the last one of **Settings → Memory**, which opens on **Injection**. Type the path of your vault folder, or choose **Browse**: the desktop app on this computer opens your system's folder picker; connected to another machine, or in a plain browser, Timon lists the folders of the machine it runs on, since that is where the vault is read.
 
+This field holds your first vault; leave it empty and nothing is read, since Timon never searches your disk for one. Further vaults are added from the Brain view, which also has a selector and per-vault excluded folders: see [Brain](brain.md).
+
 **Let agents write in the vault**, on the same tab, is on by default: every agent may write in the vault folder as in its own project, so a mission in Accept edits mode, or a Claude Code mission in Auto mode, notes a decision there without a card, and the sandbox lets it through. Turn it off to make a write in the vault ask first, or be refused on a mission nobody watches. A vault you gave an agent or a project as a read-only extra folder stays read-only for it.
 
 ## Memory presets
@@ -66,7 +68,9 @@ automatic default, unless a higher-priority value still controls it.
 The resource guard applies changes on its next tick (normally within 30 seconds)
 without restarting Timon. Lowering a ceiling can stop a process already over
 that limit. Enforcement uses the host's available confinement support;
-detecting RAM does not add systemd confinement to Windows or macOS.
+detecting RAM does not add systemd confinement to Windows or macOS. The guard
+is a plugin installed with Timon (**Resource guard**): without it, the shared day
+and night ceilings are neither applied nor watched.
 
 ## Providers and fallback choices
 
@@ -96,8 +100,11 @@ default is turned off, launches with no explicit provider use an active one.
 Existing running missions are not stopped by this setting.
 
 Its **Models** section starts with a line such as *3 of 12 models appear in the
-selector*, with **Hide all** or **Show all** beside it, and a search field. Each
-model is a row with its label, its exact ID and a switch that shows or hides it
+selector*, with **Hide all** or **Show all** beside it, and a search field.
+**Hide all** and **Show all** act on the models the search shows, or on every
+model without a search. **Hide all** never hides the default model: it stays
+visible, with a message saying so; make another model the default to hide it.
+Each model is a row with its label, its exact ID and a switch that shows or hides it
 in the selectors, saved at once. A row's **…** menu makes it the default model,
 opens **Edit** (label, picture, context window and, for a provider you added
 yourself, how it thinks) or removes it. The line's **…** menu adds a model by
@@ -144,7 +151,7 @@ Use the live backend catalogue (`timon backends`) rather than copying model IDs 
 
 Open a provider in **Settings → AI models → Providers**: its **Program** section shows the command-line tool Timon runs for it on this computer (`claude`, `codex`, `grok`, `copilot`…). Only a superadmin, or an account with full access to the Providers screen, signed in to the app sees it. A provider reached over the network has no program, and no such section.
 
-- A **Version** row: the installed version, and the newer one when there is one (`v2.1.322 · 2.1.325 available`), or what stands in the way — **Not found on this computer**, **The path you set cannot be run**. Its **…** menu opens **Advanced settings**, which shows the one path Timon launches; when that path is a link, **About this path** shows the file it points to.
+- A **Version** row: the installed version, and the newer one when there is one (`v2.1.322 · 2.1.325 available`), or what stands in the way — **Not found on this computer**, **The path you set cannot be run**. Antigravity updates itself, so its row shows the installed version and never a newer one. Its **…** menu opens **Advanced settings**, which shows the one path Timon launches; when that path is a link, **About this path** shows the file it points to.
 - **Install** runs the vendor's official installer when the tool is missing (Claude Code, Codex, Grok, Copilot CLI, Pi, Antigravity; opencode on macOS and Linux); **Update** runs it again when the vendor has published a newer version. When the copy Timon runs was installed globally with npm, **Update** updates that copy with npm (`npm install -g --prefix <its folder> <package>@latest`) rather than installing a second one beside it. If a newer copy of the tool is elsewhere on the computer and Timon does not run it, the card says which copy missions run and where the newer one is, and no longer offers an update that would not reach the copy missions run: uninstall the older copy, or set the newer one as the path under **Advanced settings**. The command being run and the installer's own output appear while it works; **Run it yourself** shows the same command to paste into a terminal. Hermes, and opencode on Windows, link to their vendor's installation page instead. Pi's installer needs Node.js 22.19 or newer and npm already installed. Timon supports opencode 1: with opencode 2 installed, it says so and offers neither install nor update, which would replace it.
 - Timon looks for new versions shortly after it starts and then every 12 hours. To stop these checks, turn off the **Check for CLI updates** setting (`TIMON_CLI_UPDATE_CHECK`); `TIMON_CLI_UPDATE_INTERVAL_HOURS` sets the interval, one hour at the least. Turned off, Timon asks the vendors for nothing and still shows the installed version.
 - **Check again**, in the row's **…** menu, looks for the tool once more, and for a newer version — after you installed one while Timon was running, or after you edited `host.binaries` in `timon.config.json` by hand — without restarting.
@@ -163,7 +170,7 @@ Providers that come with Timon are not asked for any authorization.
 
 **Settings → AI models → Auto switch** opens on **Preferred provider**: the provider new agents, missions and chats run on when they name none. It applies only while that provider is signed in; **Automatic** takes the first signed-in provider. A provider whose CLI is installed but signed in to nobody carries a **Not signed in** badge in every model selector, and Auto switch never moves work onto it: with a single signed-in provider, a quota limit stops the work instead of switching. Changing the preferred provider never moves a conversation already started: it keeps the provider it began on.
 
-**Settings → AI models → Auto switch** controls global fallback behaviour. The **Fallback model** control shows the last-resort backend and model currently set; click it to open the same [model picker](missions.md#choosing-a-model) as the chat and pick both together. **Remove** leaves no last resort (the switch stops at the model-equivalence step), and **Default** restores the shipped pair. The **Circuit breaker** tab next to it sidelines a backend after repeated sterile turns, and sets how many times Timon retries the turn of an unattended mission whose provider dropped the connection (3 by default, 0 turns it off). A series can override it by scope, and a task can carry an even more specific override. Unknown quota reset times are displayed as unknown; the cooldown is a fallback estimate, not a provider guarantee.
+**Settings → AI models → Auto switch** controls global fallback behaviour. The **Fallback model** control shows the last-resort backend and model currently set; click it to open the same [model picker](missions.md#choosing-a-model) as the chat and pick both together. **Try my fallback before automatic matching** (off by default) moves that fallback ahead of the model-equivalence step: with it on and a fallback set, Timon tries it right after the pilot's other connections of the same provider, and falls back to the equivalence step only if it is unavailable (cooling down, signed out or not installed); with it off, equivalence keeps the original model tier and the fallback is the last resort. Task and series overrides always come first. **Remove** leaves no last resort (the switch stops at the model-equivalence step), and **Default** restores the shipped pair. The **Circuit breaker** tab next to it sidelines a backend after repeated sterile turns, and sets how many times Timon retries the turn of an unattended mission whose provider dropped the connection (3 by default, 0 turns it off). A series can override it by scope, and a task can carry an even more specific override. Unknown quota reset times are displayed as unknown; the cooldown is a fallback estimate, not a provider guarantee.
 
 ### Connection and API key on a provider's page
 
@@ -171,6 +178,22 @@ Choose a provider in **Settings → AI models → Providers** to open its page. 
 
 - **Connection** has a **This computer** row saying whether this computer is signed in to the provider (**Signed in on this computer** or **Not signed in**). When it is not but one of your subscription accounts is, the row says missions use your subscription accounts: nothing to fix. **Connect** types the provider's sign-in command in Timon's terminal, or copies it when no terminal is open, then shows the command and its steps under the row; sign in through your browser, then click **Try again**. **Try again** and **Show the sign-in command** are also in the row's **…** menu. On the Claude and Codex pages, no terminal is needed: **Sign in** opens a dialog that walks you through the sign-in in your browser, and Timon keeps that sign-in in a folder of its own rather than in `~/.claude` or `~/.codex`. For Claude, the dialog gives the sign-in page to open and a field for the code that page shows at the end. For Codex, it gives the OpenAI page to open and a one-time code to enter there; the dialog notices by itself when you have approved it, with nothing to paste back. The row then reads **Signed in with Timon as** _your email_; its **…** menu signs in again, or **Use the terminal session instead** goes back to the sign-in of the provider's command-line tool in your terminal. A computer already signed in from a terminal (`~/.codex/auth.json` for Codex) keeps using it as is, and its menu offers **Sign in with the browser instead**. On macOS with missions fenced, a Claude sign-in made in a terminal cannot be renewed by a mission and can end up revoked: create the long-lived token (below) or sign in with the browser (see [Troubleshooting](../installation/troubleshooting.md#macos-the-claude-sign-in-of-the-terminal-is-revoked)). When the provider takes several subscriptions, each account is a row below, with the gestures described in [Subscription accounts](#subscription-accounts).
 - **API key** says whether the key the provider expects is in the vault (**Key saved** or **No key**). **Add a key** or **Replace** opens a dialog to paste it. The key is reserved to that provider and never shown again: a saved key can only be replaced. **Open Secrets**, in the row's **…** menu, leads to the vault for anything else, such as sharing the key or deleting it.
+
+### Model pool
+
+**Settings → AI models → Auto switch → Model pool** lists the accounts and models Timon may use when the planned one is unavailable: quota used up, account signed out or deleted, model at capacity or refused. Give each entry a level (**Large**, **Medium**, **Small**). At each launch, Timon keeps the entries that work at that moment, then takes:
+
+1. one of the same level as the planned model, otherwise one level below, otherwise a stronger one;
+2. inside a level, the one with the most quota left; the order of the list settles a tie. An account whose usage cannot be read counts as half full.
+
+- An **Urgent** task, or one that carries a **critical** idea, never moves to a weaker model: it waits.
+- An entry that has just failed on a task, before answering anything, is not offered to that task again for an hour.
+- Timon never uses anything outside the list. When nothing in it works, the task waits and starts on its own once an entry, or its planned model, is back.
+- The menu at the top right gives one kind of work (code, review, orchestrators and chats…) its own list. Without one, it uses the list for all work.
+- A fallback set on a task or a series is tried first, and a refusal to fall back stays a refusal. A [strict task](kanban.md) only follows a fallback set on it or on its series.
+- An account is only used for work whose owner may use it.
+
+Once the pool has an entry, the single **Fallback model** and the automatic matching no longer apply. With an empty pool, nothing changes.
 
 ## Subscription accounts
 
@@ -180,6 +203,7 @@ Subscription accounts live in the **Connection** section of each provider's page
 - A row shows the address the account is signed in as and its state: **Signed in**, **Not signed in**, **Sign in again** or **Out of quota**. Its button signs it in when it needs it; signing in again, **Rename**, **Assign** and **Delete** are in its **…** menu.
 - You sign in your own accounts. An administrator sees and signs in everyone's.
 - A mission never moves to another subscription on its own.
+- A member with no account of their own or assigned to them is refused rather than billed to the computer's sign-in, unless an administrator turns on **Members can use this computer's AI sign-in** (**Settings → Missions → Permissions**). It only applies to members whose missions are trusted: a confined mission never uses the computer's sign-in ([Several accounts](multi-user.md#who-pays-for-a-members-missions)).
 
 How sign-in works, who may use which account, instance accounts, assigning an account to a user, and how it interacts with quotas and Auto switch are in [Subscription accounts](subscription-accounts.md).
 
@@ -194,15 +218,18 @@ How sign-in works, who may use which account, instance accounts, assigning an ac
 - **Paths**: the installation folder, the data folder, the configuration file, the logs folder (one file per day) and the daemon's service output — a file for the Windows and macOS services, the system journal for the Linux service (with the `journalctl` command to read it), the app's or the terminal's output otherwise.
 - **Export and import**: **Export my data** writes a portable archive to the data folder (secrets are never included) and shows its path. Importing replaces the database, so it cannot run while Timon runs: quit the app, then run the commands the tab lists, with your data folder filled in (replace `ARCHIVE.tar.gz` with your archive). See [Upgrading](../installation/upgrading.md) for what an import restores.
 
-## Security (System)
+## Security
 
-**System › Security** shows whether missions run inside the operating system's fence on this computer, and sets the isolation mode (**Automatic**, **Required** or **Off**), Unix sockets, and exceptions for one agent or project. Only the superadmin sees this tab. See [Mission isolation](mission-isolation.md).
+**Security** gathers who may reach what on this computer. The category is there as soon as you are signed in.
+
+- **Security › Mission isolation** shows whether missions run inside the operating system's fence on this computer, and sets the isolation mode (**Automatic**, **Required** or **Off**), Unix sockets, and exceptions for one agent or project. Only the superadmin sees this tab. See [Mission isolation](mission-isolation.md).
+- **Security › Linked plugins** lists the plugins you let act for your own account, and those still asking. Every signed-in account has this tab: it only shows your own links. See [A plugin that asks to act for you](plugins-gallery.md#a-plugin-that-asks-to-act-for-you).
 
 ## Backups and the agent trash (System)
 
 **System › Backups & trash** holds the safety net of your data.
 
-- **Nightly backup**: Timon writes an archive of your data folder every night at 03:30, secrets excluded, under `backups/` in your data folder. It is on by default. A backup you turned off stays off; `timon backup enable` turns it back on and `timon backup status` shows the archives. The backup covers every account's data, so only a superadmin can see or switch it on.
+- **Nightly backup**: Timon writes an archive of your data folder every night at 03:30, secrets excluded, under `backups/` in your data folder. It is on by default. A backup you turned off stays off; `timon backup enable` turns it back on and `timon backup status` shows the archives. It runs as a routine: it stops while the **Routines** plugin is uninstalled or switched off. The backup covers every account's data, so only a superadmin can see or switch it on.
   Timon verifies a backup before recording it as successful. Keep the hidden backup receipt with the archives: after a restart Timon uses it to finish recording the interrupted run without creating a second archive. If an archive exists without matching proof, Timon preserves it and logs the problem instead of overwriting it or recording a success.
 - **Backups kept** (7 by default) and **Delete backups older than** (in days, `0` = no age limit): before and after each backup, the archives beyond these limits are deleted, even on a night the backup fails. The newest archive is always kept, and only complete archives count: a backup in progress is written as `timon-<date>.tar.gz.partial` and removed if it fails.
 - Before writing an archive, Timon checks that the disk has about one and a half times the size of the newest one free. If not, it skips the backup and alerts you in the Notification center. Any other failure is alerted after three nights in a row; the alert closes by itself at the next successful backup.
@@ -228,7 +255,7 @@ Two settings bound what Timon keeps about finished missions. They are independen
 
 `TIMON_EVENTS_RETENTION_DAYS` (180 by default) deletes for good, once a day, the history of a mission idle for that many days; past it, **Rebuild the timeline** has nothing left to rebuild from. `TIMON_LEARNINGS_RETENTION_DAYS` (0 by default, off) does the same for raw memory facts. Both are set in **Settings → System → Privacy**; see [Keeping less](privacy.md#keeping-less).
 
-The same tab holds **Share anonymous usage statistics**: its row says whether statistics are sent, **Turn off** stops them at once without a restart, and its **…** menu shows what is sent and opens the privacy notice. When `TIMON_TELEMETRY` or `timon.config.json` decides, the row says which one and offers no button. See [Usage statistics](privacy.md#usage-statistics).
+The same tab holds **Share anonymous usage statistics**: its row says whether statistics are sent, **Turn off** stops them at once without a restart, and its **…** menu shows what is sent and opens the privacy notice. When `TIMON_TELEMETRY` or `timon.config.json` decides, the row says which one and offers no button. The row belongs to the **Usage statistics** plugin: uninstalling it removes the row, and nothing is sent. See [Usage statistics](privacy.md#usage-statistics).
 
 ## Stopping stuck missions (Cleanup)
 
@@ -241,10 +268,19 @@ A turn waiting on a permission card you have not answered is never stopped by ei
 
 A fast loop is caught without a setting: an agent that keeps making the same tool call and getting the same result (six of its last twenty calls) is told, in its running turn, to report what it cannot do instead of trying again. If it goes on (twelve of the last twenty), the mission is stopped with the cause *same tool call repeated*, and its Kanban task is not replayed automatically. Tools made to wait, such as reading a background job's output, are not counted.
 
+Two optional ceilings, off by default, stop a model that loops on varied calls, which the check above does not catch. Both are in **Settings → Missions**:
+
+- **Tool calls per turn (limit)** (`TIMON_MAX_STEPS_PER_TURN`, `0` turns it off): the most tool calls one turn may make. The count starts again at each turn.
+- **Token budget per mission** (`TIMON_MISSION_TOKEN_BUDGET`, `0` turns it off): the most input plus output tokens a mission may use across all its turns. Timon adds what each turn used, including for Codex, whose provider reports its session total rather than the turn's.
+
+At 80 % of a ceiling the agent is told, in its running turn, to wrap up or report what blocks it. At 100 % the mission is stopped with the cause *tool call limit reached* or *token budget reached*, shown on its Kanban task, which is not replayed automatically. Timon keeps these counts in memory: a restart of the daemon starts them again at zero.
+
 Two more govern an autonomous mission (a Kanban task, a routine, a sub-mission) whose turn has ended:
 
 - **Idle time before reap** (10 min by default, `TIMON_REAP_IDLE_MS`): the mission is ended and frees its slot once its turn has ended and nothing has been heard from it for this long.
 - **Idle time before reap, background job running** (1 h by default, `TIMON_REAP_BG_MS`): a mission whose CLI still runs a process it started, such as a test suite launched in the background, is spared past the idle time, up to this ceiling measured from the end of its turn.
+
+Once you write in a routine or wake conversation, it counts as your conversation: it is no longer ended to make room for other missions, and it is freed only after an hour of quiet (`TIMON_REAP_CHAT_IDLE_MS`), like any conversation you open. You can pick it up again afterwards. A Kanban task mission keeps the rules above.
 
 The same tab holds **Worktree creation without progress** (2 min by default, `TIMON_WORKTREE_ADD_STALL_MS`): how long a Kanban task's worktree creation may go without git reporting any checkout progress before it is stopped and the task blocked. See [Kanban](kanban.md).
 
@@ -287,17 +323,17 @@ Appearance is laid out like the other settings pages: each section is a card of 
 
 **Dock icon** in Appearance, in the desktop app on macOS only, chooses the icon the Dock shows for Timon while the app runs: **Classic**, in Timon's colours, or **Dark**, in black and white. The change is immediate and kept for the next launches. Finder, and the Dock before Timon starts, keep the classic icon: it belongs to the signed app.
 
-**Widget style** in Appearance sets **No borders** and **Transparent background** for every widget at once, so a wallpaper with frosted glass takes one switch instead of one menu per widget. Switching one of them restyles every widget at once, including those you styled one by one; a choice you make afterwards from a widget's own gear menu is kept, and **Follow the site style** in that menu hands the widget back to the site's. Select an installed theme from Appearance. Installed themes that are not selected remain in the gallery without overriding the current palette. **Timon**, the brand theme, ships with the app in a dark and a light version: the website's violet-tinted night in dark, beige instead of greys in light, peach and copper accents. It is the theme of every account created from version 0.1.7 on; an account that existed before keeps the theme it had, and can switch to Timon here.
+**Widget style** in Appearance sets **No borders** and **Transparent background** for every widget at once, so a wallpaper with frosted glass takes one switch instead of one menu per widget. Switching one of them restyles every widget at once, including those you styled one by one; a choice you make afterwards from a widget's own gear menu is kept, and **Follow the site style** in that menu hands the widget back to the site's. Select an installed theme from Appearance. Installed themes that are not selected remain in Marketplace without overriding the current palette. **Timon**, the brand theme, ships with the app in a dark and a light version: the website's violet-tinted night in dark, a beige page with white cards, menus and fields in light (a white row turns light beige under the pointer), peach and copper accents. It is the theme of every account created from version 0.1.7 on; an account that existed before keeps the theme it had, and can switch to Timon here.
 
 Plugins can add fields to an existing tab or provide their own tab under **Plugins**. A manifest-only settings declaration generates a form automatically. Secret fields display whether a value is configured; they do not return the stored secret to the browser.
 
 ## Layout preferences
 
-A fresh install starts with few widgets. The cockpit shows **Notifications** and a dashed **Your widget here** card on the left, your main agent in the middle, and **TODO** and **Tasks** on the right. A project's chat shows **Missions** and **Files** on the left, and **Git** and **Docker** on the right. The agents canvas starts with no widget, only a **Your widget here** card at the foot of each column. Click the **+** of a **Your widget here** card to open the widget window. You can move that card or delete it like any other widget.
+A fresh install starts with few widgets. The cockpit shows **Notifications** and a dashed **Your widget here** card on the left, your main agent in the middle, and **TODO** and **Tasks** on the right. The conversations of the cockpit come from the **Agent chat** plugin, which you can uninstall and reinstall like any other: its cards come back where they were. A project's chat shows **Missions** and **Files** on the left, and **Git** and **Docker** on the right. The agents canvas starts with no widget, only a **Your widget here** card at the foot of each column. Click the **+** of a **Your widget here** card to open the widget window. You can move that card or delete it like any other widget.
 
 Widgets move and resize at any time: there is no layout mode to switch on. Drag a widget by its title (a stack by the space beside its tabs, or by a tab to take that one alone) and drop it in any zone. Rest the pointer on a title for two seconds and the hand appears, with a small bar at the top of the card holding a grip (the keyboard's way to move it: focus it, then Space and the arrow keys) and a gear. The gear opens the widget's settings — appearance, detaching a tab — and, last and in red, **Delete**; a right click on the title (or on a tab) opens the same menu. Deleting offers **Undo** for a few seconds, and a removed card remains available in the palette. In a column, widgets always share its whole height; drag the gap between two of them to trade height, with natural stops at 25 %, 33 %, 50 % and 100 % of the column (Shift drags freely). **Add widget** opens the widget window (the catalog of removed widgets) with its **Done** button; Done, its cross or Escape close it. The window has one tab per page (Cockpit, Chat, Agents, Sidebars, Top bar), a search that reads each widget's name and description, and a one-line description under every name. Drag a card from the window into a zone: the widget itself follows your pointer, as it will appear; while you drag, empty zones show where they are. From the **Manage** mode of the appearance menu, you can also apply a saved layout to every project's view of the same page (the island tabs it replaces there close, and a replaced terminal ends its shell), or overwrite a saved layout with the current one. Host configuration and disabled modules can hide surfaces independently of your personal placement preferences.
 
-The right side of the top bar is a widget zone too. It holds the **Notifications** bell and the **LLM quotas** ring by default. Rest the pointer on either one for two seconds to show its grip, then drag it into the side navigation or the right sidebar: it stays compact there, the bell as its button and the quota rings stacked. Drop it into the cockpit or a chat column instead and it becomes a card, with the notification list or every quota window and its trend. Drag it back to the top bar to put it on one line again. Clicking the bell or the rings opens their detail next to them, kept on screen. Only widgets that have a compact form can go in the top bar; other cards are refused there.
+The right side of the top bar is a widget zone too. It holds the **Notifications** bell and the **LLM quotas** ring by default. Rest the pointer on either one for two seconds to show its grip, then drag it into the side navigation or the right sidebar: it stays compact there, the bell as its button and the quota rings stacked. Drop it into the cockpit or a chat column instead and it becomes a card, with the notification list or every quota window and its trend. Drag it back to the top bar to put it on one line again. Clicking the bell or the rings opens their detail next to them, kept on screen. Each provider indicator renders concentric rings — hourly or daily usage inside and weekly or monthly usage outside, or a single ring when one window is reported. In the 472-pixel quota detail, the heading and 7-day **Trend** footer stay in place while the two-column provider tiles and compact unprobed rows scroll; hovering over the trend chart shows usage along the timeline, and the panel is capped at 68% of the visible window height, up to 640 pixels. Only widgets that have a compact form can go in the top bar; other cards are refused there.
 
 **Customize the menu**, at the foot of the side navigation (hover it to unfold it) or of the mobile menu, lets you hide the pages you do not use and put the others in the order you want — the pages added by plugins included. Click a page's eye to hide or show it, and drag the page to move it (keyboard: press Space on the small grip at its left, move it with the up and down arrow keys, press Space again), then **Done**. A hidden page leaves only the menu: it still opens by its address, and the same button shows it again.
 
@@ -330,22 +366,76 @@ The vault disc and its calendar, mission history and statistics, chat empty stat
 
 For dictation in the chat and the cockpit's voice mode, see [Voice dictation](voice-dictation.md).
 
-**Settings → Interface → Voice dictation** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default.
+**Settings → Interface → Voice** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes. It comes from two plugins of Timon, both installed: **GPT-Live voice**, the voice itself, and **Voice calls**, which keeps the conversation and follows the agent's answers. Remove or turn off either one in **Plugins** and voice conversations stop; bring it back from there.
 
-1. Paste an OpenAI API key with access to GPT-Live and choose **Save to the vault**. The key is stored in the secrets vault as `OPENAI_GPT_LIVE_API_KEY`. Only Timon reads it, no agent receives it, and it is never shown again.
-2. Turn on **Enable conversation mode**.
+1. Install the [Codex CLI](https://developers.openai.com/codex/cli) (0.179.0 or later) on the computer that runs Timon, and sign in to it with ChatGPT.
+2. Under **Voice calls**, turn on **Enable conversation mode**. The line below says whether Codex is ready, or what it lacks.
 
-A conversation button then appears next to the mic in the chat composer. Click it and speak: GPT-Live handles the voice, with natural turn-taking and interruptions. It answers small talk and general questions itself, and hands everything that touches your projects, files, code, notes or memory, every action, and every fact worth checking to the mission. The mission's own agent does that work with its usual model, tools and project, writes its answer in the chat, and GPT-Live says it aloud. Long answers and code are cut short in speech, but they stay complete in the chat.
+The first time you start a conversation, Timon asks whether GPT-Live may be used in your calls and says what leaves this computer: your voice, the replies and the last messages of the conversation. Your answer is kept for your account on that machine. To be asked again, after a refusal for instance, use **Ask again** under **Voice calls**. Another plugin can bring another voice: **Voice engine** then appears there to choose which one carries your calls.
+
+With several ChatGPT accounts signed in to Codex, open **ChatGPT account for calls** under **Voice calls**. **Codex on this computer** is the computer’s own sign-in. Other accounts use the names you see in **Providers**. The menu also shows the email address when you can see it there.
+
+**Automatic** shows which account Timon would try first. It prefers your usual Codex account and switches to the next available one if the limit is reached. You can also pick an account to try first. If it reaches its limit during a call, the voice pauses for a few seconds, then the same call goes on with the next account that can answer, and Timon tells you which one. To see the account in use, point at the microphone on the edge of the sun. If no account can answer, Timon says when you can call again, if Codex says so. If an account you picked is no longer available, Timon tells you and goes back to **Automatic**.
+
+The voice session cannot read your project files and does no work of its own: your requests go to the mission, whatever its backend. It counts within the limits of your ChatGPT plan. One conversation runs per person, for 30 minutes at most, and it ends when you close or reload Timon. You need to be signed in with an account allowed to start missions.
+
+A conversation button then appears next to the mic in the chat composer. Click it and speak to your agent, with natural turn-taking and interruptions. The voice answers small talk and general questions itself, and hands everything that touches your projects, files, code, notes or memory, every action, and every fact worth checking to the mission. The agent does that work with its usual model, tools and project, writes its answer in the chat, and the voice says it aloud. Long answers and code are cut short in speech, but they stay complete in the chat.
 
 While the conversation runs:
 
-- A sphere in the background shows whether GPT-Live is listening, speaking or waiting for the agent, with live captions of both of you above the composer. The chat stays usable underneath.
-- The whole spoken exchange is written into the conversation as it happens, in bubbles tagged **voice**: your words as transcribed, and what GPT-Live said. They stay in the mission's history and come back when you reopen it.
-- When GPT-Live hands a request over, the agent also receives the recent spoken exchanges, so it knows what "that" refers to. GPT-Live in turn starts each conversation with the latest messages of the chat.
+- A small sun floats over Timon, in the colours of your theme, and shows whether your agent is listening, speaking or working. It moves with the sound of whoever is talking, you or your agent, and looks the same on a phone as on a computer; if your system asks for reduced motion, only its light answers. The first time, it opens clear of the message box, an open question and the buttons of the last message, where the screen has room for that.
+- Your words, as transcribed, and what the voice says appear in the conversation as it happens, with a small **voice** mark. The voice's lines carry the agent's name and picture. They stay in the mission's history and come back when you reopen it.
+- Nothing shows twice. A request you speak becomes an ordinary message, and its answer is the one the agent writes: what the voice says about it, from "I'll look into it" to the answer read aloud, gets no bubble. What is written nowhere else, such as small talk, a question read aloud or the news of a job, still does.
+- When the voice hands a request over, the agent also receives the recent spoken exchanges, so it knows what "that" refers to. The voice in turn starts each conversation with the latest messages of the chat.
 
-Click the button again, or the cross next to the status, to end the conversation. The microphone is released as soon as it ends.
+Ask for a page of Timon ("go to the Kanban", "open the settings") and it opens at once in the tab that holds the conversation, without a click; when the idea is the agent's, the voice asks first and opens it if you say yes.
 
-OpenAI bills voice time on your key (about $0.05 per minute at the time of writing). The mission itself keeps running on its usual backend.
+### Answering the agent's questions by voice
+
+When the agent asks you something during a conversation, or was already waiting when you called, the voice reads its questions one at a time, with their choices. Answer with the name of a choice, its position ("the second one"; "the first and the third" or "I tried all three" when several are allowed), or your own words after "my answer is". The form on screen is ticked as you go, and you can mix voice and mouse.
+
+- Say "repeat", "skip", "go back", "change the second one" or "cancel" at any time.
+- Once every question has an answer, the voice reads your answers back. The form is not sent before you say yes.
+- An answer that is not clear, such as "the first or the second", "both" when there are three choices, or "all three but the last", is never guessed. It goes to the agent as a message, like anything else you say: the form is [set aside](./missions.md#when-the-agent-waits-for-your-answer). The answers you had already given to its other questions are written under your message, marked as not confirmed.
+
+A permission, a terminal command, a secret or a job plan is never answered by voice. A question you can only answer with a yes or a no (or go and cancel, confirm and refuse) is answered on the screen too, whatever it asks. So is a question that mentions something you cannot take back, such as pushing, merging, publishing, sending, sharing, paying or deleting, whether in the question itself, in one of its choices or in the message above it. The voice says that it waits on the screen, and you decide there. A "yes", a "no", an "OK" or a short order such as "push it" is not passed on to the agent; anything else you say still is.
+
+If the agent cannot take your message yet, the voice says so, and the message goes through as soon as it can.
+
+### Lost connection, other pages and hanging up
+
+If the connection drops while you send a request, Timon checks the conversation without sending the request again. If you see **Delivery not confirmed**, check for a message to the agent or a reply before repeating yourself. A **voice** bubble alone only shows what Timon heard.
+
+If Timon confirms delivery but warns that the reply may not be read aloud, look for the written answer in the conversation. You do not need to ask again.
+
+The conversation goes on when you open another page of Timon or another mission. It stays with the agent you called, and the sun stays where it is. It works the same in the conversation and everywhere else:
+
+- **Move it**: grab it anywhere and drag it. It stays where you let go, and starts there next time.
+- **Resize it**: turn the wheel or pinch on a trackpad while pointing at it, or use two fingers on a touch screen. Its size is kept too.
+- **See the controls**: point at it, or tap it. The name of the agent appears next to it, with buttons to mute the microphone, go back to the conversation when it is not on screen, and hang up. They come by themselves when something needs you, and while a dialog covers the sun.
+- **With the keyboard**: when it has the focus, the arrow keys move it, and **+** and **−** resize it.
+
+A small microphone on the edge of the sun shows whether yours is on or muted.
+
+Click the conversation button again, or hang up from the sun's controls, to end the conversation. The microphone is released as soon as it ends. Dictation and a voice conversation never share the microphone: starting a conversation stops a dictation, which keeps what it wrote, and dictation waits for the end of the conversation.
+
+[Notification sounds](notifications.md#sounds) stay off from the moment the conversation connects until it ends, in every tab and window of the same browser, even while your microphone is muted. The notifications themselves still arrive, and the sounds you missed are not played afterwards.
+
+The voice tells you instead when a job started from this conversation is finished, blocked, or waiting for you: "The floating sphere is finished and merged." It waits until nobody is speaking, groups the jobs that end close together into one sentence, and does not repeat what the agent has already told you. If the agent comes back later to a job you have heard about, the voice only says what is new. You hear about a job as a whole, not about its review or its merge. Jobs from your other conversations, and those that ended before the call, are not mentioned. Say "stop telling me" to hear no more of them until the end of the call. To know where the work stands, ask "what is finished?": the agent answers.
+
+The voice is your agent's: ask who it is, and it gives the agent's name. The work itself is done in writing, and the voice does not claim any it was not told about. Ask what the agent runs on and it names the backend and the model as they were when the conversation opened. The service that hears your microphone is named in the settings, when Timon asks for your agreement, and next to the microphone mark of the sun.
+
+On a phone, the screen stays on during a conversation where the browser allows it. Do not lock it: with the screen locked, the voice may stop reaching the phone, which is what happened when we tried on Android. It can be heard again once the phone is unlocked, and the agent's written answers are in the chat. A call left in the background without a sign ends after 10 minutes, and Timon says so when you come back to a call that ended. Timon also announces the call to the system, with a hang-up button where the phone shows one.
+
+If the voice arrives but the device does not play it, **Turn on sound** appears next to the sun.
+
+:::tip No sound on Android: check the call volume
+While the microphone is open, a phone can treat the conversation as a phone call. On Android, **call volume** is often a separate setting from **media volume**: turn it up in the phone's sound settings, or with the volume buttons during the conversation. The sound may also go to a connected Bluetooth or wired headset.
+:::
+
+Timon writes in its log (`[call] playback:`) what the player did, how smoothly the sun was drawn, and what kept arriving while the page was off screen, with no word of the conversation.
+
+**Speaking pace** sets how quickly the voice talks: **Calm**, **Normal** (natural and lively, the default) or **Fast**, for its own remarks as well as when it reads the agent's answers. The voice model is asked for that pace when a call opens, so a change applies from the next call, and it follows it more or less closely.
 
 ## Remote access
 

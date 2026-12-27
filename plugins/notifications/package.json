@@ -1,0 +1,38 @@
+{
+  "name": "@timon-ai/plugin-notifications",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "notifications",
+    "apiVersion": 40,
+    "categories": ["development"],
+    "kind": ["page", "widget"],
+    "label": "Notifications",
+    "description": "Where your agents alert you inside Timon.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "route": "/notifications",
+    "system": ["events", "http", "identity", "kit", "notifications"],
+    "client": {
+      "slots": ["cockpit.widget", "page", "settings.notifications"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

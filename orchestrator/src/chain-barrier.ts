@@ -80,6 +80,11 @@ export function hasOpenChainBarrier(taskId: string): boolean {
   return open.has(taskId);
 }
 
+/** The tasks whose chain is on its way: what follows them is not known yet. */
+export function openChainBarriers(): string[] {
+  return [...open.keys()];
+}
+
 /**
  * Waits for the chains of these tasks to be evaluated. Ids without an open
  * barrier (chain already finished, or never launched) wait for nothing.

@@ -1,0 +1,72 @@
+{
+  "nav": {
+    "terminal": "Terminal"
+  },
+  "terminal": {
+    "title": "Terminal",
+    "tabs": "Sesiones de terminal",
+    "state": {
+      "connecting": "Conectando…",
+      "retrying": "Conexión perdida, reconectando…",
+      "unauthorized": "Sesión caducada: inicia sesión de nuevo.",
+      "ended": "Sesión terminada.",
+      "exited": "El shell terminó (código {code})."
+    },
+    "actions": {
+      "new": "Nuevo terminal",
+      "kill": "Cerrar {name} (detiene su shell)",
+      "reconnect": "Reconectar ahora",
+      "popOut": "Abrir en una ventana flotante"
+    },
+    "keys": {
+      "toolbar": "Teclas adicionales",
+      "up": "Arriba",
+      "down": "Abajo",
+      "left": "Izquierda",
+      "right": "Derecha",
+      "copy": "Copiar"
+    },
+    "errors": {
+      "create": "No se pudo iniciar un terminal: {error}",
+      "kill": "No se pudo cerrar el terminal: {error}",
+      "load": "No se pudo contactar con el servicio de terminal: {error}"
+    },
+    "unavailable": {
+      "disabled": "El terminal integrado está desactivado. Un administrador puede activarlo en {settingsPath}.",
+      "forbidden": "Tu cuenta no tiene permiso para abrir un terminal (permiso \"terminal:open\").",
+      "session_required": "Inicia sesión desde el navegador para abrir un terminal.",
+      "unauthorized": "Inicia sesión para abrir un terminal.",
+      "pty_unavailable": "Esta máquina no puede iniciar un terminal: falló la carga del componente de pseudoterminal. Consulta el registro del daemon."
+    },
+    "scopes": {
+      "none": "Sin proyecto",
+      "label": "Proyectos"
+    },
+    "clipboard": {
+      "menu": "Portapapeles del terminal",
+      "copy": "Copiar",
+      "paste": "Pegar",
+      "copied": "Copiado al portapapeles.",
+      "copyFailed": "No se pudo copiar: el navegador denegó el acceso al portapapeles.",
+      "pasteFailed": "No se pudo leer el portapapeles: permite el acceso o pega con Ctrl+Shift+V (Cmd+V en Mac)."
+    },
+    "island": {
+      "marker": "Abrir en el espacio de trabajo",
+      "openedThere": "Esta sesión está abierta en el espacio de trabajo.",
+      "show": "Mostrar"
+    }
+  },
+  "islands": {
+    "close": "Cerrar",
+    "openIn": {
+      "menu": "Abrir en una división",
+      "narrow": "Abrir en el espacio de trabajo",
+      "right": "A la derecha",
+      "left": "A la izquierda",
+      "bottom": "Debajo",
+      "top": "Encima",
+      "center": "En una pestaña",
+      "float": "Como ventana emergente"
+    }
+  }
+}

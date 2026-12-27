@@ -3,10 +3,6 @@
     "common": {
       "loading": "読み込み中…"
     },
-    "dreams": {
-      "pending": "保留中 {count}",
-      "empty": "保留中のドリームはありません"
-    },
     "accountUsage": {
       "disconnected": "未サインイン",
       "connectCliThen": "CLI から {name} にサインインしてください: {command} を実行し、次に {then}。",

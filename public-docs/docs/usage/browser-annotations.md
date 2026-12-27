@@ -5,7 +5,7 @@ sidebar_position: 3.3
 
 Instead of describing an element in words ("the second button in the blue card, under the title…"), point at it. In the [built-in browser](missions.md#the-built-in-browser), press **✎**, click an element, type what should change, and send it to the agent of the conversation. The agent receives your comment, where the element is, and a picture of it; when the page is your own app running on this computer, it also gets the element's text, markup and, when it can be found, the source file that renders it.
 
-Annotations work wherever the built-in browser runs: in the desktop app on Windows, macOS and Linux, and from a web browser or the installed web app on your phone while the desktop app is running. They are provided by the **Browser annotations** plugin, on by default (**Settings → Plugins**); the Lite preset leaves it off.
+Annotations work wherever the built-in browser runs: in the desktop app on Windows, macOS and Linux, and from a web browser or the installed web app on your phone while the desktop app is running. They are provided by the **Browser annotations** plugin, on by default (**Settings → Plugins**); the Lite preset leaves it off. You can uninstall it there and reinstall it later: your annotations are kept.
 
 ## Annotate in four gestures
 

@@ -1,0 +1,20 @@
+{
+  "panel": {
+    "state": "stan",
+    "rebuilding": "przebudowa…",
+    "since": "od",
+    "mem": "pam.",
+    "build": "build",
+    "restartTitle": "Uruchamia ponownie proces orkiestratora — zabija wszystkie trwające misje. Wymaga potwierdzenia.",
+    "rebuildTitle": "npm run build, a następnie restart, jeśli build się powiedzie — zabija wszystkie trwające misje. Wymaga potwierdzenia.",
+    "confirm": "Potwierdzić?",
+    "restarting": "Ponowne uruchamianie…",
+    "restart": "Restartuj",
+    "building": "Build…",
+    "rebuild": "Przebuduj"
+  },
+  "widget": {
+    "title": "Demon Timon",
+    "description": "Stan samego Timon, dla projektu timon."
+  }
+}

@@ -13,6 +13,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { grantTestPermissions, postTestAccount } from '../../../tests/helpers/accounts.js';
+import { cli } from '../../../tests/helpers/mcp-cli-parity.js';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-mission-token-secu3-'));
 await import('../../../tests/helpers/paid-license.js');
@@ -24,14 +25,20 @@ writeFileSync(join(process.env.TIMON_HOME, 'daemon-token'), TOKEN, { encoding: '
 
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('./routes.js');
-const { registerRoutes: registerKanban } = await import('../kanban/routes.js');
-const { registerRoutes: registerKanbanCode } = await import('../kanban-code/routes.js');
-const { registerRoutes: registerNotifs } = await import('../notifications/routes.js');
+await import('../../../tests/helpers/board.js');
+const { registerRoutes: registerKanban } = await import('../../../../plugins/kanban/src/routes.js');
+const { registerRoutes: registerKanbanCode } = await import('../../../../plugins/kanban-code/src/routes.js');
+const { systemApi } = await import('../../../tests/helpers/system-api.js');
+const { useTimon: useNotificationCentre } = await import('../../../../plugins/notifications/src/timon.js');
+useNotificationCentre(await systemApi('notifications'));
+const { registerRoutes: registerNotifs } = await import('../../../../plugins/notifications/src/routes.js');
 const { registerRoutes: registerMissions } = await import('../missions/routes.js');
-const { registerRoutes: registerProjects } = await import('../projects/routes.js');
+const { registerProjectRoutes: registerProjects } = await import('../agents/project-routes.js');
 const { registerRoutes: registerAgents } = await import('../agents/routes.js');
 const { registerRoutes: registerSecrets } = await import('../secrets-vault/routes.js');
-const { registerRoutes: registerRoutines } = await import('../routines/routes.js');
+const { registerRoutes: registerRoutines } = await import('../../../../plugins/routines/src/routes.js');
+const { useTimon } = await import('../../../../plugins/routines/src/timon.js');
+useTimon(await systemApi('routines'));
 const { dbApi } = await import('../../db.js');
 const { hashApiToken, issueMissionApiToken } = await import('../../users/api-tokens.js');
 const { SETUP_ROLE_PRESETS } = await import('../../../tests/helpers/presets.js');
@@ -123,6 +130,32 @@ const adminTask = randomUUID();
 dbApi.createTask(adminTask, 'admin only', 'admin.agent', { ownerUserId: adminId });
 const adaTask = randomUUID();
 dbApi.createTask(adaTask, 'ada only', 'ada.agent', { ownerUserId: adaId });
+
+test('a background CLI explains the 401 after the same mission reopens with a new token', async () => {
+  const id = randomUUID();
+  dbApi.createMission(id, 'admin.agent', 'background job', undefined, adminId);
+  const inherited = { TIMON_MISSION_ID: id, TIMON_API_TOKEN: issueMissionApiToken(id) };
+  const status = ['status', id];
+  assert.equal((await cli(base, status, inherited)).code, 0);
+  dbApi.finishMission(id, 'completed', 0);
+  const afterExit = await cli(base, ['notify', 'report', 'job finished'], inherited);
+  assert.equal(afterExit.code, 2);
+  assert.match(afterExit.out, /background job.*previous run/i);
+  assert.match(afterExit.out, /401/);
+  dbApi.reopenMission(id);
+  const current = issueMissionApiToken(id);
+  const stale = await cli(base, status, inherited);
+  assert.equal(stale.code, 2);
+  assert.match(stale.out, /401/);
+  assert.match(stale.out, /background job.*previous run/i);
+  assert.match(stale.out, /foreground/);
+  assert.match(stale.out, /\{"error":"unauthorized"\}\s*$/);
+  assert.ok(!stale.out.includes(inherited.TIMON_API_TOKEN) && !stale.out.includes(current));
+  assert.equal((await cli(base, status, { ...inherited, TIMON_API_TOKEN: current })).code, 0);
+  const outside = await cli(base, status, { TIMON_API_TOKEN: 'bad-token' });
+  assert.match(outside.out, /401/);
+  assert.doesNotMatch(outside.out, /background job/i);
+});
 
 test('a superadmin mission token reaches no account route', async () => {
   const listUsers = await call('GET', '/api/users', { bearer: adminToken });
@@ -325,11 +358,10 @@ test('employee mission token closes only the task it runs, and none of the other
   assert.equal(dbApi.getTask(sibling)?.status, 'PENDING');
   assert.equal(dbApi.getTask(c.taskId)?.status, 'IN_PROGRESS');
 
-  // `timon task done --merged-sha`: the sha first, then the closing PUT.
+  // `timon task done --merged-sha`: the sha inside the closing PUT.
   // Another sha than the first closing's: a merge sha proves one task only.
-  const sha = await call('POST', `/api/tasks/${c.taskId}/merged-sha`, { bearer: c.token, body: { sha: 'abcdef7654321' } });
-  assert.equal(sha.status, 200, JSON.stringify(sha.json));
-  const done = await call('PUT', `/api/tasks/${c.taskId}`, { bearer: c.token, body: { status: 'DONE', done_comment: 'merged' } });
+  refusedForWrite(await call('PUT', `/api/tasks/${sibling}`, { bearer: c.token, body: { status: 'DONE', done_comment: 'merged', merged_commit_sha: 'abcdef1234567' } }));
+  const done = await call('PUT', `/api/tasks/${c.taskId}`, { bearer: c.token, body: { status: 'DONE', done_comment: 'merged', merged_commit_sha: 'abcdef7654321' } });
   assert.equal(done.status, 200, JSON.stringify(done.json));
   assert.equal(dbApi.getTask(c.taskId)?.status, 'DONE');
   assert.equal(dbApi.getTask(c.taskId)?.merged_commit_sha, 'abcdef7654321');

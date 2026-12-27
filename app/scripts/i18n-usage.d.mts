@@ -17,6 +17,7 @@ export interface KeyUsage {
 }
 
 export function codeFiles(dir?: string): string[];
+export function productFiles(): string[];
 export function objectKeys(source: string, start: number): string[] | null;
 export function scanUsage(files?: string[], options?: { root?: string }): KeyUsage;
 export function probablyUnused(keys: string[], usage: KeyUsage): string[];

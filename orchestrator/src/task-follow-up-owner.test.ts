@@ -23,7 +23,8 @@ import { writeRoles } from './projects.js';
 import { agentDir } from './paths.js';
 import { runVerificationChain } from './verification-loop.js';
 import { maybeCreateDocTask } from './doc-task.js';
-import { registerRoutes } from './plugins-bundled/kanban/routes.js';
+import '../tests/helpers/board.js';
+import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 await import('../tests/helpers/claude-provider.js');
 
 

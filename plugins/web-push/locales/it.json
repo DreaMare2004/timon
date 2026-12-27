@@ -1,0 +1,16 @@
+{
+  "denied": "Le notifiche sono bloccate per questo sito. Consentile di nuovo nelle impostazioni del browser, poi ricarica la pagina.",
+  "disabled": "Le notifiche push non sono configurate sul server: mancano le chiavi VAPID (TIMON_VAPID_PUBLIC_KEY e TIMON_VAPID_PRIVATE_KEY nell’archivio dei segreti). Riavvia il servizio dopo averle impostate.",
+  "disabledHere": "Notifiche disattivate per questo dispositivo.",
+  "enabled": "Notifiche attivate per questo dispositivo.",
+  "failed": "non riuscita",
+  "loading": "Push…",
+  "off": "Le notifiche sono disattivate per questo dispositivo",
+  "on": "Le notifiche sono attive per questo dispositivo",
+  "sent": "Inviata a {count, plural, one {# dispositivo} other {# dispositivi}}.",
+  "serverRefused": "Il server ha rifiutato l’iscrizione.",
+  "test": "Prova",
+  "turnOff": "Disattiva",
+  "turnOn": "Attiva le notifiche per questo dispositivo",
+  "unsupported": "Le notifiche push non sono disponibili qui: servono un’origine HTTPS (per esempio un indirizzo Tailscale) o localhost."
+}

@@ -1,0 +1,59 @@
+{
+  "slug": "krisp",
+  "name": "Krisp",
+  "publisher": "Krisp",
+  "category": "productivity",
+  "tagline": {
+    "en": "Meeting transcripts, summaries and action items",
+    "fr": "Transcriptions, résumés et actions de réunion"
+  },
+  "description": {
+    "en": "Lets your agents search your Krisp meetings, read transcripts and summaries, and follow action items. They can also create and complete action items, edit notes, organise meetings into folders and import recordings.",
+    "fr": "Vos agents cherchent dans vos réunions Krisp, lisent transcriptions et résumés et suivent les actions. Ils peuvent aussi créer et clore des actions, modifier des notes, ranger les réunions dans des dossiers et importer des enregistrements."
+  },
+  "examples": {
+    "en": [
+      "What did we decide in yesterday’s product meeting?",
+      "List my open action items",
+      "File this week’s client calls in one folder"
+    ],
+    "fr": [
+      "Qu’avons-nous décidé hier en réunion produit ?",
+      "Liste mes actions encore ouvertes",
+      "Range les appels clients de la semaine dans un dossier"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.krisp.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://krisp.ai",
+    "privacy": "https://krisp.ai/privacy-policy/",
+    "terms": "https://krisp.ai/terms-of-use/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://krisp.ai/blog/connect-meeting-notes-to-ai-assistants/"
+  },
+  "icon": {
+    "monogram": "Kr",
+    "color": "#FFFFFF",
+    "image": {
+      "type": "webp",
+      "data": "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",
+      "source": "https://krisp.ai/wp-content/uploads/2023/12/cropped-favicon-1-270x270.png"
+    }
+  },
+  "palette": [
+    "#131032",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (200)"
+  }
+}

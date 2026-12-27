@@ -22,11 +22,11 @@ test('the environment or the config file lock the switch, and say why', () => {
 test('the Privacy pane is filed under System when the module paints it', () => {
   const layout = buildSettingsLayout({
     rows: [], includeAdvanced: true, pluginStates: new Map(), pluginLabels: new Map(),
-    plugins: [{ id: '@timon/telemetry', origin: 'occupant', label: 'Privacy' }],
+    plugins: [{ id: 'telemetry', origin: 'occupant', label: 'Privacy' }],
     graftedGroups: new Set(), desktop: false,
   });
   const system = layout.find((c) => c.id === 'system');
   const privacy = system?.tabs.find((tab) => tab.id === 'privacy');
-  assert.ok(privacy?.kind === 'native' && privacy.hosted?.pluginId === '@timon/telemetry');
-  assert.equal(layout.find((c) => c.id === 'plugins')?.tabs.some((tab) => tab.id === '@timon/telemetry') ?? false, false);
+  assert.ok(privacy?.kind === 'native' && privacy.hosted?.pluginId === 'telemetry');
+  assert.equal(layout.find((c) => c.id === 'plugins')?.tabs.some((tab) => tab.id === 'telemetry') ?? false, false);
 });

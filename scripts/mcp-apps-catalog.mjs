@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// The Apps catalogue (`@timon/mcp-apps`) against the official MCP registry.
+// The Apps catalogue (`plugins/mcp-apps`) against the official MCP registry.
 //
 // The entries Timon ships are data reviewed by hand, one JSON file per
-// publisher (orchestrator/src/plugins-bundled/mcp-apps/catalog/). This tool
+// publisher (plugins/mcp-apps/src/catalog/). This tool
 // never writes there: it reads the registry and tells a maintainer what to
 // review, what drifted, and whether each endpoint still answers.
 //
 // Usage:
 //   node scripts/mcp-apps-catalog.mjs propose --search <term> [--out <dir>] [--limit <n>]
 //                                                             # candidates, into a scratch folder
-//   node scripts/mcp-apps-catalog.mjs check                   # reviewed entries vs the registry (exit 1 on drift)
+//   node scripts/mcp-apps-catalog.mjs check                   # reviewed entries vs their proof (exit 1 on drift)
 //   node scripts/mcp-apps-catalog.mjs probe [slug…]           # live auth probe of the reviewed entries (exit 1 on failure)
 //
 // "Official" (docs/MCP-APPS.md §2): the registry verifies a namespace by DNS or
@@ -20,7 +20,10 @@
 // GitHub namespace, an endpoint on another domain of the publisher — is only
 // accepted on an entry that says so (`registry.proof: "documented"`) and names
 // a page of the publisher that gives the endpoint (`registry.evidence`), which
-// `probe` reads again.
+// `probe` reads again. A server the registry does not list is accepted on
+// `registry.proof: "publisher"`: no registry name, and an evidence page on the
+// publisher's own website or endpoint domain (`evidenceProblems`), which gives
+// the endpoint's full address.
 //
 // No npm dependency on purpose: Node's fetch, fs and path only, so the tool
 // runs the same on the three OSes and in a bare CI image.
@@ -31,7 +34,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-export const CATALOG_DIR = join(ROOT, 'orchestrator', 'src', 'plugins-bundled', 'mcp-apps', 'catalog');
+export const CATALOG_DIR = join(ROOT, 'plugins', 'mcp-apps', 'src', 'catalog');
 export const REGISTRY = 'https://registry.modelcontextprotocol.io/v0/servers';
 
 /**
@@ -70,6 +73,64 @@ function isUnder(host, domain) {
 
 export function isSharedHost(host) {
   return SHARED_HOST_SUFFIXES.some((s) => isUnder(host, s));
+}
+
+/** Directories and package indexes: what they say of a publisher is not the publisher saying it. */
+const THIRD_PARTY_SITES = Object.freeze([
+  'mcp.so', 'glama.ai', 'pulsemcp.com', 'mcpservers.org', 'mcpmarket.com', 'smithery.ai',
+  'modelcontextprotocol.io', 'npmjs.com', 'pypi.org', 'gitbook.io', 'mintlify.app', 'readme.io',
+]);
+/** The code forges' user content: any account can write there. Their `docs.` hosts are their own. */
+const USER_CONTENT_HOSTS = Object.freeze(['github.com', 'gist.github.com', 'gitlab.com']);
+
+function httpsHost(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' ? u.hostname.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The domains an entry says its publisher holds: its website's and its endpoint's. */
+function publisherDomains(entry) {
+  return [[entry.links?.website, /^www\./], [entry.mcp?.url, /^(?:www|mcp|api)\./]].flatMap(([url, service]) => {
+    const host = httpsHost(url);
+    if (!host) return [];
+    const parent = host.replace(service, '');
+    const domain = parent.includes('.') ? parent : host;
+    return isSharedHost(domain) ? [] : [domain];
+  });
+}
+
+/**
+ * Why an entry of proof `publisher` does not hold; empty when it does. `page`
+ * is its evidence, or the address that evidence redirected to.
+ */
+export function evidenceProblems(entry, page = entry.registry?.evidence) {
+  const problems = [];
+  if (entry.registry?.name !== undefined) problems.push('proof "publisher" takes no registry name');
+  const endpoint = httpsHost(entry.mcp?.url);
+  if (!endpoint) problems.push(`${entry.mcp?.url} is not an https endpoint`);
+  else if (isSharedHost(endpoint)) problems.push(`${endpoint} is a shared host`);
+  const host = httpsHost(page);
+  if (!host) return [...problems, 'proof "publisher" without an https evidence page'];
+  if (USER_CONTENT_HOSTS.includes(host) || isSharedHost(host) || THIRD_PARTY_SITES.some((s) => isUnder(host, s))) {
+    problems.push(`evidence on ${host} is not a page of the publisher`);
+  } else if (!publisherDomains(entry).some((domain) => isUnder(host, domain))) {
+    problems.push(`evidence on ${host} is on neither the website's domain nor the endpoint's`);
+  }
+  return problems;
+}
+
+/** Whether `page` gives the endpoint's address, host and path, and not a longer one. */
+export function namesAddress(page, url) {
+  const u = new URL(url);
+  const address = `${u.host}${u.pathname}`.replace(/\/+$/, '');
+  // Pages often hold their examples as JSON or as entities.
+  const text = page.replaceAll('\\/', '/').replaceAll('&#x2F;', '/').replaceAll('&#47;', '/');
+  const escaped = address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![A-Za-z0-9.-])${escaped}(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])`, 'i').test(text);
 }
 
 /**
@@ -183,9 +244,11 @@ async function registryRecord(name, fetcher) {
 
 /**
  * What changed between a reviewed entry and the registry: the server is gone or
- * deleted, the endpoint left its remotes, or its proof no longer holds.
+ * deleted, the endpoint left its remotes, or its proof no longer holds. An
+ * entry of proof `publisher` has no record: only its evidence is judged.
  */
 export function driftOf(entry, record) {
+  if (entry.registry.proof === 'publisher') return evidenceProblems(entry);
   const problems = [];
   if (!record) return [`${entry.registry.name} is no longer in the registry`];
   const status = record._meta?.['io.modelcontextprotocol.registry/official']?.status;
@@ -228,14 +291,28 @@ function asMetadataUrl(issuer) {
  * one thing the daemon then needs and cannot do without, dynamic registration.
  */
 export async function probeEntry(entry) {
-  if (entry.registry?.proof === 'documented') {
+  const proof = entry.registry?.proof;
+  if (proof === 'documented' || proof === 'publisher') {
+    if (proof === 'publisher') {
+      const problems = evidenceProblems(entry);
+      if (problems.length) return { ok: false, detail: problems.join('; ') };
+    }
     const host = new URL(entry.mcp.url).host;
     let page = '';
+    let landed = entry.registry.evidence;
     try {
       const r = await fetch(entry.registry.evidence, { headers: { 'user-agent': 'Mozilla/5.0 (timon catalogue probe)' }, signal: AbortSignal.timeout(20_000) });
       page = r.ok ? await r.text() : '';
+      landed = r.url || landed;
     } catch { /* reported below */ }
-    if (!page.includes(host)) return { ok: false, detail: `evidence ${entry.registry.evidence} does not name ${host}` };
+    if (proof === 'publisher') {
+      // A redirect off the publisher's site would leave the proof to whoever it leads to.
+      const problems = evidenceProblems(entry, landed);
+      if (problems.length) return { ok: false, detail: problems.join('; ') };
+      if (!namesAddress(page, entry.mcp.url)) return { ok: false, detail: `evidence ${entry.registry.evidence} does not give the address ${entry.mcp.url}` };
+    } else if (!page.includes(host)) {
+      return { ok: false, detail: `evidence ${entry.registry.evidence} does not name ${host}` };
+    }
   }
   return probeEndpoint(entry);
 }
@@ -269,8 +346,14 @@ async function probeEndpoint(entry) {
     for (const as of Array.isArray(rmd?.authorization_servers) ? rmd.authorization_servers : []) issuers.push(asMetadataUrl(as));
   }
   if (!issuers.length) {
-    const rmd = await safeJson(origin + '/.well-known/oauth-protected-resource');
-    for (const as of Array.isArray(rmd?.authorization_servers) ? rmd.authorization_servers : []) issuers.push(asMetadataUrl(as));
+    // The metadata of this very path comes before the origin's.
+    const { pathname } = new URL(url);
+    const wellKnown = origin + '/.well-known/oauth-protected-resource';
+    for (const candidate of pathname === '/' ? [wellKnown] : [wellKnown + pathname, wellKnown]) {
+      const rmd = await safeJson(candidate);
+      for (const as of Array.isArray(rmd?.authorization_servers) ? rmd.authorization_servers : []) issuers.push(asMetadataUrl(as));
+      if (issuers.length || rmd?.resource) break;
+    }
   }
   if (!issuers.length) issuers.push(origin + '/.well-known/oauth-authorization-server');
   for (const metaUrl of issuers) {
@@ -301,8 +384,11 @@ async function propose(args) {
   }
   const limit = Number(argValue(args, '--limit') ?? 50);
   const out = resolve(argValue(args, '--out') ?? join(tmpdir(), 'timon-mcp-apps-proposals'));
-  const reviewed = new Set(readCatalog().map(({ entry }) => entry.registry?.name));
-  const reviewedSlugs = new Set(readCatalog().map(({ entry }) => entry.slug));
+  const catalog = readCatalog();
+  const reviewed = new Set(catalog.map(({ entry }) => entry.registry?.name));
+  // An entry of proof `publisher` has no registry name: its address says it is there.
+  const reviewedUrls = new Set(catalog.map(({ entry }) => entry.mcp?.url));
+  const reviewedSlugs = new Set(catalog.map(({ entry }) => entry.slug));
   mkdirSync(out, { recursive: true });
   let seen = 0;
   let written = 0;
@@ -311,7 +397,7 @@ async function propose(args) {
     seen++;
     if (reviewed.has(item.server?.name)) continue;
     const draft = proposalFrom(item.server);
-    if (!draft) continue;
+    if (!draft || reviewedUrls.has(draft.mcp.url)) continue;
     if (item._meta?.['io.modelcontextprotocol.registry/official']?.status === 'deleted') continue;
     const file = join(out, `${draft.slug}${reviewedSlugs.has(draft.slug) ? '.candidate' : ''}.json`);
     // A draft in the scratch folder may have been edited: same rule as the catalogue.
@@ -326,7 +412,8 @@ async function propose(args) {
 async function check() {
   let drift = 0;
   for (const { file, entry } of readCatalog()) {
-    const record = await registryRecord(entry.registry.name, fetchJson);
+    // Not in the registry: its evidence alone is judged, without a call.
+    const record = entry.registry.proof === 'publisher' ? null : await registryRecord(entry.registry.name, fetchJson);
     const problems = driftOf(entry, record);
     if (problems.length) {
       drift++;

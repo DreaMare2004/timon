@@ -1,0 +1,77 @@
+{
+  "slug": "fastmail",
+  "name": "Fastmail",
+  "publisher": "Fastmail",
+  "category": "productivity",
+  "tagline": {
+    "en": "Email, calendar and contacts",
+    "fr": "E-mails, agenda et contacts"
+  },
+  "description": {
+    "en": "Lets your agents work with your Fastmail mail, calendar and contacts. At sign-in you choose the level: read only, write (update emails, save drafts, edit contacts and events) or send emails from your address.",
+    "fr": "Vos agents travaillent avec vos e-mails, votre agenda et vos contacts Fastmail. À la connexion, vous choisissez le niveau : lecture seule, écriture (modifier des e-mails, enregistrer des brouillons, modifier contacts et événements) ou envoi d’e-mails depuis votre adresse."
+  },
+  "examples": {
+    "en": [
+      "What is on my calendar tomorrow?",
+      "Draft a reply to Sarah’s email about the budget",
+      "Find my dentist’s address in my contacts"
+    ],
+    "fr": [
+      "Qu’ai-je à l’agenda demain ?",
+      "Prépare une réponse à l’e-mail de Sarah sur le budget",
+      "Retrouve l’adresse de mon dentiste dans mes contacts"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.fastmail.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.fastmail.com",
+    "privacy": "https://www.fastmail.com/policies/privacy/",
+    "terms": "https://www.fastmail.com/policies/terms-of-service/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://www.fastmail.com/blog/an-mcp-server-for-fastmail/"
+  },
+  "icon": {
+    "monogram": "Fm",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 0 40 40",
+      "paths": [
+        {
+          "d": "M20 20L11.667 14.27V25.728L16.875 24.165L20 20Z",
+          "fill": "#FFC107"
+        },
+        {
+          "d": "M11.667 25.73H27.292C27.867 25.73 28.333 25.263 28.333 24.688V14.272L11.667 25.73Z",
+          "fill": "#1B1E20"
+        },
+        {
+          "d": "M32.871 11.151C34.603 13.667 35.623 16.713 35.623 20C35.623 28.629 28.627 35.626 19.998 35.626C14.656 35.626 9.943 32.94 7.127 28.849L4.374 28.749L3.523 31.327C7.131 36.564 13.162 40 20 40C31.045 40 40 31.046 40 20C40 15.793 38.694 11.895 36.476 8.673L33.751 8.749L32.871 11.151Z",
+          "fill": "#69B3E7"
+        },
+        {
+          "d": "M4.375 20C4.375 11.371 11.371 4.375 20 4.375C25.342 4.375 30.055 7.06 32.871 11.151L36.475 8.673C32.869 3.436 26.838 0 20 0C8.955 0 0 8.955 0 20C0 24.207 1.305 28.106 3.524 31.327L7.127 28.849C5.395 26.333 4.375 23.287 4.375 20Z",
+          "fill": "#0067B9"
+        }
+      ],
+      "source": "https://www.fastmail.com/favicon.svg"
+    }
+  },
+  "palette": [
+    "#0067B9",
+    "#69B3E7",
+    "#FFC107"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

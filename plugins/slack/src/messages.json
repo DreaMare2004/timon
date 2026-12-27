@@ -1,0 +1,112 @@
+{
+  "en": {
+    "manifest": "App manifest (JSON)",
+    "create": "Create a Slack app from the manifest",
+    "app": "App token (Basic Information → App-Level Tokens)",
+    "bot": "Bot token (OAuth & Permissions)",
+    "check": "Check the {token} token.",
+    "mismatch": "Use two tokens from the same Slack app.",
+    "missing": "Grant {scope} and reinstall the Slack app.",
+    "enable": "Enable Socket Mode in your Slack app."
+  },
+  "fr": {
+    "manifest": "Manifeste de l’application (JSON)",
+    "create": "Créer une application Slack à partir du manifeste",
+    "app": "Jeton de l’application (Basic Information → App-Level Tokens)",
+    "bot": "Jeton du bot (OAuth & Permissions)",
+    "check": "Vérifiez le jeton {token}.",
+    "mismatch": "Utilisez deux jetons de la même application Slack.",
+    "missing": "Accordez {scope} et réinstallez l’application Slack.",
+    "enable": "Activez Socket Mode dans l’application Slack."
+  },
+  "de": {
+    "manifest": "App-Manifest (JSON)",
+    "create": "Slack-App aus dem Manifest erstellen",
+    "app": "App-Token (Basic Information → App-Level Tokens)",
+    "bot": "Bot-Token (OAuth & Permissions)",
+    "check": "Prüfe das Token {token}.",
+    "mismatch": "Verwende zwei Tokens derselben Slack-App.",
+    "missing": "Erteile {scope} und installiere die Slack-App erneut.",
+    "enable": "Aktiviere Socket Mode in deiner Slack-App."
+  },
+  "es": {
+    "manifest": "Manifiesto de la aplicación (JSON)",
+    "create": "Crear una aplicación de Slack con el manifiesto",
+    "app": "Token de la aplicación (Basic Information → App-Level Tokens)",
+    "bot": "Token del bot (OAuth & Permissions)",
+    "check": "Comprueba el token {token}.",
+    "mismatch": "Usa dos tokens de la misma aplicación de Slack.",
+    "missing": "Concede {scope} y reinstala la aplicación de Slack.",
+    "enable": "Activa Socket Mode en tu aplicación de Slack."
+  },
+  "it": {
+    "manifest": "Manifesto dell’app (JSON)",
+    "create": "Crea un’app Slack dal manifesto",
+    "app": "Token dell’app (Basic Information → App-Level Tokens)",
+    "bot": "Token del bot (OAuth & Permissions)",
+    "check": "Verifica il token {token}.",
+    "mismatch": "Usa due token della stessa app Slack.",
+    "missing": "Concedi {scope} e reinstalla l’app Slack.",
+    "enable": "Attiva Socket Mode nella tua app Slack."
+  },
+  "ja": {
+    "manifest": "アプリのマニフェスト（JSON）",
+    "create": "マニフェストから Slack アプリを作成",
+    "app": "アプリトークン（Basic Information → App-Level Tokens）",
+    "bot": "ボットトークン（OAuth & Permissions）",
+    "check": "{token} トークンを確認してください。",
+    "mismatch": "同じ Slack アプリのトークンを 2 つ使用してください。",
+    "missing": "{scope} を許可し、Slack アプリを再インストールしてください。",
+    "enable": "Slack アプリで Socket Mode を有効にしてください。"
+  },
+  "ko": {
+    "manifest": "앱 매니페스트(JSON)",
+    "create": "매니페스트로 Slack 앱 만들기",
+    "app": "앱 토큰 (Basic Information → App-Level Tokens)",
+    "bot": "봇 토큰 (OAuth & Permissions)",
+    "check": "{token} 토큰을 확인하세요.",
+    "mismatch": "같은 Slack 앱의 토큰 두 개를 사용하세요.",
+    "missing": "{scope} 권한을 부여하고 Slack 앱을 다시 설치하세요.",
+    "enable": "Slack 앱에서 Socket Mode를 켜세요."
+  },
+  "nl": {
+    "manifest": "Appmanifest (JSON)",
+    "create": "Slack-app maken met het manifest",
+    "app": "App-token (Basic Information → App-Level Tokens)",
+    "bot": "Bottoken (OAuth & Permissions)",
+    "check": "Controleer het token {token}.",
+    "mismatch": "Gebruik twee tokens van dezelfde Slack-app.",
+    "missing": "Geef toestemming voor {scope} en installeer de Slack-app opnieuw.",
+    "enable": "Schakel Socket Mode in je Slack-app in."
+  },
+  "pl": {
+    "manifest": "Manifest aplikacji (JSON)",
+    "create": "Utwórz aplikację Slack z manifestu",
+    "app": "Token aplikacji (Basic Information → App-Level Tokens)",
+    "bot": "Token bota (OAuth & Permissions)",
+    "check": "Sprawdź token {token}.",
+    "mismatch": "Użyj dwóch tokenów tej samej aplikacji Slack.",
+    "missing": "Przyznaj uprawnienie {scope} i zainstaluj ponownie aplikację Slack.",
+    "enable": "Włącz Socket Mode w aplikacji Slack."
+  },
+  "pt-BR": {
+    "manifest": "Manifesto do app (JSON)",
+    "create": "Criar um app do Slack com o manifesto",
+    "app": "Token do app (Basic Information → App-Level Tokens)",
+    "bot": "Token do bot (OAuth & Permissions)",
+    "check": "Confira o token {token}.",
+    "mismatch": "Use dois tokens do mesmo app do Slack.",
+    "missing": "Conceda {scope} e reinstale o app do Slack.",
+    "enable": "Ative o Socket Mode no seu app do Slack."
+  },
+  "zh-CN": {
+    "manifest": "应用清单 (JSON)",
+    "create": "通过清单创建 Slack 应用",
+    "app": "应用令牌 (Basic Information → App-Level Tokens)",
+    "bot": "机器人令牌 (OAuth & Permissions)",
+    "check": "请检查 {token} 令牌。",
+    "mismatch": "请使用同一个 Slack 应用的两个令牌。",
+    "missing": "请授予 {scope} 权限并重新安装 Slack 应用。",
+    "enable": "请在 Slack 应用中启用 Socket Mode。"
+  }
+}

@@ -3,7 +3,7 @@
  * Express auth middleware. Shared by every module that speaks WebSocket to a
  * person (today, the web terminal).
  *
- * Extracted verbatim from `plugins-bundled/terminal-web/access.ts`.
+ * Extracted verbatim from `command-requests/terminal-access.ts`.
  */
 import type { IncomingMessage } from 'node:http';
 import { dbApi } from '../db.js';

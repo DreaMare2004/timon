@@ -35,6 +35,10 @@ export function isLocalDictationError(code: string): code is LocalFatalError {
   return (LOCAL_FATAL_ERRORS as readonly string[]).includes(code);
 }
 
+function modelsPath(): string {
+  return [settingsPath('interface', 'voice'), t('voiceSettings.title'), t('dictation.settings.models'), t('dictation.settings.manage')].join(' → ');
+}
+
 /** What to tell the user; null when the consent card already says it. */
 export function localDictationErrorMessage(code: LocalFatalError): string | null {
   switch (code) {
@@ -46,7 +50,7 @@ export function localDictationErrorMessage(code: LocalFatalError): string | null
     case 'engine-undeclared':
       return t('dictation.errors.engineUndeclared');
     case 'model-missing':
-      return t('dictation.errors.modelMissing', { settingsPath: settingsPath('interface', 'voice') });
+      return t('dictation.errors.modelMissing', { settingsPath: modelsPath() });
     case 'microphone-denied':
       return t('dictation.errors.microphoneDenied');
     case 'microphone-lost':
@@ -58,6 +62,6 @@ export function localDictationErrorMessage(code: LocalFatalError): string | null
     case 'engine-unavailable':
       return t('dictation.errors.engineUnavailable');
     case 'init-failed':
-      return t('dictation.errors.initFailed', { settingsPath: settingsPath('interface', 'voice') });
+      return t('dictation.errors.initFailed', { settingsPath: modelsPath() });
   }
 }

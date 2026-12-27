@@ -18,8 +18,7 @@ import { buildWidgetCatalog, currentWidgetId, type CatalogEntry, type WidgetSlot
  *
  * A single source now: the slot registry. The native table
  * (`widget-registry.tsx`) disappeared with the last tile that filled it; the
- * cockpit cards are the registrations of the client halves of `dreams`
- * and `vault`. The host no longer knows any "product" widget: it
+ * cockpit cards are the registrations of the client halves. The host no longer knows any "product" widget: it
  * places what registered, wherever it comes from.
  */
 
@@ -91,6 +90,7 @@ function widgetRegistrations(): Array<{ entry: WidgetSlotEntry; component: SlotE
           pluginId: slotEntry.pluginId,
           key: slotEntry.key,
           slot,
+          official: slotEntry.official,
           options: slotEntry.widget,
         },
         component: slotEntry,

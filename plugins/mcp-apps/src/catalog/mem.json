@@ -1,0 +1,64 @@
+{
+  "slug": "mem",
+  "name": "Mem",
+  "publisher": "Mem",
+  "category": "productivity",
+  "tagline": {
+    "en": "Notes, collections and recordings",
+    "fr": "Notes, collections et enregistrements"
+  },
+  "description": {
+    "en": "Lets your agents search and read your Mem notes, attachments and recordings, and create and edit notes and collections. They can move notes to the trash and delete collections for good.",
+    "fr": "Vos agents cherchent et lisent vos notes, pièces jointes et enregistrements Mem, créent et modifient notes et collections. Ils peuvent mettre des notes à la corbeille et supprimer définitivement des collections."
+  },
+  "examples": {
+    "en": [
+      "What did I write about the Lisbon trip?",
+      "Save the summary of this discussion as a note",
+      "Gather my interview notes into one collection"
+    ],
+    "fr": [
+      "Qu’ai-je noté sur le voyage à Lisbonne ?",
+      "Enregistre le résumé de cet échange dans une note",
+      "Rassemble mes notes d’entretien dans une collection"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.mem.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://get.mem.ai",
+    "privacy": "https://get.mem.ai/pages/privacy",
+    "terms": "https://get.mem.ai/pages/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.mem.ai/mcp/setup.md"
+  },
+  "icon": {
+    "monogram": "Me",
+    "color": "#FF5C45",
+    "logo": {
+      "viewBox": "-83.48 -506.43 2086.96 2086.96",
+      "paths": [
+        {
+          "d": "M1458.8 0L1037 0L1037 217.7L1458.8 217.7C1488.2 217.7 1516.3 222.9 1542.5 232.5L1037 759.5L1037 461.1C1037 206.9 830.1 0 575.8 0L154 0L154 217.7L575.8 217.7C605.2 217.7 633.3 222.9 659.5 232.5L0 920.2L154 1074.1L809 391.1C815.7 413.3 819.3 436.8 819.3 461.1L819.3 1074.1L1037 1074.1L1692 391.1C1698.7 413.3 1702.3 436.8 1702.3 461.1L1702.3 1074.1L1920 1074.1L1920 461.1C1920 206.9 1713.1 0 1458.8 0L1458.8 0Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://get.mem.ai"
+    }
+  },
+  "palette": [
+    "#FF5C45",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

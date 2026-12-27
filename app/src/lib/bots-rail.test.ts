@@ -4,10 +4,29 @@
  * one the viewer can see, and where the agents of a project go.
  */
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { PROJECT_GROUP, botMatches, groupBots, visibleGroups } from '@/plugins-client/bots/bots-rail';
-import { NO_TEAM, mainBotOf, type Bot, type BotProject, type Team } from '@/plugins-client/bots/types';
-import { isBotsViewAgent, isOrphanBot, linkedBot } from '@/plugins-client/bots/use-bots';
+import test, { before } from 'node:test';
+import { packagePart } from '@/lib/package-client-test-dom';
+import type * as Types from '../../../plugins/bots/src/types';
+import type * as List from '../../../plugins/bots/src/use-bots';
+
+type Bot = Types.Bot;
+type BotProject = Types.BotProject;
+type Team = Types.Team;
+type BotGroup = { key: string; team: Team | null; project: BotProject | null; bots: Bot[] };
+/** What `bots-rail.tsx` gives beside its component: the app does not compile the screens of a package. */
+type Rail = {
+  PROJECT_GROUP: string;
+  botMatches(bot: Bot, query: string): boolean;
+  groupBots(bots: Bot[], teams: Team[], projects?: readonly BotProject[]): BotGroup[];
+  visibleGroups(groups: readonly BotGroup[], query: string): BotGroup[];
+};
+type Part = Rail & typeof Types & typeof List;
+
+let PROJECT_GROUP: Part['PROJECT_GROUP'], botMatches: Part['botMatches'], groupBots: Part['groupBots'], visibleGroups: Part['visibleGroups'];
+let NO_TEAM: Part['NO_TEAM'], mainBotOf: Part['mainBotOf'], isBotsViewAgent: Part['isBotsViewAgent'], isOrphanBot: Part['isOrphanBot'], linkedBot: Part['linkedBot'];
+before(async () => {
+  ({ PROJECT_GROUP, botMatches, groupBots, visibleGroups, NO_TEAM, mainBotOf, isBotsViewAgent, isOrphanBot, linkedBot } = await packagePart<Part>('bots', ['bots-rail.tsx', 'types.ts', 'use-bots.ts']));
+});
 
 const bot = (over: Partial<Bot> & Pick<Bot, 'name'>): Bot => ({ ...over });
 const team = (id: string, name: string): Team => ({ id, name, color: null, created_at: 0 });

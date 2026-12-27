@@ -42,6 +42,7 @@ import { t } from '@/lib/i18n';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { CHAT_ELICITATION_SLOT } from '@/lib/plugin-host/slots';
 import { cn } from '@/lib/utils';
+import { CARD_FIELD, cardFrameClass, useDockedCard } from './docked-card';
 
 /** What a `chat.elicitation` occupant is rendered for, and the only three gestures it has. */
 export type ElicitationValueContext = {
@@ -155,7 +156,7 @@ function errorText(error: FieldError): string {
   return 'limit' in error ? t(`elicitation.fieldErrors.${error.key}`, { limit: error.limit }) : t(`elicitation.fieldErrors.${error.key}`);
 }
 
-const INPUT_CLASS = 'h-8 w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 [color-scheme:light] dark:[color-scheme:dark] [@media_(pointer:coarse)]:text-[16px]';
+const INPUT_CLASS = cn(CARD_FIELD, 'h-8 w-full min-w-0 rounded-md px-2.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 [color-scheme:light] dark:[color-scheme:dark] [@media_(pointer:coarse)]:text-[16px]');
 
 const INPUT_TYPE: Readonly<Record<string, string>> = {
   text: 'text', email: 'email', url: 'url', date: 'date', datetime: 'datetime-local', number: 'number',
@@ -317,6 +318,7 @@ function hostOf(url: string): string {
 /** The product's occupant of `chat.elicitation`. Takes no props: everything comes from `useElicitation()`. */
 export function ElicitationCard(): ReactElement | null {
   const ctx = useElicitation();
+  const docked = useDockedCard();
   const fields = ctx?.request.fields;
   const [draft, setDraft] = useState<ElicitationDraft>(() => initialDraft(fields ?? []));
   // A field shows its error once the person left it: an empty form is not "wrong" yet.
@@ -337,8 +339,8 @@ export function ElicitationCard(): ReactElement | null {
   return (
     <div
       className={cn(
-        'flex flex-col gap-2.5 rounded-xl rounded-tl-sm border bg-card px-3.5 py-3 text-[13px] shadow-elev-1 transition-[border-color,box-shadow] duration-200 dark:bg-surface-2',
-        open ? 'border-[hsl(var(--warning)/0.5)]' : request.status === 'accepted' ? 'border-[hsl(var(--success)/0.5)]' : 'border-border',
+        'flex flex-col gap-2.5',
+        cardFrameClass(docked, open ? 'border-[hsl(var(--warning)/0.5)]' : request.status === 'accepted' ? 'border-[hsl(var(--success)/0.5)]' : 'border-border'),
         highlighted && 'ring-2 ring-[hsl(var(--warning))] shadow-[0_0_28px_hsl(var(--warning)/0.55)]',
       )}
       data-elicitation={request.status}
@@ -390,14 +392,14 @@ export function ElicitationCard(): ReactElement | null {
             </div>
           ) : null}
           {request.mode === 'url' && request.acceptable ? (
-            <span className="text-[11.5px] text-muted-foreground">{t('elicitation.urlHint')}</span>
+            <span className="text-[11.5px] text-muted-foreground">{t(request.completedAt !== null ? 'elicitation.urlDone' : 'elicitation.urlHint')}</span>
           ) : null}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" data-card-actions>
             <Button type="submit" size="sm" className="h-7 gap-1.5" disabled={!canAccept} data-decision="accept">
               <Check className="size-3" aria-hidden />
               {t('elicitation.accept')}
             </Button>
-            <Button type="button" size="sm" variant="outline" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void decline()} data-decision="decline">
+            <Button type="button" size="sm" variant="flat" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void decline()} data-decision="decline">
               <X className="size-3" aria-hidden />
               {t('elicitation.decline')}
             </Button>

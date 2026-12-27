@@ -33,7 +33,8 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 import { z } from 'zod';
 import { TIMON_HOME, SKILLS_DIR, skillFile } from './paths.js';
-import { SkillExistsError, readToolsValue, writeSkillFile } from './skills.js';
+import { pluginOfOrigin } from './plugins/agent-origin.js';
+import { SKILL_CREATOR_MARK, SkillExistsError, readToolsValue, skillCreator, writeSkillFile } from './skills.js';
 
 export type SkillSource = 'timon' | 'claude-user' | 'project' | 'plugin';
 export type SkillFormat = 'timon' | 'claude-skill' | 'claude-cmd';
@@ -56,6 +57,8 @@ export type SkillEntry = {
   model?: string;
   /** A skill of higher precedence carries the same id → shadowed. */
   shadowed?: boolean;
+  /** Id of the Timon plugin that created this Timon skill (`ctx.skills`). */
+  provided_by?: string;
   size: number;
   updated_at: number;
 };
@@ -130,11 +133,20 @@ function deriveTitle(content: string, fm: ParsedFrontmatter, fallback: string): 
   return h ? h[1]!.trim() : fallback;
 }
 
-/** First non-empty line of the body, truncated — fallback description. */
+const DESCRIPTION_MAX = 500;
+
+/**
+ * The frontmatter description, else the first paragraph of the body, whole: a
+ * hard-wrapped line is not where the sentence ends.
+ */
 function deriveDescription(body: string, fm: ParsedFrontmatter): string {
   if (fm.description) return fm.description;
-  const firstPara = body.replace(/^#.*$/m, '').trim().split('\n').find((l) => l.trim());
-  return firstPara ? firstPara.trim().slice(0, 200) : '';
+  const lines = body.split('\n').map((line) => line.trim());
+  const start = lines.findIndex((line) => line !== '' && !line.startsWith('#'));
+  if (start < 0) return '';
+  const end = lines.findIndex((line, i) => i > start && (line === '' || line.startsWith('#')));
+  const text = lines.slice(start, end < 0 ? undefined : end).join(' ');
+  return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1)}…` : text;
 }
 
 /**
@@ -146,7 +158,7 @@ export function describeSkill(content: string): string {
   const { fm, body } = parseFrontmatter(content);
   const folded = fm.description === '>' || fm.description === '|' || fm.description === '>-' || fm.description === '|-';
   const text = deriveDescription(body, folded ? {} : fm).replace(/\s+/g, ' ').trim();
-  return text.length > 500 ? `${text.slice(0, 499)}…` : text;
+  return text.length > DESCRIPTION_MAX ? `${text.slice(0, DESCRIPTION_MAX - 1)}…` : text;
 }
 
 /* ───────────────────────── scanners ───────────────────────── */
@@ -160,9 +172,20 @@ function safeRead(path: string): string | null {
   try { return readFileSync(path, 'utf8'); } catch { return null; }
 }
 
+/**
+ * Sub-folders of `dir`, symbolic links (junctions on Windows) to a folder
+ * included: a skill kept in its own repository and linked into
+ * `~/.claude/skills` is loaded by Claude Code, and `Dirent.isDirectory()` is
+ * false for a link. A dangling link or a link to a file is dropped.
+ */
 function listDirs(dir: string): string[] {
-  try { return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); }
-  catch { return []; }
+  let entries: import('node:fs').Dirent[];
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return []; }
+  return entries.filter((d) => {
+    if (d.isDirectory()) return true;
+    if (!d.isSymbolicLink()) return false;
+    try { return statSync(join(dir, d.name)).isDirectory(); } catch { return false; }
+  }).map((d) => d.name);
 }
 
 /** Recursive list of the `*.md` under a folder (for namespaced commands). */
@@ -339,16 +362,35 @@ function scanPlugins(): SkillEntry[] {
   let parsed: { plugins?: Record<string, Array<{ installPath?: string }>> };
   try { parsed = JSON.parse(manifest); } catch { return []; }
   const out: SkillEntry[] = [];
+  // A plugin installed with `--scope local` is recorded once per project, all
+  // sharing one cache folder: scan each folder once, or every skill repeats.
+  const scanned = new Set<string>();
+  // The same plugin can sit in two cache folders (two versions, or two
+  // marketplaces): its ids then repeat across installs. The first keeps the
+  // id, the others are shadowed, as already done within one install.
+  const seenIds = new Set<string>();
   for (const [key, installs] of Object.entries(parsed.plugins ?? {})) {
     const pluginName = key.split('@')[0]!; // "code-review@market" → "code-review"
     for (const inst of installs ?? []) {
       const root = inst.installPath;
       if (!root || !existsSync(root)) continue;
-      out.push(...scanPluginSkills(root, pluginName));
+      let real: string;
+      try { real = realpathSync(root); } catch { real = resolve(root); }
+      const dedupeKey = process.platform === 'win32' ? real.toLowerCase() : real;
+      if (scanned.has(dedupeKey)) continue;
+      scanned.add(dedupeKey);
+      const fromInstall = scanPluginSkills(root, pluginName);
       // commands : <root>/commands/ ou <root>/.claude/commands/
       for (const sub of ['commands', join('.claude', 'commands')]) {
-        out.push(...scanCommandDir(join(root, sub), 'plugin', 'global', false, pluginName));
+        fromInstall.push(...scanCommandDir(join(root, sub), 'plugin', 'global', false, pluginName));
       }
+      const idsOfInstall = new Set<string>();
+      for (const e of fromInstall) {
+        if (seenIds.has(e.id)) e.shadowed = true;
+        idsOfInstall.add(e.id);
+      }
+      for (const id of idsOfInstall) seenIds.add(id);
+      out.push(...fromInstall);
     }
   }
   return out;
@@ -366,6 +408,7 @@ function scanTimon(): SkillEntry[] {
     const content = safeRead(file);
     if (content == null) continue;
     const { fm, body } = parseFrontmatter(content);
+    const plugin = pluginOfOrigin(skillCreator(id));
     out.push({
       id,
       title: deriveTitle(content, fm, id),
@@ -373,6 +416,7 @@ function scanTimon(): SkillEntry[] {
       source: 'timon', format: 'timon', scope: 'global',
       path: file, editable: true,
       allowed_tools: fm.allowed_tools,
+      ...(plugin ? { provided_by: plugin } : {}),
       size: st.size, updated_at: st.mtimeMs,
     });
   }
@@ -619,6 +663,8 @@ export function planSkillImport(entry: SkillEntry): SkillImportPlan {
         if (rel !== 'SKILL.md' && !sameFile(abs, entry.path)) plan.skipped.push(rel);
         continue;
       }
+      // A copied folder never says which plugin created the import.
+      if (rel.toLowerCase() === SKILL_CREATOR_MARK) { plan.skipped.push(rel); continue; }
       let st: import('node:fs').Stats;
       try { st = lstatSync(abs); } catch { plan.skipped.push(rel); continue; }
       if (st.isDirectory()) {

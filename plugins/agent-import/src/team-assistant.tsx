@@ -319,13 +319,13 @@ function AgentsStep({ onBack }: { onBack?: () => void }) {
         </label>
       )}
       {unknown && (
-        <div className="flex flex-col gap-1 rounded-md bg-amber-500/10 p-3">
+        <div className="flex flex-col gap-1 rounded-md bg-warning/10 p-3">
           <span className="text-sm font-medium">{t('team.variables.title')}</span>
           <span className="text-xs text-muted-foreground">{t('team.variables.body', { names: unknownList(unknown) })}</span>
         </div>
       )}
       {warnings.length > 0 && (
-        <div className="flex flex-col gap-1.5 rounded-md bg-amber-500/10 p-3">
+        <div className="flex flex-col gap-1.5 rounded-md bg-warning/10 p-3">
           <span className="text-sm font-medium">{t('preview.warnings')}</span>
           <WarningList items={warnings} />
         </div>

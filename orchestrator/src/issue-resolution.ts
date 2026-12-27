@@ -10,7 +10,7 @@
  * `issue-closing.ts`), in the project's own repository: an issue the job only
  * mentions (`Refs`) is not resolved yet. The text is a template, never written
  * from the issue's text: "fixed by #51, merged into main", then the idea's
- * public note (`@timon/todo-outcomes`) when it has one, its mentions defused so
+ * public note (package `todo-outcomes`) when it has one, its mentions defused so
  * publishing it notifies nobody by surprise. The issue's author follows the
  * issue and hears of the comment anyway.
  *
@@ -39,7 +39,7 @@ export function defuseMentions(text: string): string {
   return text.replace(/(^|[^\w`/])@([A-Za-z0-9][A-Za-z0-9-]{0,38}(?:\/[A-Za-z0-9_.-]+)?)/g, '$1`@$2`');
 }
 
-/** The public note of an idea, when `@timon/todo-outcomes` stored one. */
+/** The public note of an idea, when the `todo-outcomes` package stored one. */
 export function publicNote(todoId: number): string | null {
   try {
     const row = db.prepare(`SELECT public_note FROM todo_outcome WHERE todo_id = ?`).get(todoId) as { public_note: string | null } | undefined;

@@ -7,7 +7,7 @@
  * sources, only one placed: that was the gap of §10.12.
  *
  * The slot registry is now the only source of placement: the cockpit tiles are
- * the registrations of the client halves of `dreams` and `vault`, and
+ * the registrations of the client halves, bundled or installed, and
  * the native table no longer exists.
  * The `natives` parameter stays the entry point for entries that would not come
  * from the registry; it is empty in the product.
@@ -32,6 +32,8 @@ export type WidgetSlotEntry = {
   key?: string;
   /** Registration slot, necessarily of the `widget` kind. */
   slot: string;
+  /** Registered by the product: a package Timon vouches for (`RegisterOptions.official`). */
+  official?: boolean;
   /** What the registration declares about itself: title, heights, frame, zone. */
   options?: WidgetOptions;
 };
@@ -88,10 +90,10 @@ export function pluginPlacementId(pluginId: string, key?: string): string {
   return `${PLUGIN_ID_PREFIX}${pluginId}${key ? `:${key}` : ''}`;
 }
 
-/** Same-module former keys, then the cross-module ids a bundled widget may carry. */
-function formerIdsOf(pluginId: string, options: WidgetOptions | undefined): string[] {
+/** Same-module former keys, then the ids a widget of the product had under another module. */
+function formerIdsOf({ pluginId, official, options }: WidgetSlotEntry): string[] {
   const ids = (options?.formerKeys ?? []).map((k) => pluginPlacementId(pluginId, k || undefined));
-  if (pluginId.startsWith('@timon/')) ids.push(...(options?.formerIds ?? []));
+  if (official || pluginId.startsWith('@timon/')) ids.push(...(options?.formerIds ?? []));
   return ids;
 }
 
@@ -143,7 +145,7 @@ export function buildWidgetCatalog(
       ...(options?.tabTitle ? { tabTitle: options.tabTitle } : {}),
       ...(options?.liveCount ? { liveCount: true } : {}),
       ...(options?.placedByDefault ? { placedByDefault: true } : {}),
-      ...(formerIdsOf(entry.pluginId, options).length ? { formerIds: formerIdsOf(entry.pluginId, options) } : {}),
+      ...(formerIdsOf(entry).length ? { formerIds: formerIdsOf(entry) } : {}),
       // The declared zone is only a first-placement preference: the slot alone
       // cannot give it when two zones share it (the cockpit rails). Nothing checks
       // it here: the model does not know which zones are mounted, and a missing

@@ -29,6 +29,7 @@ import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { TIMON_HOME } from './paths.js';
+import { drain } from './sliced-work.js';
 import { composePrompt, type PromptPart, type PromptPresentation } from './prompt-presentation.js';
 import { replyAttachment, replyPart, type ReplyTarget } from './reply-to.js';
 
@@ -190,6 +191,15 @@ export function purgeChatAttachments(
   ttlMs: number,
   now: number = Date.now(),
 ): PurgeOutcome {
+  return drain(purgeChatAttachmentsSteps(lifetimeOf, ttlMs, now));
+}
+
+/** `purgeChatAttachments` one folder per step: a folder's decision and its removal stay in the same step. */
+export function* purgeChatAttachmentsSteps(
+  lifetimeOf: (missionId: string) => MissionLifetime | null,
+  ttlMs: number,
+  now: number = Date.now(),
+): Generator<void, PurgeOutcome> {
   const root = chatAttachmentsRoot();
   const out: PurgeOutcome = { removed: [], keptLive: 0, keptRecent: 0 };
   let entries: string[];
@@ -199,6 +209,7 @@ export function purgeChatAttachments(
     return out; // nothing was ever attached
   }
   for (const entry of entries) {
+    yield;
     const dir = join(root, entry);
     const life = lifetimeOf(entry);
     if (life?.live) { out.keptLive += 1; continue; }
@@ -282,9 +293,9 @@ export function pastedParts(inputs: unknown): PromptPart[] {
 export const MAX_VOICE_CONTEXT_CHARS = 6_000;
 
 /**
- * Context of a turn delegated by the GPT-Live voice layer: the recent spoken
- * exchanges the agent never received (GPT-Live answered them itself), and the
- * fact that its answer will be read aloud. Written by the browser, which alone
+ * Context of a turn delegated by the voice of a call: the recent spoken
+ * exchanges the agent never received (the voice answered them itself, in the
+ * agent's name), and the fact that its answer will be read aloud. Written by the browser, which alone
  * holds the transcript; folded in the bubble like a paste.
  */
 export function voiceContextParts(context: unknown): PromptPart[] {
@@ -300,7 +311,7 @@ export function voiceContextParts(context: unknown): PromptPart[] {
       `<voice_conversation>`,
       text,
       `</voice_conversation>`,
-      `The user is talking to you by voice through a voice assistant, which reads your answer aloud in short form. Lead with the essential answer in a few plain sentences; code, lists and details stay in the chat.`,
+      `The user is talking to you by voice. A voice assistant speaks in your name: it said the lines marked "Voice assistant" itself, and reads your answer aloud in short form. Lead with the essential answer in a few plain sentences; code, lists and details stay in the chat. Their hands may be busy: when they ask for a page of Timon, open it with the ui_navigate tool, never with a link.`,
     ].join('\n'),
   }];
 }

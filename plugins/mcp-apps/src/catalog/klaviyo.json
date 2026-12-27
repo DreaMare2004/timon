@@ -1,0 +1,64 @@
+{
+  "slug": "klaviyo",
+  "name": "Klaviyo",
+  "publisher": "Klaviyo",
+  "category": "marketing",
+  "tagline": {
+    "en": "Email and SMS marketing, profiles and reports",
+    "fr": "Marketing e-mail et SMS, profils et rapports"
+  },
+  "description": {
+    "en": "Lets your agents read reports and manage campaigns, flows, lists, profiles and templates in Klaviyo. They can send or schedule campaigns, change subscriptions and delete data. Needs an Owner, Admin or Manager role.",
+    "fr": "Vos agents lisent les rapports et gèrent campagnes, flux, listes, profils et modèles Klaviyo. Ils peuvent envoyer ou programmer des campagnes, modifier des abonnements et supprimer des données. Rôle Owner, Admin ou Manager requis."
+  },
+  "examples": {
+    "en": [
+      "How did my email campaigns perform in the last 30 days?",
+      "Which flows convert best?",
+      "Draft a campaign for the summer sale"
+    ],
+    "fr": [
+      "Quels résultats pour mes campagnes e-mail des 30 derniers jours ?",
+      "Quels flux convertissent le mieux ?",
+      "Prépare une campagne pour les soldes d’été"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.klaviyo.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.klaviyo.com",
+    "privacy": "https://www.klaviyo.com/legal/privacy/privacy-notice",
+    "terms": "https://www.klaviyo.com/legal/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developers.klaviyo.com/en/docs/connect_to_the_klaviyo_mcp_server.md"
+  },
+  "icon": {
+    "monogram": "Kl",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "-14.78 -58.78 295.56 295.56",
+      "paths": [
+        {
+          "d": "M266 178L0 178L0 0L266 0L210.165 89Z",
+          "fill": "#232326"
+        }
+      ],
+      "source": "https://www.klaviyo.com"
+    }
+  },
+  "palette": [
+    "#232326",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

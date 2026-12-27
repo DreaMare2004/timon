@@ -1,9 +1,13 @@
 import { existsSync } from 'node:fs';
 import { getHost } from './host/index.js';
+import { contentLanded } from './squash-proof.js';
 import { loadConfig } from './agent-config.js';
+import { chainBranchOf, userChainOfStep } from './chain-code.js';
 import { integrationOfTask } from './chain-landing.js';
 import { localTargetOf } from './git-integration.js';
-import { db, dbApi, isCodeOnlyPipeline, type TaskRow } from './db.js';
+import { db, dbApi, type TaskRow } from './db.js';
+import { isCodeOnlyPipeline } from './pipeline-modes.js';
+import { taskRepoAgentOf } from './user-pipeline-step.js';
 
 /** Null distinguishes an unavailable inspection from an empty branch. */
 export type GitInspection = {
@@ -131,16 +135,20 @@ export function shaInBase(
 
 type Git = (args: string[]) => { code: number; stdout: string };
 
+const GIT_OPTS = (repoPath: string) => ({
+  cwd: repoPath,
+  timeout: 5_000,
+  stdio: ['ignore', 'pipe', 'ignore'] as ['ignore', 'pipe', 'ignore'],
+});
+
 function gitIn(repoPath: string): Git {
-  return (args) => getHost().exec('git', args, {
-    cwd: repoPath,
-    timeout: 5_000,
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
+  return (args) => getHost().exec('git', args, GIT_OPTS(repoPath));
 }
 
+const resolveArgs = (ref: string): string[] => ['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`];
+
 function resolveCommit(git: Git, ref: string): string | null {
-  const r = git(['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`]);
+  const r = git(resolveArgs(ref));
   return r.code === 0 ? r.stdout.trim() || null : null;
 }
 
@@ -189,6 +197,8 @@ export function evaluateMergeClose(input: {
       if (!head) { undecided.push(`branch ${branch} not found`); continue; }
       const contained = isAncestor(git, head, base);
       if (contained === null) { undecided.push(`ancestry of ${branch} unknown`); continue; }
+      // A squash merge leaves no ancestry: accept content already applied in the base.
+      if (!contained && contentLanded(repoPath, head, base)) { heads.push({ branch, head }); continue; }
       if (!contained) {
         return {
           refusal:
@@ -218,7 +228,8 @@ export function evaluateMergeClose(input: {
       }
       if (inBase === null) undecided.push(`ancestry of ${sha} unknown`);
       for (const { branch, head } of heads) {
-        const carries = isAncestor(git, head, commit);
+        let carries = isAncestor(git, head, commit);
+        if (carries === false && contentLanded(repoPath, head, commit)) carries = true;
         if (carries === false) {
           return {
             refusal:
@@ -261,25 +272,56 @@ export function branchWork(repoPath: string | null, branch: string | null): Bran
     const git = gitIn(repoPath);
     const head = resolveCommit(git, `refs/heads/${branch}`);
     if (!head) return null;
-    const log = git(['reflog', 'show', '--format=%H %gs', `refs/heads/${branch}`, '--']);
-    const entries = log.code === 0
-      ? log.stdout.trim().split('\n')
-        .map((l) => /^([0-9a-f]{40}) (.*)$/i.exec(l))
-        .filter((m): m is RegExpExecArray => m !== null)
-      : [];
-    // Newest first. A refresh that fast-forwarded the branch onto its base put
-    // the base's commits on its first-parent line: the coder's work starts
-    // after the latest one, else where the branch was created.
-    const fastForward = entries.find((m) => /^merge [^:]*: Fast-forward\b/.test(m[2]!));
-    const start = fastForward?.[1] ?? entries[entries.length - 1]?.[1] ?? null;
+    const start = branchStart(git(reflogArgs(branch)));
     if (!start) return { start: null, head, commits: [] };
-    const list = git(['rev-list', '--first-parent', '--no-merges', `${start}..${head}`]);
-    if (list.code !== 0) return { start: null, head, commits: [] };
-    const commits = list.stdout.trim().split('\n').filter((l) => l.length > 0);
-    return { start, head, commits };
+    return ownCommits(start, head, git(revListArgs(start, head)));
   } catch {
     return null;
   }
+}
+
+/**
+ * `branchWork` without blocking the event loop. The verification catch-up runs
+ * it on the daemon's loop every 120 s for each closed task with an empty diff:
+ * three synchronous git calls (plus their config reads) froze every API call
+ * for ~200 ms per task. Same answer as `branchWork`.
+ */
+export async function branchWorkAsync(repoPath: string | null, branch: string | null): Promise<BranchWork | null> {
+  if (!repoPath || !branch || !existsSync(repoPath)) return null;
+  try {
+    const git = (args: string[]) => getHost().execAsync('git', args, GIT_OPTS(repoPath));
+    const resolved = await git(resolveArgs(`refs/heads/${branch}`));
+    const head = resolved.code === 0 ? resolved.stdout.trim() || null : null;
+    if (!head) return null;
+    const start = branchStart(await git(reflogArgs(branch)));
+    if (!start) return { start: null, head, commits: [] };
+    return ownCommits(start, head, await git(revListArgs(start, head)));
+  } catch {
+    return null;
+  }
+}
+
+const reflogArgs = (branch: string): string[] => ['reflog', 'show', '--format=%H %gs', `refs/heads/${branch}`, '--'];
+const revListArgs = (start: string, head: string): string[] => ['rev-list', '--first-parent', '--no-merges', `${start}..${head}`];
+
+/** Where the coder's work starts, read from the branch's reflog. */
+function branchStart(log: { code: number; stdout: string }): string | null {
+  const entries = log.code === 0
+    ? log.stdout.trim().split('\n')
+      .map((l) => /^([0-9a-f]{40}) (.*)$/i.exec(l))
+      .filter((m): m is RegExpExecArray => m !== null)
+    : [];
+  // Newest first. A refresh that fast-forwarded the branch onto its base put
+  // the base's commits on its first-parent line: the coder's work starts
+  // after the latest one, else where the branch was created.
+  const fastForward = entries.find((m) => /^merge [^:]*: Fast-forward\b/.test(m[2]!));
+  return fastForward?.[1] ?? entries[entries.length - 1]?.[1] ?? null;
+}
+
+function ownCommits(start: string, head: string, list: { code: number; stdout: string }): BranchWork {
+  if (list.code !== 0) return { start: null, head, commits: [] };
+  const commits = list.stdout.trim().split('\n').filter((l) => l.length > 0);
+  return { start, head, commits };
 }
 
 /** One commit of a coder's branch, as a doc brief quotes it. */
@@ -327,15 +369,21 @@ export function branchInBase(repoPath: string | null, branch: string | null, bas
 
 /**
  * The branches a `merge` task integrates: its coders' branches, never its own
- * `timon/merge/<id>`. A chained merge hangs off a review, which carries the
- * coder's branch once dispatched (else its chain root does); a `code-group`
- * merge hangs off the code tasks themselves.
+ * `timon/merge/<id>`. A user pipeline's merge step integrates its chain's
+ * branch, whatever step it follows. Any other chained merge hangs off a
+ * review, which carries the coder's branch once dispatched (else its chain
+ * root does); a `code-group` merge hangs off the code tasks themselves.
  */
 export function mergeSourceBranches(task: TaskRow): string[] {
   const branches = new Set<string>();
   const add = (branch: string | null | undefined) => {
     if (branch && branch !== task.branch_name) branches.add(branch);
   };
+  const own = userChainOfStep(task);
+  if (own) {
+    add(chainBranchOf(own.root).branch_name);
+    return [...branches];
+  }
   let deps: unknown;
   try { deps = JSON.parse(task.deps); } catch { return []; }
   if (!Array.isArray(deps)) return [];
@@ -378,7 +426,7 @@ export function mergedShaOwner(
 /** Where git can tell whether a task's sha landed: its worktree, else its agent's repository. */
 export function taskRepo(task: TaskRow): string | null {
   if (task.worktree_path && existsSync(task.worktree_path)) return task.worktree_path;
-  try { return loadConfig(task.agent_name).cwd ?? null; } catch { return null; }
+  try { return loadConfig(taskRepoAgentOf(task)).cwd ?? null; } catch { return null; }
 }
 
 /** The sha a `merge` task's DONE will carry: the one sent, else the stored one,

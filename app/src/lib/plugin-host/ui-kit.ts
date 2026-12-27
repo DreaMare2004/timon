@@ -14,6 +14,9 @@
  * CONTRACT, and every export added to it can never be removed (see
  * `docs/SDK-COMPAT.md`).
  */
+import { useSyncExternalStore } from 'react';
+import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
+import { useDictationSettingsPage } from '@/lib/dictation/settings-page';
 import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
 import { AnchoredPopover } from '@/components/anchored-popover';
 import { Dialog, DialogPortal, DialogOverlay, DialogTrigger, DialogClose, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -32,10 +35,10 @@ import {
 import { MenuActionItem } from '@/components/ui/menu-action-item';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { useTodoItem } from '@/plugins-client/kanban/todo-badge-slot';
-import { useTodoDetail } from '@/plugins-client/kanban/todo-detail-slot';
+import { useTodoItem } from '@/components/kanban/todo-badge-slot';
+import { useTodoDetail } from '@/components/kanban/todo-detail-slot';
 import { useMissionItem } from '@/plugins-client/missions/mission-badge-slot';
-import { useAgentMenuItem } from '@/plugins-client/bots/agent-menu-slot';
+import { useAgentMenuItem } from '@/components/agent-editor/agent-menu-slot';
 import { useAgentsView } from '@/lib/agents-views';
 import { useAgentsCanvasStyle } from '@/lib/agents-canvas-style';
 import { useAgentsActionMenu } from '@/lib/agents-actions';
@@ -67,6 +70,8 @@ import { useUpdateDialog } from '@/components/updates/update-dialog-context';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { MessageActionButton, useChatMessage, useComposerReply } from '@/components/chat/message-actions';
 import { useChatMission } from '@/components/chat/chat-mission';
+import { useCallBubble } from '../voice/bubble';
+import { callInProgress, onCallStart } from '../voice/quiet';
 import { useModelPicker } from '@/components/model-picker/picker-context';
 import { useProviderCliCards } from '@/components/provider-cli/provider-cli-context';
 import { useTaskForm } from '@/components/task-form/task-form-context';
@@ -95,18 +100,37 @@ import { BoardCard } from '@/components/board-card';
 import { DetailShell } from '@/components/detail-shell';
 import { DetailFrame } from '@/components/detail-frame';
 import { NavLink } from '@/components/nav-link';
-import { useKanbanCard } from '@/plugins-client/kanban/kanban-card-context';
-import { useTodoForm } from '@/plugins-client/kanban/todo-form-context';
-import { useJobDialog } from '@/plugins-client/kanban/job-dialog-context';
-import { usePublishDialog } from '@/plugins-client/kanban/publish-dialog-context';
-import { usePullRequestDialog } from '@/plugins-client/kanban/pull-request-dialog-context';
-import { GitStackProjectPicker, useGitStackProject } from '@/plugins-client/kanban/git-stack-project';
-import { useTodoOpener } from '@/plugins-client/kanban/todo-opener';
+import { useKanbanCard } from '@/lib/kanban/kanban-card-context';
+import { useTodoForm } from '@/lib/kanban/todo-form-context';
+import { useJobDialog } from '@/lib/kanban/job-dialog-context';
+import { usePublishDialog } from '@/lib/kanban/publish-dialog-context';
+import { usePullRequestDialog } from '@/lib/kanban/pull-request-dialog-context';
+import { usePipelineEditor } from '@/lib/kanban/pipeline-editor-context';
+import { GitStackProjectPicker, useGitStackProject } from '@/components/kanban/git-stack-project';
+import { useTodoOpener } from '@/components/kanban/todo-opener';
 import { useProjectSettings } from '@/components/project-settings-slot';
 import { useProjectSignal } from '@/components/project-signal/project-signal';
+import { useMarketplaceCard, useMarketplacePage } from '@/components/marketplace/marketplace-context';
+import {
+  usePluginEmptyState, usePluginInstallButton, usePluginRow, usePluginTile,
+} from '@/components/plugins-area/pieces-context';
+import { usePluginBento } from '@/components/plugins-area/bento-context';
+import { usePluginCover } from '@/components/plugins-area/cover-context';
+import { usePluginTypes } from '@/components/plugins-area/head-context';
+import { usePluginPro } from '@/components/plugins-area/pro-context';
+import { useItemPage, useItemRow, useItemTile } from '@/components/plugins-area/items/context';
+import { useSkillHolders, useSkillRecipients } from '@/components/skills/slots-context';
+import { useConnectorAccess } from '@/components/plugins-area/connectors/access-context';
+import { useMessagingConnections } from '@/hooks/use-messaging-connections';
 import { ProjectSignalAction, ProjectSignalLine } from '@/components/project-signal/signal-line';
 import { useWidgetAttention, useWidgetCount, useWidgetInFront, useWidgetMenu } from '@/components/widget-host/widget-self';
 import { onAccountSwitch } from '@/lib/account-change';
+import { useStandaloneApp } from '@/components/standalone/standalone-app-context';
+
+/** A floating card can step aside while Settings owns the screen. */
+export function useSettingsOpen(): boolean {
+  return useSyncExternalStore(subscribeSettingsOverlay, settingsOverlayOpen, () => false);
+}
 
 /** What `@timon/ui` exposes. One object, so `platform-globals` and the served
  *  module cannot list different members. */
@@ -172,14 +196,14 @@ export const UI_KIT = {
   // (`chat.left.widget`, `chat.right.widget`; client API 24).
   useChatMission,
   // The built-in browser a `browser.toolbar` / `browser.drawer` occupant is
-  // painted in (client API 13), its recording (`@timon/browser-recording`),
+  // painted in (client API 13), its recording (package `browser-recording`),
   // the picture a `browser.surface` layer sits on and the annotations
-  // (`@timon/browser-annotations`, same wave).
+  // (package `browser-annotations`, same wave).
   useBrowserChrome, useBrowserRecording, useBrowserSurface, useBrowserAnnotations,
   // The model selector (client API 13, `model.picker`): the host a replacement
   // is painted for, and the catalogue, ordering, search and favourites the
   // product's picker reads — a replacement needs nothing of the core beyond these.
-  useModelPicker, useBackendCatalog, vendorLabel, isPickable, accountStateHint,
+  useCallBubble, useModelPicker, useBackendCatalog, vendorLabel, isPickable, accountStateHint,
   byPower, matchesQuery, formatWindow, useModelFavorites,
   // What the product's rows and header show beyond the catalogue's names: the
   // "new" badge, the provider's declared limits, an account's state.
@@ -247,6 +271,29 @@ export const UI_KIT = {
   // A project's state line (client API 24, `project.signal`): the project, card or panel,
   // whether it sleeps, and `report` for the problems it sees; the line and its gestures.
   useProjectSignal, ProjectSignalLine, ProjectSignalAction,
+  // The plugin catalog (client API 38): a card of the Discover tab and of a publisher's page
+  // (`marketplace.card`), and a plugin's page (`marketplace.page`, `marketplace.plugin.section`).
+  // The occupant paints; the reads and the Install, Update and Revert gestures stay the host's.
+  useMarketplaceCard, useMarketplacePage,
+  // The pieces the screens of the Plugins area share (client API 38): `plugins.tile`,
+  // `plugins.row`, `plugins.install` and `plugins.empty`.
+  usePluginTile, usePluginRow, usePluginInstallButton, usePluginEmptyState,
+  // The bento at the head of Discover (client API 38): `plugins.bento`.
+  usePluginBento,
+  // The banner at the head of a plugin's, connector's or skill's page (client API 38): `plugins.cover`.
+  usePluginCover,
+  // The type chips at the head of the Plugins area (client API 38): `plugins.types`.
+  usePluginTypes,
+  // The call to Timon Pro (client API 38): `plugins.pro`.
+  usePluginPro,
+  // The card connectors and skills share (client API 38): `items.tile`, `items.row` and `items.page`.
+  useItemTile, useItemRow, useItemPage,
+  // The pieces several skill screens share (client API 38): `skills.recipients` and `skills.holders`.
+  useSkillRecipients, useSkillHolders,
+  // "Who can use it?" of an MCP server (client API 38): `connectors.access`.
+  useConnectorAccess,
+  // The messaging connections of the person, for the settings of a transport's plugin (client API 41).
+  useMessagingConnections,
   // What a widget hands its tab in a stack (client API 19): a count, a dot while something waits
   // for the person, its header actions moved to the widget's menu, and whether it is in view.
   useWidgetCount, useWidgetAttention, useWidgetMenu, useWidgetInFront,
@@ -269,10 +316,15 @@ export const UI_KIT = {
   // page read through the daemon, `refresh`, the placed gestures and `run`, the check log and
   // the diff; the occupant draws the window, the reads and the gestures stay the host's.
   usePullRequestDialog,
+  // The Kanban pipelines editor (client API 37, `kanban.pipeline.editor`): the pipelines the
+  // account sees, the selected one and its selected step, the agents of the project in
+  // context; the occupant paints, the reads and the selection stay the page's.
+  usePipelineEditor,
   // The page of one provider (client API 16, `settings.provider.section`): the provider on
   // screen, its status, `refresh` and `back`; the frame the product's sections use, and
   // its row (a title and a status at the left, one action and a "…" menu at the right).
   useProviderPage, ProviderSection, ProviderSettingRow,
+  useDictationSettingsPage, useSettingsOpen,
   // One provider's row (client API 16, `providers.row`): the provider it is painted for, how
   // to open its page, the surface's action; and the host, to paint rows of your own.
   useProviderRow, ProviderRow,
@@ -285,12 +337,26 @@ export const UI_KIT = {
   // The signed-in account became another one (client API 20): a module cache of what a
   // plugin read from the daemon empties itself, as the product's own stores do. No id given.
   onAccountChange: onAccountSwitch,
+  // A voice call is on in this browser (client API 40): a plugin that makes a sound asks first,
+  // and cuts the one it is playing when a call begins.
+  callInProgress, onCallStart,
+  // The window of a standalone app (client API 30): the badge on its icon, a
+  // notification, the title after its name; `null` outside such a window.
+  useStandaloneApp,
 };
 
 /**
  * A few members by name, as the served `ui.js` hands them to a third-party
  * bundle: a bundled half that holds itself to the public surface
  * (`local-dictation`, TODO #484 §3.5) imports them from `@timon/ui` the same
- * way. Values of `UI_KIT`, never other ones.
+ * way, and so does a test that reads the sources of a package. Values of `UI_KIT`, never other ones.
  */
-export { Button, createTranslator, formatNumber, getLocale, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t };
+export {
+  AnchoredPopover, apiErrorMessage, BoardCard, BrandMark, Button, callInProgress, cn, confirmAction, createTranslator, DetailShell, Dialog, DialogClose,
+  DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuTrigger, formatAgeShort, formatDate, formatDateTime, formatNumber, formatRelativeTime, getLocale,
+  HUD_SURFACE, Input, NativeViewCover, onCallStart, parseApiError, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
+  TooltipContent, TooltipProvider, TooltipTrigger, useBackendCatalog, useJobDialog, useKanbanCard, usePipelineEditor, useProjectSettings,
+  usePublishDialog, usePullRequestDialog, useTodoForm, useTodoItem, useTodoOpener, useWidgetAttention, useWidgetCount, useWidgetInFront,
+  useWidgetMenu, useDictationSettingsPage,
+};

@@ -7,16 +7,23 @@
 export {
   PLUGIN_API_VERSION,
   type PluginManifest,
+  type PluginPresentation,
   type PluginSetting,
   type PluginWebhookDecl,
   type PluginDictationDecl,
+  type PluginVoiceDecl, type PluginVoiceEngineDecl, type PluginSpeechDecl, type PluginSpeechEngineDecl,
   type PluginDictationEngineDecl,
   type PluginMascotDecl,
   type PluginSecretDecl,
   type PluginHttpDecl,
   type PluginHttpHostDecl,
+  type PluginStandaloneDecl,
+  type PluginStandalonePermission,
+  type PluginMcpServerDecl,
 } from './contract/manifest.js';
-export type { PluginPermission } from './contract/permissions.js';
+export type {
+  PluginLegacyPipelinePermission, PluginPermission, PluginPermissions, PluginPermissionRequestInput, PluginPermissionRequestResult,
+} from './contract/permissions.js';
 /** A route error the webview translates: `res.status(404).json(apiError('not_found', 'not found'))` (client API 15). */
 export {
   apiError,
@@ -44,7 +51,7 @@ export type {
   PluginSyncEffect,
 } from './contract/effects.js';
 export type { PluginEventKind } from './contract/events.js';
-export type { PluginMissionInput } from './contract/missions.js';
+export type { PluginMissionInput, PluginRemoteOrigin } from './contract/missions.js';
 export type { PluginSecrets } from './contract/secrets.js';
 export type {
   PluginTodo,
@@ -122,15 +129,39 @@ export type {
  * four (`ctx.events.on`, with `events:subscribe` + a read permission), each with
  * its `origin`. What a plugin creates is owned by `plugin:<id>`. Errors carry a
  * `PluginAutomationErrorCode`.
+ *
+ * The pipelines part (`ctx.pipelines`, the `pipelines:*` permissions and the
+ * `pipeline_*` events) is deprecated: it keeps working, and Kanban pipelines
+ * (`ctx.kanban.pipelines`) replace it.
  */
 export type {
   PluginAutomationErrorCode, PluginAutomationEvent, PluginAutomationEventKind, PluginAutomationEventMap,
+  PluginLegacyPipelineEventKind,
   PluginOwnPipeline, PluginPipeline, PluginPipelineEvent, PluginPipelineInput, PluginPipelineRun,
   PluginPipelineRunStartedEvent, PluginPipelineRunStatus, PluginPipelineStep, PluginRoutine,
   PluginRoutineEvent, PluginRoutineInput, PluginRoutinePatch, PluginTriggerEvent, PluginWorkflow,
   PluginWorkflowDetail, PluginWorkflowRun, PluginWorkflowRunEvent, PluginWorkflowRunStatus,
   PluginWorkflowRunSummary,
 } from './contract/automation.js';
+
+/**
+ * Kanban pipelines and approvals, API 37. `ctx.kanban.pipelines` reads the
+ * built-ins and the pipelines the plugin owns, and writes only those
+ * (`kanban-pipelines:read` / `kanban-pipelines:write`); `registerStepKind` and
+ * `registerProof` contribute a daemon-run job step and a proof, named
+ * `<plugin-id>:<id>` (`kanban-pipelines:extend`). `ctx.approvals.list` gives
+ * the approvals waiting on the caller's chains (`approvals:read`); deciding
+ * stays a person's gesture. The events `kanban_pipeline_*` and `approval_*`
+ * carry their `origin`.
+ */
+export type {
+  PluginApproval, PluginApprovalEvent, PluginApprovalEventKind, PluginApprovals, PluginKanbanPipeline,
+  PluginKanbanPipelineErrorCode, PluginKanbanPipelineEvent, PluginKanbanPipelineEventKind, PluginKanbanPipelineEventMap,
+  PluginKanbanPipelineInput, PluginKanbanPipelineIssue, PluginKanbanPipelinePatch, PluginKanbanPipelines,
+  PluginPipelineConfigValue, PluginPipelineFieldType, PluginPipelineOutputField, PluginPipelineProof,
+  PluginPipelineStepDefinition, PluginProofDefinition, PluginStepField, PluginStepJob, PluginStepKindDefinition,
+  PluginStepResult, PluginStepRunContext,
+} from './contract/kanban-pipelines.js';
 
 /**
  * Timon agents, API 7 (`ctx.agents`, permissions `agents:read` /
@@ -250,9 +281,24 @@ export type {
   PluginMissionFork, PluginMissionForkInput, PluginMissionOrigin, PluginMissionSearchFilter,
   PluginMissionSearchResult, PluginMissionSendResult, PluginMissionSpawnOverrides,
   PluginMissionStartedEvent, PluginMissionSummary, PluginMissionTranscriptDeltaEvent,
-  PluginMissionTranscriptEvent, PluginMissionTurnCompleteEvent, PluginMissionTitleChangedEvent,
+  PluginMissionTranscriptEvent, PluginMissionTurnCompleteEvent, PluginMissionTitleChangedEvent, PluginReadOnlyMissionOptions,
+  PluginMissionOutcomeEvent, PluginMissionQuietEvent, PluginJobSettledEvent,
   PluginStopReport, PluginStopScope, PluginTraceOptions,
 } from './contract/missions.js';
+
+/**
+ * The lineage of a piece of work, API 40 (`ctx.missions.lineage`,
+ * `ctx.kanban.lineage`, permissions `missions:read` and `kanban:read`): where a
+ * mission or a task comes from, what it started, and where each part stands,
+ * across projects and within what the caller may read. The events
+ * `mission_outcome` and `mission_quiet` (`missions:read`) say when a delegated job
+ * declares how it stands, or stops without a word; `job_settled` (`missions:read`
+ * and `kanban:read`) says once that a whole job, its chain included, is over or stuck.
+ */
+export type {
+  PluginLineageMission, PluginLineagePage, PluginLineageSeries, PluginLineageTask, PluginMissionLineage,
+  PluginMissionLineageOptions, PluginTaskLineage, PluginTaskLineageOptions, PluginWorkWait,
+} from './contract/lineage.js';
 
 /**
  * Timon's memory, API 10 (`ctx.memory`, permissions `memory:read` /
@@ -286,6 +332,8 @@ export type {
   PluginProjectEventKind, PluginProjectEventMap, PluginProjectInput, PluginProjectOrigin,
   PluginProjectPatch, PluginProjectRoles, PluginProjectUpdatedEvent, PluginProjectWarning,
   PluginProjectWrite, PluginRoleInput, PluginRoleSpec, PluginWorkspace,
+  PluginProjectRole, PluginProjectAction, PluginProjectGrant, PluginProjectAccess, PluginProjectAccessVia,
+  PluginProjectMembershipHandle, PluginProjectMembershipSource,
 } from './contract/projects.js';
 export type {
   PluginSeriesErrorCode, PluginSeriesFallbackInput, PluginSeriesFallbackResult, PluginSeriesRoleInput,
@@ -359,14 +407,19 @@ export type {
  * `ctx.users`, `backendAccounts` (`accounts:*`, a superadmin's
  * request), `ctx.plugins` and `ctx.modules` (`plugins:*`), `ctx.system`
  * (`system:read` / `system:logs`), `ctx.backup`, `ctx.browser`,
- * `ctx.docs`, `ctx.license` (edition only). Refusals carry a
+ * `ctx.docs`, `ctx.license` (edition, and from API 32 the licence features
+ * the manifest declares). Refusals carry a
  * `PluginAdminErrorCode`.
  */
 export type {
   PluginAccountChange,
+  PluginAccountOperation,
   PluginAccountProvider,
   PluginAccountUser,
+  PluginAuditDetail,
   PluginAuditEntry,
+  PluginAuditQuery,
+  PluginAuditValue,
   PluginBackendAccount,
   PluginDirectoryEntry,
   PluginDirectoryViewer,
@@ -374,6 +427,7 @@ export type {
   PluginPermissionAction,
   PluginPermissionCatalog,
   PluginPermissionChoice,
+  PluginPermissionExplanation,
   PluginPermissionSource,
   PluginPermissionSourceHandle,
   PluginProviderAccount,
@@ -384,6 +438,20 @@ export type {
   PluginSessionResponse,
 } from './contract/accounts.js';
 export type { PluginAdminErrorCode } from './contract/admin.js';
+
+/**
+ * Acting for a local account that accepted it, API 33 — `ctx.accountLinks`
+ * (`accounts:act-for`, sensitive, signed plugins only): the plugin requests a
+ * link to one account, its holder accepts it in Timon; the plugin then
+ * answers, stops, talks to and starts work for that account only, with its
+ * rights and on its own rows.
+ */
+export type {
+  PluginAccountActionOptions, PluginAccountActions, PluginAccountLink, PluginAccountLinkAction, PluginAccountLinkEndReason,
+  PluginAccountLinkError, PluginAccountLinkErrorCode, PluginAccountLinkEvent, PluginAccountLinkEventKind, PluginAccountLinkEventMap,
+  PluginAccountLinkLimits, PluginAccountLinkRequest, PluginAccountLinks, PluginAccountLinkStatus, PluginLinkedMissionInput,
+  PluginLinkedTaskInput,
+} from './contract/account-links.js';
 export type {
   PluginBackupArchive, PluginBackupStatus,
 } from './contract/backup.js';
@@ -391,12 +459,13 @@ export type { PluginBrowserSession } from './contract/browser.js';
 export type { PluginDocHit } from './contract/docs.js';
 export type {
   PluginDoctorReport, PluginLogKind, PluginLogsOptions, PluginSystemHealth,
+  PluginRemoteExecution, RemoteExecutionRefusal,
 } from './contract/system.js';
 export type { PluginEdition } from './contract/edition.js';
 export type {
   PluginHttpCallInput, PluginHttpCallResult, PluginSecretInfo, PluginSecretInput,
 } from './contract/secrets.js';
-export type { PluginInfo } from './contract/plugins.js';
+export type { PluginInfo, PluginSkipReason } from './contract/plugins.js';
 export type { PluginModuleInfo } from './contract/modules.js';
 
 /**
@@ -434,11 +503,23 @@ export type {
   PluginWorkflowExecutorResult, PluginWorkflowTriggerContext, PluginWorkflowTriggerDefinition,
 } from './contract/integration.js';
 
+/**
+ * Contracts between plugins, API 39 — host half. `ctx.contracts`: the plugin
+ * that defines a contract (`contracts:define`) lists its implementers and calls
+ * the one it chose; an implementer (`contracts:implement`, sensitive, signed
+ * plugins) names the contract in its manifest's `implements`. Errors carry a
+ * `code`.
+ */
+export type {
+  PluginContractCallContext, PluginContractDefinition, PluginContractErrorCode, PluginContractHandler,
+  PluginContractImplementer, PluginContracts,
+} from './contract/integration.js';
+
 /** Per-user connections of a plugin-declared type, available from apiVersion 7. */
 export type {
   PluginConnectionApproval, PluginConnectionField, PluginConnectionSecretField,
   PluginConnectionTestContext, PluginConnectionTestResult, PluginConnectionTypeDefinition,
-  PluginUserConnection,
+  PluginUserConnection, PluginUserConnectionInput, PluginUserConnectionPatch,
 } from './contract/integration.js';
 
 /** Read-only follow-up of a messaging connection's receipts (`ctx.connections.receipts`), available from apiVersion 14. */
@@ -446,6 +527,18 @@ export type {
   PluginConnectionReceipts, PluginConnectionReceiptsOptions, PluginIntegrationReceipt,
   PluginIntegrationReceiptCounts, PluginIntegrationReceiptStatus,
 } from './contract/integration.js';
+
+/** Listening transports, followed conversations, prompts and access, available from apiVersion 41. */
+export type {
+  PluginConnectionAccess, PluginConnectionPerson, PluginConnectionPlace, PluginConnectionStatus,
+  PluginInboundAttachment, PluginInboundResult, PluginListenerState, PluginMessagePlace,
+  PluginMessageSender, PluginPromptChoice, PluginPromptOutcome, PluginReplyProgress,
+  PluginReplyStatus, PluginReplyTarget, PluginSinkErrorCode, PluginTransportPlaces,
+  PluginTransportPost, PluginTransportPrompt, PluginTransportSink,
+} from './contract/integration.js';
+
+/** HTML cards an agent shows, carried to a messaging service and back, available from apiVersion 42. */
+export type { PluginCardAction, PluginCardResult, PluginReplyCard, PluginTransportCards } from './contract/integration.js';
 
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
 export type { AccountUsage, UsageProbeOptions, UsageWindow } from './provider/types.js';
@@ -658,7 +751,30 @@ export type AgentsViewOptions = {
   order?: number;
 };
 
+/**
+ * The section of a project's panel a `project.settings` row goes in (client
+ * API 37). Without one, the row sits under "Integrations"; a Timon older than
+ * API 37 ignores it the same way.
+ */
+export type ProjectSettingsSectionOptions = {
+  /**
+   * The section's id (lowercase letters, digits, `.`, `_`, `-`; 40
+   * characters at most). Rows of several plugins naming the same id share
+   * one section; the first row's `label` titles it.
+   */
+  id: string;
+  /** The section's title; pass your own translated text. */
+  label: string;
+  /**
+   * The product section it follows: `project`, `agents`, `work`, `usage`,
+   * `git`, `services` or `integrations`. Absent or unknown: after them all.
+   */
+  after?: string;
+};
+
 import type { DictationEngine } from './dictation.js';
+import type { CallBubbleOptions, VoiceEngine, SpeechEngine } from './voice.js';
+export type * from './voice.js';
 import type { MascotPart } from './contract/mascot.js';
 
 export type { MascotHeadComponent, MascotPart, MascotPartLabel, MascotPoint } from './contract/mascot.js';
@@ -750,11 +866,20 @@ export type ClientContext = {
      * it, the entry shows at the end of the main list and cannot be moved or
      * hidden. The host owns the editing row (grip, eye) and makes the entry's
      * own content inert meanwhile: paint a plain link, nothing more.
+     *
+     * In `project.settings`, `section` (API 37) puts the row in a section of
+     * its own in the project's panel, placed after the product section it
+     * names; it throws on any other slot. An older host ignores it and paints
+     * the row under "Integrations".
+     *
+     * In `call.bubble`, `bubble` (API 40) says whether the component wants a
+     * window outside the call's conversation; it throws on any other slot.
      */
     register(
       options: {
         slot: string; key?: string; widget?: WidgetOptions; island?: IslandContentOptions; view?: AgentsViewOptions;
-        dictation?: DictationEngine; mascotPart?: MascotPart; children?: SlotChildren;
+        voice?: VoiceEngine; speech?: SpeechEngine; bubble?: CallBubbleOptions;
+        dictation?: DictationEngine; mascotPart?: MascotPart; section?: ProjectSettingsSectionOptions; children?: SlotChildren;
       },
       Component?: ClientComponent,
     ): () => void;

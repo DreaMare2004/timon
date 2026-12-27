@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { after, before } from 'node:test';
 import {
   AGENTS_VIEW_SLOT, agentsViewHref, agentsViews, canonicalAgentsViewKey, resolveAgentsView,
 } from './agents-views';
@@ -8,10 +8,26 @@ import './i18n-test-locales';
 import { declareLayoutSlots } from './plugin-host/client-plugin-host';
 import { clientContext } from './plugin-host/loader';
 import { resetSlotsForTests, slotEntries, slotEntry, register, slotKind } from './plugin-host/slots';
+import { packageClient } from './package-client-test-dom';
+import { BUNDLED_CLIENT_PLUGINS } from '../plugins-client/index';
 import { mountBundledClients } from '../plugins-client/mount';
 import { isSlotAdmissible } from './plugin-host/slot-compat';
 import type { Capabilities } from './capabilities';
 
+/** The styles of a package go in the page's head. */
+let leaveDom: () => void;
+before(async () => {
+  const { JSDOM } = await import('jsdom');
+  const { window } = new JSDOM('', { url: 'http://localhost/' });
+  const former = ['window', 'document'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: window });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: window.document });
+  leaveDom = () => { for (const [key, was] of former) { if (was) Object.defineProperty(globalThis, key, was); else Reflect.deleteProperty(globalThis, key); } };
+});
+after(() => { leaveDom(); });
+
+/** The product with the Projects view installed: a package, as anything outside the socle. */
+const withProjects = async () => mountBundledClients(null, [...BUNDLED_CLIENT_PLUGINS, await packageClient('agents-projects')]);
 const views = () => agentsViews(slotEntries(AGENTS_VIEW_SLOT));
 
 test('an address names a view by its key; the former names of Projects still open it', () => {
@@ -22,17 +38,17 @@ test('an address names a view by its key; the former names of Projects still ope
   for (const value of [null, undefined, '', 'Canvas', '../x', 'a b', 'x'.repeat(65)]) assert.equal(canonicalAgentsViewKey(value), null, String(value));
 });
 
-test('the product lists Canvas then Projects, and opens on the canvas', () => {
+test('the product lists Canvas then Projects, and opens on the canvas', async () => {
   resetSlotsForTests();
   declareLayoutSlots();
   setLocale('en');
-  const dispose = mountBundledClients(null);
+  const dispose = await withProjects();
   const list = views();
   assert.deepEqual(list.map((view) => [view.key, view.label, view.pluginId, view.isDefault]), [
     ['canvas', 'Canvas', '@timon/agents', true],
-    ['projects', 'Projects', '@timon/agents-projects', false],
+    ['projects', 'Projects', 'agents-projects', false],
   ]);
-  for (const view of list) assert.ok(view.Icon, `${view.key} has a picto`);
+  for (const view of list) assert.ok(view.Icon ?? view.icon, `${view.key} has a picto`);
   // The bare route is the default view's address; the others carry their key.
   assert.equal(agentsViewHref(list, 'canvas'), '/agents');
   assert.equal(agentsViewHref(list, 'projects'), '/agents?view=projects');
@@ -45,11 +61,11 @@ test('the product lists Canvas then Projects, and opens on the canvas', () => {
   assert.equal(resolveAgentsView([], 'canvas'), null);
 });
 
-test('a plugin view joins the selector with what it says about itself', () => {
+test('a plugin view joins the selector with what it says about itself', async () => {
   resetSlotsForTests();
   declareLayoutSlots();
   setLocale('en');
-  const off = mountBundledClients(null);
+  const off = await withProjects();
   // Through the context a third-party half receives: `view` travels with the registration.
   const ctx = clientContext('acme-3d', [AGENTS_VIEW_SLOT]);
   ctx.slots.register({ slot: AGENTS_VIEW_SLOT, key: 'space', view: { label: '  3D space  ', icon: '<svg/>', order: 15 } }, () => null);
@@ -83,7 +99,7 @@ test('the examples/plugin-agents-view template adds its view with the SDK alone'
   resetSlotsForTests();
   declareLayoutSlots();
   setLocale('en');
-  const off = mountBundledClients(null);
+  const off = await withProjects();
   const pkg = JSON.parse(readFileSync(resolve(process.cwd(), '..', 'examples', 'plugin-agents-view', 'package.json'), 'utf8')) as {
     timon: { id: string; client: { slots: string[] } };
   };
@@ -138,10 +154,10 @@ test('without the canvas, the first view of the list is the one the page opens o
   assert.equal(agentsViewHref(list, 'a'), '/agents');
 });
 
-test('a product label is a key of the locale files, read when the selector paints', () => {
+test('a product label is a key of the locale files, read when the selector paints', async () => {
   resetSlotsForTests();
   declareLayoutSlots();
-  const dispose = mountBundledClients(null);
+  const dispose = await withProjects();
   setLocale('fr');
   assert.equal(views().find((view) => view.key === 'projects')?.label, 'Projets');
   setLocale('en');
@@ -158,18 +174,18 @@ test('a viewer who may not open /agents gets none of its views', () => {
   dispose();
 });
 
-test('Projects is independently disabled and restored through plugin lifecycle', () => {
+test('Projects is removed and installed again on its own', async () => {
   resetSlotsForTests();
   declareLayoutSlots();
-  const dispose = mountBundledClients(null);
-  assert.equal(slotEntry('agents.view', 'projects')?.pluginId, '@timon/agents-projects');
+  const dispose = await withProjects();
+  assert.equal(slotEntry('agents.view', 'projects')?.pluginId, 'agents-projects');
   dispose();
-  const caps: Capabilities = { edition: 'full', profile: 'local', capabilities: [], modules: [{ id: '@timon/agents-projects', tier: 'std', active: false, reason: 'disabled', missing: [] }], ui: { hidden: [], home: '/' }, kernel: true, developer: { unsignedPlugins: false } };
-  const off = mountBundledClients(caps);
+  const off = mountBundledClients(null);
   assert.equal(slotEntry('agents.view', 'projects'), null);
+  assert.equal(resolveAgentsView(views(), 'projects')?.key, 'canvas', 'its address opens the canvas');
   assert.equal(slotKind('agents.left.widget'), 'list', 'the sidebar hosts survive removing a view');
   off();
-  const on = mountBundledClients(null);
+  const on = await withProjects();
   assert.ok(slotEntry('agents.view', 'projects'));
   on();
 });
@@ -182,30 +198,5 @@ test('Company is an exact plugin slot and disappears when its package is dispose
   const dispose = register({ slot: 'agents.view', key: 'company', pluginId: 'company' }, () => null);
   assert.equal(slotEntry('agents.view', 'company')?.pluginId, 'company');
   dispose();
-  assert.equal(slotEntry('agents.view', 'company'), null);
-});
-
-test('Company ships with the app but stays hidden until its ui option says otherwise', () => {
-  resetSlotsForTests();
-  declareLayoutSlots();
-  // Beta 12/09/2026: the module ships and runs, its surfaces do not.
-  const dispose = mountBundledClients(null);
-  assert.equal(slotEntry('agents.view', 'company'), null);
-  assert.equal(slotEntry('page', '/company'), null);
-  dispose();
-  const caps: Capabilities = { edition: 'full', profile: 'local', capabilities: [], modules: [{ id: '@timon/company', tier: 'std', active: false, reason: 'disabled', missing: [] }], ui: { hidden: [], home: '/' }, kernel: true, developer: { unsignedPlugins: false } };
-  const off = mountBundledClients(caps);
-  assert.equal(slotEntry('agents.view', 'company'), null);
-  off();
-});
-
-test('Company comes back whole when the config opts into its ui option', () => {
-  resetSlotsForTests();
-  declareLayoutSlots();
-  const caps: Capabilities = { edition: 'full', profile: 'local', capabilities: [], modules: [{ id: '@timon/company', tier: 'std', active: true, reason: null, missing: [], options: { ui: true } }], ui: { hidden: [], home: '/' }, kernel: true, developer: { unsignedPlugins: false } };
-  const on = mountBundledClients(caps);
-  assert.equal(slotEntry('agents.view', 'company')?.pluginId, '@timon/company');
-  assert.equal(slotEntry('page', '/company')?.pluginId, '@timon/company');
-  on();
   assert.equal(slotEntry('agents.view', 'company'), null);
 });

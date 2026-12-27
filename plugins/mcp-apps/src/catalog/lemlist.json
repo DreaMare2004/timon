@@ -1,0 +1,69 @@
+{
+  "slug": "lemlist",
+  "name": "lemlist",
+  "publisher": "lemlist",
+  "category": "marketing",
+  "tagline": {
+    "en": "Outreach campaigns, leads and replies",
+    "fr": "Campagnes de prospection, prospects et réponses"
+  },
+  "description": {
+    "en": "Lets your agents build lemlist campaigns, find and add leads, follow replies and read reports. They can launch campaigns that message your leads, and delete campaigns.",
+    "fr": "Vos agents construisent des campagnes lemlist, trouvent et ajoutent des prospects, suivent les réponses et lisent les rapports. Ils peuvent lancer des campagnes qui écrivent à vos prospects, et supprimer des campagnes."
+  },
+  "examples": {
+    "en": [
+      "Which campaign gets the most replies?",
+      "Draft a three-step sequence for marketing directors",
+      "Add these contacts to the trade show campaign"
+    ],
+    "fr": [
+      "Quelle campagne obtient le plus de réponses ?",
+      "Rédige une séquence en trois étapes pour des directeurs marketing",
+      "Ajoute ces contacts à la campagne du salon"
+    ]
+  },
+  "mcp": {
+    "url": "https://app.lemlist.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.lemlist.com",
+    "privacy": "https://www.lemlist.com/legal/privacy-policy",
+    "terms": "https://www.lemlist.com/legal/terms"
+  },
+  "registry": {
+    "name": "io.github.l3mpire/lemlist",
+    "proof": "documented",
+    "evidence": "https://developer.lemlist.com/mcp/setup.md"
+  },
+  "icon": {
+    "monogram": "le",
+    "color": "#316BFF",
+    "logo": {
+      "viewBox": "51.13 51.13 97.74 97.74",
+      "paths": [
+        {
+          "d": "M94.537 53.572L141.179 53.572C144.079 53.572 146.429 55.922 146.429 58.822L146.429 66.179C146.429 69.079 144.079 71.429 141.179 71.429L94.537 71.429C91.638 71.429 89.287 69.079 89.287 66.179L89.287 58.822C89.287 55.922 91.638 53.572 94.537 53.572Z",
+          "fill": "#FFFFFF"
+        },
+        {
+          "d": "M94.537 91.075L132.847 91.075C135.746 91.075 138.097 93.426 138.097 96.325L138.097 103.683C138.097 106.582 135.746 108.933 132.847 108.933L94.537 108.933C91.638 108.933 89.287 106.582 89.287 103.683L89.287 96.325C89.287 93.426 91.638 91.075 94.537 91.075Z",
+          "fill": "#FFFFFF"
+        },
+        {
+          "d": "M146.429 133.82L146.429 141.178C146.429 144.076 144.077 146.428 141.179 146.428L107.657 146.428L74.135 146.428C63.098 145.722 54.278 136.903 53.573 125.866L53.573 58.822C53.573 55.924 55.924 53.572 58.822 53.572L66.18 53.572C69.078 53.572 71.43 55.924 71.43 58.822L71.43 114.922C71.43 122.464 77.536 128.571 85.079 128.571L141.179 128.571C144.077 128.571 146.429 130.923 146.429 133.82Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://web-assets.lemlist.com/lemlist/brand/lemlist-logo.svg"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

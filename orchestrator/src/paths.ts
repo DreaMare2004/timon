@@ -148,7 +148,7 @@ export const PLUGINS_DIR = join(TIMON_HOME, 'plugins');
 /** User-added backend profiles, one `<id>.json` each (docs/BACKENDS-OUVERTS.md §3). */
 export const BACKENDS_DIR = join(TIMON_HOME, 'backends');
 /** Notification sounds a user imported, `<userId>/<event>` + `<event>.json`
- *  (`plugins-bundled/notifications/sound-routes.ts`). Never served by path:
+ *  (`plugins/notifications/src/sound-routes.ts`). Never served by path:
  *  only through the owner's authenticated route. */
 export const NOTIFICATION_SOUNDS_DIR = join(TIMON_HOME, 'notification-sounds');
 export const PLUGINS_DATA_DIR = join(TIMON_HOME, 'plugins-data');
@@ -203,6 +203,9 @@ export const LICENSE_STATE_FILE = join(TIMON_HOME, 'license.state.json');
  *  (`plugins-bundled/settings/partner-lead.ts`). `0600`, zone `secrets`: personal
  *  data under its own consent, never exported nor shown to a mission. */
 export const PARTNER_LEADS_FILE = join(TIMON_HOME, 'partner-leads.json');
+/** The standalone apps installed from `page` plugins: name, logo, plugin and
+ *  owner of each (`standalone-apps/store.ts`, contract in docs/PLUGINS.md). */
+export const STANDALONE_APPS_FILE = join(TIMON_HOME, 'standalone-apps.json');
 
 export const projectDir = (slug: string) => join(PROJECTS_DIR, slug);
 export const projectRolesFile = (slug: string) => join(projectDir(slug), 'roles.json');
@@ -242,7 +245,7 @@ export const ZONES = {
   /** Exported only with `--with-archive`. */
   archive: ['archive'],
   /** Rebuildable: never exported, first candidate for cleanup. */
-  cache: ['run', 'worktrees', 'codex-runs', 'grok-runs', 'provider-runs', 'provider-cache', 'browser-profiles', 'tmp', 'tts', 'backups', 'plans', 'quarantine', '_salvage-e2e-parcours', 'appearance.json'],
+  cache: ['run', 'worktrees', 'codex-runs', 'grok-runs', 'voice-runs', 'provider-runs', 'provider-cache', 'browser-profiles', 'tmp', 'tts', 'backups', 'plans', 'quarantine', '_salvage-e2e-parcours', 'appearance.json'],
 } as const;
 
 export type Zone = keyof typeof ZONES;

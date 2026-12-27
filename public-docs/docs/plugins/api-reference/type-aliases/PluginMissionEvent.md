@@ -3,7 +3,7 @@
 
 # Type Alias: PluginMissionEvent
 
-> **PluginMissionEvent** = [`PluginMissionStartedEvent`](PluginMissionStartedEvent.md) \| [`PluginMissionTurnCompleteEvent`](PluginMissionTurnCompleteEvent.md) \| [`PluginMissionTitleChangedEvent`](PluginMissionTitleChangedEvent.md) \| [`PluginMissionTranscriptEvent`](PluginMissionTranscriptEvent.md) \| [`PluginMissionTranscriptDeltaEvent`](PluginMissionTranscriptDeltaEvent.md)
+> **PluginMissionEvent** = [`PluginMissionStartedEvent`](PluginMissionStartedEvent.md) \| [`PluginMissionTurnCompleteEvent`](PluginMissionTurnCompleteEvent.md) \| [`PluginMissionTitleChangedEvent`](PluginMissionTitleChangedEvent.md) \| [`PluginMissionOutcomeEvent`](PluginMissionOutcomeEvent.md) \| [`PluginMissionQuietEvent`](PluginMissionQuietEvent.md) \| [`PluginJobSettledEvent`](PluginJobSettledEvent.md) \| [`PluginMissionTranscriptEvent`](PluginMissionTranscriptEvent.md) \| [`PluginMissionTranscriptDeltaEvent`](PluginMissionTranscriptDeltaEvent.md)
 
 Mission control and traces, API 10. `ctx.missions` gains `send`, `kill`,
 `fork`, `stopScope` (permission `missions:control`) and `search`, `summarize`

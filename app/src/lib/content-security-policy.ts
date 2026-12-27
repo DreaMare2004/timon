@@ -32,6 +32,7 @@
  * with no access to the session.
  */
 import type { ServerResponse } from 'node:http';
+import { readCallDecl } from './voice/declaration';
 import { readDictationDecl } from './dictation/declaration';
 
 export const CSP_HEADER = 'Content-Security-Policy';
@@ -40,7 +41,7 @@ export const CSP_HEADER = 'Content-Security-Policy';
  *  header must stay under the response-header buffers of a reverse proxy. */
 export const MAX_EGRESS_HOSTS = 64;
 
-type PublicPluginLike = { state?: unknown; client?: unknown; dictation?: unknown };
+type PublicPluginLike = { state?: unknown; client?: unknown; dictation?: unknown; voice?: unknown; speech?: unknown };
 
 /**
  * The hosts the window may reach beyond its own origin: those of the
@@ -59,8 +60,8 @@ export function pageEgressHosts(body: unknown): string[] {
     const plugin = raw as PublicPluginLike;
     if (plugin.state !== 'active' || plugin.client === null || typeof plugin.client !== 'object') continue;
     const decl = readDictationDecl(plugin.dictation);
-    if (!decl) continue;
-    for (const engine of decl.engines) {
+    const engines = [...(decl?.engines ?? []), ...readCallDecl('voice', plugin.voice), ...readCallDecl('speech', plugin.speech)];
+    for (const engine of engines) {
       if (engine.runtime !== 'page' || !Array.isArray(engine.egress)) continue;
       for (const host of engine.egress as readonly string[]) hosts.add(host);
     }

@@ -28,10 +28,10 @@ test('the card names the lost session and its mode, in the forced tone', () => {
   const lost = card('none');
   assert.match(lost, /Native session unavailable/);
   assert.match(lost, /earlier context is lost/);
-  assert.match(lost, /border-amber-500/);
+  assert.match(lost, /border-warning\/40/);
   assert.doesNotMatch(lost, /text-emerald/, 'a lost context is not a success');
   assert.match(card('transcript'), /text-emerald/);
-  assert.match(card('tail'), /text-amber-600/);
+  assert.match(card('tail'), /text-warning/);
 });
 
 test('same engine on both sides: one tile, no arrow between them', () => {

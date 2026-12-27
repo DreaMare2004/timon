@@ -1,0 +1,136 @@
+{
+  "name": "Google",
+  "title": "에이전트용 Google",
+  "rowTitle": "Gmail, Calendar, Drive",
+  "breadcrumb": "위치",
+  "breadcrumbRoot": "커넥터",
+  "levelFor": "{service} 액세스",
+  "service": {
+    "gmail": "Gmail",
+    "calendar": "Calendar",
+    "drive": "Drive"
+  },
+  "level": {
+    "none": "꺼짐",
+    "read": "읽기",
+    "draft": "초안",
+    "organize": "정리",
+    "edit": "편집"
+  },
+  "levelHint": {
+    "gmail": {
+      "none": "액세스 없음",
+      "read": "메일 검색 및 읽기",
+      "draft": "초안 작성도 가능",
+      "organize": "라벨 지정, 보관, 휴지통 이동도 가능"
+    },
+    "calendar": {
+      "none": "액세스 없음",
+      "read": "일정과 빈 시간 읽기",
+      "draft": "일정 만들기와 변경도 가능"
+    },
+    "drive": {
+      "none": "액세스 없음",
+      "read": "파일 검색 및 읽기",
+      "draft": "파일 만들기와 변경도 가능"
+    }
+  },
+  "status": {
+    "misconfigured": "Google 클라이언트 설정이 잘못됨",
+    "vaultOff": "시크릿 보관소가 필요합니다",
+    "reconnect": "{count, plural, other {다시 연결할 계정 #개}}",
+    "none": "연결된 계정 없음",
+    "accounts": "{count, plural, other {연결된 계정 #개}}",
+    "testing": "Timon의 액세스가 검토되는 동안 Google이 7일마다 다시 연결하도록 요청합니다"
+  },
+  "section": {
+    "accounts": "계정",
+    "access": "액세스",
+    "agents": "Agents",
+    "plugins": "Plugins",
+    "account": "계정"
+  },
+  "account": {
+    "connected": "연결됨",
+    "partial": "연결됨, 요청보다 적은 액세스",
+    "noService": "서비스 없음",
+    "gone": "이 계정은 더 이상 연결되어 있지 않습니다."
+  },
+  "reconnect": {
+    "invalid_grant": "다시 연결 필요: Google이 액세스를 종료했습니다",
+    "no_refresh_token": "다시 연결 필요: Google이 지속적인 액세스를 부여하지 않았습니다",
+    "unauthorized": "다시 연결 필요: Google이 액세스를 거부했습니다",
+    "client_changed": "다시 연결 필요: 다른 Timon 빌드에서 연결되었습니다",
+    "generic": "다시 연결 필요"
+  },
+  "state": {
+    "off": "꺼짐",
+    "notGranted": "Google이 허용하지 않음",
+    "partial": "{level}만 가능, {asked}은(는) 허용되지 않음"
+  },
+  "agents": {
+    "none": "에이전트 없음",
+    "unavailable": "Google이 허용하지 않음",
+    "title": "{email}의 {service}을(를) 쓰는 에이전트",
+    "noAgent": "아직 권한을 줄 에이전트가 없습니다."
+  },
+  "plugins": {
+    "none": "액세스할 수 있는 플러그인 없음",
+    "withdrawTitle": "{plugin}에서 {email}을(를) 회수할까요?"
+  },
+  "disconnect": {
+    "row": "이 계정 연결 해제",
+    "status": "Google에서 Timon의 액세스를 취소합니다",
+    "title": "{email} 연결을 해제할까요?",
+    "detail": "Google이 Timon의 액세스를 취소합니다. 에이전트는 Gmail, Calendar, Drive를 즉시 잃고, 이 계정에서 읽은 내용은 Timon에서 지워집니다. 이전에 이 계정을 바탕으로 작성된 메모리는 추적할 수 없습니다."
+  },
+  "connect": {
+    "first": "Google 계정 연결",
+    "another": "다른 계정 연결",
+    "services": "내 에이전트를 위한 Gmail, Calendar, Drive",
+    "misconfigured": "{setting}을(를) 확인하세요: 유효한 Google 클라이언트가 없습니다",
+    "vaultOff": "먼저 시크릿 보관소를 켜세요",
+    "remote": "Google은 127.0.0.1로 돌아옵니다. Timon을 실행하는 컴퓨터에서 완료하세요."
+  },
+  "consent": {
+    "title": "{plugin}이(가) Google 계정을 요청합니다",
+    "waiting": "응답을 기다리는 중",
+    "request": "요청",
+    "plugin": "Plugin",
+    "account": "계정",
+    "anyAccount": "Google에서 선택하는 계정",
+    "gone": "이 요청은 만료되었거나 이미 응답되었습니다.",
+    "back": "계정으로 돌아가기",
+    "crumb": "플러그인 요청"
+  },
+  "action": {
+    "connect": "연결",
+    "reconnect": "다시 연결",
+    "disconnect": "연결 해제",
+    "choose": "선택",
+    "withdraw": "회수",
+    "authorize": "승인",
+    "decline": "거절",
+    "cancel": "취소",
+    "save": "저장"
+  },
+  "toast": {
+    "connected": "Google 계정을 연결했습니다",
+    "consentFailed": "Google이 연결되지 않았습니다: {error}",
+    "consentOpened": "열린 창에서 Google 절차를 완료하세요",
+    "levelsSaved": "액세스를 업데이트했습니다",
+    "disconnected": "{email} 연결을 해제했습니다",
+    "revocationPending": "{email} 연결을 해제했습니다. Google에 연결할 수 없어 Timon이 액세스 취소를 다시 시도합니다.",
+    "agentsSaved": "{service}을(를) 쓰는 에이전트를 업데이트했습니다",
+    "agentsFailed": "일부 에이전트가 업데이트되지 않았습니다: {error}",
+    "withdrawn": "{plugin}은(는) 더 이상 {email}을(를) 쓸 수 없습니다",
+    "declined": "{plugin}의 요청을 거절했습니다",
+    "granted": "이제 {plugin}이(가) 액세스할 수 있습니다"
+  },
+  "loading": "불러오는 중…",
+  "page": {
+    "unknown": "{path}에 등록된 페이지가 없습니다.",
+    "loading": "플러그인 불러오는 중…"
+  },
+  "unknownError": "문제가 발생했습니다."
+}

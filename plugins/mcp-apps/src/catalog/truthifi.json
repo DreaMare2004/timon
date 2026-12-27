@@ -1,0 +1,65 @@
+{
+  "slug": "truthifi",
+  "name": "Truthifi",
+  "publisher": "Truthifi",
+  "category": "business",
+  "tagline": {
+    "en": "Your investment accounts, read-only",
+    "fr": "Vos comptes d’investissement en lecture seule"
+  },
+  "description": {
+    "en": "Lets your agents read the financial accounts you link in Truthifi: holdings, transactions, fees and performance. They cannot move money or trade; a few tools change data inside Truthifi. Some tools need a paid plan.",
+    "fr": "Vos agents lisent les comptes financiers reliés à Truthifi : positions, opérations, frais et performance. Ils ne peuvent ni virer ni passer d’ordres ; quelques outils modifient des données dans Truthifi. Certains outils demandent une offre payante."
+  },
+  "examples": {
+    "en": [
+      "What fees did I pay across my accounts this year?",
+      "How is my portfolio allocated today?",
+      "Compare my performance with last year"
+    ],
+    "fr": [
+      "Quels frais ai-je payés cette année sur mes comptes ?",
+      "Comment mon portefeuille est-il réparti aujourd’hui ?",
+      "Compare ma performance avec celle de l’an dernier"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.truthifi.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://truthifi.com",
+    "privacy": "https://truthifi.com/privacy",
+    "terms": "https://truthifi.com/terms"
+  },
+  "registry": {
+    "name": "com.truthifi/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Tr",
+    "color": "#023558",
+    "logo": {
+      "viewBox": "23.5 26.25 53.5 53.5",
+      "paths": [
+        {
+          "d": "M55.03 79.53C51.87 79.55 48.71 79.66 45.56 79.6C45.37 79.59 45.23 79.42 45.06 79.33L45.01 35.81L44.66 35.66L28.46 35.63C28.4 35.49 28.29 35.37 28.29 35.22C28.27 32.26 28.36 29.3 28.39 26.34L71.9 26.38L71.85 35.58C66.42 35.61 60.99 35.55 55.56 35.65C55.41 35.66 55.31 35.82 55.18 35.9L55.03 79.53Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://truthifi.com/"
+    }
+  },
+  "palette": [
+    "#023558",
+    "#0473C0",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

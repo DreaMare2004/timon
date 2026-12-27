@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('timonDesktop', {
   selectPluginSource: (kind: 'folder' | 'archive'): Promise<string | null> => ipcRenderer.invoke('timon:select-plugin-source', kind),
   selectExecutable: (defaultPath?: string): Promise<string | null> => ipcRenderer.invoke('timon:select-executable', defaultPath),
   revealPath: (request: { agentId: string; path: string }): Promise<unknown> => ipcRenderer.invoke('timon:reveal-path', request),
+  // An agent and a path inside its folder, never an absolute path: the main process asks the daemon.
+  openFile: (request: { agentId: string; path: string }): Promise<unknown> => ipcRenderer.invoke('timon:open-file', request),
   setupRestartPending: (): Promise<boolean> => ipcRenderer.invoke('timon:setup-restart-pending'),
   restartAfterSetup: (): Promise<void> => ipcRenderer.invoke('timon:restart-after-setup'),
   // End of a first setup: the service takes over, then the window opens `route`, a path of the interface.
@@ -65,6 +67,15 @@ contextBridge.exposeInMainWorld('timonDesktop', {
     get: (): Promise<{ icon: string } | null> => ipcRenderer.invoke('timon:dock-icon-get'),
     set: (icon: string): Promise<{ icon: string }> => ipcRenderer.invoke('timon:dock-icon-set', { icon }),
   },
+  // "Install as app" (local pages only): an app is named by its id; its name and logo are read
+  // by the shell with this page's session, never taken from the page.
+  standaloneApps: {
+    state: (id: string): Promise<unknown> => ipcRenderer.invoke('timon:standalone-apps-state', { id }),
+    install: (id: string, options?: { desktopShortcut?: boolean }): Promise<unknown> =>
+      ipcRenderer.invoke('timon:standalone-apps-install', options?.desktopShortcut === undefined ? { id } : { id, desktopShortcut: options.desktopShortcut }),
+    uninstall: (id: string): Promise<unknown> => ipcRenderer.invoke('timon:standalone-apps-uninstall', { id }),
+    open: (id: string): Promise<unknown> => ipcRenderer.invoke('timon:standalone-apps-open', { id }),
+  },
   // The window's frame (no system title bar): its state, and the three gestures of the buttons the top bar draws.
   windowFrame: {
     get: (): Promise<unknown> => ipcRenderer.invoke('timon:window-frame-get'),
@@ -98,7 +109,18 @@ contextBridge.exposeInMainWorld('timonDesktop', {
     attach: (request: { profileId: string; viewToken: string; bounds: { x: number; y: number; width: number; height: number };
       conversation?: { agent: string; mission: string | null }; locale?: string; scheme?: 'light' | 'dark' }): Promise<{ attached: boolean } | void> =>
       ipcRenderer.invoke('timon:browser-attach', request),
-    detach: (): Promise<void> => ipcRenderer.invoke('timon:browser-detach'),
+    // The view's last frame, for the panel to show while the view is away (null without one).
+    detach: (): Promise<{ frame: { data: string; mimeType: string; width: number; height: number } | null } | void> =>
+      ipcRenderer.invoke('timon:browser-detach'),
+    // "Open in Timon's browser" from the right-click menu of a link: the shell hands the address to the page.
+    onOpenUrl: (listener: (url: string) => void): (() => void) => {
+      const forward = (_event: unknown, payload: unknown): void => {
+        const url = (payload as { url?: unknown } | null)?.url;
+        if (typeof url === 'string') listener(url);
+      };
+      ipcRenderer.on('timon:open-in-timon-browser', forward);
+      return () => { ipcRenderer.removeListener('timon:open-in-timon-browser', forward); };
+    },
   },
   // A newer Timon (docs/AUTO-UPDATE.md P2, P3): the shell downloads and installs the
   // installer the local daemon verified. No URL, path or version crosses from the page.

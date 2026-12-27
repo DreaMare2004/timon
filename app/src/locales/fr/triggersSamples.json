@@ -1,9 +1,0 @@
-{
-  "triggersPage": {
-    "samples": {
-      "todoText": "Bug : {field}",
-      "taskTitle": "Trier {field}",
-      "notifyTitle": "{field} est bloquée"
-    }
-  }
-}

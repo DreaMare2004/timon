@@ -1,0 +1,64 @@
+{
+  "agentChat": {
+    "newCard": "新建智能体聊天",
+    "newCardHint": "选择此卡片要显示的智能体。创建后，可从小组件面板添加另一张卡片。",
+    "shortcuts": "智能体快捷方式",
+    "shortcut": "切换到 {name}",
+    "addAgent": "向此卡片添加智能体",
+    "picker": {
+      "label": "搜索智能体",
+      "placeholder": "添加智能体…",
+      "empty": "没有匹配的智能体",
+      "onCard": "已在卡片上"
+    },
+    "config": {
+      "agent": "智能体",
+      "agentPlaceholder": "例如 alice.main",
+      "title": "卡片标题",
+      "titlePlaceholder": "智能体名称",
+      "subAgents": "卡片上的其他智能体",
+      "subAgentsHint": "尚未添加。请在下方搜索，或点击头像行末尾的 +。",
+      "removeSubAgent": "从卡片中移除 {name}",
+      "moveUp": "上移 {name}",
+      "moveDown": "下移 {name}",
+      "save": "保存",
+      "create": "创建卡片",
+      "cancel": "取消",
+      "delete": "移除此卡片",
+      "saveError": "无法保存布局，请重试。"
+    },
+    "menu": {
+      "customize": "自定义智能体",
+      "changeAvatar": "更换头像",
+      "edit": "编辑智能体",
+      "remove": "移除",
+      "stop": "全部停止",
+      "makeMain": "设为主协调器",
+      "makeMainDone": "{name} 现为主协调器，将接收唤醒摘要和通知",
+      "makeMainFailed": "无法将 {name} 设为主协调器：{error}",
+      "stopConfirm": "确定停止 {name}？正在运行的任务会话将终止，收件箱将清空，待处理任务将被阻塞，触发器和会唤醒它的工作流将被停用。",
+      "stopped": "已停止 {name}：已处理 {missions} 个任务会话、{messages} 条消息、{tasks} 项任务、{triggers} 个触发器、{runs} 次工作流运行和 {workflows} 个工作流",
+      "stopFailed": "无法停止 {name}：{error}",
+      "duplicate": "复制智能体",
+      "stopNow": "停止"
+    },
+    "customize": {
+      "title": "自定义智能体",
+      "description": "为 {name} 设置仅在此卡片上显示的昵称和头像。智能体本身不会改变。",
+      "nickname": "昵称",
+      "photo": "头像",
+      "save": "保存",
+      "reset": "重置"
+    }
+  },
+  "widgetCatalog": {
+    "newAgentChat": {
+      "title": "新建智能体聊天",
+      "description": "用一张空白卡片为另一个智能体打开聊天。"
+    },
+    "agentChat": {
+      "title": "智能体聊天",
+      "description": "在控制台与 {agent} 聊天；可在顶部添加其他智能体的头像，方便切换。"
+    }
+  }
+}

@@ -122,7 +122,7 @@ export function auditDeadDeviceUse(req: AuditSource, device: DeviceRow, now: num
 
 /**
  * Called once a device token has been accepted: by the auth middleware, and by
- * the WebSocket upgrades that never go through it (`terminal-web/access.ts`).
+ * the WebSocket upgrades that never go through it (`command-requests/terminal-access.ts`).
  */
 export function noteDeviceUse(req: AuditSource, device: DeviceRow): void {
   if (touchDevice(device, auditIp(req))) auditDevice(req, device, 'device.use');

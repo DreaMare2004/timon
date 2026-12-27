@@ -1,0 +1,58 @@
+{
+  "slug": "coda",
+  "name": "Superhuman Docs",
+  "publisher": "Superhuman",
+  "category": "productivity",
+  "tagline": {
+    "en": "Docs, tables and comments, formerly Coda",
+    "fr": "Documents, tableaux et commentaires, ex-Coda"
+  },
+  "description": {
+    "en": "Lets your agents search and read your docs, tables and comment threads, and create or edit docs, pages, tables and formulas. They can also delete docs, pages and table content, with the rights of your account. Superhuman Docs is the new name of Coda.",
+    "fr": "Vos agents cherchent et lisent vos documents, tableaux et fils de commentaires, et créent ou modifient documents, pages, tableaux et formules. Ils peuvent aussi supprimer documents, pages et contenu de tableaux, avec les droits de votre compte. Superhuman Docs est le nouveau nom de Coda."
+  },
+  "examples": {
+    "en": [
+      "Find the doc where we keep the product roadmap",
+      "Add these action items to the meeting notes table",
+      "Summarise the open comments on the launch plan"
+    ],
+    "fr": [
+      "Retrouve le document où l’on tient la feuille de route produit",
+      "Ajoute ces actions au tableau du compte rendu de réunion",
+      "Résume les commentaires ouverts sur le plan de lancement"
+    ]
+  },
+  "mcp": {
+    "url": "https://docs.superhuman.com/apis/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://superhuman.com/docs",
+    "privacy": "https://superhuman.com/legal/privacy-policy",
+    "terms": "https://superhuman.com/legal/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://help.superhuman.com/api/v2/help_center/en-us/articles/46210076980365.json"
+  },
+  "icon": {
+    "monogram": "SD",
+    "color": "#F0D8CB",
+    "logo": {
+      "viewBox": "21 21 32 32",
+      "paths": [
+        {"d": "M49.6084 41.6377C49.9816 41.0475 51 41.3017 51 42C51 45.7494 50.9996 47.6242 50.0449 48.9385C49.7366 49.3628 49.3637 49.7366 48.9395 50.0449C47.6251 50.9998 45.7497 51 42 51C41.3017 51 41.0475 49.9817 41.6377 49.6084C44.8495 47.5771 47.577 44.8495 49.6084 41.6377ZM42 23C45.7497 23 47.6251 23.0002 48.9395 23.9551C49.3636 24.2633 49.7367 24.6364 50.0449 25.0605C50.7799 26.0721 50.9483 27.4164 50.9873 29.6914C50.1609 41.0759 41.0676 50.1663 29.6816 50.9873C27.413 50.948 26.0716 50.7787 25.0615 50.0449C24.6371 49.7365 24.2635 49.3629 23.9551 48.9385C23.0004 47.6242 23 45.7494 23 42V32C23 28.2504 23.0002 26.3749 23.9551 25.0605C24.2634 24.6363 24.6372 24.2634 25.0615 23.9551C26.3758 23.0004 28.2505 23 32 23H42ZM29.5 34C28.6716 34 28.0001 34.6716 28 35.5C28 36.3284 28.6716 37 29.5 37H39.5C40.3284 37 41 36.3284 41 35.5C40.9999 34.6716 40.3284 34 39.5 34H29.5ZM29.5 28C28.6716 28 28.0001 28.6716 28 29.5C28 30.3284 28.6716 31 29.5 31H44.5C45.3284 31 46 30.3284 46 29.5C45.9999 28.6716 45.3284 28 44.5 28H29.5Z", "fill": "#421D24"}
+      ],
+      "source": "https://superhumanstatic.com/vwfkeyj6n9ac/2npriMGpgvr0TAeCgMUAvG/39a3039c4d6c19205e3899f6acb07a39/docs_-_icon.svg"
+    }
+  },
+  "palette": ["#421D24", "#ECCCDE", "#F0D8CB"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { waitUntil } from '../../lib/test-wait';
 
-async function mount(calls: string[], opts: { folderless?: boolean } = {}) {
+async function mount(calls: string[], opts: { folderless?: boolean; hostTerminal?: boolean } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const install = (key: string, value: unknown) => {
@@ -26,6 +26,9 @@ async function mount(calls: string[], opts: { folderless?: boolean } = {}) {
   install('fetch', async (url: string, init?: { method?: string }) => {
     // Writes are logged with their verb; the listings and reads keep the bare URL the tests match.
     calls.push(init?.method && init.method !== 'GET' ? `${init.method} ${url}` : url);
+    if (url.includes('/api/ui/capabilities')) {
+      return json({ modules: [{ id: '@timon/terminal-native', tier: 'opt', active: opts.hostTerminal !== false }], ui: { hidden: [], home: '/' } });
+    }
     if (opts.folderless) {
       return { ok: false, status: 400, json: async () => ({ error: 'agent "demo" has no cwd configured', code: 'agent_no_cwd' }) };
     }
@@ -40,6 +43,7 @@ async function mount(calls: string[], opts: { folderless?: boolean } = {}) {
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
+  (await import('../../lib/capabilities')).resetCapabilitiesCacheForTests();
   const { FileBrowser } = await import('./file-browser');
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => { root.render(React.createElement(FileBrowser, { agentId: 'demo' })); });
@@ -92,6 +96,24 @@ test('an agent with no folder gets an explanation, not an error, and no action t
     await ui.unmount();
   }
 });
+
+for (const hostTerminal of [true, false]) {
+  test(`Show in system explorer is ${hostTerminal ? 'offered while' : 'gone without'} the plugin that opens it`, async () => {
+    const ui = await mount([], { hostTerminal });
+    try {
+      const inToolbar = () => !!document.querySelector('button[aria-label="Open root in system explorer"]');
+      const row = rowOf('notes.txt');
+      if (!row) assert.fail('the root listing did not render notes.txt');
+      await ui.act(async () => { row.dispatchEvent(new Event('contextmenu', { bubbles: true, cancelable: true })); });
+      const labels = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'), (n) => n.textContent);
+      assert.ok(labels.includes('Copy path'), 'the menu is open');
+      assert.equal(labels.includes('Show in system explorer'), hostTerminal);
+      assert.equal(inToolbar(), hostTerminal);
+    } finally {
+      await ui.unmount();
+    }
+  });
+}
 
 test('the row menu copies the absolute and the relative path', async () => {
   const written: string[] = [];

@@ -1,0 +1,42 @@
+{
+  "panel": {
+    "unreachable": "Docker-Daemon nicht erreichbar — der Zustand der Container kann nicht gelesen werden.",
+    "stack": "Stack",
+    "state": "Zustand",
+    "upCount": "{up}/{total} laufen",
+    "url": "URL",
+    "building": "Build…",
+    "rebuildContainer": "{name} neu bauen",
+    "rebuildFailed": "Neu bauen: {error}",
+    "restartContainer": "{name} neu starten",
+    "startContainer": "{name} starten",
+    "start": "Starten",
+    "starting": "Wird gestartet…",
+    "stop": "Stoppen",
+    "stopping": "Wird gestoppt…",
+    "restart": "Neu starten",
+    "rebuilding": "Neu bauen…",
+    "rebuildStack": "Neu bauen (docker compose up -d --build, ganzer Stack)"
+  },
+  "widget": {
+    "title": "Docker-Container",
+    "description": "Ob der Stack des Projekts läuft, unter welcher lokalen URL und welcher Dienst ausgefallen ist; starten, neu starten oder stoppen."
+  },
+  "signal": {
+    "daemonUnreachable": "Daemon nicht erreichbar",
+    "containerCount": "{count} Container",
+    "dockerRunning": "{host} · läuft",
+    "dockerPartial": "{up}/{total} laufen",
+    "dockerStopped": "gestoppt · {count} Container",
+    "startProjectContainers": "Container des Projekts starten",
+    "restartContainers": "Container neu starten",
+    "stopContainers": "Container stoppen",
+    "openUrl": "{url} öffnen",
+    "problem": {
+      "dockerStopped": "{count, plural, one {# Container gestoppt} other {# Container gestoppt}}"
+    },
+    "startAll": "Alle starten ({count})",
+    "dockerProjects": "{count, plural, one {Projekt mit gestoppten Containern} other {Projekte mit gestoppten Containern}}",
+    "containers": "Container"
+  }
+}

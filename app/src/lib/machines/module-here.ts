@@ -3,8 +3,8 @@
  * from another machine can be entered — for core screens that point to it
  * (Settings → Devices) without importing the plugin.
  *
- * Same rule as the mounting of its client half (`plugins-client/mount.ts`,
- * `anchoredLocally`): a remote machine is only ever active through the local
+ * Same rule as the mounting of its client half (`plugin-host/remote-plugins.ts`,
+ * `anchoredHere`): a remote machine is only ever active through the local
  * module, so there it runs here; on this computer the capabilities at hand
  * are the local daemon's, and only an entry that names it active counts.
  */

@@ -20,7 +20,9 @@ writeFileSync(join(home, 'agents', 'e2e-agent', 'config.json'), JSON.stringify({
 await import('./paid-license.js');
 const { createDaemonAuthMiddleware } = await import('../../src/plugins-bundled/http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../../src/plugins-bundled/users/routes.js');
-const { registerChromeExtensionRoutes } = await import('../../src/plugins-bundled/chrome-extension/routes.js');
+const { systemApi } = await import('./system-api.js');
+(await import('../../../plugins/chrome-extension/src/timon.js')).useTimon(await systemApi('chrome-extension'));
+const { registerChromeExtensionRoutes } = await import('../../../plugins/chrome-extension/src/routes.js');
 const { SESSION_COOKIE } = await import('../../src/users/session.js');
 
 const app = express();

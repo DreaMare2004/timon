@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "アーカイブ済み · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, other {#件のプロジェクトが完了}}",
+        "doneWithFailures": "{done}件完了 · {failed}件失敗",
+        "oneByOne": "プロジェクトごとに確認します",
+        "running": "{done}/{total}…"
+      },
+      "filter": "これだけを表示: {label}",
+      "filterBar": "有効なフィルター",
+      "layout": {
+        "cards": "カード",
+        "label": "表示形式",
+        "list": "リスト"
+      },
+      "showAll": "すべて表示",
+      "showing": "{count, plural, other {#件のプロジェクトを表示中}}",
+      "signals": {
+        "hide": "インジケーターを隠す(git、コンテナ…)",
+        "label": "インジケーター",
+        "show": "インジケーターを表示(git、コンテナ…)"
+      },
+      "sort": {
+        "activity": "アクティビティ",
+        "current": "並べ替え: {mode}",
+        "label": "並べ替え",
+        "name": "名前",
+        "urgency": "緊急度"
+      },
+      "title": "要対応"
+    },
+    "card": {
+      "actions": "{name}の操作",
+      "agentTip": "{name} · {role}",
+      "archived": "アーカイブ済み",
+      "atWork": "{count, plural, other {#体のエージェントが作業中}}",
+      "decideCommands": "保留中のコマンドを{name}で判断する",
+      "decideCommandsHere": "プロジェクトを開いて保留中のコマンドを確認",
+      "edit": "プロジェクトを編集",
+      "hidden": "グリッドで非表示",
+      "moreAgents": "{count, plural, other {他#体のエージェント}}",
+      "open": "{name}を開く",
+      "openTerminal": "フォルダーでターミナルを開く",
+      "terminalRefused": "このページではターミナルを開けません。"
+    },
+    "filterProject": "プロジェクトを絞り込む…",
+    "hiddenProjects": "非表示 · {count}",
+    "hideArchivedProjects": "アーカイブ済みプロジェクトを再び隠す",
+    "hideHiddenProjects": "除外したプロジェクトを再び隠す",
+    "hideProject": "このプロジェクトをグリッドから隠す",
+    "loading": "読み込み中…",
+    "noMatchingProject": "条件に一致するプロジェクトはありません。",
+    "openAgent": "{name} を開く",
+    "showArchivedProjects": "アーカイブ済みプロジェクトを表示",
+    "showHiddenProjects": "非表示のプロジェクトを表示",
+    "showProject": "このプロジェクトを表示",
+    "workspaceBar": {
+      "all": "すべて",
+      "label": "ワークスペース"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "変更を適用できませんでした: {error}",
+    "confirmApply": "確認",
+    "confirmNoPole": "ワークスペースなし",
+    "removedProject": "プロジェクト {project} はワークスペースから外れました",
+    "undo": "元に戻す",
+    "undone": "変更を元に戻しました"
+  },
+  "agentsViews": {
+    "projects": "プロジェクト",
+    "workspaceActions": "{name}の操作"
+  },
+  "confirmDialog": {
+    "delete": "削除"
+  },
+  "nav": {
+    "projects": "プロジェクト"
+  },
+  "projectSections": {
+    "asleepSince": "30日以上アクティビティなし",
+    "collapse": "折りたたむ",
+    "counts": "{projects, plural, other {#件のプロジェクト}} · {agents, plural, other {#体のエージェント}}",
+    "curve": "過去7日間に{count, plural, other {#件のミッション}}",
+    "edit": "編集",
+    "empty": "プロジェクトはまだありません。",
+    "emptyDrop": "プロジェクトはまだありません。ここにプロジェクトのカードをドロップすると、このワークスペースに移動します。",
+    "expand": "展開",
+    "fold": "{count, plural, other {休止中の#件のプロジェクト}}を折りたたむ",
+    "lead": "リーダー: {name}",
+    "show": "{count, plural, other {休止中の#件のプロジェクト}}を表示",
+    "unsorted": "未整理",
+    "working": "{count, number}体が作業中"
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "name": "Google",
+  "title": "Google voor agents",
+  "rowTitle": "Gmail, Agenda en Drive",
+  "breadcrumb": "Locatie",
+  "breadcrumbRoot": "Connectoren",
+  "levelFor": "Toegang tot {service}",
+  "service": {
+    "gmail": "Gmail",
+    "calendar": "Agenda",
+    "drive": "Drive"
+  },
+  "level": {
+    "none": "Uit",
+    "read": "Lezen",
+    "draft": "Concepten",
+    "organize": "Ordenen",
+    "edit": "Bewerken"
+  },
+  "levelHint": {
+    "gmail": {
+      "none": "Geen toegang",
+      "read": "E-mail zoeken en lezen",
+      "draft": "Ook concepten schrijven",
+      "organize": "Ook labelen, archiveren en naar de prullenbak verplaatsen"
+    },
+    "calendar": {
+      "none": "Geen toegang",
+      "read": "Afspraken en vrije tijd lezen",
+      "draft": "Ook afspraken maken en wijzigen"
+    },
+    "drive": {
+      "none": "Geen toegang",
+      "read": "Bestanden zoeken en lezen",
+      "draft": "Ook bestanden maken en wijzigen"
+    }
+  },
+  "status": {
+    "misconfigured": "Google-client verkeerd ingesteld",
+    "vaultOff": "Heeft de geheimenkluis nodig",
+    "reconnect": "{count, plural, one {# account opnieuw te verbinden} other {# accounts opnieuw te verbinden}}",
+    "none": "Geen account verbonden",
+    "accounts": "{count, plural, one {# account verbonden} other {# accounts verbonden}}",
+    "testing": "Google vraagt elke 7 dagen om opnieuw te verbinden zolang de toegang van Timon wordt beoordeeld"
+  },
+  "section": {
+    "accounts": "Accounts",
+    "access": "Toegang",
+    "agents": "Agents",
+    "plugins": "Plugins",
+    "account": "Account"
+  },
+  "account": {
+    "connected": "Verbonden",
+    "partial": "Verbonden, met minder toegang dan gevraagd",
+    "noService": "Geen dienst",
+    "gone": "Dit account is niet meer verbonden."
+  },
+  "reconnect": {
+    "invalid_grant": "Opnieuw verbinden nodig: Google heeft de toegang beëindigd",
+    "no_refresh_token": "Opnieuw verbinden nodig: Google gaf geen blijvende toegang",
+    "unauthorized": "Opnieuw verbinden nodig: Google heeft de toegang geweigerd",
+    "client_changed": "Opnieuw verbinden nodig: verbonden vanuit een andere Timon-build",
+    "generic": "Opnieuw verbinden nodig"
+  },
+  "state": {
+    "off": "Uit",
+    "notGranted": "Niet verleend door Google",
+    "partial": "Alleen {level}, {asked} is niet verleend"
+  },
+  "agents": {
+    "none": "Geen agent",
+    "unavailable": "Niet verleend door Google",
+    "title": "Agents met {service} van {email}",
+    "noAgent": "Nog geen agent om het aan te geven."
+  },
+  "plugins": {
+    "none": "Geen plug-in heeft toegang",
+    "withdrawTitle": "Toegang tot {email} van {plugin} intrekken?"
+  },
+  "disconnect": {
+    "row": "Dit account loskoppelen",
+    "status": "Trekt de toegang van Timon bij Google in",
+    "title": "{email} loskoppelen?",
+    "detail": "Google trekt de toegang van Timon in. Agents verliezen Gmail, Agenda en Drive meteen, en wat ze uit dit account hebben gelezen, wordt uit Timon gewist. Herinneringen die er eerder uit zijn geschreven, zijn niet te herleiden."
+  },
+  "connect": {
+    "first": "Google-account verbinden",
+    "another": "Nog een account verbinden",
+    "services": "Gmail, Agenda en Drive voor je agents",
+    "misconfigured": "Controleer {setting}: er staat geen geldige Google-client in",
+    "vaultOff": "Zet eerst de geheimenkluis aan",
+    "remote": "Google keert terug naar 127.0.0.1: rond het af op de computer waarop Timon draait."
+  },
+  "consent": {
+    "title": "{plugin} vraagt om een Google-account",
+    "waiting": "Wacht op je antwoord",
+    "request": "Verzoek",
+    "plugin": "Plugin",
+    "account": "Account",
+    "anyAccount": "Het account dat je bij Google kiest",
+    "gone": "Dit verzoek is verlopen of al beantwoord.",
+    "back": "Terug naar de accounts",
+    "crumb": "Verzoek van een plug-in"
+  },
+  "action": {
+    "connect": "Verbinden",
+    "reconnect": "Opnieuw verbinden",
+    "disconnect": "Loskoppelen",
+    "choose": "Kiezen",
+    "withdraw": "Intrekken",
+    "authorize": "Autoriseren",
+    "decline": "Weigeren",
+    "cancel": "Annuleren",
+    "save": "Opslaan"
+  },
+  "toast": {
+    "connected": "Google-account verbonden",
+    "consentFailed": "Google is niet verbonden: {error}",
+    "consentOpened": "Rond het af bij Google, in het venster dat is geopend",
+    "levelsSaved": "Toegang bijgewerkt",
+    "disconnected": "{email} losgekoppeld",
+    "revocationPending": "{email} losgekoppeld. Google was niet bereikbaar: Timon probeert de toegang later opnieuw in te trekken.",
+    "agentsSaved": "Agents met {service} bijgewerkt",
+    "agentsFailed": "Sommige agents zijn niet bijgewerkt: {error}",
+    "withdrawn": "{plugin} heeft {email} niet meer",
+    "declined": "Verzoek van {plugin} geweigerd",
+    "granted": "{plugin} heeft nu toegang"
+  },
+  "loading": "Laden…",
+  "page": {
+    "unknown": "Er is geen pagina geregistreerd voor {path}.",
+    "loading": "Plug-ins laden…"
+  },
+  "unknownError": "Er ging iets mis."
+}

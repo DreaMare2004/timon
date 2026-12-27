@@ -194,6 +194,10 @@ export function dictationEventProblem(event: unknown): string | null {
 export function dictationEngineProblem(engine: DictationEngine): string | null {
   if (typeof engine.id !== 'string' || !ENGINE_ID_RE.test(engine.id)) return `invalid engine id \`${String(engine.id)}\` (expected a slug: \`acme-whisper\`)`;
   if (typeof engine.label !== 'string' || !engine.label.trim()) return 'an engine needs a non-empty `label`';
+  const title = engine.settingsPageTitle;
+  if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 80)) {
+    return '`settingsPageTitle` must be a non-empty string of at most 80 characters';
+  }
   const { languages } = engine;
   if (!languages || !LANGUAGE_MODES.includes(languages.mode)) return `\`languages.mode\` must be one of ${LANGUAGE_MODES.join(', ')}`;
   if (!Array.isArray(languages.codes)) return '`languages.codes` must be an array';

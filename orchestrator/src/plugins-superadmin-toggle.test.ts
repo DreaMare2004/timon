@@ -33,11 +33,14 @@ const { createDaemonAuthMiddleware, ensureDaemonToken } = await import('./plugin
 const { hashSessionToken } = await import('./users/session.js');
 const { registerRoutes } = await import('./plugins-bundled/plugins/routes.js');
 const { CONFIG_FILE } = await import('./config/load.js');
+const { attachPluginLoader, detachPluginLoader } = await import('./plugins/runtime.js');
+type PluginLoader = import('./plugins/loader.js').PluginLoader;
 
 /** An optional bundled module: the kind of switch the gallery must honour. */
-const OPTIONAL = '@timon/memory';
-/** Licensed, `dev` tier — the toggle writes the wish whatever the licence says. */
+const OPTIONAL = '@timon/updates';
+/** Sold, and a package since it left the modules — the toggle writes the wish whatever the licence says. */
 const LICENSED = '@timon/kanban-code';
+const LICENSED_PLUGIN = 'kanban-code';
 
 const boss = createTestAccount(dbApi, {
   email: 'boss@example.test', name: 'Boss', passwordHash: 'x', isSuperadmin: true,
@@ -83,8 +86,17 @@ test('session superadmin without a group: an optional bundled module toggles bot
 });
 
 test('a licensed module keeps its switch: the wish is the user\'s, the licence is the daemon\'s', async () => {
-  assert.equal((await toggle(LICENSED, true)).status, 200);
-  assert.equal(wantedInFile(LICENSED), true);
+  assert.equal((await toggle(LICENSED, true)).status, 404, 'unknown while no loader knows the package');
+  attachPluginLoader(app, { list: () => [{ id: LICENSED_PLUGIN, state: 'skipped', reason: 'skipped:unlicensed' }] } as unknown as PluginLoader);
+  try {
+    for (const wish of [false, true]) {
+      assert.equal((await toggle(LICENSED, wish)).status, 200, 'its former id still names it');
+      const { plugins } = JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as { plugins?: Record<string, unknown> };
+      assert.equal(plugins?.[LICENSED_PLUGIN], wish);
+    }
+  } finally {
+    detachPluginLoader(app);
+  }
 });
 
 test('the refusals stay refusals, and each carries a message the gallery can show', async () => {
@@ -137,11 +149,9 @@ test('session superadmin without groups cannot bypass a fixed paid composition',
     expiresAt: new Date(Date.now() + 900_000).toISOString(),
     capabilities: { version: 1, plugins: 'fixed', accounts: 'single-superadmin' } });
   try {
-    for (const id of [OPTIONAL, LICENSED]) {
-      const response = await toggle(id, true);
-      assert.equal(response.status, 403);
-      assert.equal(response.body.error, 'plugin_composition_fixed');
-    }
+    const response = await toggle(OPTIONAL, true);
+    assert.equal(response.status, 403);
+    assert.equal(response.body.error, 'plugin_composition_fixed');
     assert.equal(readFileSync(CONFIG_FILE, 'utf8'), configBefore);
   } finally {
     setLicenseState({ ...before, status: 'valid' });

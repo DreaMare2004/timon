@@ -1,0 +1,447 @@
+{
+  "workflows": {
+    "agent": "Agent pilote",
+    "agentHint": "Un agent existant : il répond dans le chat du canvas et est réveillé à chaque run.",
+    "agentRequired": "Choisis l’agent qui pilote ce workflow.",
+    "noAgent": "Aucun agent assigné",
+    "agentSaveError": "Impossible de changer l’agent.",
+    "runNeedsAgent": "Assigne un agent pilote dans les réglages avant de lancer.",
+    "runNeedsPublish": "Publie le workflow pour lancer une version.",
+    "issuesTitle": "Le workflow ne peut pas encore tourner.",
+    "issuesHint": "Corrige les nœuds ci-dessous, puis publie ou relance.",
+    "triggerNativeHint": "Ce nœud est un trigger natif : journal, limite de débit et filtre vivent sur la page Triggers.",
+    "regenerateSecret": "Régénérer le secret de signature",
+    "secretShownOnce": "Secret de signature, affiché une seule fois : donne-le à l’expéditeur.",
+    "secretError": "Impossible de régénérer le secret.",
+    "title": "Workflows",
+    "description": "Construisez, exécutez et inspectez des flux d’agents autonomes.",
+    "new": "Nouveau workflow",
+    "createTitle": "Nouveau workflow",
+    "create": "Créer",
+    "name": "Nom",
+    "slug": "Slug du workflow",
+    "slugHint": "Lettres minuscules, chiffres, points, tirets et underscores.",
+    "creating": "Création…",
+    "createError": "Impossible de créer le workflow.",
+    "notFound": "Ce workflow n’existe pas.",
+    "backToList": "Retour aux workflows",
+    "emptyTitle": "Aucun workflow",
+    "emptyHint": "Un workflow est un graphe de déclencheurs, d’agents et de conditions. Dessinez-le, publiez-le : chaque run montre ce que chaque agent a fait.",
+    "neverRun": "Jamais exécuté",
+    "runCount": "{n, plural, one {# run} other {# runs}}",
+    "draftOnly": "Brouillon",
+    "enabled": "Actif",
+    "disabled": "Inactif",
+    "add": "Ajouter",
+    "nodeCount": "{n, plural, one {# nœud} other {# nœuds}}",
+    "label": "Libellé",
+    "deleteNode": "Supprimer le nœud",
+    "identityRef": "Agent existant",
+    "identityInline": "Identité intégrée",
+    "agentRef": "Agent",
+    "agentRefHint": "Son config.json et son prompt système sont lus au moment du run ; les réglages ci-dessous les surchargent.",
+    "inline": "Identité intégrée",
+    "instructions": "Instructions",
+    "instructionsHint": "Prompt système de l’agent éphémère créé à la publication.",
+    "model": "Modèle",
+    "modelInheritRef": "Le modèle de l’agent référencé",
+    "modelInheritPilot": "Le modèle de la mission qui exécute le workflow",
+    "reasoning": "Raisonnement",
+    "permissionMode": "Mode de permission",
+    "inherit": "Hérité",
+    "skills": "Skills",
+    "mcpServers": "Serveurs MCP",
+    "allowedTools": "Outils",
+    "allowedToolsHint": "Noms ou motifs d’outils séparés par des virgules, fusionnés avec la liste de l’agent.",
+    "noCatalogue": "Rien dans le catalogue pour l’instant.",
+    "filter": "Filtrer…",
+    "execution": "Exécution",
+    "inputHint": "Brief envoyé à l’agent. Gabarits : '{{input.x}}', '{{vars.x}}', '{{nodes.<id>.output}}'.",
+    "routesHint": "Ports de sortie supplémentaires que l’agent peut choisir via un bloc ```json timon:output ('{ \"route\": \"…\" }').",
+    "headersHint": "Un secret du coffre va dans la valeur d’un en-tête sous la forme '{{secrets.NAME}}', jamais dans l’URL ni le corps.",
+    "allowPrivateNetworkHint": "Permet d’atteindre cette machine, le réseau local ou Tailscale. Seul le workflow d’un administrateur peut l’activer.",
+    "completionHint": "turn : le nœud se termine au résultat du premier tour. explicit : l’agent appelle `timon workflow node done`.",
+    "triggerState": "Déclencheur",
+    "triggerNotArmed": "Créé à la publication. Publie le workflow pour obtenir son trigger natif.",
+    "webhookHint": "POST un corps JSON sur cette route native, signé avec son secret (Standard Webhooks par défaut).",
+    "copied": "Copié",
+    "nextRun": "Prochain run",
+    "lastRun": "Dernier run",
+    "nativeStartedBy": "Lancé par ces triggers natifs :",
+    "nativeNone": "Aucun trigger natif ne lance ce nœud. Ajoutez l’action « Lancer un workflow » à un trigger :",
+    "nativeOpen": "ouvrir Triggers",
+    "nativeDisabled": "désactivé",
+    "connections": "Connexions",
+    "noConnections": "Pas encore connecté. Tirez depuis un port vers un autre nœud.",
+    "incoming": "Entrantes",
+    "outgoing": "Sortantes",
+    "removeEdge": "Supprimer la connexion",
+    "ports": "Ports",
+    "edge": "Connexion",
+    "condition": "Condition",
+    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
+    "conditionHint": "Optionnelle. Chemins, littéraux, == != < <= > >= contains matches exists, and / or / not.",
+    "loopEdge": "Arête de boucle",
+    "loopHint": "Chaque fois que cette arête est prise, sa cible et les nœuds qui la suivent s’exécutent à nouveau, au plus « Itérations max » fois (100 au maximum).",
+    "maxIterations": "Itérations max",
+    "invalidJson": "JSON invalide.",
+    "tidy": "Ranger",
+    "variables": "Variables",
+    "variablesHint": "Disponibles en '{{vars.nom}}' dans chaque gabarit et condition.",
+    "noVariables": "Aucune variable.",
+    "addVariable": "Ajouter une variable",
+    "settings": "Réglages",
+    "settingsHint": "onError : fail arrête le run au premier nœud en échec ; continue laisse finir les autres branches. overlap : ce que fait un déclencheur pendant qu’un run est encore actif.",
+    "runs": "Runs",
+    "noRuns": "Aucun run.",
+    "runVersion": "Exécuter v{n}",
+    "neverPublished": "Non publié",
+    "runDraft": "Exécuter le brouillon",
+    "publish": "Publier",
+    "published": "v{n} publiée",
+    "publishError": "Impossible de publier le workflow.",
+    "runError": "Impossible de démarrer le run.",
+    "deleteWorkflow": "Supprimer le workflow",
+    "deleteConfirm": "Supprimer « {name} », toutes ses versions et ses runs ? Irréversible.",
+    "deleteError": "Impossible de supprimer le workflow.",
+    "save": {
+      "dirty": "Non enregistré",
+      "saving": "Enregistrement…",
+      "saved": "Enregistré",
+      "error": "Échec de l’enregistrement"
+    },
+    "trace": "Trace",
+    "openTrace": "Ouvrir la trace",
+    "openRun": "Ouvrir le run",
+    "wholeRun": "Run entier",
+    "spansTruncated": "Affichage des {shown} derniers spans sur {total}. Sélectionnez une mission pour parcourir tous ses spans.",
+    "runSpansTruncated": "{shown} spans affichés sur les {total} de ce run : ses étapes de workflow et les plus récents.",
+    "tracePruned": "{count, plural, one {# span ancien de cette trace a été retiré} other {# spans anciens de cette trace ont été retirés}} par la rétention. Sélectionnez une mission pour reconstruire sa frise.",
+    "noSpans": "Aucun span enregistré.",
+    "traceWaiting": "En attente du premier span…",
+    "run": "Run",
+    "draft": "brouillon",
+    "runNotFound": "Ce run n’existe pas.",
+    "backToBuilder": "Retour au builder",
+    "cancelRun": "Annuler le run",
+    "cancelConfirm": "Confirmer l’annulation",
+    "cancelError": "Impossible d’annuler le run.",
+    "openInBuilder": "Ouvrir dans le builder",
+    "noAgentNode": "Ce workflow n’a aucun nœud agent.",
+    "traceNotFound": "Cette trace n’existe pas.",
+    "backToMissions": "Missions",
+    "allMissions": "Toutes les missions",
+    "tasks": "Tasks",
+    "messages": "Messages",
+    "mode": {
+      "graph": "Graphe",
+      "agent": "Agent"
+    },
+    "status": {
+      "ok": "Terminé",
+      "running": "En cours",
+      "waiting": "En attente",
+      "error": "Échec",
+      "cancelled": "Annulé",
+      "skipped": "Ignoré",
+      "idle": "Inactif"
+    },
+    "human": {
+      "title": "En attente de vous",
+      "stale": "Cette question n’est plus en attente."
+    },
+    "kpi": {
+      "missions": "Missions",
+      "tools": "Outils",
+      "errors": "Erreurs",
+      "duration": "Durée",
+      "tokens": "Tokens",
+      "cost": "Coût"
+    },
+    "facets": {
+      "agent": "Agent",
+      "instructions": "Instructions",
+      "noInstructions": "Pas encore d’instructions.",
+      "refInstructions": "Prompt système de @{agent} (system-prompt.md).",
+      "schedule": "Planification",
+      "noSchedule": "Aucun déclencheur planifié.",
+      "triggers": "Déclencheurs",
+      "noTriggers": "Aucun déclencheur connecté.",
+      "channels": "Canaux",
+      "channelWorkflow": "Lancé par le moteur de workflow",
+      "channelChat": "Reprenable dans le chat après le run",
+      "setIdentity": "Définir l’identité",
+      "memory": "Mémoire",
+      "noMemory": "Aucun nœud mémoire voisin.",
+      "memoryScope": "Portée mémoire",
+      "tools": "Outils",
+      "inherited": "Hérités de la config de l’agent.",
+      "subagents": "Sous-agents",
+      "noSubagents": "Aucun sous-agent.",
+      "observed": "observé dans le run",
+      "skills": "Skills",
+      "noSkills": "Aucun skill."
+    },
+    "buildWithAi": "Construire avec l’IA",
+    "resizeChat": "Redimensionner le chat du workflow",
+    "chatAgentError": "Impossible de charger l’agent du workflow.",
+    "retryChatAgent": "Réessayer",
+    "architectError": "Impossible de joindre l’architecte.",
+    "proposal": "Proposition",
+    "accept": "Accepter",
+    "reject": "Refuser",
+    "noDiff": "Aucun changement proposé.",
+    "nodesAdded": "Ajoutés",
+    "nodesRemoved": "Retirés",
+    "nodesModified": "Modifiés",
+    "widget": {
+      "title": "Runs de workflow",
+      "all": "Tous les workflows",
+      "empty": "Aucun run."
+    },
+    "palette": {
+      "search": "Chercher un nœud…",
+      "hint": "Glissez sur le canvas, ou cliquez pour ajouter à côté de la sélection.",
+      "noMatch": "Aucun nœud ne correspond."
+    },
+    "cat": {
+      "trigger": "Déclencheurs",
+      "agent": "Agents",
+      "logic": "Logique",
+      "action": "Actions",
+      "human": "Humain",
+      "memory": "Mémoire",
+      "end": "Sortie"
+    },
+    "cron": {
+      "hourly": "Chaque heure",
+      "daily": "Chaque jour 9h",
+      "night": "Chaque nuit 2h",
+      "weekly": "Lundi 9h",
+      "monthly": "Le 1er du mois"
+    },
+    "summary": {
+      "manual": "Bouton Run, CLI ou API",
+      "noCron": "Aucune planification",
+      "webhook": "POST /api/triggers/hooks/…",
+      "noEvent": "Aucun type d’événement",
+      "explicit": "complétion explicite",
+      "noSkill": "Aucun skill",
+      "noExpr": "Aucune expression",
+      "cases": "{n} cas",
+      "noBin": "Aucune commande",
+      "noUrl": "Aucune URL",
+      "parallel": "Diffusion sur chaque arête sortante",
+      "noQuestion": "Aucune question",
+      "noDelay": "Aucun délai",
+      "noTemplate": "Aucun gabarit"
+    },
+    "fields": {
+      "slug": "Route",
+      "auth": "Signature",
+      "cron": "Cron",
+      "tz": "Fuseau horaire",
+      "kind": "Type",
+      "filter": "Filtre",
+      "input": "Brief",
+      "completion": "Complétion",
+      "routes": "Routes de sortie",
+      "timeoutMs": "Délai (ms)",
+      "retries": "Tentatives",
+      "skillId": "Skill",
+      "expr": "Expression",
+      "on": "Chemin de la valeur",
+      "cases": "Cas",
+      "bin": "Commande",
+      "url": "URL",
+      "method": "Méthode",
+      "headers": "En-têtes",
+      "allowPrivateNetwork": "Réseau privé (administrateurs)",
+      "args": "Arguments",
+      "cwd": "Répertoire de travail",
+      "env": "Secrets (noms)",
+      "mode": "Mode",
+      "n": "N",
+      "question": "Question",
+      "options": "Options",
+      "type": "Type",
+      "title": "Titre",
+      "body": "Corps",
+      "scope": "Portée",
+      "query": "Requête",
+      "text": "Texte",
+      "agent": "Agent",
+      "project": "Projet",
+      "role": "Rôle",
+      "ms": "Délai (ms)",
+      "template": "Gabarit",
+      "name": "Nom",
+      "default": "Défaut",
+      "description": "Description"
+    },
+    "settingsKeys": {
+      "maxParallel": "Nœuds parallèles max",
+      "onError": "En cas d’erreur",
+      "overlap": "Chevauchement",
+      "timeoutMs": "Délai du run (ms)",
+      "maxCostUsd": "Coût max (USD)"
+    },
+    "node": {
+      "trigger_manual": {
+        "label": "Départ manuel",
+        "desc": "Bouton Run, CLI ou API."
+      },
+      "trigger_schedule": {
+        "label": "Planification",
+        "desc": "Une planification native : expression cron, avec fuseau horaire."
+      },
+      "trigger_webhook": {
+        "label": "Webhook",
+        "desc": "Une route webhook native, signée, avec un corps JSON en entrée."
+      },
+      "trigger_event": {
+        "label": "Événement",
+        "desc": "Un trigger natif sur événement : fin de mission, task terminée, TO DO…"
+      },
+      "agent": {
+        "label": "Agent",
+        "desc": "Une mission sur un agent existant ou intégré."
+      },
+      "skill": {
+        "label": "Skill",
+        "desc": "Un agent qui applique un skill à l’entrée."
+      },
+      "condition": {
+        "label": "Condition",
+        "desc": "true / false sur une expression."
+      },
+      "switch": {
+        "label": "Aiguillage",
+        "desc": "Un port par cas reconnu."
+      },
+      "script": {
+        "label": "Script",
+        "desc": "Une commande bornée ; stdout devient la sortie."
+      },
+      "http": {
+        "label": "Requête HTTP",
+        "desc": "Un appel borné à un service web ; la réponse devient la sortie."
+      },
+      "parallel": {
+        "label": "Parallèle",
+        "desc": "Diffusion sur chaque arête sortante."
+      },
+      "join": {
+        "label": "Jonction",
+        "desc": "Convergence : toutes, une ou n branches."
+      },
+      "human": {
+        "label": "Humain",
+        "desc": "Pose une question et attend la réponse."
+      },
+      "notify": {
+        "label": "Notifier",
+        "desc": "Un rapport ou une alerte dans le centre de notifications."
+      },
+      "memory_read": {
+        "label": "Lire la mémoire",
+        "desc": "Recherche dans les règles mémoire."
+      },
+      "memory_write": {
+        "label": "Écrire la mémoire",
+        "desc": "Consigne un apprentissage ou une règle."
+      },
+      "wait": {
+        "label": "Attendre",
+        "desc": "Pause d’une durée, robuste au redémarrage."
+      },
+      "output": {
+        "label": "Sortie",
+        "desc": "Termine le run avec une sortie gabarit."
+      },
+      "kanban_pipeline": {
+        "label": "Pipeline",
+        "desc": "Lance un pipeline Kanban et attend son résultat."
+      }
+    },
+    "noMission": "Aucune mission ouverte.",
+    "pipelineBlock": {
+      "pipeline": "Pipeline Kanban",
+      "pickProject": "Choisissez d’abord le projet : la liste montre alors les pipelines qui peuvent y tourner.",
+      "optionUnavailable": "{name} — {reason}",
+      "missing": "{id} (introuvable)",
+      "missingHint": "Ce pipeline n’existe plus, ou vous ne pouvez pas l’utiliser : choisissez-en un autre.",
+      "noPipeline": "Aucun pipeline",
+      "open": "Ouvrir ce pipeline",
+      "new": "Nouveau pipeline…",
+      "titleHint": "Le titre de la tâche racine sur le tableau. Lit l’exécution comme l’entrée d’un agent.",
+      "base": "Branche de départ",
+      "baseHint": "Facultatif : la branche d’où part la chaîne, comme avec timon task create --base.",
+      "explain": "Le bloc lance le pipeline sur le tableau et attend sa fin. Ses étapes, leurs agents et leurs réglages viennent du pipeline et du projet."
+    },
+    "pipelineRun": {
+      "state": {
+        "running": "Le pipeline tourne sur le tableau.",
+        "done": "Le pipeline est allé au bout.",
+        "failed": "Le pipeline s’est arrêté.",
+        "cancelled": "Exécution annulée."
+      },
+      "reason": {
+        "pipeline_unknown": "Le pipeline n’existe pas, ou le propriétaire du workflow ne peut pas l’utiliser.",
+        "project_unknown": "Le projet n’existe pas.",
+        "pipeline_unavailable": "Le pipeline ne peut pas tourner dans ce projet.",
+        "not_permitted": "Le propriétaire du workflow ne peut pas lancer ce pipeline.",
+        "no_agent": "Aucun agent du projet ne peut faire la première étape.",
+        "task_refused": "Le tableau a refusé la tâche racine.",
+        "root_deleted": "La tâche racine a été supprimée.",
+        "root_blocked": "La tâche racine est bloquée.",
+        "step_blocked": "Une tâche de la chaîne est bloquée.",
+        "chain_stopped": "La chaîne s’est arrêtée avant sa dernière étape."
+      },
+      "cancelledHint": "Annuler l’exécution n’a pas arrêté le pipeline : il continue sur le tableau, arrêtez-le là-bas.",
+      "cancelKeepsChain": "Les pipelines lancés par cette exécution continuent sur le tableau.",
+      "merged": "Fusionné en {sha}",
+      "openTask": "Ouvrir la tâche racine sur le tableau"
+    },
+    "builder": {
+      "variableName": "nom",
+      "onError": {
+        "fail": "échouer",
+        "continue": "continuer"
+      },
+      "overlap": {
+        "skip": "ignorer",
+        "queue": "mettre en file",
+        "parallel": "en parallèle"
+      },
+      "tokens": "{n} tok",
+      "undo": "Annuler (⌘Z)",
+      "redo": "Rétablir (⇧⌘Z)"
+    }
+  },
+  "agentChat": {
+    "newConversation": "Nouvelle conversation"
+  },
+  "browserPanel": {
+    "native": {
+      "profile": "Profil de navigateur"
+    }
+  },
+  "common": {
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "loading": "Chargement…",
+    "save": "Enregistrer"
+  },
+  "nav": {
+    "workflows": "Workflows"
+  },
+  "traceCard": {
+    "title": "Trace de la mission",
+    "description": "La trace pas à pas de la mission ouverte dans le chat : ses tours et appels d'outils."
+  },
+  "runsCard": {
+    "title": "Exécutions de workflows",
+    "description": "Les dernières exécutions de vos workflows et leur issue."
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "notifications": {
+    "kind": {
+      "alert": "Alerte",
+      "action_required": "Besoin de toi",
+      "report": "Rapport"
+    },
+    "urgent": "Urgent",
+    "dismissed": "Lue",
+    "archiveTitle": "Notifications — Archives",
+    "loading": "Chargement…",
+    "empty": "Aucune notification.",
+    "emptyFiltered": "Aucune notification des types affichés ici.",
+    "prefs": {
+      "title": "Menu de la cloche",
+      "hint": "Ce que listent le menu de la cloche et le widget Notifications, pour ce compte.",
+      "types": "Types affichés",
+      "type": {
+        "action_required": "Besoin de toi",
+        "alert": "Alertes",
+        "report": "Rapports"
+      },
+      "lastType": "Au moins un type reste affiché.",
+      "max": "Afficher au plus",
+      "maxRange": "notifications ({min}–{max})"
+    },
+    "sounds": {
+      "title": "Sons",
+      "hint": "Un son quand quelque chose se passe, pour ce compte. Un seul onglet ou une seule fenêtre ouverte le joue, une fois que tu y as cliqué.",
+      "volume": "Volume",
+      "muted": "Muet",
+      "sound": "Son",
+      "listen": "Écouter {sound}",
+      "enable": "Son pour « {event} »",
+      "event": {
+        "taskStarted": {
+          "label": "Task démarrée",
+          "description": "Une de vos tasks Kanban commence à s'exécuter : une fois par task, pas à chaque relance. Les suites de relecture, de merge et de doc restent silencieuses.",
+          "toast": "Afficher aussi une notification",
+          "toastDescription": "Un avis à l'écran avec le titre de la task, même son coupé."
+        },
+        "taskDone": {
+          "label": "Task terminée",
+          "description": "Une task Kanban passe en terminée."
+        },
+        "taskBlocked": {
+          "label": "Task bloquée ou en échec",
+          "description": "Une task Kanban s'arrête : bloquée, en échec ou à court de quota."
+        },
+        "missionDone": {
+          "label": "Mission terminée",
+          "description": "Un agent termine son tour dans une conversation que vous avez lancée — pas les missions des tasks Kanban, qui ont leurs propres sons."
+        },
+        "approval": {
+          "label": "Approbation demandée",
+          "description": "Un agent t'attend : une permission ou une carte de question."
+        }
+      },
+      "toast": {
+        "taskStarted": "Task démarrée"
+      },
+      "custom": {
+        "option": "Mon fichier",
+        "browse": "Choisir un fichier son pour « {event} »",
+        "clear": "Retirer {name}",
+        "error": {
+          "too_large": "Ce fichier dépasse {kib} Kio.",
+          "too_long": "Ce son dépasse {seconds} secondes.",
+          "unsupported": "Ce navigateur ne sait pas lire ce fichier. Essayez WAV, MP3, OGG, FLAC ou M4A.",
+          "no_audio": "Aucune sortie audio disponible.",
+          "failed": "Le son n'a pas pu être enregistré. Réessayez."
+        }
+      },
+      "name": {
+        "chime": "Carillon",
+        "bell": "Cloche",
+        "pop": "Pop",
+        "ping": "Ping",
+        "rise": "Montée",
+        "fall": "Descente"
+      }
+    },
+    "bell": {
+      "open": "Notifications",
+      "unread": "Notifications — {count} {count, plural, one {non lue} other {non lues}}"
+    },
+    "ago": "il y a",
+    "feed": {
+      "markRead": "Marquer comme lu",
+      "markAllRead": "Tout marquer comme lu",
+      "seeAll": "Voir toutes les notifications",
+      "actionOnly": "Besoin de toi seulement",
+      "actionOnlyHint": "Ne lister que les notifications qui attendent une action de ta part",
+      "emptyActionOnly": "Rien ne t’attend."
+    }
+  },
+  "widgetCatalog": {
+    "bell": {
+      "title": "Cloche de notifications",
+      "description": "Une cloche avec le nombre de notifications actives ; la liste s'ouvre au clic."
+    }
+  },
+  "widgets": {
+    "saveError": "La disposition n’a pas pu être enregistrée. Réessayez."
+  }
+}

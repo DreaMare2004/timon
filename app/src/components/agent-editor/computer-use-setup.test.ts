@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ComputerSetup } from '@/lib/computer-use';
+import type { AllowedApp, ComputerSetup } from '@/lib/computer-use';
 
 async function withDom<T>(run: (ctx: { React: typeof import('react'); root: import('react-dom/client').Root; doc: Document }) => Promise<T>): Promise<T> {
   const { JSDOM } = await import('jsdom');
@@ -100,6 +100,30 @@ test('a missing macOS grant explains the stale entry; the reset button is local 
   });
 });
 
+test('macOS: Repair permissions is offered while a grant is missing, and only on this computer', async () => {
+  await withDom(async ({ React, root, doc }) => {
+    const { ComputerUseSetupView } = await import('./computer-use-setup');
+    const repairs: string[] = [];
+    const render = (setup: ComputerSetup, remoteName?: string) => React.act(async () => {
+      root.render(React.createElement(ComputerUseSetupView, {
+        setup, busy: false, onAllow: () => {}, onRestart: () => {}, onReset: () => {}, onRepair: () => repairs.push('repair'), ...(remoteName ? { remoteName } : {}),
+      }));
+    });
+    const missing = mac({ desktop: 'ok', accessibility: 'missing', screen: 'ok', inputTool: 'ok' });
+    await render(missing);
+    const text = doc.body.textContent ?? '';
+    assert.match(text, /Accessibility/);
+    await React.act(async () => { (doc.querySelector('[data-computer-use-repair]') as HTMLElement).click(); });
+    assert.deepEqual(repairs, ['repair']);
+    // Another computer's card: nothing acts on this one.
+    await render(missing, 'MacBook');
+    assert.ok(!doc.querySelector('[data-computer-use-repair]'));
+    // Every grant given: no repair offered.
+    await render(mac({ desktop: 'ok', accessibility: 'ok', screen: 'ok', inputTool: 'ok' }, { available: true }));
+    assert.ok(!doc.querySelector('[data-computer-use-repair]'));
+  });
+});
+
 test('Linux: install commands without xdotool, X11 message under Wayland, no Allow button', async () => {
   await withDom(async ({ React, root, doc }) => {
     const { ComputerUseSetupView } = await import('./computer-use-setup');
@@ -157,7 +181,7 @@ test('allowed applications: an empty list warns, an open application is probed a
   await withDom(async ({ React, root, doc }) => {
     const { ComputerUseApps, appsToOffer } = await import('./computer-use-apps');
     assert.deepEqual(appsToOffer([{ app: 'Notepad', id: '9' }, { app: 'notepad' }, { app: 'Calc' }, { app: ' ' }], [{ app: 'calc', mode: 'background' }]), [{ app: 'Notepad', windowId: '9' }]);
-    let values: { app: string; mode: 'foreground' | 'background' }[] = [];
+    let values: AllowedApp[] = [];
     let loads = 0;
     const probed: string[] = [];
     const load = async () => { loads += 1; return [{ id: '1', title: 'a', app: 'TextEdit', focused: true }, { id: '2', title: 'b', app: 'Game', focused: false }, { id: '3', title: 'c', app: 'Mail', focused: false }]; };
@@ -194,10 +218,34 @@ test('allowed applications: an empty list warns, an open application is probed a
   });
 });
 
+test('allowed applications: an application known to take the free pointer is pre-filled in it, and each application offers the three modes', async () => {
+  await withDom(async ({ React, root, doc }) => {
+    const { ComputerUseApps } = await import('./computer-use-apps');
+    let values: AllowedApp[] = [];
+    const load = async () => [{ id: '1', title: 'a', app: 'TextEdit', focused: true }, { id: '2', title: 'b', app: 'Game', focused: false }];
+    const probe = async (id: string) => (id === '1' ? { verdict: 'poor' as const, virtualInput: 'works' as const } : { verdict: 'empty' as const });
+    const render = () => React.act(async () => { root.render(React.createElement(ComputerUseApps, { values, onChange: (next: AllowedApp[]) => { values = next; }, load, probe })); });
+    await render();
+    await React.act(async () => { (doc.querySelector('[data-computer-use-apps-load]') as HTMLElement).click(); });
+    await React.act(async () => { (doc.querySelector('[data-computer-app-offer]') as HTMLElement).click(); });
+    assert.deepEqual(values, [{ app: 'TextEdit', mode: 'virtual' }], 'the study says TextEdit takes it: the person keeps their mouse');
+    await render();
+    assert.match(doc.querySelector('[data-computer-app-virtual-known]')?.textContent ?? '', /Known to work with a free pointer/);
+    assert.match(doc.querySelector('[data-computer-app-virtual-note]')?.textContent ?? '', /asks you to switch it to Foreground/);
+    await React.act(async () => { (doc.querySelector('[data-computer-app-offer]') as HTMLElement).click(); });
+    assert.deepEqual(values.at(-1), { app: 'Game', mode: 'foreground' }, 'nothing known: the foreground, as before');
+    await render();
+    const options = Array.from(doc.querySelectorAll('[data-computer-app]')[1]!.querySelectorAll('[data-computer-app-mode-option]')).map((b) => [b.getAttribute('data-computer-app-mode-option'), b.textContent]);
+    assert.deepEqual(options, [['foreground', 'Foreground'], ['virtual', 'Free pointer'], ['background', 'Background']]);
+    await React.act(async () => { (doc.querySelectorAll('[data-computer-app]')[1]!.querySelector('[data-computer-app-mode-option="virtual"]') as HTMLElement).click(); });
+    assert.deepEqual(values[1], { app: 'Game', mode: 'virtual' }, 'a person sets the free pointer on any application');
+  });
+});
+
 test('allowed applications: a name typed by hand takes the default mode and is marked unchecked', async () => {
   await withDom(async ({ React, root, doc }) => {
     const { ComputerUseApps } = await import('./computer-use-apps');
-    let values: { app: string; mode: 'foreground' | 'background' }[] = [];
+    let values: AllowedApp[] = [];
     const render = () => React.act(async () => { root.render(React.createElement(ComputerUseApps, { values, defaultMode: 'background', onChange: (next: typeof values) => { values = next; } })); });
     await render();
     const input = doc.querySelector('input') as HTMLInputElement;
@@ -258,5 +306,111 @@ test('working mode: two choices, the stored one is checked, picking the other re
     assert.match(doc.body.textContent ?? '', /never touches your screen/);
     await React.act(async () => { background.click(); });
     assert.equal(picked, 'background');
+  });
+});
+
+test('the card names the engine in use before any task, and the legacy one says what it cannot do', async () => {
+  await withDom(async ({ React, root, doc }) => {
+    const { ComputerUseSetupView } = await import('./computer-use-setup');
+    const cua = (extra: Partial<NonNullable<ComputerSetup['cua']>>): NonNullable<ComputerSetup['cua']> =>
+      ({ installed: true, version: '0.73.7', versionOk: true, updateAvailable: false, latestVersion: null, accessibility: null, screenRecording: null, ownerOk: null, ready: true, problem: null, ...extra });
+    const render = (setup: ComputerSetup) => React.act(async () => {
+      root.render(React.createElement(ComputerUseSetupView, { setup, busy: false, onAllow: () => {}, onRestart: () => {}, onCuaInstall: () => {} }));
+    });
+    const windows = (extra: Partial<ComputerSetup>): ComputerSetup => ({ reachable: true, platform: 'win32', available: true, needsRestart: false, checks: { desktop: 'ok' }, ...extra });
+    const engine = () => doc.querySelector('[data-computer-engine]');
+
+    await render(windows({ engine: 'cua', cua: cua({}) }));
+    assert.equal(engine()?.getAttribute('data-computer-engine'), 'cua');
+    assert.match(engine()?.textContent ?? '', /Engine in use: Cua Driver 0\.73\.7/);
+    assert.doesNotMatch(engine()?.textContent ?? '', /cannot open applications/);
+
+    // Not installed: the legacy engine is named with its limits, and the install is offered on the Cua line.
+    await render(windows({ engine: 'legacy', cua: cua({ installed: false, version: null, versionOk: false, ready: false }) }));
+    assert.equal(engine()?.getAttribute('data-computer-engine'), 'legacy');
+    assert.match(engine()?.textContent ?? '', /Legacy engine.*cannot open applications/);
+    assert.ok(doc.querySelector('[data-computer-cua-install]'));
+
+    // Installed, but its daemon is down: the engine line names the legacy engine, and the cause is said once, on the Cua line.
+    await render(windows({ engine: 'legacy', cua: cua({ ready: false, problem: { code: 'daemon_lost', message: 'gone', searched: [] } }) }));
+    assert.equal(engine()?.getAttribute('data-computer-engine'), 'legacy');
+    assert.equal(doc.querySelectorAll('[data-computer-cua-problem]').length, 1);
+    assert.doesNotMatch(engine()?.textContent ?? '', /cua-driver doctor/);
+
+    // Nothing is named while the desktop app does not answer.
+    await render({ reachable: false, platform: '', available: false, checks: { desktop: 'missing' }, needsRestart: false, engine: 'legacy' });
+    assert.equal(engine(), null);
+  });
+});
+
+test('with Cua Driver the card names Cua, offers install, update and grant, and never acts by itself', async () => {
+  await withDom(async ({ React, root, doc }) => {
+    const { ComputerUseSetupView } = await import('./computer-use-setup');
+    const calls: string[] = [];
+    const cua = (extra: Partial<NonNullable<ComputerSetup['cua']>>): NonNullable<ComputerSetup['cua']> =>
+      ({ installed: true, version: '0.73.7', versionOk: true, updateAvailable: false, latestVersion: null, accessibility: false, screenRecording: true, ownerOk: true, ready: false, problem: null, ...extra });
+    const render = (c: ComputerSetup['cua'], remoteName?: string) => React.act(async () => {
+      root.render(React.createElement(ComputerUseSetupView, {
+        setup: mac({ desktop: 'ok', accessibility: 'missing', screen: 'missing', inputTool: 'ok' }, { cua: c }), busy: false, onAllow: () => calls.push('allow'), onRestart: () => {},
+        onCuaInstall: () => calls.push('install'), onCuaUpdate: () => calls.push('update'), onCuaGrant: () => calls.push('grant'), ...(remoteName ? { remoteName } : {}),
+      }));
+    });
+    // Absent: the only action is an install the person clicks.
+    await render(cua({ installed: false, version: null, versionOk: false, accessibility: null, screenRecording: null, ownerOk: null }));
+    assert.deepEqual(calls, []);
+    await React.act(async () => { (doc.querySelector('[data-computer-cua-install]') as HTMLElement).click(); });
+    assert.deepEqual(calls, ['install']);
+    // Installed, one grant missing: the lines name Cua Driver, not Timon, and the Timon "Allow" is gone.
+    await render(cua({ updateAvailable: true, latestVersion: '0.74.0' }));
+    const text = doc.body.textContent ?? '';
+    assert.match(text, /Accessibility, for Cua Driver/);
+    assert.match(text, /Version 0\.74\.0 is available/);
+    assert.ok(!doc.querySelector('[data-computer-use-allow]'));
+    await React.act(async () => { (doc.querySelector('[data-computer-cua-grant]') as HTMLElement).click(); });
+    assert.deepEqual(calls, ['install', 'grant']);
+    // Ready: the card says so; a remote card has no button.
+    await render(cua({ accessibility: true, ready: true }));
+    assert.ok(doc.querySelector('[data-computer-use-ready]'));
+    await render(cua({}), 'MacBook');
+    assert.ok(!doc.querySelector('[data-computer-cua-grant]'));
+  });
+});
+
+test('the card names why Cua Driver is down: the folders searched, or a daemon that does not start', async () => {
+  await withDom(async ({ React, root, doc }) => {
+    const { ComputerUseSetupView } = await import('./computer-use-setup');
+    const win = (cua: NonNullable<ComputerSetup['cua']>): ComputerSetup => ({ reachable: true, platform: 'win32', available: true, needsRestart: false, checks: { desktop: 'ok' }, cua });
+    const base: NonNullable<ComputerSetup['cua']> = { installed: true, version: '0.73.7', versionOk: true, updateAvailable: false, latestVersion: null, accessibility: null, screenRecording: null, ownerOk: null, ready: false, problem: null };
+    const render = (cua: NonNullable<ComputerSetup['cua']>) => React.act(async () => {
+      root.render(React.createElement(ComputerUseSetupView, { setup: win(cua), busy: false, onAllow: () => {}, onRestart: () => {}, onCuaInstall: () => {}, onCuaUpdate: () => {} }));
+    });
+    const searched = ['C:\\Users\\a\\AppData\\Local\\Programs\\Cua\\cua-driver\\bin\\cua-driver.exe', 'C:\\Users\\a\\AppData\\Local\\Programs\\trycua\\cua-driver-rs\\bin\\cua-driver.exe'];
+
+    // Not found: the install button, and folded under it the paths looked at and the override.
+    await render({ ...base, installed: false, version: null, versionOk: false, problem: { code: 'absent', message: 'x', searched } });
+    const folded = doc.querySelector('[data-computer-cua-searched]') as HTMLDetailsElement;
+    assert.ok(folded, 'the searched folders are offered');
+    assert.equal(folded.open, false, 'folded until the person opens it');
+    for (const path of searched) assert.ok((folded.textContent ?? '').includes(path), path);
+    assert.match(folded.textContent ?? '', /TIMON_CUA_DRIVER/);
+    assert.ok(doc.querySelector('[data-computer-cua-install]'));
+    assert.ok(!doc.querySelector('[data-computer-cua-problem]'));
+
+    // Installed and recent, daemon down: its own red line with cua-driver doctor; the install line stays green.
+    await render({ ...base, problem: { code: 'daemon_lost', message: 'Cua Driver daemon did not start.', searched: [] } });
+    assert.equal(doc.querySelector('[data-computer-cua-problem]')?.getAttribute('data-computer-cua-problem'), 'daemon_lost');
+    assert.match(doc.body.textContent ?? '', /Cua Driver answers/);
+    assert.match(doc.body.textContent ?? '', /cua-driver doctor/);
+    assert.ok(!doc.querySelector('[data-computer-cua-searched]'));
+    assert.ok(!doc.querySelector('[data-computer-use-ready]'));
+
+    // Another refusal: the desktop's sentence is quoted.
+    await render({ ...base, problem: { code: 'refused', message: 'Cua Driver telemetry could not be switched off; refusing to use it.', searched: [] } });
+    assert.match(doc.body.textContent ?? '', /Timon cannot use Cua Driver: Cua Driver telemetry could not be switched off/);
+
+    // Too old: the install line already says it, no second line.
+    await render({ ...base, versionOk: false, problem: { code: 'version', message: 'old', searched: [] } });
+    assert.ok(!doc.querySelector('[data-computer-cua-problem]'));
+    assert.match(doc.body.textContent ?? '', /too old/);
   });
 });

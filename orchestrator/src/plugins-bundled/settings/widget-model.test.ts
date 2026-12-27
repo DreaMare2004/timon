@@ -34,7 +34,7 @@ test('the scope hash matches the app, vector for vector', () => {
 
 test('a widget\'s plugin is read from its id, never from what the browser says', () => {
   assert.equal(pluginOfWidget('plugin:@timon/git:Git'), '@timon/git');
-  assert.equal(pluginOfWidget('plugin:@timon/agent-chat:main:card'), '@timon/agent-chat');
+  assert.equal(pluginOfWidget('plugin:@timon/dreams:main:card'), '@timon/dreams');
   assert.equal(pluginOfWidget('plugin:acme-crm'), 'acme-crm');
   assert.equal(pluginOfWidget('@timon/git:3'), null, 'a registration id is not stable');
   assert.equal(pluginOfWidget('plugin:../x'), null);

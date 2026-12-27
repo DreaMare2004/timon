@@ -10,8 +10,8 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { ActiveAgentAvatar, AgentAvatar, agentIdentity } from './agent-avatar';
-import { FramedFace, faceFrame } from '@/plugins-client/agent-chat/agent-avatar';
-import type { Visage } from '@/plugins-client/agent-chat/use-agents';
+import { FramedFace, faceFrame } from '@/components/agent-face';
+import type { Visage } from '@/lib/installed-agents';
 
 // The test runner compiles JSX to `React.createElement`.
 Object.defineProperty(globalThis, 'React', { value: React, configurable: true, writable: true });

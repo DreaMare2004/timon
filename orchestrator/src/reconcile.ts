@@ -43,7 +43,7 @@
  * Choose the cadence with care — see `ReconcileCadence`.
  */
 import { reconcileOrphanedTasks, auditMergedTasksWithoutSha } from './dispatcher.js';
-import { reconcileLandedIntegrations, reconcileUnchainedTasks } from './task-chain.js';
+import { expireHumanSteps, reconcileLandedIntegrations, reconcileUnchainedTasks } from './task-chain.js';
 import { createWorktreeGcRunner } from './worktree-gc.js';
 
 /**
@@ -92,6 +92,15 @@ const RULES: ReconcileRule[] = [
     run: () => reconcileOrphanedTasks(bootDone ? ORPHAN_GRACE_MS : 0),
   },
   {
+    name: 'human-step-deadlines',
+    invariant: 'A person\'s step past its deadline is closed as timed out, and a settled one has its task closed.',
+    // `both`: a deadline passes while the orchestrator runs, or while it was
+    // stopped; the boot pass also closes a task whose step was settled just
+    // before a stop. Before the chain catch-up below, which then runs on.
+    cadence: 'both',
+    run: () => expireHumanSteps(),
+  },
+  {
     name: 'unchained-tasks',
     invariant: 'Every DONE task has had its follow-up chain started (review/merge/doc/batch recap).',
     // `both`: the nominal case is a restart mid-flight (the `task_done` event
@@ -131,8 +140,7 @@ const RULES: ReconcileRule[] = [
 ];
 
 /**
- * Rules set by the optional modules (kanban-code, grepai,
- * browser-embedded). Separate from `RULES` because they only exist if their
+ * Rules set by the optional modules (kanban-code, grepai). Separate from `RULES` because they only exist if their
  * module is loaded: declaring them hard-coded here would force reconciliation to
  * import code the installation may very well not have — and so
  * make the boot depend on modules that can be disabled.

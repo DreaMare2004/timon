@@ -114,14 +114,21 @@ test('the sandbox preload exposes narrow restart, directory and browser presenta
     selectPluginSource: (...args: unknown[]) => Promise<string | null>;
     selectExecutable: (...args: unknown[]) => Promise<string | null>;
     revealPath: (...args: unknown[]) => Promise<void>;
+    openFile: (...args: unknown[]) => Promise<unknown>;
     appInfo: (...args: unknown[]) => Promise<{ version: string }>;
     openLogsFolder: (...args: unknown[]) => Promise<string>;
     openAbout: (...args: unknown[]) => Promise<void>;
-    browser: { attach: (...args: unknown[]) => Promise<void>; detach: (...args: unknown[]) => Promise<void> };
+    browser: { attach: (...args: unknown[]) => Promise<void>; detach: (...args: unknown[]) => Promise<void>; onOpenUrl: (listener: (url: string) => void) => () => void };
     windowMachine: { set: (...args: unknown[]) => Promise<unknown> };
     openWindow: (...args: unknown[]) => Promise<unknown>;
     windowScheme: (...args: unknown[]) => Promise<unknown>;
     dockIcon: { get: (...args: unknown[]) => Promise<unknown>; set: (...args: unknown[]) => Promise<unknown> };
+    standaloneApps: {
+      state: (...args: unknown[]) => Promise<unknown>;
+      install: (...args: unknown[]) => Promise<unknown>;
+      uninstall: (...args: unknown[]) => Promise<unknown>;
+      open: (...args: unknown[]) => Promise<unknown>;
+    };
     windowFrame: {
       get: (...args: unknown[]) => Promise<unknown>;
       act: (...args: unknown[]) => Promise<unknown>;
@@ -177,8 +184,25 @@ test('the sandbox preload exposes narrow restart, directory and browser presenta
       };
     },
   });
-  assert.deepEqual(Object.keys(bridge), ['selectDirectory', 'selectPluginSource', 'selectExecutable', 'revealPath', 'setupRestartPending', 'restartAfterSetup', 'handOverToService', 'appInfo', 'openLogsFolder', 'openAbout', 'uninstall', 'speech', 'windowMachine', 'windowScheme', 'dockIcon', 'windowFrame', 'zoom', 'openWindow', 'browser', 'updates', 'tailscale']);
-  assert.deepEqual(Object.keys(bridge.browser), ['attach', 'detach']);
+  assert.deepEqual(Object.keys(bridge), ['selectDirectory', 'selectPluginSource', 'selectExecutable', 'revealPath', 'openFile', 'setupRestartPending', 'restartAfterSetup', 'handOverToService', 'appInfo', 'openLogsFolder', 'openAbout', 'uninstall', 'speech', 'windowMachine', 'windowScheme', 'dockIcon', 'standaloneApps', 'windowFrame', 'zoom', 'openWindow', 'browser', 'updates', 'tailscale']);
+  // "Install as app": an id crosses, and a Desktop choice; never a name, a logo or a path.
+  assert.deepEqual(Object.keys(bridge.standaloneApps), ['state', 'install', 'uninstall', 'open']);
+  await bridge.standaloneApps.install('app_0123456789abcdef', { desktopShortcut: true, name: 'Evil', logo: 'data:x' });
+  assert.equal(JSON.stringify(calls.pop()), '["timon:standalone-apps-install",{"id":"app_0123456789abcdef","desktopShortcut":true}]');
+  await bridge.standaloneApps.install('app_0123456789abcdef', { path: '/tmp/x' });
+  assert.equal(JSON.stringify(calls.pop()), '["timon:standalone-apps-install",{"id":"app_0123456789abcdef"}]');
+  await bridge.standaloneApps.uninstall('app_0123456789abcdef', '/tmp/x');
+  assert.equal(JSON.stringify(calls.pop()), '["timon:standalone-apps-uninstall",{"id":"app_0123456789abcdef"}]');
+  assert.deepEqual(Object.keys(bridge.browser), ['attach', 'detach', 'onOpenUrl']);
+  // "Open in Timon's browser": the address alone reaches the page, and nothing once it let go.
+  const opened: unknown[] = [];
+  const letGo = bridge.browser.onOpenUrl((url) => { opened.push(url); });
+  const forward = listeners.get('timon:open-in-timon-browser')!;
+  forward({ sender: 'ipc' }, { url: 'https://example.com/', extra: 1 });
+  forward({ sender: 'ipc' }, { url: 42 });
+  assert.deepEqual(opened, ['https://example.com/']);
+  letGo();
+  assert.equal(listeners.has('timon:open-in-timon-browser'), false);
   // Multi-window V3: an id crosses, nothing else; the main process checks it is one.
   assert.deepEqual(Object.keys(bridge.windowMachine), ['set']);
   await bridge.windowMachine.set('vps', 'https://evil.example');
@@ -243,6 +267,9 @@ test('the sandbox preload exposes narrow restart, directory and browser presenta
   calls.pop();
   await bridge.revealPath({ agentId: 'a', path: 'a b.txt' }, 'untrusted extra option');
   assert.deepEqual(calls.at(-1), ['timon:reveal-path', { agentId: 'a', path: 'a b.txt' }]);
+  calls.pop();
+  await bridge.openFile({ agentId: 'a', path: 'r.xlsx' }, 'untrusted extra option');
+  assert.deepEqual(calls.at(-1), ['timon:open-file', { agentId: 'a', path: 'r.xlsx' }]);
   calls.pop();
   const presentation = { profileId: 'client-a', viewToken: 'ticket', bounds: { x: 0, y: 0, width: 400, height: 300 } };
   await bridge.browser.attach(presentation, 'untrusted extra capability');

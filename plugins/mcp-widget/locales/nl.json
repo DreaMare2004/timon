@@ -1,0 +1,18 @@
+{
+  "panel": {
+    "noAccountConnectors": "Alle accountconnectoren blokkeren",
+    "accountConnectorsBlocked": "Accountconnectoren zijn voor elke agent geblokkeerd. Je wijzigt dit onderaan Marketplace → MCP-connectoren.",
+    "empty": "Geen MCP-servers. Voeg er toe via",
+    "externalToggle": "zet hem uit om hem te weigeren met --disallowedTools",
+    "fromAccount": "claude.ai",
+    "fromMachine": "claude (lokale config)",
+    "toolCount": "{count, plural, one {# tool} other {# tools}}",
+    "everyAgent": "Heel Timon",
+    "manage": "Beheren",
+    "loading": "Laden…"
+  },
+  "widget": {
+    "title": "MCP-servers",
+    "description": "De MCP-servers van de agent die in de chat open is, om aan of uit te zetten."
+  }
+}

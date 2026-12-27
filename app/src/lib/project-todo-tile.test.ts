@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ClientRealtime } from './plugin-host/realtime';
+import { boardSource } from './kanban/board-test-dom';
 
 type Idea = { id: number; status: string; urgency: string | null; project?: string | null };
 
@@ -61,7 +62,7 @@ async function mountTile(scope: unknown, calls: string[], realtime: ClientRealti
     calls.push(String(input));
     return daemon(String(input), items);
   });
-  const { ProjectTodoTile } = await import('../plugins-client/kanban/project-todo-tile');
+  const { ProjectTodoTile } = await boardSource('project-todo-tile');
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => {
     root.render(React.createElement(ProjectTodoTile, {

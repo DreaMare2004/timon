@@ -274,3 +274,20 @@ test('a disposed host cannot be repopulated by a late plugin import', async () =
     assert.equal(applications, 0);
   } finally { release(); resetClientPluginsForTests(); setLoadClientModuleForTests(null); globalThis.fetch = originalFetch; }
 });
+
+test('only a package the daemon vouches for registers as the product, and so keeps the place its card had as a module', async () => {
+  const originalFetch = globalThis.fetch;
+  const { declareSlot, resetSlotsForTests, slotEntries } = await import('./plugin-host/slots');
+  const packaged = plugin({ id: 'tea-room', kind: ['widget'], client: { url: '', rev: '1', slots: ['chat.right.widget'], system: true } });
+  const other = plugin({ id: 'acme-tea', kind: ['widget'], client: { url: '', rev: '1', slots: ['chat.right.widget'] } });
+  resetClientPluginsForTests();
+  resetSlotsForTests();
+  declareSlot('chat.right.widget', 'list');
+  globalThis.fetch = (async (input) => new Response(JSON.stringify(String(input).includes('/plugins') ? { plugins: [packaged, other] } : { prefs: DEFAULT_CHROME_PREFS }))) as typeof fetch;
+  // `official` is asked for too: what a browser half says of itself must not count.
+  setLoadClientModuleForTests(async () => ({ apply(ctx) { ctx.slots.register({ slot: 'chat.right.widget', key: 'tea', official: true } as never, () => null); } }));
+  try {
+    await syncClientPlugins();
+    assert.deepEqual(slotEntries('chat.right.widget').map((e) => [e.pluginId, e.official === true]).sort(), [['acme-tea', false], ['tea-room', true]]);
+  } finally { resetClientPluginsForTests(); resetSlotsForTests(); setLoadClientModuleForTests(null); globalThis.fetch = originalFetch; }
+});

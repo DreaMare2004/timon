@@ -28,9 +28,12 @@ const { PluginUiDocumentError } = await import('./ui-documents-facade.js');
 const { runPluginRequest } = await import('./als.js');
 const { dbApi } = await import('../db.js');
 const { bus } = await import('../bus.js');
-const { createUiDocument, UI_DOCUMENT_RESOLVED_EVENT } = await import('../plugins-bundled/ui-documents/model.js');
-const { setActiveModules, resetActiveModules } = await import('../kernel/module-state.js');
-const { registerRoutes } = await import('../plugins-bundled/ui-documents/routes.js');
+const { createUiDocument, UI_DOCUMENT_RESOLVED_EVENT } = await import('../ui-documents/model.js');
+const { setPackagedStates, resetActiveModules } = await import('../kernel/module-state.js');
+const { registerRoutes } = await import('../../../plugins/ui-documents/src/routes.js');
+const { useTimon: useDocuments } = await import('../../../plugins/ui-documents/src/timon.js');
+const { systemApi: documentsApi } = await import('../../tests/helpers/system-api.js');
+useDocuments(await documentsApi('ui-documents'));
 import type { PluginUiDocumentEvent } from './ui-document-events.js';
 
 const A = 'plugin-a';
@@ -236,7 +239,8 @@ test('an account the plugin may not serve gets no event', async () => {
 
 test('the facade answers module_disabled when the module is off', async () => {
   const { plugin, dispose } = await pluginWith(A, ALL);
-  setActiveModules(['@timon/missions']);
+  // The loader has passed and the package is not there.
+  setPackagedStates(new Map());
   try {
     assert.equal(await codeOf(() => asAda(() => plugin.ui.documents.list())), 'module_disabled');
   } finally {

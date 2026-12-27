@@ -1,0 +1,59 @@
+{
+  "slug": "adobe-analytics",
+  "name": "Adobe Analytics",
+  "publisher": "Adobe",
+  "category": "data",
+  "tagline": {
+    "en": "Reports, segments and metrics of your site",
+    "fr": "Rapports, segments et métriques de vos sites"
+  },
+  "description": {
+    "en": "Lets your agents run Adobe Analytics reports and explore dimensions, metrics and segments. With full MCP access, they can also create and update segments, calculated metrics, date ranges and projects. An admin must grant access.",
+    "fr": "Vos agents lancent des rapports Adobe Analytics et explorent dimensions, métriques et segments. Avec l’accès MCP complet, ils peuvent aussi créer et modifier segments, métriques calculées, périodes et projets. Un administrateur doit accorder l’accès."
+  },
+  "examples": {
+    "en": [
+      "Which pages brought the most visits last month?",
+      "Compare mobile and desktop conversion this quarter",
+      "Create a segment for visitors who reached checkout"
+    ],
+    "fr": [
+      "Quelles pages ont amené le plus de visites le mois dernier ?",
+      "Compare la conversion mobile et ordinateur sur ce trimestre",
+      "Crée un segment des visiteurs arrivés jusqu’au paiement"
+    ]
+  },
+  "mcp": {
+    "url": "https://aa-mcp.adobe.io/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.adobe.com/analytics.html",
+    "privacy": "https://www.adobe.com/privacy/policy.html",
+    "terms": "https://www.adobe.com/legal/terms.html"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developer.adobe.com/analytics-mcp/docs/aa/"
+  },
+  "icon": {
+    "monogram": "AA",
+    "color": "#FA0F00",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M13.966 22.624l-1.69-4.281H8.122l3.892-9.144 5.662 13.425zM8.884 1.376H0v21.248zm15.116 0h-8.884L24 22.624Z"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=adobe"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic client registration accepted (201) for the local redirect address"
+  }
+}

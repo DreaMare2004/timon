@@ -1,0 +1,59 @@
+{
+  "slug": "incidentio",
+  "name": "incident.io",
+  "publisher": "incident.io",
+  "category": "code",
+  "tagline": {
+    "en": "Incidents, alerts and on-call",
+    "fr": "Incidents, alertes et astreintes"
+  },
+  "description": {
+    "en": "Lets your agents search incidents and alerts, see who is on call and analyse workload. They can also create and update incidents, and page people, so check what you ask before approving.",
+    "fr": "Vos agents cherchent incidents et alertes, voient qui est d’astreinte et analysent la charge. Ils peuvent aussi créer et mettre à jour des incidents et appeler des personnes : vérifiez la demande avant d’approuver."
+  },
+  "examples": {
+    "en": [
+      "Who is on call for the platform team?",
+      "Which alerts caused the most noise this month?",
+      "Summarise the incidents of last week"
+    ],
+    "fr": [
+      "Qui est d’astreinte pour l’équipe plateforme ?",
+      "Quelles alertes ont fait le plus de bruit ce mois-ci ?",
+      "Résume les incidents de la semaine dernière"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.incident.io/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://incident.io",
+    "privacy": "https://incident.io/legal/privacy",
+    "terms": "https://incident.io/legal/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.incident.io/ai/remote-mcp"
+  },
+  "icon": {
+    "monogram": "In",
+    "color": "#F25533",
+    "logo": {
+      "viewBox": "-17.5 0 163 163",
+      "paths": [
+        {
+          "d": "M48.734 139.642V163C20.759 156.323 0 131.711 0 102.372C0 85.456 7.158 72.035 18.105 58.870C27.183 47.953 49.599 19.043 56.654 3.090C58.367 -0.783 62.735 -0.634 64.618 1.447C70.643 8.104 78.069 22.643 80.498 39.135C80.993 42.495 81.197 45.239 81.359 47.418C81.706 52.095 81.860 54.175 84.285 54.175C88.096 54.175 90.588 48.398 91.136 42.434C91.487 38.614 95.277 37.335 97.891 38.614C110.463 44.764 123.292 74.043 126.393 88.410C127.366 92.916 128 97.572 128 102.372C128 131.646 107.335 156.214 79.454 162.955V139.642H48.734ZM64.000 130.333C73.832 130.333 81.802 122.789 81.802 113.483C81.802 98.641 70.858 88.034 65.405 84.811C65.036 84.593 64.852 84.484 64.351 84.497C63.984 84.507 63.443 84.737 63.181 84.993C62.823 85.344 62.728 85.743 62.539 86.541C61.572 90.606 58.529 93.505 55.327 96.556C50.914 100.76 46.199 105.252 46.199 113.483C46.199 122.789 54.169 130.333 64.000 130.333Z"
+        }
+      ],
+      "source": "https://incident.io/brand/resources/incidentio-brand-svgs.zip"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; one dynamic client registration as TIMON accepted (201)"
+  }
+}

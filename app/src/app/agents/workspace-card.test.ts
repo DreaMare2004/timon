@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setLocale } from '@/lib/i18n';
 import { parseProjectsActivity } from '@/lib/projects-activity';
-import type { Agent, Project } from '../agents-grid/types';
+import type { Agent, Project } from '@/lib/project-records';
 import { projectsByActivity } from './workspace-card';
 
 setLocale('en');

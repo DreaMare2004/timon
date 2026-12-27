@@ -17,6 +17,7 @@
 import { createTestAccount } from '../tests/helpers/accounts.js';
 import './test-home.js';
 import '../tests/helpers/paid-license.js';
+import '../tests/helpers/trusted-members.js';
 import '../tests/helpers/no-load-gate.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -247,7 +248,32 @@ test('a pilot that cannot be resumed still hands the series to the wake mission'
   }
 });
 
-test('a task blocked before any mission ran it hands its series to the wake mission', { timeout: 20000 }, async () => {
+test('a held return waits for its series, then follows it to the wake mission', { timeout: 20000 }, async () => {
+  const h = fakeHost();
+  const stop = startWake();
+  try {
+    const setup = await seriesWithStaleLineage(h, 'doc', 'TIMON.librarian', false);
+    h.children.get(setup.pilot)!.kill();
+    await until(() => !isRunning(setup.pilot), 'the pilot process to end');
+    const wakes = () => dbApi.listMissions(50, ['timon.main']).length;
+    const before = wakes();
+    dbApi.updateTaskStatus(setup.taskId, 'DONE', { doneComment: 'vault note written' });
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    assert.equal(wakes(), before, 'a finished doc spawns nothing while the series moves');
+
+    dbApi.updateTaskStatus(setup.sibling, 'BLOCKED', { blockedReason: 'needs an API key' });
+    await until(() => wakes() > before, 'a wake mission');
+    const wake = dbApi.listMissions(50, ['timon.main'])[0]!.id;
+    await until(() => deliveredInto(wake, 'needs an API key'), 'the block to be delivered');
+    assert.ok(deliveredInto(wake, 'vault note written'), 'the held return came along');
+    assert.equal(wakes(), before + 1);
+  } finally {
+    stop();
+    h.restore();
+  }
+});
+
+test('a task blocked before any mission ran it hands its series to the wake mission',{ timeout: 20000 }, async () => {
   const h = fakeHost();
   const remaps: string[] = [];
   const realRemap = dbApi.remapSeriesOrchestratorMission;

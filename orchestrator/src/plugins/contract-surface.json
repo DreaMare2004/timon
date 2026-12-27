@@ -1,6 +1,35 @@
 {
-  "apiVersion": 28,
+  "apiVersion": 42,
   "members": {
+    "accountLinks": {
+      "type": "object",
+      "since": 33
+    },
+    "accountLinks.actFor": {
+      "type": "function",
+      "arity": 1,
+      "since": 33
+    },
+    "accountLinks.get": {
+      "type": "function",
+      "arity": 1,
+      "since": 33
+    },
+    "accountLinks.list": {
+      "type": "function",
+      "arity": 0,
+      "since": 33
+    },
+    "accountLinks.request": {
+      "type": "function",
+      "arity": 1,
+      "since": 33
+    },
+    "accountLinks.revoke": {
+      "type": "function",
+      "arity": 1,
+      "since": 33
+    },
     "accountProvider": {
       "type": "object",
       "since": 15
@@ -146,6 +175,15 @@
       "type": "function",
       "arity": 2,
       "since": 7
+    },
+    "approvals": {
+      "type": "object",
+      "since": 37
+    },
+    "approvals.list": {
+      "type": "function",
+      "arity": 0,
+      "since": 37
     },
     "assert": {
       "type": "function",
@@ -361,10 +399,20 @@
       "type": "object",
       "since": 3
     },
+    "connections.access": {
+      "type": "function",
+      "arity": 1,
+      "since": 41
+    },
     "connections.create": {
       "type": "function",
       "arity": 1,
       "since": 3
+    },
+    "connections.createOwn": {
+      "type": "function",
+      "arity": 2,
+      "since": 33
     },
     "connections.forUser": {
       "type": "function",
@@ -396,15 +444,64 @@
       "arity": 1,
       "since": 7
     },
+    "connections.remove": {
+      "type": "function",
+      "arity": 1,
+      "since": 41
+    },
+    "connections.removeOwn": {
+      "type": "function",
+      "arity": 1,
+      "since": 33
+    },
+    "connections.status": {
+      "type": "function",
+      "arity": 1,
+      "since": 41
+    },
     "connections.update": {
       "type": "function",
       "arity": 2,
       "since": 3
     },
+    "connections.updateOwn": {
+      "type": "function",
+      "arity": 2,
+      "since": 33
+    },
     "connections.userSecret": {
       "type": "function",
       "arity": 3,
       "since": 7
+    },
+    "contracts": {
+      "type": "object",
+      "since": 39
+    },
+    "contracts.call": {
+      "type": "function",
+      "arity": 5,
+      "since": 39
+    },
+    "contracts.define": {
+      "type": "function",
+      "arity": 1,
+      "since": 39
+    },
+    "contracts.implement": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
+    "contracts.implementers": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
+    "contracts.onImplementersChange": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
     },
     "docs": {
       "type": "object",
@@ -581,10 +678,59 @@
       "arity": 1,
       "since": 10
     },
+    "kanban.lineage": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
+    },
     "kanban.list": {
       "type": "function",
       "arity": 0,
       "since": 1
+    },
+    "kanban.pipelines": {
+      "type": "object",
+      "since": 37
+    },
+    "kanban.pipelines.create": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.delete": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.duplicate": {
+      "type": "function",
+      "arity": 2,
+      "since": 37
+    },
+    "kanban.pipelines.get": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.list": {
+      "type": "function",
+      "arity": 0,
+      "since": 37
+    },
+    "kanban.pipelines.registerProof": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.registerStepKind": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.update": {
+      "type": "function",
+      "arity": 2,
+      "since": 37
     },
     "kanban.refs": {
       "type": "object",
@@ -781,6 +927,11 @@
       "arity": 0,
       "since": 10
     },
+    "license.entitled": {
+      "type": "function",
+      "arity": 1,
+      "since": 32
+    },
     "log": {
       "type": "object",
       "since": 1
@@ -919,6 +1070,11 @@
       "arity": 1,
       "since": 10
     },
+    "missions.lineage": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
+    },
     "missions.list": {
       "type": "function",
       "arity": 0,
@@ -1018,6 +1174,11 @@
       "type": "array",
       "since": 1
     },
+    "permissions.request": {
+      "type": "function",
+      "arity": 1,
+      "since": 26
+    },
     "permissionSource": {
       "type": "object",
       "since": 15
@@ -1026,6 +1187,16 @@
       "type": "function",
       "arity": 0,
       "since": 15
+    },
+    "permissionSource.explain": {
+      "type": "function",
+      "arity": 2,
+      "since": 31
+    },
+    "permissionSource.explainAll": {
+      "type": "function",
+      "arity": 2,
+      "since": 31
     },
     "permissionSource.register": {
       "type": "function",
@@ -1079,6 +1250,30 @@
       "type": "function",
       "arity": 2,
       "since": 10
+    },
+    "projectMembership": {
+      "type": "object",
+      "since": 31
+    },
+    "projectMembership.access": {
+      "type": "function",
+      "arity": 2,
+      "since": 31
+    },
+    "projectMembership.enforced": {
+      "type": "function",
+      "arity": 0,
+      "since": 31
+    },
+    "projectMembership.register": {
+      "type": "function",
+      "arity": 1,
+      "since": 31
+    },
+    "projectMembership.roles": {
+      "type": "function",
+      "arity": 0,
+      "since": 31
     },
     "projects": {
       "type": "object",
@@ -1952,6 +2147,25 @@
       "arity": 2,
       "since": 1
     },
+    "storage.secrets": {
+      "type": "object",
+      "since": 31
+    },
+    "storage.secrets.delete": {
+      "type": "function",
+      "arity": 1,
+      "since": 31
+    },
+    "storage.secrets.get": {
+      "type": "function",
+      "arity": 1,
+      "since": 31
+    },
+    "storage.secrets.set": {
+      "type": "function",
+      "arity": 2,
+      "since": 31
+    },
     "system": {
       "type": "object",
       "since": 10
@@ -1970,6 +2184,11 @@
       "type": "function",
       "arity": 1,
       "since": 10
+    },
+    "system.remoteExecution": {
+      "type": "function",
+      "arity": 0,
+      "since": 32
     },
     "traces": {
       "type": "object",
@@ -2112,6 +2331,25 @@
     "version": {
       "type": "string",
       "since": 1
+    },
+    "voice": {
+      "type": "object",
+      "since": 40
+    },
+    "voice.onAnswer": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
+    },
+    "voice.onCallEnded": {
+      "type": "function",
+      "arity": 1,
+      "since": 40
+    },
+    "voice.ownsCall": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
     },
     "webhooks": {
       "type": "object",
@@ -2261,6 +2499,7 @@
         "permissionModel": "\"mcp-bridge\" | \"sandbox\" | \"protocol\" | \"none\"",
         "rateLimitReporting": "\"none\" | \"structured\" | \"textual\"",
         "hostedConnectors": "boolean",
+        "hostedConnectorsFor?": "((env: Readonly<Record<string, string>>) => boolean) | undefined",
         "browserToolsHint?": "string | undefined",
         "permissionsHint?": "string | undefined",
         "capabilities?": "Partial<BackendCapabilities> | undefined",
@@ -2327,6 +2566,10 @@
         "readOnlyTools?": "boolean | undefined",
         "agentCommand?": "boolean | undefined",
         "oneShot?": "boolean | undefined",
+        "userContext?": "boolean | undefined",
+        "minimalContext?": "boolean | undefined",
+        "outputSchema?": "Record<string, unknown> | undefined",
+        "maxOutputTokensPerRequest?": "number | undefined",
         "unixSocketsDenied?": "boolean | undefined"
       }
     },
@@ -2338,7 +2581,8 @@
         "args": "string[]",
         "env?": "Record<string, string> | undefined",
         "cwd?": "string | undefined",
-        "initialStdin": "string | null"
+        "initialStdin": "string | null",
+        "structuredOutputTool?": "string | undefined"
       }
     },
     "ProfileRuntime": {
@@ -2495,6 +2739,7 @@
         "permissionModel": "\"mcp-bridge\" | \"sandbox\" | \"protocol\" | \"none\"",
         "rateLimitReporting": "\"none\" | \"structured\" | \"textual\"",
         "hostedConnectors": "boolean",
+        "hostedConnectorsFor?": "((env: Readonly<Record<string, string>>) => boolean) | undefined",
         "browserToolsHint?": "string | undefined",
         "permissionsHint?": "string | undefined",
         "accountUsage?": "((profile: ProfileRuntime, options?: UsageProbeOptions) => Promise<AccountUsage | null>) | undefined",
@@ -3247,6 +3492,11 @@
       "type": "string",
       "value": "host_request_cancelled",
       "since": 27
+    },
+    "provider.HOST_REQUEST_COMPLETE": {
+      "type": "string",
+      "value": "host_request_complete",
+      "since": 33
     }
   },
   "kitTypes": {
@@ -3294,6 +3544,7 @@
         "disallowed_tools?": "string[] | undefined",
         "mcp_servers?": "string[] | undefined",
         "excluded_mcp_servers?": "string[] | undefined",
+        "no_account_connectors?": "boolean | undefined",
         "project?": "string | undefined",
         "browser_profile_id?": "string | null | undefined"
       }
@@ -3481,6 +3732,7 @@
       "signature": "AccountUsage",
       "members": {
         "windows": "Record<string, UsageWindow | null>",
+        "modelGroups?": "Record<string, string> | undefined",
         "extra": "{ is_enabled: boolean; utilization: number; used_credits: number; monthly_limit: number; currency?: string; disabled_reason?: string | null; } | null"
       }
     },
@@ -3489,7 +3741,8 @@
       "signature": "UsageWindow",
       "members": {
         "utilization": "number",
-        "resets_at": "string"
+        "resets_at": "string",
+        "group?": "string | undefined"
       }
     },
     "SpanOp": {
@@ -3734,7 +3987,8 @@
       "signature": "ProviderMcpOptions",
       "members": {
         "permissionPrompt?": "boolean | undefined",
-        "compactCatalog?": "boolean | undefined"
+        "compactCatalog?": "boolean | undefined",
+        "toolset?": "\"full\" | \"core\" | undefined"
       }
     },
     "ProviderEnvPlan": {
@@ -3768,6 +4022,7 @@
         "capabilities?": "Partial<BackendCapabilities> | undefined",
         "localEnv?": "LocalEnvPolicy | undefined",
         "hostedConnectors?": "boolean | undefined",
+        "hostedConnectorsFor?": "((env: Readonly<Record<string, string>>) => boolean) | undefined",
         "browserToolsHint?": "string | undefined",
         "permissionsHint?": "string | undefined",
         "unverified?": "readonly ProviderUnverified[] | undefined"
@@ -4039,6 +4294,7 @@
       "members": {
         "id": "string",
         "label": "string",
+        "settingsPageTitle?": "string | undefined",
         "languages": "DictationLanguages",
         "interim": "DictationInterim",
         "availability": "() => Promise<DictationAvailability>",
@@ -4271,6 +4527,7 @@
       "members": {
         "id": "string",
         "label": "string",
+        "settingsPageTitle?": "string | undefined",
         "languages": "DictationLanguages",
         "interim": "DictationInterim",
         "availability": "() => Promise<DictationAvailability>",
@@ -4358,6 +4615,393 @@
         "|0": "\"delayed\"",
         "|1": "\"final-only\"",
         "|2": "\"live\""
+      }
+    }
+  },
+  "standaloneTypes": {
+    "PluginStandaloneDecl": {
+      "since": 30,
+      "signature": "PluginStandaloneDecl",
+      "members": {
+        "enabled": "boolean",
+        "route": "string",
+        "defaultName": "string",
+        "icon": "string",
+        "minSize?": "{ width: number; height: number; } | undefined",
+        "permissions": "PluginStandalonePermission[]"
+      }
+    },
+    "PluginStandalonePermission": {
+      "since": 30,
+      "signature": "PluginStandalonePermission",
+      "members": {
+        "|0": "\"alwaysOnTop\"",
+        "|1": "\"badge\"",
+        "|2": "\"notifications\"",
+        "|3": "\"tray\""
+      }
+    }
+  },
+  "pluginTypes": {
+    "PluginManifest": {
+      "since": 1,
+      "signature": "PluginManifest",
+      "members": {
+        "id": "string",
+        "apiVersion": "number",
+        "kind": "PluginKind[]",
+        "label?": "string | undefined",
+        "description?": "string | undefined",
+        "author?": "string | undefined",
+        "cover?": "string | undefined",
+        "icon?": "string | undefined",
+        "screenshots": "string[]",
+        "title?": "string | undefined",
+        "summary?": "string | undefined",
+        "categories?": "string[] | undefined",
+        "keywords?": "string[] | undefined",
+        "homepage?": "string | undefined",
+        "repository?": "string | undefined",
+        "support?": "string | undefined",
+        "palette?": "string[] | undefined",
+        "permissions": "PluginPermission[]",
+        "client?": "{ slots: string[]; external: string[]; mode: \"esm\" | \"iframe\"; } | undefined",
+        "declares": "Record<string, \"single\" | \"list\" | \"keyed\">",
+        "route?": "string | undefined",
+        "modifies": "string[]",
+        "contains": "string[]",
+        "requires?": "Record<string, string> | undefined",
+        "hostCapabilities?": "(\"systemd\" | \"containers\" | \"gui\" | \"git\" | \"grepai\" | \"uvx\" | \"keyring\")[] | undefined",
+        "system?": "string[] | undefined",
+        "settings": "PluginSetting[]",
+        "webhooks?": "PluginWebhookDecl[] | undefined",
+        "backends?": "unknown[] | undefined",
+        "provider?": "PluginProviderDecl | undefined",
+        "dictation?": "{ engines: { id: string; runtime: \"page\" | \"daemon\"; egress: \"daemon\" | \"none\" | string[]; }[]; models?: string | undefined; } | undefined",
+        "voice?": "PluginVoiceDecl | undefined",
+        "speech?": "PluginSpeechDecl | undefined",
+        "mascot?": "PluginMascotDecl | undefined",
+        "team?": "{ manifest: string; } | undefined",
+        "standalone?": "PluginStandaloneDecl | undefined",
+        "secrets?": "PluginSecretDecl[] | undefined",
+        "http?": "PluginHttpDecl | undefined",
+        "mcpServers?": "PluginMcpServerDecl[] | undefined",
+        "migrations?": "string | undefined",
+        "listens?": "string[] | undefined",
+        "implements?": "string[] | undefined",
+        "google?": "PluginGoogleDecl | undefined",
+        "routes?": "PluginRoutesDecl | undefined",
+        "license": "{ required: boolean; features?: string[] | undefined; }"
+      }
+    },
+    "PluginPresentation": {
+      "since": 38,
+      "signature": "PluginPresentation",
+      "members": {
+        "label?": "string | undefined",
+        "title?": "string | undefined",
+        "summary?": "string | undefined",
+        "description?": "string | undefined",
+        "author?": "string | undefined",
+        "cover?": "string | undefined",
+        "icon?": "string | undefined",
+        "screenshots": "string[]",
+        "categories?": "string[] | undefined",
+        "keywords?": "string[] | undefined",
+        "homepage?": "string | undefined",
+        "repository?": "string | undefined",
+        "support?": "string | undefined",
+        "palette?": "string[] | undefined"
+      }
+    },
+    "PluginSkipReason": {
+      "since": 38,
+      "signature": "PluginSkipReason",
+      "members": {
+        "|0": "\"skipped:api-version\"",
+        "|1": "\"skipped:dependency\"",
+        "|2": "\"skipped:duplicate-id\"",
+        "|3": "\"skipped:forbidden-inject\"",
+        "|4": "\"skipped:import\"",
+        "|5": "\"skipped:manifest\"",
+        "|6": "\"skipped:migration\"",
+        "|7": "\"skipped:node-engine\"",
+        "|8": "\"skipped:revoked\"",
+        "|9": "\"skipped:tampered\"",
+        "|10": "\"skipped:unlicensed\"",
+        "|11": "\"skipped:unsigned\""
+      }
+    },
+    "PluginVoiceDecl": {
+      "since": 40,
+      "signature": "PluginVoiceDecl",
+      "members": {
+        "engines": "PluginVoiceEngineDecl[]"
+      }
+    },
+    "PluginSpeechDecl": {
+      "since": 40,
+      "signature": "PluginSpeechDecl",
+      "members": {
+        "engines": "PluginSpeechEngineDecl[]"
+      }
+    },
+    "PluginVoiceEngineDecl": {
+      "since": 40,
+      "signature": "PluginVoiceEngineDecl",
+      "members": {
+        "id": "string",
+        "runtime": "\"page\" | \"daemon\"",
+        "egress": "string[] | \"daemon\" | \"none\"",
+        "webrtc?": "string | undefined",
+        "context?": "\"history\" | undefined"
+      }
+    },
+    "PluginSpeechEngineDecl": {
+      "since": 40,
+      "signature": "PluginSpeechEngineDecl",
+      "members": {
+        "id": "string",
+        "runtime": "\"page\" | \"daemon\"",
+        "egress": "string[] | \"daemon\" | \"none\"",
+        "webrtc?": "string | undefined"
+      }
+    },
+    "VoiceHostApi": {
+      "since": 40,
+      "signature": "VoiceHostApi",
+      "members": {
+        "ownsCall": "(request: unknown, callId: string) => boolean",
+        "onAnswer": "(engineId: string, say: (callId: string, utterance: VoiceUtterance) => Promise<boolean>) => () => void",
+        "onCallEnded": "(listener: (callId: string) => void) => () => void"
+      }
+    },
+    "VoiceAvailability": {
+      "since": 40,
+      "signature": "VoiceAvailability",
+      "members": {
+        "state": "\"ready\" | \"needs-setup\" | \"unavailable\"",
+        "reason?": "string | undefined"
+      }
+    },
+    "VoiceErrorCode": {
+      "since": 40,
+      "signature": "VoiceErrorCode",
+      "members": {
+        "|0": "\"account\"",
+        "|1": "\"busy\"",
+        "|2": "\"crashed\"",
+        "|3": "\"denied\"",
+        "|4": "\"needs-setup\"",
+        "|5": "\"network\"",
+        "|6": "\"quota\"",
+        "|7": "\"unavailable\"",
+        "|8": "\"unsupported\""
+      }
+    },
+    "VoiceLanguages": {
+      "since": 40,
+      "signature": "VoiceLanguages",
+      "members": {
+        "codes": "readonly string[]",
+        "mode": "\"auto\" | \"forced\" | \"required\""
+      }
+    },
+    "VoiceMicrophone": {
+      "since": 40,
+      "signature": "VoiceMicrophone",
+      "members": {
+        "stream": "MediaStream",
+        "onPcm": "(listener: (pcm: Float32Array) => void) => () => void"
+      }
+    },
+    "VoiceOutput": {
+      "since": 40,
+      "signature": "VoiceOutput",
+      "members": {
+        "attach": "(stream: MediaStream, stats?: () => Promise<RTCStatsReport>) => () => void",
+        "play": "(pcm: Float32Array, sampleRate: number) => void",
+        "flush": "() => void",
+        "drained": "() => Promise<void>"
+      }
+    },
+    "VoiceUtterance": {
+      "since": 40,
+      "signature": "VoiceUtterance",
+      "members": {
+        "id": "string",
+        "text": "string",
+        "kind": "\"answer\" | \"note\" | \"notice\""
+      }
+    },
+    "VoiceEngineEvent": {
+      "since": 40,
+      "signature": "VoiceEngineEvent",
+      "members": {
+        "|0": "{ type: \"connected\"; }",
+        "|1": "{ type: \"ended\"; reason: \"service\" | \"limit\" | \"idle\" | \"error\"; }",
+        "|2": "{ type: \"error\"; code: VoiceErrorCode; message: string; fatal: boolean; }",
+        "|3": "{ type: \"heard\"; turnId: string; text: string; final: boolean; startMs?: number; endMs?: number; }",
+        "|4": "{ type: \"interrupted\"; }",
+        "|5": "{ type: \"person-speaking\"; active: boolean; }",
+        "|6": "{ type: \"reconnecting\"; }",
+        "|7": "{ type: \"request\"; requestId: string; text: string | null; }",
+        "|8": "{ type: \"spoken\"; turnId: string; text: string; final: boolean; startMs?: number; endMs?: number; }",
+        "|9": "{ type: \"voice-speaking\"; active: boolean; }"
+      }
+    },
+    "VoiceStartOptions": {
+      "since": 40,
+      "signature": "VoiceStartOptions",
+      "members": {
+        "callId": "string",
+        "account": "string | null",
+        "language": "string | null",
+        "microphone": "VoiceMicrophone",
+        "output": "VoiceOutput",
+        "brief": "string",
+        "context": "{ readonly history: readonly { role: \"user\" | \"assistant\"; text: string; }[]; readonly facts: { readonly agent: string; readonly backend?: string; readonly model?: string; }; } | null",
+        "signal": "AbortSignal",
+        "onEvent": "(event: VoiceEngineEvent) => void"
+      }
+    },
+    "VoiceEngineSession": {
+      "since": 40,
+      "signature": "VoiceEngineSession",
+      "members": {
+        "say": "(utterance: VoiceUtterance) => Promise<\"said\" | \"interrupted\" | \"dropped\">",
+        "interrupt": "() => void",
+        "stop": "() => void",
+        "setHidden?": "((hidden: boolean) => void) | undefined"
+      }
+    },
+    "VoiceEngine": {
+      "since": 40,
+      "signature": "VoiceEngine",
+      "members": {
+        "id": "string",
+        "label": "string",
+        "accountProvider?": "string | undefined",
+        "languages": "VoiceLanguages",
+        "capabilities": "{ readonly bargeIn: boolean; readonly verbatim: boolean; }",
+        "availability": "() => Promise<VoiceAvailability>",
+        "accounts?": "((options?: { forSettings: boolean; }) => Promise<readonly VoiceAccount[]>) | undefined",
+        "start": "(options: VoiceStartOptions) => Promise<VoiceEngineSession>"
+      }
+    },
+    "SpeechVoice": {
+      "since": 40,
+      "signature": "SpeechVoice",
+      "members": {
+        "id": "string",
+        "label": "string",
+        "language": "string | null"
+      }
+    },
+    "SpeechStartOptions": {
+      "since": 40,
+      "signature": "SpeechStartOptions",
+      "members": {
+        "callId": "string",
+        "voice": "string | null",
+        "language": "string | null",
+        "output": "VoiceOutput",
+        "signal": "AbortSignal",
+        "onError": "(error: { code: VoiceErrorCode; message: string; fatal: boolean; }) => void"
+      }
+    },
+    "SpeechSession": {
+      "since": 40,
+      "signature": "SpeechSession",
+      "members": {
+        "speak": "(text: string) => Promise<\"done\" | \"interrupted\">",
+        "interrupt": "() => void",
+        "stop": "() => void"
+      }
+    },
+    "SpeechEngine": {
+      "since": 40,
+      "signature": "SpeechEngine",
+      "members": {
+        "id": "string",
+        "label": "string",
+        "languages": "VoiceLanguages",
+        "availability": "() => Promise<VoiceAvailability>",
+        "voices": "() => Promise<readonly SpeechVoice[]>",
+        "start": "(options: SpeechStartOptions) => Promise<SpeechSession>"
+      }
+    },
+    "CallPhase": {
+      "since": 40,
+      "signature": "CallPhase",
+      "members": {
+        "|0": "\"connecting\"",
+        "|1": "\"ended\"",
+        "|2": "\"live\"",
+        "|3": "\"reconnecting\""
+      }
+    },
+    "CallActivity": {
+      "since": 40,
+      "signature": "CallActivity",
+      "members": {
+        "|0": "\"hearing\"",
+        "|1": "\"listening\"",
+        "|2": "\"speaking\"",
+        "|3": "\"working\""
+      }
+    },
+    "CallBubbleOptions": {
+      "since": 40,
+      "signature": "CallBubbleOptions",
+      "members": {
+        "frame?": "\"none\" | \"window\" | undefined"
+      }
+    },
+    "CallView": {
+      "since": 40,
+      "signature": "CallView",
+      "members": {
+        "phase": "CallPhase",
+        "activity": "CallActivity",
+        "muted": "boolean",
+        "startedAt": "number | null",
+        "interlocutor": "{ readonly agent: string; readonly label: string; readonly missionId: string | null; }",
+        "engine": "{ readonly id: string; readonly label: string; readonly account: string | null; }",
+        "turns": "readonly { id: string; speaker: \"person\" | \"voice\"; text: string; open: boolean; }[]",
+        "pendingRequests": "number",
+        "problem": "{ readonly code: VoiceErrorCode; readonly message: string; } | null"
+      }
+    },
+    "CallCommands": {
+      "since": 40,
+      "signature": "CallCommands",
+      "members": {
+        "hangUp": "() => void",
+        "setMuted": "(muted: boolean) => void",
+        "interrupt": "() => void",
+        "restart": "() => void",
+        "openConversation": "() => void"
+      }
+    },
+    "CallBubbleContext": {
+      "since": 40,
+      "signature": "CallBubbleContext",
+      "members": {
+        "call": "CallView",
+        "commands": "CallCommands",
+        "levels": "() => { readonly person: number; readonly voice: number; }"
+      }
+    },
+    "VoiceAccount": {
+      "since": 40,
+      "signature": "VoiceAccount",
+      "members": {
+        "id": "string",
+        "label": "string",
+        "detail?": "string | undefined",
+        "usable": "boolean",
+        "reopensAt?": "number | undefined"
       }
     }
   }

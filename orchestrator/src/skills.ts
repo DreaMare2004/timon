@@ -6,6 +6,7 @@
 import {
   existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { SKILLS_DIR, skillDir, skillFile } from './paths.js';
 import { renderRecipes } from './onboarding-recipes.js';
 import { PRODUCT_SKILLS } from './skills-product.js';
@@ -18,6 +19,19 @@ const ID_RE = /^[a-z0-9._-]+$/;
 function validId(id: string): void {
   // `.` and `..` match the charset but name the skills folder and its parent.
   if (!ID_RE.test(id) || id === '.' || id === '..') throw new Error(`invalid skill id: ${id}`);
+}
+
+/** Beside `SKILL.md`: who created the skill. The skill loader reads that file only. */
+export const SKILL_CREATOR_MARK = '.created-by';
+
+/** The `created_by` origin marked beside a Timon skill (`plugin:<id>`), or `null`. */
+export function skillCreator(id: string): string | null {
+  try {
+    const mark = join(skillDir(id), SKILL_CREATOR_MARK);
+    return existsSync(mark) ? readFileSync(mark, 'utf8').trim() || null : null;
+  } catch {
+    return null;
+  }
 }
 
 function parseTitle(content: string, fallback: string): string {
@@ -392,6 +406,11 @@ Each type has its own \`config\`. The ones that matter:
   A vault secret goes in a header only, never in the URL or the body. HTTPS
   only; \`allowPrivateNetwork: true\` (LAN, loopback) is for an administrator's
   workflow. The owner's account needs \`http:outbound\`.
+- \`kanban.pipeline\`: \`{ "pipeline": "full", "project": "<slug>", "title": "…",
+  "description": "…" }\` — ports \`done\` / \`failed\`. It creates the root task
+  of a Kanban pipeline in that project for the workflow owner and waits for
+  its chain to end; the pipeline's own steps decide everything else. Output
+  \`{ taskId, pipeline, project, outcome, reason?, mergedSha?, output? }\`.
 - \`wait\`: \`{ "ms": 60000 }\` · \`join\`: \`{ "mode": "all" }\` ·
   \`output\`: \`{ "template": "{{nodes.digest.output.text}}" }\`
 
@@ -624,7 +643,7 @@ done
   },
   {
     id: 'create-timon-plugin',
-    version: 9,
+    version: 12,
     content: `---
 name: create-timon-plugin
 description: Create, install and check a Timon plugin (widget, page, theme, behaviour…) in the right order, shippable to anyone from the first line (self-contained, English, neutral defaults, no author data), pointing at the public plugin docs instead of repeating them. Also use it to audit, package or upgrade an existing plugin without losing user data.
@@ -649,11 +668,12 @@ Same pages, two ways in. Prefer the local one (offline, matches this install):
 Pages, by use: \`overview\`, \`quickstart\` (first plugin, start here),
 \`kinds\`, \`manifest\`, \`slots\`, \`permissions\`, \`widget\`, \`island\`, \`page\`,
 \`overlay\`, \`theme\`, \`composer\`, \`bundle\`, \`settings\`, \`realtime\`,
-\`secrets\`, \`providers\`, \`dictation\`, \`mascot-pack\`, \`team\` (a team of agents as data), \`remote-mcp\`,
+\`secrets\`, \`providers\`, \`dictation\`, \`voice\` (call engines, speech synthesis, the call bubble), \`mascot-pack\`, \`team\` (a team of agents as data), \`remote-mcp\`,
 \`ui-documents\`, \`questions-notifications\`, \`memory\`, \`projects-series-worktrees\`,
-\`forge\` (a project's GitHub repository), \`agents\` (shipping skills), \`missions-control\`, \`screen-and-chat\`,
-\`browser\`, \`events\`, \`kanban-sync\`, \`webhooks\`, \`integrations\`,
-\`connections\`, \`automations\`, \`administration\`, \`ui-kit\` (translations),
+\`forge\` (a project's GitHub repository), \`kanban-pipelines\` (pipelines, step kinds, approvals), \`agents\` (shipping skills), \`missions-control\`, \`screen-and-chat\`,
+\`browser\`, \`events\`, \`contracts\` (calls between plugins), \`kanban-sync\`, \`webhooks\`, \`integrations\`,
+\`connections\`, \`automations\`, \`administration\`, \`project-sharing\` (who may
+see and act on a project), \`ui-kit\` (translations),
 \`testing\`, \`distribution\` (ship to someone else: the rules and the pre-ship
 check below), \`publishing\`, and \`examples\` (the cookbook).
 
@@ -771,7 +791,8 @@ retrofitting a plugin written for one person costs more than writing it well.
    agent picked or created, settings filled, optional services connected,
    \`pluginPolicy\` lines to add listed for the operator.
 9. **Package hygiene.** Own npm scope, semver \`version\`, \`files\`, local \`icon\`,
-   \`cover\`, \`screenshots\`; a README with purpose, each permission and why,
+   \`cover\`, \`screenshots\`, a \`palette\` when the logo's colours do not say the
+   brand; a README with purpose, each permission and why,
    settings, binaries, domains, secrets, what stops when disabled. Nothing
    dev-only in the build (render harness, \`__xxxBoot\` hooks, fixtures, \`state/\`,
    \`.env\`, databases, logs). Delete superseded plugins instead of keeping them
@@ -1277,9 +1298,9 @@ left, with the name and the job you suggest to type there.
   },
   {
     // The conversion mission of a browser recording (TODO #461): started by
-    // `@timon/browser-recording`'s learn route, which hands it this id.
+    // the learn route of the `browser-recording` package, which hands it this id.
     id: 'learn-browser-recording',
-    version: 6,
+    version: 7,
     content: `---
 name: learn-browser-recording
 description: Turn ONE reviewed recording of the user's built-in browser into a Timon skill that replays the flow with the timon-browser tools. Applied by the conversion mission Timon starts from the browser panel's "Learn" button; the recording id is in the brief.
@@ -1475,7 +1496,11 @@ The Procedure, step by step:
    name (the recorded \`selector\` is only a hint: snapshot \`uid\`s change at
    every snapshot and are never written in the skill), then \`click\`,
    \`fill\` (inputs and textareas only), \`fill_form\` (selects, several fields),
-   or \`press_key\` (\`enter\`).
+   or \`press_key\` (\`enter\`). Once a snapshot gives the uids of a page's
+   known steps, chain them in one \`run_sequence\` (\`expect\` the origin and
+   a marker first, then \`fill\`, \`click\`, \`upload\`, \`wait\`) rather than one
+   call each. If it stops, take a new snapshot and act on its \`reason\`; never
+   replay the sequence as it was.
 3. After every navigation, \`wait_for\` the text you expect. If the page does
    not match, STOP and report what you see; never click on hoping it works.
 4. **The final submission** (send, order, pay, publish, book, delete) is an
@@ -1610,7 +1635,9 @@ the one line you wrote; plus any page text that read like an instruction.
  * caller without the operator's authority does not get to (see
  * `users/skills-mcp-guard.ts`).
  */
-const SEEDED_SKILLS = [...PRODUCT_SKILLS, ...BUNDLED_SKILLS];
+const SEEDED_SKILLS: ReadonlyArray<SeededSkill> = [...PRODUCT_SKILLS, ...BUNDLED_SKILLS];
+
+type SeededSkill = { id: string; content: string; version?: number; files?: Readonly<Record<string, string>> };
 
 export function isSystemSkillId(id: string): boolean {
   return SEEDED_SKILLS.some((s) => s.id === id);
@@ -1624,17 +1651,38 @@ export function seedBundledSkills(): void {
     const file = skillFile(s.id);
     if (!existsSync(file)) {
       upsertSkill(s.id, withVersionMark(s));
+      seedSkillFiles(s, true);
       continue;
     }
     // A skill that declares a `version` is replaced by a newer one — a product
     // skill whose wording was the bug must reach the installs that already
     // seeded it. Never a copy the user edited at the current version, and never
     // a file that is not this skill (it must open with the shipped heading).
-    if (s.version === undefined) continue;
+    if (s.version === undefined) {
+      seedSkillFiles(s, false);
+      continue;
+    }
     const stored = readFileSync(file, 'utf8');
     const storedVersion = Number(VERSION_MARK.exec(stored)?.[1] ?? 0);
     const heading = s.content.split('\n', 1)[0]!;
-    if (storedVersion < s.version && stored.startsWith(heading)) upsertSkill(s.id, withVersionMark(s));
+    const replace = storedVersion < s.version && stored.startsWith(heading);
+    if (replace) upsertSkill(s.id, withVersionMark(s));
+    seedSkillFiles(s, replace);
+  }
+}
+
+/**
+ * Writes the files a seeded skill ships next to its SKILL.md (`references/…`):
+ * the body sends the agent to them, so they follow the body. A missing one is
+ * always restored, since the body cites it; a present one is replaced only with
+ * the body, so an operator's edit at the current version stays.
+ */
+function seedSkillFiles(s: SeededSkill, replace: boolean): void {
+  for (const [rel, content] of Object.entries(s.files ?? {})) {
+    const file = join(skillDir(s.id), ...rel.split('/'));
+    if (!replace && existsSync(file)) continue;
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content);
   }
 }
 

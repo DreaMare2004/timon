@@ -15,7 +15,7 @@ const c = (id: string, defaultZone = 'chat.right.widget'): WidgetConstraints =>
   ({ id, defaultHeight: 200, minHeight: 100, defaultZone, defaultRank: 0 });
 const GIT = 'plugin:@timon/git:Git';
 const MISSIONS = 'plugin:@timon/missions:Missions';
-const FILES = 'plugin:@timon/files-widget:Files';
+const FILES = 'plugin:files-widget:Files';
 const constraints = [c(GIT), c(MISSIONS, 'chat.left.widget'), c(FILES, 'chat.left.widget')];
 
 const row = (id: string, rail: string, rang: number, extra: Partial<WidgetLayout> = {}): WidgetLayout =>

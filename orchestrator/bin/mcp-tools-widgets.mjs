@@ -52,7 +52,7 @@ export const tools = [
         project: projectProp,
         zones: {
           type: 'object',
-          description: 'Zone id (or "new:<n>") → ordered widget ids. Example: {"chat.right.widget": ["plugin:@timon/git:Git"]}.',
+          description: 'Zone id (or "new:<n>") → ordered widget ids. Example: {"chat.right.widget": ["plugin:git:branches"]}.',
           additionalProperties: { type: 'array', items: { type: 'string' } },
         },
         remove: { type: 'array', items: { type: 'string' }, description: 'Widget ids taken out of the interface.' },

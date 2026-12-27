@@ -78,7 +78,9 @@ export const THEME_TOKENS_CSS = `
     --salmon-3: var(--primary);           /* #f6c7b8 */
     --salmon-soft: var(--primary) / 0.12;
     --success: 128 49% 66%;           /* #7dd28a */
-    --warning: 34 67% 63%;            /* #e0b15f */
+    --warning: 34 67% 63%;            /* #e0a961: the one yellow of every
+                                          * warning (text, icon, tint, border),
+                                          * with its light value below */
     --info: 212 62% 68%;              /* #7aa7e0 */
 
     /* Six-hue accent palette (charts, avatars, origin badges). The name
@@ -128,6 +130,13 @@ export const THEME_TOKENS_CSS = `
     --hl-builtin: #7ee787;
     --hl-deletion-bg: #67060c;
     --hl-addition-bg: #033a16;
+
+    /* A plugin's tile (.timon-plugin-tile): OKLCH lightness and chroma of
+     * the tile and of its glyph. The hue is its category's or its brand's. */
+    --timon-tile-l: 0.31;
+    --timon-tile-c: 0.05;
+    --timon-glyph-l: 0.84;
+    --timon-glyph-c: 0.09;
 }
 
 :root.light {
@@ -170,7 +179,8 @@ export const THEME_TOKENS_CSS = `
     --salmon-3: var(--primary);
     --salmon-soft: var(--primary) / 0.12;
     --success: 144 50% 36%;           /* #2e8a52 */
-    --warning: 39 100% 32%;           /* #a36a00 */
+    --warning: 36 100% 25%;           /* #804d00: reads at 4.5:1 on its
+                                          * own tint, on every surface */
     --info: 212 60% 41%;              /* #2864a8 */
 
     --agenda-1: 11 58% 48%;
@@ -199,5 +209,10 @@ export const THEME_TOKENS_CSS = `
     --hl-builtin: #116329;
     --hl-deletion-bg: #ffebe9;
     --hl-addition-bg: #dafbe1;
+
+    --timon-tile-l: 0.89;
+    --timon-tile-c: 0.045;
+    --timon-glyph-l: 0.45;
+    --timon-glyph-c: 0.1;
 }
 `;

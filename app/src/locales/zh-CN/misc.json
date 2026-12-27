@@ -78,7 +78,6 @@
     "save": "保存"
   },
   "notifications": {
-    "bell": { "open": "通知", "unread": "通知 · {count} 条未读" },
     "dismiss": "忽略",
     "center": "通知中心",
     "sure": "确定吗？",
@@ -93,35 +92,7 @@
     "reports": "报告",
     "ago": "前",
     "showMore": "展开更多",
-    "showLess": "收起",
-    "feed": {
-      "markRead": "标为已读",
-      "markAllRead": "全部标为已读",
-      "seeAll": "查看所有通知",
-      "actionOnly": "仅显示待我处理",
-      "actionOnlyHint": "只显示需要你处理的通知",
-      "emptyActionOnly": "没有需要你处理的通知。"
-    }
-  },
-  "vault": {
-    "filter": "筛选笔记……",
-    "closeSearch": "关闭搜索",
-    "graph3d": "3D 关系图",
-    "filterNotes": "筛选笔记",
-    "enterFullscreen": "进入全屏",
-    "exitFullscreen": "退出全屏",
-    "openFullscreen": "关系图已全屏显示",
-    "loadingGraph": "正在加载关系图……",
-    "graphUnavailable": "关系图不可用（{error}）",
-    "noNodes": "笔记库中没有节点",
-    "unknownError": "未知错误",
-    "loadingDisc": "正在加载圆盘……",
-    "discError": "圆盘：{error}",
-    "loadFailed": "加载失败",
-    "invalidMarkup": "无效的 vault-graph 标记",
-    "closeNote": "关闭",
-    "noteNotFound": "未找到笔记",
-    "loadingNote": "正在加载……"
+    "showLess": "收起"
   },
   "multichat": {
     "picker": {
@@ -199,6 +170,13 @@
     }
   },
   "delegations": { "title": "等待委派结果", "working": "运行中", "idle": "等待下一轮", "open": "打开此任务会话", "none": "暂无等待中的委派", "inline": "有 {count} 个委派的任务会话正在运行" },
+  "subagentRuns": {
+    "group": "子代理",
+    "label": "子代理",
+    "title": "{backend} 上的 {model}",
+    "more": "另有 {count} 个子代理",
+    "status": { "running": "运行中", "done": "已完成", "failed": "失败", "refused": "已拒绝", "outputLimit": "输出上限", "quota": "已达配额", "timeout": "已超时", "cancelled": "已取消" }
+  },
   "missionEgress": {
     "loading": "正在读取网络日志……",
     "refresh": "刷新",
@@ -264,6 +242,5 @@
     "accountLacks": "你的账号没有 {permission} 权限。请联系管理员，将该权限添加到你的角色。",
     "generic": "你的账号无权执行此操作。"
   },
-  "videoFactoryPanel": { "remaining": "约剩 {duration}", "stalledFor": "已停滞 {duration}" },
   "slotRoot": { "noLayout": "尚未加载布局，请启用 ui-layout" }
 }

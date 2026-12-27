@@ -19,6 +19,7 @@ import { BackToLocalButton } from '@/components/machines/back-to-local';
 import { LockScreenUpdateOffer } from '@/components/updates/update-notice';
 import { activationErrorMessage, isActivationKey, type BetaLock, type LicenseRejection } from '@/lib/license';
 import { t } from '@/lib/i18n';
+import { forgetAccountPrivateStorage } from '@/lib/account-private-storage';
 import { formatDate as formatCalendarDate } from '@/lib/intl';
 
 function formatDate(iso: string | null): string | null {
@@ -99,6 +100,7 @@ export function BetaLockScreen({ lock, machine, onActivated = () => { window.loc
 
   async function signOut(): Promise<void> {
     await fetch('/api/ui/auth/logout', { method: 'POST' }).catch(() => undefined);
+    forgetAccountPrivateStorage();
     window.location.assign('/login');
   }
 
@@ -114,7 +116,7 @@ export function BetaLockScreen({ lock, machine, onActivated = () => { window.loc
         <LockScreenUpdateOffer />
 
         {machine && (
-          <section className="grid gap-3 rounded-xl bg-muted/40 p-5">
+          <section className="grid gap-3 rounded-xl bg-panel/40 p-5">
             <p className="m-0 max-w-[65ch] text-sm leading-snug">
               {t('machines.lock.remote', { name: machine.name ?? t('machines.lock.unnamed') })}
             </p>

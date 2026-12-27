@@ -1,0 +1,35 @@
+{
+  "name": "@timon-ai/plugin-telemetry",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "telemetry",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["behavior"],
+    "label": "Usage statistics",
+    "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "system": ["events", "http", "identity", "kit", "telemetry"],
+    "client": {
+      "slots": ["settings.section"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": { "required": false }
+  }
+}

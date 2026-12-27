@@ -1,0 +1,59 @@
+{
+  "slug": "guru",
+  "name": "Guru",
+  "publisher": "Guru",
+  "category": "research",
+  "tagline": {
+    "en": "Your company’s knowledge base",
+    "fr": "La base de connaissances de votre entreprise"
+  },
+  "description": {
+    "en": "Lets your agents search your company’s Guru knowledge base and its connected sources, ask questions answered with citations, and create or update cards that your colleagues will read. They stay within the permissions of your Guru account.",
+    "fr": "Vos agents cherchent dans la base de connaissances Guru de votre entreprise et ses sources connectées, posent des questions aux réponses sourcées, et créent ou modifient des cartes que vos collègues liront. Ils restent dans les droits de votre compte Guru."
+  },
+  "examples": {
+    "en": [
+      "What is our policy on remote work?",
+      "Turn these notes into a new card",
+      "Update the card about the release process with this change"
+    ],
+    "fr": [
+      "Quelle est notre règle sur le télétravail ?",
+      "Transforme ces notes en nouvelle carte",
+      "Mets à jour la carte sur le processus de livraison avec ce changement"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.api.getguru.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.getguru.com",
+    "privacy": "https://www.getguru.com/privacy",
+    "terms": "https://www.getguru.com/terms-of-service"
+  },
+  "registry": {
+    "name": "com.getguru/mcp-server",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Gu",
+    "color": "#000000",
+    "logo": {
+      "viewBox": "11 9.8 30 30",
+      "paths": [
+        {"d": "M28.4458 34.4217C26.586 35.1225 24.557 35.2387 22.6295 34.755C18.0978 33.5208 14.8077 29.3617 14.8077 24.8324C14.784 23.4734 15.0361 22.1238 15.5487 20.8652C16.0613 19.6067 16.8237 18.4655 17.7898 17.5109C19.6498 15.6624 22.1506 14.6046 24.7706 14.5582H24.8661C29.6473 14.6106 32.6786 18.2267 32.7033 18.2606C32.9022 18.5061 33.1904 18.6624 33.5044 18.6951C33.8184 18.7278 34.1325 18.6342 34.3776 18.4349C34.6228 18.2357 34.7788 17.9471 34.8114 17.6326C34.8441 17.3181 34.7506 17.0035 34.5517 16.758C34.4007 16.5729 30.8148 12.2411 24.8938 12.1763C23.2442 12.1811 21.612 12.5128 20.091 13.1522C18.5701 13.7917 17.1905 14.7263 16.0319 15.9022C14.8732 17.0781 13.9584 18.4721 13.3401 20.0037C12.7218 21.5353 12.4123 23.1743 12.4294 24.8263C12.4294 30.4139 16.4589 35.5572 22.0134 37.0505C22.9682 37.3041 23.9522 37.4307 24.94 37.4269C26.4117 37.4224 27.8713 37.1603 29.2529 36.6525C32.9128 35.3134 36.4833 31.7899 36.3539 27.7049C35.5196 28.3067 34.6481 28.8549 33.7446 29.3463C33.0391 31.6048 30.8056 33.5609 28.4458 34.4217Z"},
+        {"d": "M37.4281 22.0118C36.6391 22.8293 35.7781 23.5738 34.8556 24.2364C33.2659 22.6937 30.7334 21.947 28.9003 21.947C27.4031 21.947 26.2539 22.3419 25.4899 23.1164C25.1921 23.4208 24.9592 23.7826 24.8051 24.1798C24.651 24.577 24.5789 25.0014 24.5934 25.4273C24.618 27.0471 25.7795 28.7996 28.9558 28.8706C30.7273 28.9138 32.4587 28.3399 33.9745 27.5624C34.7256 27.1786 35.4465 26.7382 36.131 26.2449C37.2264 25.4741 38.2448 24.5989 39.1718 23.6316C39.3863 23.3996 39.5 23.0918 39.4878 22.7759C39.4757 22.46 39.3387 22.1618 39.1071 21.947C38.8755 21.7322 38.5681 21.6184 38.2526 21.6305C37.9372 21.6427 37.6395 21.7798 37.425 22.0118H37.4281ZM29.0082 26.4887C28.0839 26.4671 26.9872 26.2604 26.9718 25.3903C26.961 25.2782 26.9745 25.1651 27.0111 25.0586C27.0478 24.9522 27.1069 24.8548 27.1843 24.7732C27.3538 24.6004 27.8005 24.3135 28.9003 24.3135C30.2583 24.3528 31.5766 24.7811 32.699 25.5476C31.5619 26.1534 30.296 26.4761 29.0082 26.4887Z"}
+      ],
+      "source": "https://www.getguru.com/images/home/guru-glow.svg"
+    }
+  },
+  "palette": ["#178A49", "#56D886", "#000000"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (200)"
+  }
+}

@@ -81,7 +81,7 @@ export function PluginInstallTeam({ team }: { team: TeamPreview }): React.ReactE
         </div>
       </dl>
       {team.warnings.map((warning) => (
-        <p key={warning} className="m-0 rounded bg-amber-500/10 px-2 py-1.5 text-[12px] text-amber-900 dark:text-amber-200">{warning}</p>
+        <p key={warning} className="m-0 rounded bg-warning/10 px-2 py-1.5 text-[12px] text-warning">{warning}</p>
       ))}
     </section>
   );

@@ -85,7 +85,7 @@ async function installDom(options: DomOptions = {}) {
 }
 
 async function mountProductHalf(): Promise<void> {
-  const { uiDocumentsClient } = await import('../plugins-client/ui-documents');
+  const uiDocumentsClient = await (await import('./package-client-test-dom')).packageClient('ui-documents');
   const { register } = await import('./plugin-host/slots');
   const { createClientRealtime } = await import('./plugin-host/realtime');
   const id = uiDocumentsClient.module;
@@ -235,14 +235,14 @@ test('a replacement loaded before any card keeps the slot while every card leave
   try {
     // The real boot order: the plugins load before any document is on screen.
     await loader.syncClientPlugins();
-    assert.deepEqual(occupants(), ['acme-doc', '@timon/ui-documents']);
+    assert.deepEqual(occupants(), ['acme-doc', 'ui-documents']);
 
     const closeTwo = await render(2);
     assert.equal(document.querySelectorAll('[data-acme]').length, 2);
     assert.equal(document.querySelector('[data-acme]')!.textContent, 'Release checklist');
     assert.ok(!document.querySelector('iframe'), 'the product card steps aside');
     await closeTwo();
-    assert.deepEqual(occupants(), ['acme-doc', '@timon/ui-documents'], 'the last card leaving collapses nothing');
+    assert.deepEqual(occupants(), ['acme-doc', 'ui-documents'], 'the last card leaving collapses nothing');
 
     const closeOne = await render(1);
     assert.equal(document.querySelectorAll('[data-acme]').length, 1);
@@ -259,7 +259,7 @@ test('without a replacement, the product card occupies the boot slot', async () 
   const { win, render } = await installDom();
   const { slotEntries, slotKind } = await import('./plugin-host/slots');
   assert.equal(slotKind('chat.document'), 'single', 'declared at boot, before any card');
-  assert.deepEqual(slotEntries('chat.document').map((e) => e.pluginId), ['@timon/ui-documents']);
+  assert.deepEqual(slotEntries('chat.document').map((e) => e.pluginId), ['ui-documents']);
   const close = await render(1);
   assert.ok(document.querySelector('iframe'));
   await close();

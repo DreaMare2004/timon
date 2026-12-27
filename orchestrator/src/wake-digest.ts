@@ -1,9 +1,9 @@
 /**
  * Formatting and prioritising of the returns delivered to the orchestrator.
  *
- * Module WITHOUT runtime imports (only `review-verdict.ts`, itself pure):
- * it is consumed by the wake-loop but must stay testable without opening the
- * SQLite database or the bus.
+ * Module WITHOUT runtime imports beyond pure ones (`review-verdict.ts`,
+ * `pipeline-modes.ts`, `pipeline-evaluator.ts`): it is consumed by the wake-loop but must stay testable
+ * without opening the SQLite database or the bus.
  *
  * Why it exists (incident of 2026-08-21, series `e6893b9e`) — the old
  * formatter only read `payload.title` and `payload.body`, two fields a
@@ -20,7 +20,10 @@
  * duplicates" were. Hence a formatter PER `kind`.
  */
 import { parseReviewVerdict } from './review-verdict.js';
-import { composePrompt, type PromptPart, type PromptSegment, type ReturnCard } from './prompt-presentation.js';
+import { builtinDefinitionFor } from './pipeline-modes.js';
+import { nextStep } from './pipeline-evaluator.js';
+import type { PipelineDefinition } from './pipeline-definition.js';
+import { composePrompt, type PromptPart, type PromptSegment, type ReportedOutcome, type ReturnCard } from './prompt-presentation.js';
 
 /** What the digest needs from an inbox message. A deliberate subset of
  *  `AgentMessageRow` so that this module stays independent of `db.ts`. */
@@ -65,15 +68,23 @@ export type ReturnPayload = {
   /** `integrating`: the integration branch the idea waits in (it closes when
    *  that branch lands). */
   todo_progress?: { id: number; progress: string; landed?: number; total?: number; integrating?: string }[];
+  /** The task's chain waits for a person's approval (`approved_by_human`). */
+  awaiting_approval?: boolean;
   /** Landed ideas whose coder reported an OS test still owed (A-TESTER-MULTI-OS.md). */
   todo_os_test?: number[];
   /** Review rounds of the chain's cap, when this review's `changes_requested`
    *  stops the chain on it: the root goes BLOCKED until a person lifts it. */
   review_cap_reached?: number;
+  /** In a user pipeline, the step whose own limit stopped the chain. */
+  review_cap_why?: string;
   /** Final report of a mission WITHOUT a task (`mission_spawn` delegation):
    *  the last text written by the agent, already shortened by the producer. A
    *  task does not carry one — its `done_comment` says the same thing. */
   final_text?: string | null;
+  /** What the agent of such a mission declared about its job: `summary` then
+   *  replaces the final report. `no_conclusion` when it declared nothing and
+   *  stopped without an answer: the last text it wrote, if any, still follows. */
+  outcome?: ReportedOutcome | null;
 };
 
 const RETURN_KINDS = new Set(['mission_complete', 'task_closed']);
@@ -185,6 +196,14 @@ function reportsOf(p: ReturnPayload): { comment: string | null; report: string |
   };
 }
 
+/** The outcomes as the pilot reads them. */
+const OUTCOME_WORDS: Record<ReportedOutcome, string> = {
+  done: 'done',
+  blocked: 'blocked',
+  needs_decision: 'needs a decision',
+  no_conclusion: 'stopped without a conclusion',
+};
+
 function shortId(id: string | null | undefined): string {
   return id ? id.slice(0, 8) : '?';
 }
@@ -194,7 +213,8 @@ function shortId(id: string | null | undefined): string {
  *  of an agent→agent message, so that the digest stays homogeneous. */
 function returnHeader(p: ReturnPayload): string {
   const type = p.task_type ? `[${p.task_type}] ` : '';
-  const state = p.task_status ?? (p.status ? `mission ${p.status}` : 'unknown status');
+  const state = p.task_status
+    ?? (p.outcome ? `job ${OUTCOME_WORDS[p.outcome]}` : p.status ? `mission ${p.status}` : 'unknown status');
   const title = p.task_title ?? `mission ${shortId(p.mission_id)}`;
   return `${type}${state}: ${title}`;
 }
@@ -243,13 +263,19 @@ function returnBody(p: ReturnPayload, share = Infinity, missionId: string | null
   // the last code round of a chain the cap had just stopped.
   if (p.review_cap_reached) {
     text(
-      `Review cap reached: this chain ran its ${p.review_cap_reached} review rounds and stops here. ` +
+      (p.review_cap_why
+        ? `Review cap reached: ${p.review_cap_why} The chain stops here. `
+        : `Review cap reached: this chain ran its ${p.review_cap_reached} review rounds and stops here. `) +
       `Its first task is BLOCKED until a person lifts the cap: do not requeue any task of the chain, ` +
-      `tell the user the chain waits for them.`,
+      `tell the user the chain waits for them. They merge its branch and mark that first task as merged, ` +
+      `or a new coding task takes over with the latest feedback.`,
     );
   }
   if (p.task_status === 'BLOCKED') {
     text(`Blocked reason: ${p.blocked_reason ?? '(not given)'}`);
+  }
+  if (p.awaiting_approval) {
+    text('The chain waits for a person\'s approval of this step: it goes on once they approve or request changes in the app. Nothing to do: do not try to approve it, an agent cannot.');
   }
   // Only when present: a return without one keeps its historic text.
   if (p.summary?.trim()) text(`Summary: ${p.summary.trim()}`);
@@ -263,11 +289,16 @@ function returnBody(p: ReturnPayload, share = Infinity, missionId: string | null
   // report is missing — mission killed mid-turn — the status line alone
   // stays the right fallback.
   if (!p.task_id && p.status) {
-    text(`Mission ended (${p.status}).`);
-    if (report) {
-      text('Final report:');
-      text(squeeze(report, share, missionId ? `full report: timon status ${missionId}` : 'full report in the mission transcript'));
+    // A declared outcome speaks for the job: the state of the process only
+    // matters when it broke down.
+    if (!p.outcome || p.status !== 'completed') text(`Mission ended (${p.status}).`);
+    if (p.outcome === 'no_conclusion') {
+      text('Stopped without a conclusion: nothing is running any more, and its agent did not say how the job stands.');
     }
+    if (report) {
+      text(p.outcome === 'no_conclusion' ? 'Last message:' : 'Final report:');
+      text(squeeze(report, share, missionId ? `full report: timon status ${missionId}` : 'full report in the mission transcript'));
+    } else if (p.outcome && missionId) text(`Full report: timon status ${missionId}`);
   }
   return lines;
 }
@@ -291,6 +322,7 @@ export function returnCardOf(p: ReturnPayload): ReturnCard {
     status: p.task_status ?? null,
   };
   if (!p.task_id && p.status) card.mission_status = p.status;
+  if (!p.task_id && p.outcome) card.outcome = p.outcome;
   if (p.task_type === 'review') {
     const review = parseReviewVerdict(p.done_comment ?? null);
     card.verdict = review.verdict;
@@ -383,6 +415,17 @@ export function presentInboxDigest(messages: DigestMessage[], options: DigestOpt
 }
 
 /**
+ * Does this return call for the pilot whatever else is moving? The other urgent
+ * returns (`isUrgentReturn`) only say that a chain ended well: they can wait
+ * while the batch or the plan goes on without the pilot.
+ */
+export function needsDecision(p: ReturnPayload): boolean {
+  if (!p.task_id || p.task_status === 'BLOCKED') return true;
+  if (p.task_type === 'review') return parseReviewVerdict(p.done_comment ?? null).verdict !== 'pass';
+  return p.task_type === 'merge' && !p.merged_commit_sha;
+}
+
+/**
  * Does this return justify a wake ON ITS OWN?
  *
  * A single `code` task produces up to four returns (code, review, merge,
@@ -390,15 +433,26 @@ export function presentInboxDigest(messages: DigestMessage[], options: DigestOpt
  * unit of work, three of which call for no decision — the chain
  * chains along on its own. The non-urgent returns are not lost: they
  * stay in the inbox and are merged into the next digest (and delivered
- * by force beyond the retention cap, see wake.ts).
+ * as soon as nothing moves around them any more, see wake.ts).
  *
  * When in doubt: wake. A signal carrying a
  * decision (BLOCKED, `changes_requested`, merge without sha) is NEVER removed.
  *
  * @param followUpExists a follow-up task (non-doc) depending on this one
  *   already exists — so the chain has already resumed without the pilot.
+ * @param chainDefinition the definition the returned task's code chain
+ *   follows (its root's frozen copy), resolved by the caller, which has the
+ *   database. Absent for a return outside a code chain or one the caller
+ *   could not resolve: the return's own `pipeline` stands in, as before.
+ * @param chainStepId the step of `chainDefinition` the returned review stands
+ *   for; absent, the definition's `review` step (the only one a built-in has).
  */
-export function isUrgentReturn(p: ReturnPayload, followUpExists: boolean): boolean {
+export function isUrgentReturn(
+  p: ReturnPayload,
+  followUpExists: boolean,
+  chainDefinition?: PipelineDefinition,
+  chainStepId?: string | null,
+): boolean {
   // Mission without a task = free sub-mission (`timon spawn`): the pilot is explicitly
   // waiting for its result, nobody else will chain it.
   if (!p.task_id) return true;
@@ -412,18 +466,26 @@ export function isUrgentReturn(p: ReturnPayload, followUpExists: boolean): boole
   // goes on or was automatically queued again — nothing to decide. It is the
   // same rule as "no task_blocked on a system requeue".
   if (p.task_status !== 'DONE') return false;
+  // The chain waits for a person, not for the pilot: nothing to decide, the
+  // line rides along with the next digest.
+  if (p.awaiting_approval) return false;
 
-  const chainContinues = followUpExists || !isCodeOnly(p.pipeline);
   switch (p.task_type) {
     case 'review': {
       // Only a verdict that is NOT `pass` calls for an arbitration: on `pass`
       // the merge task is created automatically.
       if (parseReviewVerdict(p.done_comment ?? null).verdict !== 'pass') return true;
-      return !chainContinues;
+      // The chain goes on when the evaluator spawns a step after a passing
+      // review, read from the chain's definition so the digest agrees with
+      // the verification loop. Without one (a standalone or historical
+      // return), from the return's own `pipeline` (null on a review, so `full`).
+      const definition = chainDefinition ?? builtinDefinitionFor(p.pipeline);
+      const next = nextStep(definition, { step: chainStepId ?? 'review', outcome: 'pass', iteration: 1 });
+      return !(followUpExists || next.kind !== 'ended');
     }
     case 'code':
       // The review is required to REALLY be present, never the pipeline alone.
-      // Before: `!isCodeOnly(pipeline)` was enough to conclude "the chain
+      // Before: a pipeline that was not code-only was enough to conclude "the chain
       // goes on", so in the `full` pipeline the return was always classified as non
       // urgent — even when no review had been created. Combined with
       // the absence, at the time, of a "code DONE without review" invariant, a
@@ -448,8 +510,4 @@ export function isUrgentReturn(p: ReturnPayload, followUpExists: boolean): boole
       // follow-up has already been created.
       return !followUpExists;
   }
-}
-
-function isCodeOnly(pipeline: string | null | undefined): boolean {
-  return pipeline === 'code-self' || pipeline === 'code-group';
 }

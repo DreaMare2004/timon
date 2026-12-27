@@ -1,0 +1,64 @@
+{
+  "slug": "beehiiv",
+  "name": "beehiiv",
+  "publisher": "beehiiv",
+  "category": "marketing",
+  "tagline": {
+    "en": "Newsletters, subscribers and statistics",
+    "fr": "Newsletters, abonnés et statistiques"
+  },
+  "description": {
+    "en": "Lets your agents read the figures of your beehiiv publication and, on paid plans, create and edit posts, segments, forms and automations. On the plans that allow it, they can schedule and send posts to your subscribers.",
+    "fr": "Vos agents lisent les chiffres de votre publication beehiiv et, avec une offre payante, créent et modifient des articles, segments, formulaires et automatisations. Avec les offres qui le permettent, ils peuvent programmer et envoyer des articles à vos abonnés."
+  },
+  "examples": {
+    "en": [
+      "Which posts had the best open rate this month?",
+      "Write a draft post from these notes",
+      "Build a segment of free subscribers who open every issue"
+    ],
+    "fr": [
+      "Quels articles ont eu le meilleur taux d’ouverture ce mois-ci ?",
+      "Écris un brouillon d’article à partir de ces notes",
+      "Crée un segment des abonnés gratuits qui ouvrent chaque numéro"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.beehiiv.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.beehiiv.com",
+    "privacy": "https://www.beehiiv.com/privacy",
+    "terms": "https://www.beehiiv.com/tou"
+  },
+  "registry": {
+    "name": "com.beehiiv/beehiiv",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Be",
+    "color": "#5B48CC",
+    "logo": {
+      "viewBox": "0 -8.37 325.52 325.52",
+      "paths": [
+        {
+          "d": "M283.19 145.14H42.6C36.47 145.14 31.46 140.1 31.46 133.93V116.84C31.46 97.51 47.05 81.82 66.27 81.82H259.24C278.45 81.82 294.05 97.51 294.05 116.84V133.93C294.33 140.09 289.32 145.14 283.19 145.14ZM232.51 63.32H93.28C87.15 63.32 81.86 58.28 81.86 51.83C81.87 23.26 104.98 0 133.38 0H192.41C220.81 0 243.92 23.26 243.92 51.84C243.92 58.28 238.91 63.33 232.5 63.33ZM294.33 163.63H31.47C14.21 163.63 0 177.92 0 195.29S14.2 226.95 31.47 226.95H124.75C128.09 209.02 143.68 195.29 162.62 195.29S197.43 209.02 200.77 226.95H294.05C311.31 226.95 325.52 212.66 325.52 195.29S311.6 163.63 294.33 163.63ZM282.91 245.45H201.32V308.77H262.58C279.84 308.77 294.05 294.48 294.05 277.11V256.94C294.33 250.78 289.32 245.45 282.91 245.45ZM42.6 245.45C36.47 245.45 31.18 250.49 31.18 256.94V277.11C31.18 294.48 45.38 308.77 62.65 308.77H123.91V245.45H42.6Z"
+        }
+      ],
+      "source": "https://www.beehiiv.com"
+    }
+  },
+  "palette": [
+    "#5B48CC",
+    "#A654C5",
+    "#FF5C9E"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

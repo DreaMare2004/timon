@@ -1,0 +1,139 @@
+{
+  "description": "Praat met je agents vanuit het zijpaneel van Chrome. Autoriseer de extensie één keer: deze pagina geeft haar een eigen token, dat je op elk moment kunt intrekken.",
+  "authorize": {
+    "title": "De Chrome-extensie autoriseren",
+    "notChrome": "Deze browser kan de extensie niet bereiken. Open deze pagina in Chrome of gebruik hieronder een eenmalige code.",
+    "idLabel": "Extensie-ID (32 letters, a tot en met p)",
+    "nameLabel": "Naam (optioneel)",
+    "namePlaceholder": "Chrome op mijn laptop",
+    "submit": "Autoriseren",
+    "working": "Bezig met autoriseren…",
+    "success": "De extensie is geautoriseerd.",
+    "errors": {
+      "invalid_id": "Een extensie-ID bestaat uit 32 letters van a tot en met p.",
+      "unavailable": "Deze browser kan geen berichten naar extensies sturen. Open deze pagina in Chrome of gebruik een eenmalige code.",
+      "no_extension": "De extensie heeft niet geantwoord. Controleer de ID en of ze is geïnstalleerd en ingeschakeld, en probeer het opnieuw.",
+      "rejected": "De extensie heeft de koppeling geweigerd. Controleer of ze van deze Timon afkomstig is.",
+      "rejected_origin": "De extensie heeft de koppeling geweigerd: deze pagina is geen lokale Timon-pagina.",
+      "rejected_verify": "De extensie kon het token niet bevestigen bij de Timon-daemon. Probeer het opnieuw of gebruik een eenmalige code.",
+      "rejected_unreachable": "De extensie kon de Timon-daemon niet bereiken. Controleer of die draait en probeer het opnieuw.",
+      "rejected_existing": "De extensie is al verbonden met een andere Timon. Verbreek eerst de verbinding in de extensie en autoriseer haar daarna opnieuw.",
+      "request": "Timon kon de extensie niet autoriseren. Probeer het opnieuw."
+    }
+  },
+  "code": {
+    "title": "Eenmalige code",
+    "hint": "Werkt de knop hierboven niet, genereer dan een code en typ die in de extensie. De code is 5 minuten geldig en werkt één keer.",
+    "generate": "Een code genereren",
+    "error": "De code kon niet worden gegenereerd. Er kunnen er hoogstens 5 tegelijk openstaan.",
+    "address": "Adres om in de extensie in te voeren:",
+    "expires": "Verloopt: {date}",
+    "remoteAddress": "Een Chrome op een andere computer gebruikt in plaats daarvan dit adres:",
+    "remoteHint": "Open in die Chrome de Timon-extensie, kies ‘Timon op een andere computer’ en voer dit HTTPS-adres en de code in. Een Timon op deze computer kan dan in die Chrome lezen en handelen, volgens jouw instellingen: schakel autonomie alleen in voor een Chrome die je vertrouwt."
+  },
+  "list": {
+    "title": "Gekoppelde extensies",
+    "empty": "Er is geen extensie gekoppeld.",
+    "loadError": "De gekoppelde extensies konden niet worden geladen.",
+    "extensionId": "ID {id}",
+    "lastSeen": "Laatste activiteit {date}",
+    "neverSeen": "Nog geen activiteit",
+    "revoke": "Intrekken",
+    "revoked": "Extensie ingetrokken.",
+    "revokeError": "De extensie kon niet worden ingetrokken.",
+    "remote": "Chrome op een andere computer · {origin}"
+  },
+  "all": {
+    "requestsTitle": "Een Chrome-profiel vraagt om verbinding",
+    "requestText": "Het Chrome-profiel ‘{label}’ vraagt om verbinding met Timon op deze computer.",
+    "allow": "Toestaan",
+    "deny": "Weigeren",
+    "requestGone": "Over dit verzoek is al beslist of het is verlopen."
+  },
+  "connect": {
+    "title": "Chrome verbinden",
+    "intro": "Timon werkt in jouw Chrome via een kleine extensie. Voeg haar toe aan elk profiel dat je gebruikt: één klik per profiel, niets te typen.",
+    "none": "Er is geen Chrome-profiel gevonden op deze computer. Installeer Chrome, open het één keer en kom dan terug.",
+    "loadError": "Timon kon je Chrome-profielen niet lezen.",
+    "refresh": "Vernieuwen",
+    "state": {
+      "connected": "Verbonden",
+      "paired": "Verbonden (venster gesloten)",
+      "installed": "Extensie geïnstalleerd, niet verbonden",
+      "not_installed": "Extensie niet toegevoegd",
+      "removed": "Extensie verwijderd uit dit profiel"
+    },
+    "action": {
+      "add": "Aan dit profiel toevoegen",
+      "pair": "Dit profiel verbinden",
+      "waiting": "Wachten op de extensie…",
+      "retry": "Opnieuw proberen"
+    },
+    "waitingHint": "Voeg de extensie toe in dat profiel (Chrome vraagt je haar in te schakelen): deze rij springt vanzelf op ‘Verbonden’.",
+    "failedHint": "De extensie verscheen niet op tijd.",
+    "browserProfile": "{name} ({browser})",
+    "store": {
+      "title": "Uit de Chrome Web Store",
+      "body": "‘Aan dit profiel toevoegen’ opent de pagina van de Timon-extensie in dat profiel."
+    },
+    "provisional": {
+      "title": "Voorlopig: nog niet in de Chrome Web Store",
+      "body": "Tot de extensie is gepubliceerd, opent ‘Aan dit profiel toevoegen’ een hulppagina voor bijdragers (ontwikkelaarsmodus, uitgepakte extensie laden). Ze is nog niet voor iedereen bedoeld."
+    },
+    "autonomy": {
+      "title": "Mijn agents zelfstandig laten browsen",
+      "intro": "Eén schakelaar voor al je verbonden profielen. Standaard aan; je kunt hem op elk moment uitzetten.",
+      "on": "Agents mogen zelfstandig browsen in elk verbonden profiel.",
+      "off": "Agents kunnen niet zelfstandig browsen.",
+      "applied": "{count} van {total} verbonden profielen passen het toe.",
+      "enable": "Inschakelen…",
+      "disable": "Uitschakelen",
+      "consentTitle": "Wat agents kunnen doen",
+      "consentBody": "Agents die Timon start (routines, taken, andere agents) openen sites in een eigen venster in je verbonden Chrome-profielen, met de accounts waarmee je daar bent aangemeld, en klikken en typen zonder dat jij achter het scherm zit. Ze typen nooit in een wachtwoordveld en zien nooit je andere tabbladen.",
+      "guardrails": "Jouw grenzen: sites blokkeren, laten vragen vóór elke nieuwe site, JavaScript uitschakelen, alles pauzeren of stoppen vanuit de extensie. Een agent kan dit nooit zelf inschakelen: alleen jij, hier of in de extensie.",
+      "agree": "Ik begrijp het en ga akkoord",
+      "confirm": "Inschakelen",
+      "cancel": "Annuleren",
+      "error": "De instelling kon niet worden gewijzigd."
+    },
+    "advanced": {
+      "title": "Geavanceerd",
+      "hint": "Autorisatie via extensie-ID en de gekoppelde extensies om in te trekken. De meeste mensen hebben dit nooit nodig."
+    },
+    "card": {
+      "title": "Chrome verbinden",
+      "body": "Laat je agents in jouw browser werken. Het kost een minuut en je hoeft niets te typen.",
+      "action": "Chrome verbinden",
+      "pending": "Een Chrome-profiel vraagt om verbinding. Sta het hieronder toe."
+    },
+    "everywhere": {
+      "title": "Al mijn profielen tegelijk",
+      "intro": "Eén klik biedt de extensie aan in elk profiel van de op Chrome gebaseerde browsers op deze computer. Chrome vraagt je de extensie in elk profiel in te schakelen; elke rij hieronder springt dan op ‘Verbonden’.",
+      "unavailable": "Beschikbaar zodra de extensie in de Chrome Web Store is gepubliceerd.",
+      "add": "Aan al mijn profielen toevoegen",
+      "placed": "Klaar: je browsers bieden de extensie nu in elk profiel aan.",
+      "waiting": "Wachten tot je haar inschakelt. Profielen: {count}.",
+      "remove": "Uit al mijn profielen verwijderen",
+      "removeHint": "De extensie wordt dan niet meer aangeboden. Een al geïnstalleerde extensie blijft staan tot je haar uit Chrome verwijdert (chrome://extensions).",
+      "error": "De browsers konden niet worden bijgewerkt."
+    },
+    "remote": {
+      "label": "{name} · op een andere computer ({origin})",
+      "note": "Deze Chrome staat op een andere computer: alleen de verbonden profielen kunnen worden bestuurd. Timon kan daar geen profielen openen of toevoegen."
+    }
+  },
+  "pair": {
+    "title": "Een browser verbinden",
+    "connected": "Er is een browser verbonden.",
+    "another": "Nog een browser verbinden",
+    "step1": "1. Genereer een code.",
+    "step2": "2. Voer in de Timon-extensie dit adres en deze code in.",
+    "step2Wait": "Het adres en de code verschijnen hier.",
+    "regenerate": "Nieuwe code",
+    "addressLabel": "Adres:",
+    "codeLabel": "Code:",
+    "copy": "Kopiëren",
+    "copied": "Gekopieerd.",
+    "copyError": "Kopiëren is niet gelukt."
+  }
+}

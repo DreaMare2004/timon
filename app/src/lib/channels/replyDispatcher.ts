@@ -21,7 +21,5 @@ export async function dispatchReply(args: {
     case 'webhook':
       await replyWebhook(cfg, args.replyContext as WebhookReplyContext, args.text, args.missionId);
       return;
-    case 'discord':
-      throw new Error('discord not implemented');
   }
 }

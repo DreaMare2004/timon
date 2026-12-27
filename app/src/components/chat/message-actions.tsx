@@ -168,7 +168,7 @@ export function MessageActionBar({ message }: { message: ChatMessageView }) {
   return (
     <ChatMessageContext.Provider value={message}>
       <TooltipProvider delayDuration={300} skipDelayDuration={300}>
-        <div className={cn(
+        <div data-message-actions="" className={cn(
           '-mt-1.5 flex items-center gap-0.5 opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-45',
           message.role === 'user' ? 'justify-end' : '-ml-1 sm:ml-2.5',
         )}>

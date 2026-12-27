@@ -1,0 +1,29 @@
+{
+  "line": {
+    "label": "Index sémantique grepai"
+  },
+  "state": {
+    "stale": "périmé — figé depuis {age}",
+    "upToDate": "à jour{age}",
+    "neverIndexed": "jamais indexé",
+    "stopped": "watcher arrêté{age}",
+    "crashing": "le watcher plante sans cesse, relance automatique suspendue",
+    "crashingError": "le watcher plante sans cesse, relance automatique suspendue · {error}"
+  },
+  "action": {
+    "stop": "Arrêter le watcher grepai",
+    "restart": "Relancer le watcher grepai",
+    "rebuild": "Reconstruire l'index grepai",
+    "index": "Indexer le projet (grepai index)"
+  },
+  "problem": {
+    "stopped": "watcher de l'index arrêté",
+    "neverIndexed": "jamais indexé"
+  },
+  "band": {
+    "restartAll": "Tout relancer ({count})",
+    "indexAll": "Tout indexer ({count})",
+    "stopped": "{count, plural, one {watcher arrêté} other {watchers arrêtés}}",
+    "neverIndexed": "{count, plural, one {jamais indexé} other {jamais indexés}}"
+  }
+}

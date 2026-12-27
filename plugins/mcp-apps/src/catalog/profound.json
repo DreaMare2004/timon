@@ -1,0 +1,63 @@
+{
+  "slug": "profound",
+  "name": "Profound",
+  "publisher": "Profound",
+  "category": "marketing",
+  "tagline": {
+    "en": "Brand visibility in AI answers",
+    "fr": "Visibilité de marque dans les réponses d’IA"
+  },
+  "description": {
+    "en": "Lets your agents read how AI answer engines mention and cite your brand, and act in Profound: run and publish workflows, create, disable or delete prompts, and write to knowledge bases and documents.",
+    "fr": "Vos agents voient comment les moteurs de réponse IA mentionnent et citent votre marque, et agissent dans Profound : lancer et publier des workflows, créer, désactiver ou supprimer des prompts, écrire dans les bases de connaissances et documents."
+  },
+  "examples": {
+    "en": [
+      "How visible is my brand in AI answers this month?",
+      "Which sources are cited most about our category?",
+      "Add prompts about our new product to tracking"
+    ],
+    "fr": [
+      "Quelle est la visibilité de ma marque dans les réponses d’IA ce mois-ci ?",
+      "Quelles sources sont les plus citées sur notre catégorie ?",
+      "Ajoute au suivi des prompts sur notre nouveau produit"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.tryprofound.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.tryprofound.com",
+    "privacy": "https://www.tryprofound.com/legal/privacy-policy",
+    "terms": "https://www.tryprofound.com/legal/master-subscription-agreement"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.tryprofound.com/mcp/overview.md"
+  },
+  "icon": {
+    "monogram": "Pf",
+    "color": "#000000",
+    "logo": {
+      "viewBox": "5.5 5 21.25 21.25",
+      "paths": [
+        {
+          "d": "M5.85999 19.1278V13.2544C5.85999 12.8293 5.95905 12.4089 6.14859 12.0298C6.33564 11.6529 6.60968 11.3259 6.94809 11.0759L14.3409 5.61976C14.8133 5.27034 15.3851 5.0812 15.9727 5.08H15.9961C16.6037 5.08 17.191 5.275 17.6809 5.63614L25.0519 11.0759C25.3888 11.3239 25.6626 11.6515 25.8522 12.0298C26.0409 12.4089 26.14 12.8285 26.14 13.2544V17.9648C26.14 18.3907 26.0409 18.8103 25.8514 19.1894C25.6643 19.5663 25.3903 19.8933 25.0519 20.1434L17.6653 25.5893C17.1832 25.946 16.5996 26.139 16 26.14C15.3981 26.1401 14.8121 25.9468 14.3284 25.5885L11.8067 23.7298V16.482C11.8067 16.4597 11.8124 16.4391 11.8239 16.4204C11.8348 16.4023 11.8504 16.3875 11.8691 16.3775C11.8877 16.3675 11.9087 16.363 11.9298 16.3646C11.9508 16.3663 11.9709 16.374 11.9877 16.3869L15.9337 19.2986C15.9527 19.3132 15.976 19.3211 16 19.3211C16.0239 19.3211 16.0472 19.3132 16.0663 19.2986L20.9358 15.7052C20.9507 15.6942 20.9628 15.6798 20.9711 15.6633C20.9793 15.6468 20.9836 15.6285 20.9834 15.61C20.9837 15.5916 20.9795 15.5734 20.9714 15.5568C20.9633 15.5403 20.9514 15.5259 20.9366 15.5148L16.0663 11.9214C16.0472 11.9068 16.0239 11.899 16 11.899C15.976 11.899 15.9527 11.9068 15.9337 11.9214L6.04095 19.2214C6.02822 19.2308 6.01367 19.2373 5.99823 19.2407C5.9828 19.244 5.96683 19.2441 5.95138 19.2408C5.93592 19.2376 5.92132 19.2311 5.90853 19.2219C5.89574 19.2126 5.88504 19.2008 5.87715 19.1871C5.86622 19.1692 5.8603 19.1487 5.85999 19.1278Z"
+        }
+      ],
+      "source": "https://static.tryprofound.com/favicons/v1/production/light.svg"
+    }
+  },
+  "palette": [
+    "#000000",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

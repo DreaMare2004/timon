@@ -1,0 +1,64 @@
+{
+  "slug": "riverside",
+  "name": "Riverside",
+  "publisher": "Riverside",
+  "category": "design",
+  "tagline": {
+    "en": "Podcast and video recordings, clips and posts",
+    "fr": "Enregistrements podcast et vidéo, clips et publications"
+  },
+  "description": {
+    "en": "Lets your agents search the transcripts of your Riverside recordings, cut and edit clips, schedule or publish them to linked social accounts, and manage your podcast episodes. The agent can publish publicly. Riverside offers this access on its Grow, Webinar and Business plans.",
+    "fr": "Vos agents cherchent dans les transcriptions de vos enregistrements Riverside, en tirent des clips, les programment ou les publient sur les comptes sociaux reliés, et gèrent vos épisodes de podcast. L’agent peut publier. Riverside réserve cet accès aux offres Grow, Webinar et Business."
+  },
+  "examples": {
+    "en": [
+      "Find where we talked about pricing in my last episodes",
+      "Cut three clips from my latest recording",
+      "Schedule this clip for Tuesday at 9am"
+    ],
+    "fr": [
+      "Retrouve où nous avons parlé des tarifs dans mes derniers épisodes",
+      "Tire trois clips de mon dernier enregistrement",
+      "Programme ce clip mardi à 9 h"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.riverside.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://riverside.com",
+    "privacy": "https://riverside.com/privacy-policy",
+    "terms": "https://riverside.com/terms-conditions"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://support.riverside.com/api/v2/help_center/en-us/articles/37803607978141.json"
+  },
+  "icon": {
+    "monogram": "Ri",
+    "color": "#090A0C",
+    "logo": {
+      "viewBox": "6.08 6 12.96 12.96",
+      "paths": [
+        {
+          "d": "M19 12.79C18.8 13.37 18.46 14.23 17.96 15.04C17.43 15.91 16.84 16.51 16.22 16.81C15.9 16.97 15.57 17.05 15.24 17.05C15.11 17.05 14.98 17.04 14.86 17.01C14.4 16.92 13.96 16.69 13.56 16.3C12.86 15.62 12.26 14.47 11.71 12.77C11.16 11.06 10.66 10.34 10.34 10.03C10.18 9.88 10.08 9.84 10.03 9.83C10 9.83 9.95 9.83 9.85 9.87C9.57 10 9.22 10.38 8.88 10.92C8.55 11.44 8.23 12.1 7.98 12.8C7.8 13.3 7.25 13.56 6.74 13.38C6.49 13.29 6.29 13.12 6.18 12.88C6.07 12.65 6.06 12.39 6.14 12.15C6.35 11.57 6.71 10.71 7.22 9.9C7.77 9.03 8.37 8.44 9 8.14C9.45 7.93 9.91 7.86 10.37 7.94C10.84 8.02 11.28 8.26 11.68 8.64C12.39 9.32 13 10.48 13.55 12.18C14.1 13.89 14.59 14.62 14.91 14.92C15.07 15.08 15.17 15.11 15.2 15.11C15.22 15.11 15.26 15.12 15.35 15.07C15.62 14.94 15.96 14.56 16.28 14.03C16.6 13.51 16.9 12.84 17.14 12.15C17.31 11.65 17.86 11.38 18.37 11.55C18.62 11.63 18.82 11.81 18.94 12.04C19.05 12.27 19.07 12.53 18.99 12.77L19 12.79Z"
+        }
+      ],
+      "source": "https://riverside.com"
+    }
+  },
+  "palette": [
+    "#090A0C",
+    "#9671FF",
+    "#DFFF84"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

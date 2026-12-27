@@ -21,6 +21,7 @@ import { daemonMessage } from '../../daemon-message.js';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { isAutonomousMission } from '../../agent.js';
+import { builtInBrowserOn } from '../../browser-mcp.js';
 import { bus } from '../../bus.js';
 import { postCardMessage, splitCardMessage } from '../../chat-post.js';
 import { db, dbApi, type MissionRow } from '../../db.js';
@@ -46,7 +47,8 @@ import {
   type SecretRequestStatus,
 } from '../../secrets/requests.js';
 import { createSecret, SecretStoreError } from '../../secrets/store.js';
-import { proposalOrigin } from '../terminal-web/command-requests.js';
+import { proposalOrigin } from '../../command-requests/requests.js';
+import { raiseOpeningCard } from './agent-path.js';
 
 export const SECRET_REQUEST_EVENT = 'secret_request';
 export const SECRET_REQUEST_RESOLVED_EVENT = 'secret_request_resolved';
@@ -195,6 +197,10 @@ export function raiseSecretRequest(missionId: string, rawBody: unknown, now = Da
   let brokerSpec: string | null = null;
   let browserOrigin: string | null = null;
   if (input.origin !== undefined) {
+    // The value could only be typed by the built-in browser: asking for it would leave it unused.
+    if (!builtInBrowserOn()) {
+      return { status: 409, body: { error: 'browser_unavailable', status: 'refused', name: input.name, message: 'The built-in browser is off or uninstalled here, so no page can be filled with this secret. Ask for it without `origin`, or tell the user that the Embedded browser plugin is missing.' } };
+    }
     browserOrigin = canonicalRequestOrigin(input.origin);
     if (!browserOrigin) {
       return { status: 400, body: { error: 'invalid_request', message: 'origin must be an http(s) origin without userinfo, like https://app.example.com' } };
@@ -214,7 +220,7 @@ export function raiseSecretRequest(missionId: string, rawBody: unknown, now = Da
     brokerSpec = JSON.stringify(spec);
   }
   const mission = dbApi.getMission(missionId);
-  const owner = mission?.owner_user_id ? dbApi.getUserById(mission.owner_user_id) : undefined;
+  const owner = mission && dbApi.missionAccount(mission.id);
   if (!mission || !owner || owner.status !== 'active') {
     return { status: 409, body: { error: 'no_owner', status: 'refused', message: 'this mission has no owner account to ask' } };
   }
@@ -342,6 +348,11 @@ export function provideSecretRequest(id: string, userId: string, value: string, 
   });
   const done = getSecretRequest(row.id)!;
   settled(done, deliver);
+  // A persistent value outlives the mission and has no recipient: the card says
+  // so and offers to open it. A lent value (`once`, `mission`) is for this
+  // mission alone and has nothing to open.
+  const mission = dbApi.getMission(row.mission_id);
+  if (row.lifetime === 'persistent' && mission) raiseOpeningCard({ id: secretId, name: row.name }, mission, now);
   return { ok: true, request: secretRequestView(done) };
 }
 

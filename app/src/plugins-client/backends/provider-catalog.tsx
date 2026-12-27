@@ -103,7 +103,7 @@ export function ProviderCatalog({ onOpen }: {
           {t('providersSettings.acp.refresh')}
         </Button>
       </div>
-      {registry?.stale && <p className="m-0 text-xs text-amber-700 dark:text-amber-300">{t('providersSettings.acp.stale')}</p>}
+      {registry?.stale && <p className="m-0 text-xs text-warning">{t('providersSettings.acp.stale')}</p>}
       {registryError && <p className="m-0 text-xs text-destructive" role="alert">{registryError}</p>}
       {!registry && !registryError && <p className="m-0 text-[13px] text-muted-foreground">{t('common.loading')}</p>}
       {registry && registry.agents.length === 0 && <p className="m-0 text-[13px] text-muted-foreground">{t('providersSettings.acp.empty')}</p>}
@@ -111,7 +111,7 @@ export function ProviderCatalog({ onOpen }: {
         <p className="m-0 text-[13px] text-muted-foreground">{t('providersSettings.acp.noMatch', { query: query.trim() })}</p>
       )}
       {agents.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-0.5 rounded-xl bg-muted p-1">
+        <ul className="m-0 flex list-none flex-col gap-0.5 rounded-xl bg-panel p-1">
           {agents.map((agent) => (
             <CatalogRow
               key={agent.id}
@@ -223,7 +223,7 @@ function SignInMethods({ agentName, methods }: { agentName: string; methods: Acp
                 </Badge>
               )}
               {method.billedPerToken && (
-                <Badge variant="outline" className="gap-1 border-amber-500/40 text-amber-800 dark:text-amber-300">
+                <Badge variant="outline" className="gap-1 border-warning/40 text-warning">
                   <AlertTriangle className="h-3 w-3" aria-hidden />{t('providersSettings.acp.signIn.billed')}
                 </Badge>
               )}
@@ -248,7 +248,7 @@ function SignInMethods({ agentName, methods }: { agentName: string; methods: Acp
         ))}
       </ul>
       {anyBilled && (
-        <p className="m-0 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+        <p className="m-0 text-xs leading-relaxed text-warning">
           {t(allBilled ? 'providersSettings.acp.signIn.allBilled' : 'providersSettings.acp.signIn.billedNote', { name: agentName })}
         </p>
       )}

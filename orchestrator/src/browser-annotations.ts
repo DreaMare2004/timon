@@ -31,7 +31,7 @@ import type {
 import type { Assert, Equals } from './type-equality.js';
 export type { BrowserAnnotationExternalRef, BrowserAnnotationMetadata, BrowserAnnotationStatus, BrowserAnnotationDelivery, BrowserAnnotationOrigin, BrowserAnnotationSourceView } from './plugins/sdk-contract/browser-annotations.js';
 
-// The store of the browser module, not of `@timon/browser-annotations`: a `@settings/` row of any
+// The store of the browser module, not of the `browser-annotations` package: a `@settings/` row of any
 // other plugin is opened by the redaction pass and its whole value would become a redaction term.
 const STORE = '@timon/browser-embedded';
 const META_PREFIX = 'browser-annotations/';

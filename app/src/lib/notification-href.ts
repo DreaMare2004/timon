@@ -18,6 +18,8 @@ export type NotificationLinkFields = {
 export type NotificationLinkViewer = {
   /** The viewer's level of the Providers screen: a provider page is a link only at `full`. Absent = linked. */
   providers?: ProviderAccess | null;
+  /** Whether the Kanban runs: a manual step waits on its page. Absent = linked. */
+  board?: boolean;
 };
 
 export function notificationHref(n: NotificationLinkFields, viewer: NotificationLinkViewer = {}): string | null {
@@ -27,6 +29,9 @@ export function notificationHref(n: NotificationLinkFields, viewer: Notification
     const anchor = n.anchor ? `&highlight=${encodeURIComponent(n.anchor)}` : '';
     return `/chat?mission=${encodeURIComponent(n.mission_id)}${anchor}`;
   }
+  const human = n.anchor ? HUMAN_STEP_ANCHOR.exec(n.anchor) : null;
+  if (human && viewer.board === false) return null;
+  if (human) return `/kanban?human-step=${encodeURIComponent(human[1]!)}`;
   if (n.task_id) return `/chat?task=${encodeURIComponent(n.task_id)}`;
   // Neither mission nor task, but a page anchor: go straight there. Without
   // this case, every notification the orchestrator emits itself (memory
@@ -41,8 +46,21 @@ export function notificationHref(n: NotificationLinkFields, viewer: Notification
   // The program to authorise is in the Program section, which only the full level is shown.
   if (launch && viewer.providers !== undefined && viewer.providers !== 'full') return null;
   if (launch) return `/?settings=${encodeURIComponent('models/backends')}&provider=${encodeURIComponent(launch[1]!)}`;
+  const spawn = n.anchor ? PLUGIN_SPAWN_ANCHOR.exec(n.anchor) : null;
+  if (spawn) return pluginSheetHref(spawn[1]!);
   return null;
 }
+
+/** A plugin's page with its sheet open (`legacyTarget` reads `plugin`). */
+export function pluginSheetHref(pluginId: string): string {
+  return `/plugins?plugin=${encodeURIComponent(pluginId)}`;
+}
+
+/**
+ * A plugin refused a mission, or past its quota (`plugin-spawn:<id>`): the card
+ * opens the plugin's sheet in the gallery, whose "Start missions" right allows it.
+ */
+const PLUGIN_SPAWN_ANCHOR = /^plugin-spawn:(.+)$/;
 
 /**
  * A new outbound host for a mission (`egress:<mission>`, TODO #590): the
@@ -51,6 +69,14 @@ export function notificationHref(n: NotificationLinkFields, viewer: Notification
  * the whole history looking for it.
  */
 const EGRESS_ANCHOR = /^egress:(.+)$/;
+
+/**
+ * A person's step waiting for its assignee (`human-step:<id>`): the card
+ * opens the step's form over the board (`HumanStepDialog`), read through the
+ * session-only step routes. Never the step's task: a named assignee may not
+ * read the chain's tasks.
+ */
+const HUMAN_STEP_ANCHOR = /^human-step:([0-9a-f-]{36})$/i;
 
 /**
  * Refused launch of a third-party provider (`provider-launch:<plugin>`, TODO #598):

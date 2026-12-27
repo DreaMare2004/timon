@@ -3,10 +3,6 @@
     "common": {
       "loading": "Cargando…"
     },
-    "dreams": {
-      "pending": "{count} {count, plural, one {pendiente} other {pendientes}}",
-      "empty": "Ningún sueño pendiente"
-    },
     "accountUsage": {
       "disconnected": "Sin sesión iniciada",
       "connectCliThen": "Inicia sesión en {name} desde la CLI: ejecuta {command} y luego {then}.",

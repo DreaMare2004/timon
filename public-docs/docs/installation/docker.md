@@ -9,7 +9,9 @@ Docker is an optional way to run the **web app and workers**. The daemon and CLI
 
 Complete the host setup for your OS first. Keep `app.enabled: false` when Compose serves the app: otherwise two app processes may compete for the same port.
 
-The supplied Compose file uses the `docker` profile for `app`, `telegram-poll`, `reply-worker` and `tts`. It expects an external `traefik_network`, a local `.env`, and a shared Timon home. Inspect the file for your installation before launching it.
+The supplied Compose file uses the `docker` profile for `app`, `reply-worker` and `tts`. It expects an external `traefik_network`, a local `.env`, and a shared Timon home. Inspect the file for your installation before launching it.
+
+The [Telegram plugin](../usage/telegram.md) reads messages in the daemon. If you ran an older Compose stack, stop its `telegram-poll` container before switching on the plugin. Keep one `reply-worker` for webhooks and notifications.
 
 1. Copy `.env.example` to `.env` and configure the values for your installation without committing credentials. The remote API refuses plain HTTP unless you [allow it](#plain-http-on-the-remote-api).
 2. Set `TIMON_HOST_HOME` to the host daemon's data directory; Compose mounts it at `/data/.timon`.

@@ -1,0 +1,72 @@
+{
+  "slug": "harmonic",
+  "name": "Harmonic",
+  "publisher": "Harmonic",
+  "category": "research",
+  "tagline": {
+    "en": "Data on startups, founders and investors",
+    "fr": "Données sur les startups, fondateurs et investisseurs"
+  },
+  "description": {
+    "en": "Lets your agents search and enrich companies, people and investors in Harmonic, run your saved searches and see how your team is connected to them. They can also create and edit lists and custom fields; no tool deletes anything.",
+    "fr": "Vos agents cherchent et enrichissent entreprises, personnes et investisseurs dans Harmonic, lancent vos recherches enregistrées et voient les liens de votre équipe avec eux. Ils peuvent créer et modifier des listes et des champs ; aucun outil ne supprime."
+  },
+  "examples": {
+    "en": [
+      "Find seed-stage developer tool companies founded in Paris since 2024",
+      "Who on my team knows someone at this company?",
+      "Add these five companies to my watch list"
+    ],
+    "fr": [
+      "Trouve les entreprises d’outils pour développeurs en amorçage, créées à Paris depuis 2024",
+      "Qui dans mon équipe connaît quelqu’un dans cette entreprise ?",
+      "Ajoute ces cinq entreprises à ma liste de suivi"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.api.harmonic.ai",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://harmonic.ai",
+    "privacy": "https://harmonic.ai/legal/privacy-policy",
+    "terms": "https://harmonic.ai/legal/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://support.harmonic.ai/en/articles/12785899-harmonic-mcp-server-getting-started-guide"
+  },
+  "icon": {
+    "monogram": "Ha",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "-2 1.08 30.02 30.02",
+      "paths": [
+        {
+          "d": "M6.49743 1.08252L12.9949 4.83381V12.3364L6.49743 16.0877L0 12.3364V4.83381L6.49743 1.08252Z",
+          "fill": "#FE5D45"
+        },
+        {
+          "d": "M6.49743 16.0874L12.9949 19.8387V27.3413L6.49743 31.0926L0 27.3413V19.8387L6.49743 16.0874Z",
+          "fill": "#FE5D45"
+        },
+        {
+          "d": "M19.5026 8.58496L26 12.3363V19.8388L19.5026 23.5901L13.0051 19.8388V12.3363L19.5026 8.58496Z",
+          "fill": "#FE5D45"
+        }
+      ],
+      "source": "https://cdn.prod.website-files.com/6107b1101d4d3e748743f234/65733288a23f07234a785058_Logo.svg"
+    }
+  },
+  "palette": [
+    "#040508",
+    "#FE5D45"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic client registration accepted (201) for the local redirect address"
+  }
+}

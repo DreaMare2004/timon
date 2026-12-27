@@ -1,0 +1,76 @@
+{
+  "slug": "sunra",
+  "name": "Sunra",
+  "publisher": "Sunra",
+  "category": "design",
+  "tagline": {
+    "en": "Images, video, audio and 3D models",
+    "fr": "Modèles d’images, de vidéos, d’audio et de 3D"
+  },
+  "description": {
+    "en": "Lets your agents generate images, videos, audio and 3D models with the models Sunra hosts: the agent picks a model, writes the prompt and brings back the result. Generations spend the credits of your Sunra account.",
+    "fr": "Vos agents génèrent des images, des vidéos, de l’audio et des modèles 3D avec les modèles hébergés par Sunra : l’agent choisit le modèle, rédige la consigne et rapporte le résultat. Les générations consomment les crédits de votre compte Sunra."
+  },
+  "examples": {
+    "en": [
+      "Generate a short video of waves at sunset",
+      "Create a logo sketch for my podcast",
+      "Make a 3D model of this object from a photo"
+    ],
+    "fr": [
+      "Génère une courte vidéo de vagues au coucher du soleil",
+      "Crée une esquisse de logo pour mon podcast",
+      "Fais un modèle 3D de cet objet à partir d’une photo"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.sunra.ai",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://sunra.ai",
+    "privacy": "https://sunra.ai/privacy-policy",
+    "terms": "https://sunra.ai/terms-of-use"
+  },
+  "registry": {
+    "name": "ai.sunra/sunra",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Su",
+    "color": "#F9F4EC",
+    "logo": {
+      "viewBox": "0 0 64.01 64.01",
+      "paths": [
+        {
+          "d": "M41.1429 20.5714C41.1429 31.9327 31.9327 41.1429 20.5714 41.1429C9.21014 41.1429 0 31.9327 0 20.5714C0 9.21014 9.21014 0 20.5714 0C31.9327 0 41.1429 9.21014 41.1429 20.5714Z",
+          "fill": "#FF632F"
+        },
+        {
+          "d": "M0.126854 45.7096C-0.0131222 44.455 1.02335 43.4286 2.28572 43.4286H38.8571C40.1195 43.4286 41.156 44.455 41.016 45.7096C40.802 47.628 40.3185 49.5106 39.577 51.3009C38.5431 53.7968 37.0279 56.0645 35.1176 57.9748C33.2074 59.885 30.9396 61.4003 28.4438 62.4341C25.9479 63.4679 23.2729 64 20.5714 64C17.8699 64 15.1949 63.4679 12.6991 62.4341C10.2032 61.4003 7.93547 59.885 6.02523 57.9748C4.115 56.0645 2.59972 53.7968 1.56591 51.3009C0.824315 49.5106 0.340893 47.628 0.126854 45.7096Z",
+          "fill": "#FF632F"
+        },
+        {
+          "d": "M43.4286 61.7143C43.4286 62.9767 44.455 64.0131 45.7096 63.8731C47.628 63.6591 49.5106 63.1757 51.3009 62.4341C53.7968 61.4003 56.0645 59.885 57.9748 57.9748C59.885 56.0645 61.4003 53.7968 62.4341 51.3009C63.1757 49.5106 63.6591 47.628 63.8731 45.7096C64.0131 44.455 62.9767 43.4286 61.7143 43.4286H45.7143C44.4519 43.4286 43.4286 44.4519 43.4286 45.7143V61.7143Z",
+          "fill": "#FF632F"
+        },
+        {
+          "d": "M45.7096 41.016C44.455 41.156 43.4286 40.1195 43.4286 38.8571V2.28571C43.4286 1.02335 44.455 -0.0131221 45.7096 0.126854C47.628 0.340893 49.5106 0.824315 51.3009 1.56591C53.7968 2.59972 56.0645 4.115 57.9748 6.02523C59.885 7.93547 61.4003 10.2032 62.4341 12.6991C63.4679 15.1949 64 17.8699 64 20.5714C64 23.2729 63.4679 25.9479 62.4341 28.4438C61.4003 30.9396 59.885 33.2074 57.9748 35.1176C56.0645 37.0279 53.7968 38.5431 51.3009 39.577C49.5106 40.3185 47.628 40.802 45.7096 41.016Z",
+          "fill": "#FF632F"
+        }
+      ],
+      "source": "https://sunra.ai"
+    }
+  },
+  "palette": [
+    "#F9F4EC",
+    "#FF632F"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

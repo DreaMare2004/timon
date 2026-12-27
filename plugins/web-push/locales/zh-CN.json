@@ -1,0 +1,16 @@
+{
+  "denied": "此网站的通知已被阻止。请在浏览器设置中重新允许通知，再刷新页面。",
+  "disabled": "服务器未配置推送通知：缺少 VAPID 密钥（TIMON_VAPID_PUBLIC_KEY 和机密库中的 TIMON_VAPID_PRIVATE_KEY）。设置后请重启服务。",
+  "disabledHere": "已为此设备关闭通知。",
+  "enabled": "已为此设备开启通知。",
+  "failed": "失败",
+  "loading": "正在加载推送设置…",
+  "off": "此设备已关闭通知",
+  "on": "此设备已开启通知",
+  "sent": "已发送到 {count} 台设备。",
+  "serverRefused": "服务器拒绝了订阅请求。",
+  "test": "测试",
+  "turnOff": "关闭",
+  "turnOn": "为此设备开启通知",
+  "unsupported": "此处无法使用推送通知：需要 HTTPS 来源（例如 Tailscale 地址）或 localhost。"
+}

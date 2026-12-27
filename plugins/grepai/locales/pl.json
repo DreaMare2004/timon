@@ -1,0 +1,29 @@
+{
+  "line": {
+    "label": "Indeks semantyczny grepai"
+  },
+  "state": {
+    "stale": "nieaktualny — zamrożony od {age}",
+    "upToDate": "aktualny{age}",
+    "neverIndexed": "nigdy nie indeksowano",
+    "stopped": "obserwator zatrzymany{age}",
+    "crashing": "obserwator ciągle się zawiesza, automatyczny restart wstrzymany",
+    "crashingError": "obserwator ciągle się zawiesza, automatyczny restart wstrzymany · {error}"
+  },
+  "action": {
+    "stop": "Zatrzymaj obserwatora grepai",
+    "restart": "Uruchom ponownie obserwatora grepai",
+    "rebuild": "Odbuduj indeks grepai",
+    "index": "Zindeksuj projekt (grepai index)"
+  },
+  "problem": {
+    "stopped": "monitor indeksu zatrzymany",
+    "neverIndexed": "nigdy nieindeksowany"
+  },
+  "band": {
+    "restartAll": "Uruchom ponownie wszystkie ({count})",
+    "indexAll": "Zindeksuj wszystkie ({count})",
+    "stopped": "{count, plural, one {zatrzymany monitor} few {zatrzymane monitory} many {zatrzymanych monitorów} other {zatrzymanego monitora}}",
+    "neverIndexed": "{count, plural, one {nigdy nieindeksowany} few {nigdy nieindeksowane} many {nigdy nieindeksowanych} other {nigdy nieindeksowanego}}"
+  }
+}

@@ -24,6 +24,7 @@ Its head shows the project's logo, its name, its workspace and when it was last 
 - **To do**: one line per thing that waits for you (containers stopped, commits to push, commands waiting for your decision, a repository never published, the code index watcher stopped or never built), each with its action as a button on the right. Only what waits for you is coloured: amber for what can wait a little, red for what is broken. Then **Missions in progress**, the missions the project's agents are running, each opening its conversation.
 - **Git**: the project's git line, the same as on its card: the branch, what is left to push, and its buttons (**Push**, **Publish** to create the remote repository, **git fetch**, open the remote's page). Left out when the folder is not a git repository.
 - **Services**: the project's other lines, the same as on its card: the Docker containers (start, restart, stop, open their address), the code index while its module is on, and the lines plugins add (a CI, for example).
+- **Usage**: the tokens the project's missions consumed over the last 7 days, one line per backend and account, with input and output apart. Tokens served from the backend's prompt cache, when it reports them, are shown as **cached**, not added to the input. The menu at the right of the label changes the period (24 hours, 7 days or 30 days). Left out while the project consumed nothing in the last 7 days.
 - **Integrations**: the settings plugins add to the project.
 
 To create a project, use **New project**: the same form opens, empty, on the name (the slug follows it until you edit it). The name and the slug are required. Fill in what you need, then click **Create the project**: a slug already used by another project, or a missing name, is shown under its field. The panel then stays open on the new project's form, which saves each change by itself from then on.
@@ -47,6 +48,17 @@ Inspect project configuration from the CLI:
 timon project list
 timon project roles PROJECT_SLUG
 ```
+
+To see what a project consumed, per backend and account:
+
+```bash
+timon project usage PROJECT_SLUG --since 7d
+timon project usage PROJECT_SLUG --since 24h --json
+```
+
+`--since` takes a duration (`30m`, `12h`, `7d`, `2w`), a date or an epoch in milliseconds, and defaults to 7 days. The figure adds up the turns of the missions that ran the project's tasks; a conversation opened outside the project's Kanban is not counted. Codex reports its tokens cumulatively for a session, so Timon counts the difference between two turns of the same session, not their sum. Codex turns recorded before this version are counted as reported, so a period that reaches back before the update can overstate them. Cache tokens are listed apart. It is a count of tokens, not a share of your subscription's quota.
+
+The Projects card, the live activity shown on projects and workspaces, and these token figures come from the **Projects** plugin, which ships with Timon. You can turn it off or uninstall it in **Plugins**: the card and the figures go, and `timon project usage` says how to bring the plugin back. Your projects themselves, their settings, roles, workspaces and agents stay, and you keep creating and editing them on the Agents page.
 
 To assign an existing agent to a role:
 
@@ -78,11 +90,15 @@ Each card of the **Projects** view sums up a project at a glance, in neutral col
 
 - the project's avatar, with a moving ring while one of its agents is in a mission, its name, when it was last active and how many agents are at work;
 - the project's agents, in the order of their role, up to six faces and then **+N**. Hover a face to read the agent's name and role; click it to open the agent's conversation;
-- one line per state the project has: git (the branch and where it stands: up to date, commits to push, **unpublished**, files modified), the containers when the project has some (their address and whether they run), the code index while the grepai module is on, and the lines your plugins add (a CI build, for instance). Each line ends with its own buttons — push, fetch or publish; start, restart, stop or open the containers — and every picto and button names itself in a tooltip.
+- one line per state the project has: git (the branch and where it stands: up to date, commits to push, **unpublished**, files modified), the containers when the project has some (their address and whether they run), the code index while the grepai plugin is on, and the lines your plugins add (a CI build, for instance). Each line ends with its own buttons — push, fetch or publish; start, restart, stop or open the containers — and every picto and button names itself in a tooltip.
 
 A problem colours its own line's picto only, in one muted tint for what waits and red for what is broken: the card shows at most one coloured mark, and each line still says its problem in words. Commands waiting for your decision have no line: a button at the top right of the card opens the conversation where they wait. The **…** menu, always at the top right, opens the orchestrator's conversation or a terminal in the project's folder, hides the project, and edits it. Click anywhere else on the card to open the project.
 
 A project with no activity for more than 30 days is asleep: a stopped watcher or an index never built is not reported there.
+
+Timon restarts a stopped code index watcher by itself, waiting longer after each restart (2 minutes, then 4, 8 and up to 30). When the watcher stops again after five restarts, Timon stops trying, and the index line says **watcher keeps crashing, automatic restart paused**, with the last error the watcher wrote in its tooltip. An error such as `failed to load index` means the index on disk is damaged, and restarting will not help: select **Rebuild the grepai index** on its line (or on the project's line in the **To do** band), and Timon stops the watcher, deletes the `.grepai` folder and builds the index again. Restarting the watcher yourself, or indexing the project again, lets Timon supervise it again.
+
+grepai is a plugin that ships with Timon: you can disable it or uninstall it from **Plugins**, and reinstall it later. The index of each project stays in its folder. The plugin stays off on a machine without the `grepai` program.
 
 ## Projects grouped by workspace
 
@@ -131,6 +147,8 @@ The tool accepts `active` or `archived` and refuses any other value.
 ## Docker containers
 
 When a project's directory runs a Docker Compose stack, the project card and the chat's **Docker** widget show its containers, their local address, and **Start**, **Stop**, **Restart** and **Rebuild** buttons, for the whole stack or one container.
+
+Docker is a plugin that ships with Timon: you can disable it or uninstall it from **Plugins**, and reinstall it later. It stays off on a machine without a container engine.
 
 **Start** restarts the existing containers as they were created. If they were created on a Docker network that has since been deleted or renamed (moving a reverse proxy from `traefik_network` to `proxy_net`, for instance), Timon recreates them with `docker compose up -d` on the networks of the current Compose file. If that fails too, the error names the missing network: fix the networks declared in the Compose file, then click **Rebuild**.
 

@@ -45,7 +45,9 @@ const TAIL = {
   },
 };
 
-async function chatDom() {
+/** `without`: a request the thread does not hold. Those still waiting are in the stack above the composer. */
+async function chatDom(without?: string) {
+  const tail = { ...TAIL, events: TAIL.events.filter((event) => event.payload.id !== without) };
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/chat?mission=m1', pretendToBeVisual: true });
   dom.window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -70,7 +72,7 @@ async function chatDom() {
       return Response.json({ ok: true });
     }
     if (url.startsWith('/api/ui/missions?')) return Response.json({ missions: [{ id: 'm1', agent: 'a', started_at: 1, last_event_at: 2, running: true }] });
-    if (url.startsWith('/api/ui/missions/m1?')) return Response.json(TAIL);
+    if (url.startsWith('/api/ui/missions/m1?')) return Response.json(tail);
     return Response.json({ modules: [], ui: { hidden: [] }, agents: [], missions: [], items: [] });
   });
   const React = await import('react');
@@ -142,7 +144,7 @@ test('a one-line shell request reads as a command, with its buttons and no raw i
 });
 
 test('a multi-line command keeps the generic card', async () => {
-  const chat = await chatDom();
+  const chat = await chatDom('p-shell');
   try {
     const card = chat.card('p-multi');
     assert.ok(card, 'the card is in');

@@ -1,0 +1,42 @@
+{
+  "panel": {
+    "unreachable": "Docker デーモンに接続できません — コンテナの状態を読み取れません。",
+    "stack": "スタック",
+    "state": "状態",
+    "upCount": "{up}/{total} 実行中",
+    "url": "URL",
+    "building": "ビルド中…",
+    "rebuildContainer": "{name} を再ビルド",
+    "rebuildFailed": "再ビルド: {error}",
+    "restartContainer": "{name} を再起動",
+    "startContainer": "{name} を起動",
+    "start": "起動",
+    "starting": "起動中…",
+    "stop": "停止",
+    "stopping": "停止中…",
+    "restart": "再起動",
+    "rebuilding": "再ビルド中…",
+    "rebuildStack": "再ビルド (docker compose up -d --build、スタック全体)"
+  },
+  "widget": {
+    "title": "Docker コンテナ",
+    "description": "プロジェクトのスタックが実行中か、どのローカル URL か、どのサービスが停止しているか。起動、再起動、停止ができます。"
+  },
+  "signal": {
+    "daemonUnreachable": "デーモンに接続できません",
+    "containerCount": "コンテナ {count} 個",
+    "dockerRunning": "{host} · 実行中",
+    "dockerPartial": "{up}/{total} 実行中",
+    "dockerStopped": "停止 · コンテナ {count} 個",
+    "startProjectContainers": "プロジェクトのコンテナを起動",
+    "restartContainers": "コンテナを再起動",
+    "stopContainers": "コンテナを停止",
+    "openUrl": "{url} を開く",
+    "problem": {
+      "dockerStopped": "{count, plural, other {停止中のコンテナ #個}}"
+    },
+    "startAll": "すべて起動({count})",
+    "dockerProjects": "{count, plural, other {コンテナが停止中のプロジェクト}}",
+    "containers": "コンテナ"
+  }
+}

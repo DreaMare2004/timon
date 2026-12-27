@@ -1,8 +1,8 @@
-import { apiErrorMessage } from '@/lib/api-error';
 /**
- * Client side of the built-in terminal: the daemon's REST routes (through the
- * Next proxy), the stream URL, and the bus that opens a terminal island from
- * anywhere in the app (composer button, page, command).
+ * What the app knows of the built-in terminal, which is a package
+ * (`plugins/terminal-web/`): whether it answers, whose shells a view shows, and
+ * how a button, a page or a command card asks for one. The package takes the
+ * request (`onTerminalOpen`); without it every request is refused.
  */
 
 export type TerminalSession = {
@@ -61,58 +61,6 @@ export function scopeOfView(project: string | null, agent: string | null): Termi
   return null;
 }
 
-export async function createTerminalSession(input: { cwd?: string; cols?: number; rows?: number; scope?: TerminalScope | null }): Promise<TerminalSession> {
-  const r = await fetch('/api/ui/terminal/web/sessions', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ...input, scope: input.scope ?? undefined }),
-  });
-  const j = await r.json().catch(() => ({})) as { session?: TerminalSession; error?: string };
-  if (!r.ok || !j.session) throw new Error(apiErrorMessage(j, { status: r.status }));
-  return j.session;
-}
-
-export async function killTerminalSession(id: string): Promise<void> {
-  const r = await fetch(`/api/ui/terminal/web/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`);
-}
-
-/** Same origin as the page: the app server proxies the upgrade to the daemon. */
-export function terminalStreamUrl(id: string, location: { protocol: string; host: string } = window.location): string {
-  const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${scheme}//${location.host}/api/ui/terminal/web/sessions/${encodeURIComponent(id)}/ws`;
-}
-
-/** Last path segment, for a tab label. */
-export function cwdLabel(cwd: string): string {
-  const parts = cwd.split(/[\\/]+/).filter(Boolean);
-  return parts.at(-1) ?? cwd;
-}
-
-/**
- * Bytes a key of the mobile key bar sends. Ctrl+<letter> maps to the C0
- * control code (Ctrl+C = 0x03), the way a physical keyboard does.
- */
-export function ctrlSequence(char: string): string | null {
-  if (char.length !== 1) return null;
-  const code = char.toUpperCase().charCodeAt(0);
-  if (code >= 64 && code <= 95) return String.fromCharCode(code - 64);
-  if (char === ' ') return '\u0000';
-  if (char === '?') return '\u007f';
-  return null;
-}
-
-export const KEY_SEQUENCES = {
-  esc: '\u001b',
-  tab: '\t',
-  up: '\u001b[A',
-  down: '\u001b[B',
-  right: '\u001b[C',
-  left: '\u001b[D',
-  home: '\u001b[H',
-  end: '\u001b[F',
-} as const;
-
 export const TERMINAL_OPEN_EVENT = 'timon:terminal-open';
 
 /**
@@ -149,6 +97,48 @@ export type TerminalOpenRequest = {
  */
 export type TerminalOpenEventDetail = TerminalOpenRequest & { accepted?: boolean; settled?: Promise<unknown> };
 
+/** The view's terminal scope as `useTerminalScope` reports it. */
+export type OpenView =
+  | { state: 'pending' }
+  | { state: 'ready'; scope: TerminalScope | null; key: string | null };
+
+/**
+ * Whose shells an open request may show on this view, or null when it is
+ * refused. A request that names no scope takes the view's. One that names a
+ * scope is taken when it is the view's own, or when the view belongs to no
+ * project or agent at all: the multichat grid, or the cockpit, hosts
+ * conversations of every project, and the click came from a card of one of
+ * them. A view of another project refuses it: its shells are not mixed with
+ * that project's. A view still resolving refuses everything — guessing "none"
+ * would open the wrong shells.
+ */
+export function openScope(
+  view: OpenView,
+  requested: TerminalScope | null | undefined,
+): { scope: TerminalScope | null } | null {
+  if (view.state !== 'ready') return null;
+  if (requested === undefined) return { scope: view.scope };
+  const key = scopeKey(requested);
+  if (key === view.key) return { scope: view.scope };
+  if (view.key === null) return { scope: requested };
+  return null;
+}
+
+export type TerminalOpenHandler = (scope: TerminalScope | null, request: TerminalOpenRequest) => Promise<unknown>;
+
+let handler: TerminalOpenHandler | null = null;
+
+/** The package's side of an open request: `scope` is settled by the view (`TerminalOpener`). One at a time; the returned function leaves. */
+export function onTerminalOpen(next: TerminalOpenHandler): () => void {
+  handler = next;
+  return () => { if (handler === next) handler = null; };
+}
+
+/** Hands a request the view took to the package; `null` when it is not there to take it. */
+export function handOverTerminalOpen(scope: TerminalScope | null, request: TerminalOpenRequest): Promise<unknown> | null {
+  return handler ? handler(scope, request) : null;
+}
+
 function dispatchOpen(request: TerminalOpenRequest): TerminalOpenEventDetail | null {
   if (request.insert && CONTROL_CHARS.test(request.insert)) return null;
   const detail: TerminalOpenEventDetail = { ...request };
@@ -158,8 +148,8 @@ function dispatchOpen(request: TerminalOpenRequest): TerminalOpenEventDetail | n
 
 /**
  * Opens the terminal: a session of the scope shown as an island of the view's
- * workspace (`TerminalOpener`, mounted once at the root of the app). True when
- * the request was taken; false when it was refused: terminal module off, no
+ * workspace (`TerminalOpener`, mounted once at the root of the app, then the package). True when
+ * the request was taken; false when it was refused: terminal plugin off or removed, no
  * workspace on this view, a `scope` the view does not take (`openScope`; the
  * view still resolving), or an `insert` holding a control character — a line
  * break would run the command, a tab complete it.
@@ -181,27 +171,6 @@ export async function openTerminalWindowSettled(request: TerminalOpenRequest = {
 }
 
 /**
- * What empties the line at the shell's prompt before text is typed there, so
- * the text replaces whatever was left (a line typed by an earlier click, then
- * not run) instead of being glued to it. Ctrl+U for the POSIX shells (bash,
- * zsh, fish, sh); PowerShell's PSReadLine binds Ctrl+Home to
- * BackwardDeleteLine instead — a bare Esc would merge with the next character
- * into Alt+<char> once it crosses ConPTY. Another Windows shell gets nothing
- * rather than a key it may print.
- */
-export function clearLineSequence(shell: string | null | undefined): string {
-  const name = (shell ?? '').split(/[\\/]/).pop()?.toLowerCase() ?? '';
-  if (/^(pwsh|powershell)(\.exe)?$/.test(name)) return '\u001b[1;5H';
-  if (name.endsWith('.exe') || name === 'cmd') return '';
-  return '\u0015';
-}
-
-/** Text to type at a shell's prompt, the current line emptied first. */
-export function typedAtPrompt(shell: string | null | undefined, text: string): string {
-  return clearLineSequence(shell) + text;
-}
-
-/**
  * The composer's button: a new shell in `cwd`, filed under the conversation's
  * project (else its agent). That is what a multichat cell needs, its view having
  * no scope of its own. A project unknown so far (`undefined`, not `null`) names
@@ -212,20 +181,6 @@ export function typedAtPrompt(shell: string | null | undefined, text: string): s
 export function openConversationTerminal(cwd: string, agent: { name: string; project?: string | null }): boolean {
   if (agent.project !== undefined && openTerminalWindow({ cwd, scope: scopeOfView(agent.project, agent.name) })) return true;
   return openTerminalWindow({ cwd });
-}
-
-export type InsertStep = { kind: 'type'; sessionId: string } | { kind: 'wait' } | { kind: 'create' };
-
-/**
- * Where text waiting to be typed goes: a shell being started (wait for it —
- * an open with a folder is starting the one it is meant for), else the active
- * shell, else the latest one, else a new one.
- */
-export function insertStep(sessions: readonly { id: string }[], activeId: string | null, creating: boolean): InsertStep {
-  if (creating) return { kind: 'wait' };
-  if (activeId && sessions.some((s) => s.id === activeId)) return { kind: 'type', sessionId: activeId };
-  const latest = sessions.at(-1);
-  return latest ? { kind: 'type', sessionId: latest.id } : { kind: 'create' };
 }
 
 // eslint-disable-next-line no-control-regex

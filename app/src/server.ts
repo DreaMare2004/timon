@@ -9,6 +9,7 @@
  */
 import http from 'node:http';
 import next from 'next';
+import { funnelRefuses, isFunnelRequest } from './lib/funnel-filter';
 import { createHostPolicyReader, hostAllowed, hostGuardExempt } from './lib/host-guard';
 import { listenHostsFor } from './lib/listen-hosts';
 import { TIMON_HOME } from './lib/paths';
@@ -28,13 +29,12 @@ if (!dev) useStandaloneConfig(process.cwd());
 // destroys every socket it does not route itself — including the terminal
 // upgrades this server proxies, while they wait for their upstream.
 // The only place Next looks for that server is `httpServer`: hand it a decoy
-// that never listens. HMR in dev goes through `getUpgradeHandler()` below.
+// that never listens. Forward dev upgrades to the listener Next adds there:
+// Next 16's `getUpgradeHandler()` reaches a no-op on the render server.
 const nextUpgradeDecoy = http.createServer();
-// `webpack: true` matches `next build --webpack` (package.json). Without it
-// Next 16 sets `TURBOPACK=auto` for a custom server: dev would compile with
-// Turbopack, which ignores the `webpack()` hook of `next.config.mjs`, and
-// production would pick the Turbopack runtime for a webpack build.
-const app = next({ dev, hostname, port, dir: process.cwd(), httpServer: nextUpgradeDecoy, webpack: true });
+// Next chooses the runtime separately from the build. Pin production to
+// webpack to match the artifacts from `next build --webpack`.
+const app = next({ dev, hostname, port, dir: process.cwd(), httpServer: nextUpgradeDecoy, webpack: !dev });
 const handle = app.getRequestHandler();
 // Every response, before Next sees the request (TODO #533).
 const windowPolicy = createWindowPolicy({ dev });
@@ -48,6 +48,13 @@ function misdirected(req: http.IncomingMessage): boolean {
 
 function createServer(): http.Server {
   const server = http.createServer((req, res) => {
+    // From the internet through Funnel: only what an AI connector needs
+    // (`lib/funnel-filter.ts`), a 404 like any unknown path for the rest.
+    if (funnelRefuses(req.method, req.url, req.headers)) {
+      res.writeHead(404, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'not found' }));
+      return;
+    }
     if (misdirected(req)) {
       res.writeHead(421, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ error: 'misdirected request' }));
@@ -66,7 +73,8 @@ function createServer(): http.Server {
   });
 
   server.on('upgrade', (req, socket, head) => {
-    if (misdirected(req)) {
+    // No WebSocket is a connector's: the terminal and the dev socket stay off the internet.
+    if (isFunnelRequest(req.headers) || misdirected(req)) {
       socket.destroy();
       return;
     }
@@ -75,11 +83,7 @@ function createServer(): http.Server {
       void handleTerminalUpgrade(terminal, req, socket, head).catch(() => socket.destroy());
       return;
     }
-    // Next's HMR in dev: its own WS server lives behind `getUpgradeHandler`.
-    if (dev) {
-      void app.getUpgradeHandler()(req, socket, head);
-      return;
-    }
+    if (dev && req.url?.split('?')[0] === '/_next/hmr' && nextUpgradeDecoy.emit('upgrade', req, socket, head)) return;
     socket.destroy();
   });
 

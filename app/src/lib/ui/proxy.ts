@@ -51,6 +51,9 @@ export interface ProxyTarget {
    *  validated by the route): the push actions answer for the machine that
    *  notified. Absent: the active machine, or local for an anchored path. */
   readonly machine?: string;
+  /** The browser request's own signal, for a call the daemon should drop when
+   *  the person leaves. */
+  readonly signal?: AbortSignal;
 }
 
 /** One upstream call to the request's target daemon. Routes that build their
@@ -121,7 +124,7 @@ export async function proxyJson(
   // Next 14's fetch() memoises responses by URL by default; that's poison for
   // a proxy to a stateful service. Force a fresh upstream hit every time.
   const headers = await browserProxyHeaders();
-  const init: RequestInit = { method, headers, cache: 'no-store' };
+  const init: RequestInit = { method, headers, cache: 'no-store', ...(to.signal ? { signal: to.signal } : {}) };
   if (body !== undefined) {
     headers['content-type'] = 'application/json';
     init.body = JSON.stringify(body);
@@ -163,6 +166,14 @@ export async function proxyRawBody(
   return relayedAnswer(await relay(path, init, to), started);
 }
 
+/** Statuses whose `Response` must be built with a `null` body: Node's
+ *  constructor throws on any other, an empty string or buffer included. */
+const NULL_BODY_STATUSES: ReadonlySet<number> = new Set([101, 103, 204, 205, 304]);
+
+function isNullBodyStatus(status: number): boolean {
+  return NULL_BODY_STATUSES.has(status);
+}
+
 /** What the browser gets back from a proxied call: the daemon's answer as is,
  *  except an HTML error page (every client of this proxy parses JSON). */
 async function relayedAnswer(upstream: globalThis.Response, started: number): Promise<Response> {
@@ -177,6 +188,13 @@ async function relayedAnswer(upstream: globalThis.Response, started: number): Pr
   // A throttled route (`sendThrottled`) says how long to wait in this header only: the page counts it down.
   const retryAfter = upstream.headers.get('retry-after');
   if (retryAfter) outHeaders.set('retry-after', retryAfter);
+  if (isNullBodyStatus(upstream.status)) {
+    // An empty string is still a body: the constructor would throw, and the
+    // route's catch would turn a daemon that answered into `daemon_unreachable`.
+    outHeaders.delete('content-type');
+    outHeaders.set('server-timing', relayedServerTiming(upstream.headers.get('server-timing'), performance.now() - started));
+    return new Response(null, { status: upstream.status, headers: outHeaders });
+  }
   if (failure) {
     return new Response(failure.body, { status: upstream.status, headers: outHeaders });
   }
@@ -217,7 +235,7 @@ export async function proxyBinary(path: string, opts: { securityHeaders?: boolea
     }
   }
   copySetCookie(upstream, headers);
-  return new Response(buf, { status: upstream.status, headers });
+  return new Response(isNullBodyStatus(upstream.status) ? null : buf, { status: upstream.status, headers });
 }
 
 /** Upstream headers a media response keeps. The security ones matter as much

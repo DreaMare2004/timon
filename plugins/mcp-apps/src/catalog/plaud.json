@@ -1,0 +1,60 @@
+{
+  "slug": "plaud",
+  "name": "Plaud",
+  "publisher": "Plaud",
+  "category": "productivity",
+  "tagline": {
+    "en": "Meeting recordings, transcripts and summaries",
+    "fr": "Enregistrements de réunion, transcriptions et résumés"
+  },
+  "description": {
+    "en": "Lets your agents list your Plaud recordings and read their transcripts, summaries and action items. The connection is read-only: it records, edits and sends nothing. Recordings of a Team workspace are not available.",
+    "fr": "Vos agents listent vos enregistrements Plaud et lisent leurs transcriptions, résumés et actions à mener. La connexion est en lecture seule : elle n’enregistre, ne modifie et n’envoie rien. Les fichiers d’un espace Team ne sont pas accessibles."
+  },
+  "examples": {
+    "en": [
+      "List my recordings from this week",
+      "Summarise Tuesday’s stand-up recording",
+      "What are the action items from my last meeting?"
+    ],
+    "fr": [
+      "Liste mes enregistrements de la semaine",
+      "Résume l’enregistrement du point de mardi",
+      "Quelles actions sont ressorties de ma dernière réunion ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.plaud.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.plaud.ai",
+    "privacy": "https://www.plaud.ai/policies/privacy-policy",
+    "terms": "https://www.plaud.ai/policies/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://support.plaud.ai/api/v2/help_center/en-us/articles/57751078986265.json"
+  },
+  "icon": {
+    "monogram": "Pl",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "23 22.5 105 105",
+      "paths": [
+        {
+          "d": "M128,119.4l-21.2-66.2c-4.3-13.4-17.2-22.5-31.3-22.5s-27,9.1-31.3,22.5l-21.2,66.2h17.9l20.7-69.3c.6-1.9,2.3-3.2,4.3-3.2h19.1c2,0,3.7,1.3,4.3,3.2l20.7,69.3h17.9ZM75.5,93.3c6.4,0,11.5-5.2,11.5-11.5s-5.2-11.5-11.5-11.5-11.5,5.2-11.5,11.5,5.2,11.5,11.5,11.5Z"
+        }
+      ],
+      "source": "https://docs.plaud.ai/plaud-mcp-cli/mcp"
+    }
+  },
+  "palette": ["#000000", "#FFFFFF"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

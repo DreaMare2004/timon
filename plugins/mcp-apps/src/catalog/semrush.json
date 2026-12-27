@@ -1,0 +1,64 @@
+{
+  "slug": "semrush",
+  "name": "Semrush",
+  "publisher": "Semrush",
+  "category": "research",
+  "tagline": {
+    "en": "Keyword, traffic and competitor data",
+    "fr": "Mots-clés, trafic et concurrence"
+  },
+  "description": {
+    "en": "Lets your agents query Semrush data: keywords, rankings, backlinks, website traffic and your projects. Access is read-only. Requests use the API units of your subscription, which must include MCP or API access.",
+    "fr": "Vos agents interrogent les données Semrush : mots-clés, positions, backlinks, trafic des sites et vos projets. L’accès est en lecture seule. Les requêtes consomment les unités d’API de votre abonnement, qui doit inclure l’accès MCP ou API."
+  },
+  "examples": {
+    "en": [
+      "Which keywords does this competitor rank for that we do not?",
+      "How has the traffic of these three sites changed this year?",
+      "List the new referring domains of our site"
+    ],
+    "fr": [
+      "Sur quels mots-clés ce concurrent se classe-t-il et pas nous ?",
+      "Comment le trafic de ces trois sites a-t-il évolué cette année ?",
+      "Liste les nouveaux domaines référents de notre site"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.semrush.com/v2/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.semrush.com",
+    "privacy": "https://www.semrush.com/company/legal/privacy-policy/",
+    "terms": "https://www.semrush.com/company/legal/terms-of-service/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developer.semrush.com/api/v3/introduction/semrush-mcp/"
+  },
+  "icon": {
+    "monogram": "Se",
+    "color": "#181E15",
+    "logo": {
+      "viewBox": "0 0 47 47",
+      "paths": [
+        {
+          "d": "M32.54 9c-2.22 0-4.65.81-7.35 2.23L11 19h12L0 31h25l-13 7.06L32.9 38c7.84-.2 14.1-6.6 14.1-14.5S40.5 9 32.54 9",
+          "fill": "#C190FF"
+        }
+      ],
+      "source": "https://www.semrush.com/__static__/favicon.37cab19e6995.svg"
+    }
+  },
+  "palette": [
+    "#181E15",
+    "#C190FF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic client registration accepted (201) for the local redirect address"
+  }
+}

@@ -32,12 +32,15 @@
  */
 import type { PluginCardData } from '@/components/plugin-card';
 import { t } from '@/lib/i18n';
+import { callLines } from '@/lib/voice/lines';
 import { declarationLines, readDictationDecl } from '@/lib/dictation/destination';
 import { activationErrorMessage } from '@/lib/license';
 import { parseApiError } from '@/lib/api-error';
 import { compareText } from '@/lib/intl';
 import { moduleOffCause } from '@/lib/module-off-reason';
 import { PRODUCT_LAYOUT_PLUGIN, PRODUCT_THEME_PLUGIN } from '@/lib/plugin-host/loader';
+import type { PluginCategory } from '@/lib/plugin-categories';
+import { shippedWords } from '@/lib/plugin-pro';
 
 export type PluginPublic = {
   id: string;
@@ -57,6 +60,15 @@ export type PluginPublic = {
   kind: string[];
   label: string | null;
   description: string | null;
+  /** Where the gallery files it, never empty. Absent from older daemons. */
+  categories?: PluginCategory[];
+  /** What the manifest asks for; empty for a bundled module. Absent from older daemons. */
+  permissions?: string[];
+  /** Of `permissions`, the sensitive ones; the hosts it contacts. Absent from older daemons. */
+  sensitivePermissions?: string[];
+  httpHosts?: string[];
+  /** Names of the incoming webhooks it declares. */
+  webhooks?: string[];
   author: string | null;
   /** `null` for bundled (the catalogue is the trust). Third-party: Ed25519 admission. */
   signed: boolean | null;
@@ -66,6 +78,8 @@ export type PluginPublic = {
   builtin?: boolean;
   screenshots: string[];
   cover: string | null;
+  /** The colours of the page's banner, as the manifest declares them. Absent from older daemons. */
+  palette?: string[] | null;
   /** Picto: served URL for a package, `data:` URL for a bundled module. Absent from older daemons. */
   icon?: string | null;
   slots: string[];
@@ -77,6 +91,13 @@ export type PluginPublic = {
   settings: { key: string; type: string; label: string }[];
   /** `kind: dictation` only: where each engine sends the voice. Absent from older daemons. */
   dictation?: unknown;
+  voice?: unknown;
+  speech?: unknown;
+  /**
+   * A newer version on the catalog that this daemon can run (`@timon/marketplace`).
+   * Absent when there is none, for a bundled module, while the module is off, and from older daemons.
+   */
+  update?: { version: string; channel: 'stable' | 'beta'; consent: 'required' | 'none' | 'unknown' };
 };
 
 /** `/plugins/<id>/cover?rev=x` → `/api/ui/plugin-covers/<id>?rev=x`. */
@@ -124,12 +145,18 @@ export function kindLabel(kind: string): string {
   return copy(`pluginsPage.kind.${kind}`, kind);
 }
 
-function bundledCopy(plugin: PluginPublic, field: 'label' | 'description'): string | null {
+function bundledCopy(plugin: Pick<PluginPublic, 'id' | 'label' | 'description' | 'source'>, field: 'label' | 'description'): string | null {
   const key = `pluginsPage.${plugin.source === 'bundled' ? 'modules' : 'packages'}.${plugin.id}.${field}`;
   const value = t(key);
   if (value !== key) return value;
   if (field === 'label') return plugin.label ?? plugin.id;
   return plugin.description;
+}
+
+/** The words of a plugin shipped with Timon while it is uninstalled: the same as on its row when it is there. */
+export function removedPluginWords(plugin: Pick<PluginPublic, 'id' | 'label' | 'description'>): { name: string; description: string | null } {
+  const shipped = { ...plugin, source: 'third-party' as const };
+  return shippedWords(plugin.id) ?? { name: bundledCopy(shipped, 'label') ?? plugin.id, description: bundledCopy(shipped, 'description') };
 }
 
 /** Gallery title: locale copy for a bundled module, else `timon.label`, else the id. */
@@ -152,11 +179,12 @@ export function toCardData(plugin: PluginPublic): PluginCardData {
   const bundled = plugin.source === 'bundled';
   const active = plugin.state === 'active';
   const unlicensed = bundled && !active && plugin.tier !== 'core' && moduleOffCause(plugin.reason) === 'licence';
+  const shipped = shippedWords(plugin.id);
   return {
     id: plugin.id,
     pkg: plugin.pkg,
-    label: pluginGalleryLabel(plugin),
-    description: bundled || plugin.builtin ? bundledCopy(plugin, 'description') : plugin.description,
+    label: shipped?.name ?? pluginGalleryLabel(plugin),
+    description: shipped?.description ?? (bundled || plugin.builtin ? bundledCopy(plugin, 'description') : plugin.description),
     author: plugin.author,
     signed: plugin.signed,
     builtin: plugin.builtin === true,
@@ -189,14 +217,36 @@ export function toCardData(plugin: PluginPublic): PluginCardData {
     // a licence that does not include the module is a refusal (below).
     locked: bundled && (plugin.tier === 'core' || isInterfaceFloor(plugin.id)),
     note: bundled && !unlicensed ? bundledNote(plugin, active) : null,
-    blockedReason: unlicensed ? t('pluginsPage.notInLicence') : !bundled && refused ? (plugin.error ?? plugin.reason) : null,
+    blockedReason: unlicensed ? t('pluginsPage.notInLicence') : !bundled && refused ? refusalText(plugin) : null,
+    revoked: !bundled && plugin.reason === 'skipped:revoked',
+    update: !bundled && plugin.update ? { version: plugin.update.version } : null,
   };
+}
+
+/**
+ * Why the daemon does not run a refused package. A revocation is Timon's
+ * decision, not a fault of the package, and the person must read that it
+ * stays installed with its data: it gets its own sentence, around the reason
+ * the revocation list gives.
+ */
+/** The colours of the refusal line: red for a revocation, the warning colour for any other incident. */
+export function blockedTone(plugin: Pick<PluginCardData, 'revoked'>): string {
+  return plugin.revoked
+    ? 'bg-destructive/10 text-destructive'
+    : 'bg-warning/10 text-warning';
+}
+
+function refusalText(plugin: Pick<PluginPublic, 'reason' | 'error'>): string | null {
+  if (plugin.reason === 'skipped:revoked') {
+    return plugin.error ? t('pluginsPage.revokedReason', { reason: plugin.error }) : t('pluginsPage.revoked');
+  }
+  return plugin.error ?? plugin.reason;
 }
 
 /** "Where your voice goes", from the manifest the daemon read; empty for any other plugin. */
 function voiceLines(plugin: PluginPublic): string[] {
   const decl = plugin.kind.includes('dictation') ? readDictationDecl(plugin.dictation) : null;
-  return decl ? declarationLines(decl) : [];
+  return [...(decl ? declarationLines(decl) : []), ...callLines(plugin)];
 }
 
 /**
@@ -295,7 +345,7 @@ export const GALLERY_PROVENANCES: readonly PluginProvenance[] = ['timon', 'marke
 
 /** Kind chips, same order as `PLUGIN_KINDS`. `behavior` displays as Backend. */
 export const GALLERY_TYPES = [
-  'widget', 'page', 'island', 'overlay', 'theme', 'composer', 'layout', 'behavior', 'provider', 'dictation', 'bundle', 'team',
+  'widget', 'page', 'island', 'overlay', 'theme', 'composer', 'layout', 'behavior', 'provider', 'dictation', 'voice', 'speech', 'bundle', 'team',
 ] as const;
 export type GalleryType = (typeof GALLERY_TYPES)[number];
 
@@ -348,6 +398,15 @@ export function countByProvenance(plugins: PluginPublic[], filter: Omit<GalleryF
  * not installed stays in the list as `plugin: null` — hiding it would make a
  * half-installed pack look complete.
  */
+const revisionOf = (url: string): string | null => new URL(url, 'http://timon.invalid').searchParams.get('rev');
+
+/** The stills of a page whose banner already shows the cover: the same file has the same revision. */
+export function withoutCover(stills: readonly string[], cover: string | null): string[] {
+  if (!cover) return [...stills];
+  const held = revisionOf(cover);
+  return stills.filter((url) => url !== cover && (held === null || revisionOf(url) !== held));
+}
+
 /** Cover first, then extra stills, de-duplicated — the dialog carousel. */
 export function mediaSlides(plugin: { coverUrl: string | null; screenshots: readonly string[] }): string[] {
   const out: string[] = [];
@@ -355,6 +414,30 @@ export function mediaSlides(plugin: { coverUrl: string | null; screenshots: read
     if (url && !out.includes(url)) out.push(url);
   }
   return out;
+}
+
+/**
+ * A manifest setting carries one `label`, which authors often write as a
+ * sentence plus its fine print ("Google client ID (optional…). Leave empty
+ * to…"). The sheet reads better with the first sentence as the title and the
+ * rest as secondary text. A full stop inside brackets, or in a short Latin
+ * abbreviation, is not a sentence end.
+ */
+export function splitSettingLabel(label: string): { title: string; detail: string | null } {
+  const text = label.trim();
+  let depth = 0;
+  for (let i = 0; i < text.length - 1; i += 1) {
+    const char = text[i];
+    if (char === '(' || char === '[') depth += 1;
+    else if ((char === ')' || char === ']') && depth > 0) depth -= 1;
+    else if (char === '.' && depth === 0 && /\s/.test(text[i + 1] ?? '')) {
+      const before = text.slice(0, i);
+      if (/(?:^|[\s(])(?:e\.g|i\.e|etc|vs|cf)$/i.test(before)) continue;
+      const detail = text.slice(i + 1).trim();
+      if (before.trim() && detail) return { title: before.trim(), detail };
+    }
+  }
+  return { title: text.replace(/\.$/, ''), detail: null };
 }
 
 export function containedEntries<T extends { id: string }>(

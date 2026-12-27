@@ -49,10 +49,12 @@ function pushText(out: SearchFragment[], role: SearchRole, raw: unknown): void {
  * of the event itself).
  */
 export function extractSearchFragments(type: string, payload: unknown): SearchFragment[] {
-  // A spoken GPT-Live turn is conversation too; its speaker maps onto the
+  // A turn spoken in a voice call is conversation too; its speaker maps onto the
   // two roles a search already knows.
   if (type === 'voice_transcript') {
-    const voice = payload as { role?: unknown; text?: unknown } | null;
+    const voice = payload as { role?: unknown; text?: unknown; relay?: unknown } | null;
+    // Not in the thread: the written answer is there, and found, in its place.
+    if (voice?.relay === true) return [];
     const out: SearchFragment[] = [];
     pushText(out, voice?.role === 'user' ? 'user' : 'assistant', voice?.text);
     return out;

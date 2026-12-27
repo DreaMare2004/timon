@@ -1,0 +1,63 @@
+{
+  "slug": "floot",
+  "name": "Floot",
+  "publisher": "Floot",
+  "category": "code",
+  "tagline": {
+    "en": "Build and publish web apps from a description",
+    "fr": "Créer et publier des applications web à partir d’une description"
+  },
+  "description": {
+    "en": "Lets your agents create, edit, run and publish Floot projects: code, database, files and logs. They can publish an app to the web, and the app they run can send emails or write real data.",
+    "fr": "Vos agents créent, modifient, exécutent et publient des projets Floot : code, base de données, fichiers et journaux. Ils peuvent publier une application sur le web, qui peut envoyer des e-mails et écrire des données réelles."
+  },
+  "examples": {
+    "en": [
+      "Create a sign-up form for my workshop",
+      "Find why this page of my app stays blank",
+      "Publish the latest version of my project"
+    ],
+    "fr": [
+      "Crée un formulaire d’inscription pour mon atelier",
+      "Trouve pourquoi cette page de mon application reste blanche",
+      "Publie la dernière version de mon projet"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.floot.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://floot.com",
+    "privacy": "https://floot.com/privacy",
+    "terms": "https://floot.com/terms"
+  },
+  "registry": {
+    "name": "com.floot/floot",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Fl",
+    "color": "#FEEBD4",
+    "logo": {
+      "viewBox": "0 0 32 32",
+      "paths": [
+        {
+          "d": "M29.685 3.099C30.683 2.174 31.355 1.152 32 0.017C31.533 0.016 17.468 -0.007 17.001 0.002C13.077 0.107 9.166 1.354 6.418 3.918L6.199 4.126C3.806 6.395 2.314 9.128 1.979 12.240L1.952 12.507C1.845 13.532 1.757 14.557 1.670 15.583L1.647 15.849C1.577 16.679 1.506 17.510 1.437 18.34C1.151 21.810 0.552 27.902 0 32C0.028 31.610 6.621 29.439 8.159 20.572L8.179 20.341C8.295 18.984 8.568 18.392 9.341 17.606C10.142 16.955 11.092 16.646 12.171 16.646L12.448 16.649C13.201 16.654 13.946 16.686 14.696 16.746C16.715 16.908 18.826 16.983 20.612 16.001C22.194 15.047 23.851 12.393 24.239 10.775C24.073 10.775 24.073 10.775 23.884 10.908C22.797 11.686 21.396 11.937 20.039 11.911C19.904 11.909 19.768 11.907 19.633 11.905C18.756 11.898 17.883 11.864 17.008 11.802C14.631 11.631 12.208 11.549 9.931 12.240L9.684 12.315C11.586 6.903 14.146 5.699 18.207 5.366C20.142 5.207 21.589 5.167 23.468 5.180L23.658 5.181C25.640 5.200 27.650 4.824 29.14 3.581L29.271 3.466L29.473 3.296L29.685 3.099Z"
+        }
+      ],
+      "source": "https://floot.com"
+    }
+  },
+  "palette": [
+    "#FF5A00",
+    "#FFD6BD"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; one dynamic client registration as TIMON accepted (201)"
+  }
+}

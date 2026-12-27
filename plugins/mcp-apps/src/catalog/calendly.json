@@ -1,0 +1,65 @@
+{
+  "slug": "calendly",
+  "name": "Calendly",
+  "publisher": "Calendly",
+  "category": "productivity",
+  "tagline": {
+    "en": "Event types, availability and bookings",
+    "fr": "Types de rendez-vous, disponibilités et réservations"
+  },
+  "description": {
+    "en": "Lets your agents read your Calendly event types and free slots, change your availability, create scheduling links, and book or cancel meetings on your behalf.",
+    "fr": "Vos agents lisent vos types de rendez-vous et créneaux libres Calendly, modifient vos disponibilités, créent des liens de réservation, et réservent ou annulent des rendez-vous en votre nom."
+  },
+  "examples": {
+    "en": [
+      "Which 30-minute slots are open next week?",
+      "Create a single-use booking link for this candidate",
+      "Cancel my 2 pm meeting tomorrow"
+    ],
+    "fr": [
+      "Quels créneaux de 30 minutes sont libres la semaine prochaine ?",
+      "Crée un lien de réservation à usage unique pour cette candidature",
+      "Annule mon rendez-vous de 14 h demain"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.calendly.com",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://calendly.com",
+    "privacy": "https://calendly.com/legal/privacy-notice",
+    "terms": "https://calendly.com/legal/customer-terms-conditions"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developer.calendly.com/docs/mcp/calendly-mcp-server"
+  },
+  "icon": {
+    "monogram": "Ca",
+    "color": "#4793EB",
+    "logo": {
+      "viewBox": "0 0 32 32",
+      "paths": [
+        {
+          "d": "M16 28.578C7.697 28.578 3.422 25.488 3.422 16C3.422 6.513 7.696 3.422 16 3.422C24.304 3.422 28.578 6.512 28.578 16C28.578 25.489 24.304 28.578 16 28.578ZM22.851 9.186C18.464 4.799 11.841 4.31 8.057 8.094C4.274 11.877 4.763 18.501 9.15 22.887C13.536 27.274 20.159 27.762 23.943 23.979C27.726 20.195 27.237 13.572 22.851 9.186L22.851 9.186ZM16 20.338C17.769 20.338 19.272 19.125 19.817 17.437C19.865 17.286 20.004 17.184 20.162 17.184H22.049C22.211 17.184 22.335 17.325 22.317 17.486C21.901 21.185 19.765 22.436 16 22.436C11.78 22.436 9.608 20.864 9.608 16.036C9.608 11.208 11.779 9.636 16 9.636C19.766 9.636 21.901 10.888 22.317 14.587C22.335 14.748 22.211 14.889 22.049 14.889H20.162C20.004 14.889 19.865 14.787 19.817 14.636C19.272 12.948 17.769 11.735 16 11.735C13.772 11.735 11.965 13.66 11.965 16.036C11.965 18.412 13.772 20.338 16 20.338V20.338Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://calendly.com/media/favicon/icon.svg"
+    }
+  },
+  "palette": [
+    "#006BFF",
+    "#529EF5",
+    "#0B3558"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

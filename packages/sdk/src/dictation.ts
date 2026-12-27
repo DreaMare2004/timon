@@ -81,6 +81,8 @@ export type DictationSession = {
 export type DictationEngine = {
   readonly id: string;
   readonly label: string;
+  /** Opt into a detail page under Voice, opened by the panel with useDictationSettingsPage() from @timon/ui. */
+  readonly settingsPageTitle?: string;
   readonly languages: DictationLanguages;
   readonly interim: DictationInterim;
   availability(): Promise<DictationAvailability>;

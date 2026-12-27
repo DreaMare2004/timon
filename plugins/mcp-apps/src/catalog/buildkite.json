@@ -1,0 +1,59 @@
+{
+  "slug": "buildkite",
+  "name": "Buildkite",
+  "publisher": "Buildkite",
+  "category": "code",
+  "tagline": {
+    "en": "Pipelines, builds and job logs",
+    "fr": "Pipelines, builds et journaux de jobs"
+  },
+  "description": {
+    "en": "Lets your agents follow your Buildkite pipelines, read job logs and investigate failed builds. They can also create and update resources, and start, retry or cancel builds, which runs your pipeline commands, deployments included.",
+    "fr": "Vos agents suivent vos pipelines Buildkite, lisent les journaux des jobs et cherchent pourquoi un build échoue. Ils peuvent aussi créer et modifier des ressources, et lancer, relancer ou annuler des builds, ce qui exécute les commandes du pipeline, déploiements compris."
+  },
+  "examples": {
+    "en": [
+      "Why did the last build on main fail?",
+      "Which jobs take the longest in this pipeline?",
+      "Retry the failed job of this build"
+    ],
+    "fr": [
+      "Pourquoi le dernier build sur main a-t-il échoué ?",
+      "Quels jobs sont les plus longs dans ce pipeline ?",
+      "Relance le job en échec de ce build"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.buildkite.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://buildkite.com",
+    "privacy": "https://buildkite.com/about/legal/privacy-policy/",
+    "terms": "https://buildkite.com/about/legal/terms-of-service/"
+  },
+  "registry": {
+    "name": "io.github.buildkite/buildkite-mcp-server",
+    "proof": "documented",
+    "evidence": "https://buildkite.com/docs/apis/mcp-server"
+  },
+  "icon": {
+    "monogram": "Bk",
+    "color": "#030718",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {"d": "M23.613 8.143l-7.668-3.856v7.712l7.668-3.855zM8.166 15.857V8.143L.387 4.287V12l7.78 3.857zM.183 3.958a.382.382 0 01.377-.017l7.606 3.771 7.607-3.771a.386.386 0 01.346 0l7.668 3.857a.386.386 0 01.213.345v7.71a.388.388 0 01-.213.346l-7.668 3.86a.389.389 0 01-.562-.345v-7.09l-7.219 3.58a.392.392 0 01-.344 0L.215 12.346A.387.387 0 010 12V4.287a.385.385 0 01.183-.329z", "fill": "#14CC80"}
+      ],
+      "source": "https://simpleicons.org/?q=buildkite"
+    }
+  },
+  "palette": ["#030718", "#14CC80", "#30F2A2"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

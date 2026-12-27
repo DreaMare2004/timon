@@ -20,7 +20,8 @@ const { issueMissionApiToken } = await import('./users/api-tokens.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 const { registerRoutes: missions } = await import('./plugins-bundled/missions/routes.js');
 const { registerRoutes: agents } = await import('./plugins-bundled/agents/routes.js');
-const { registerRoutes: kanban } = await import('./plugins-bundled/kanban/routes.js');
+await import('../tests/helpers/board.js');
+const { registerRoutes: kanban } = await import('../../plugins/kanban/src/routes.js');
 const { createDelegationHandler } = await import('./mission-delegation.js');
 
 const OPERATOR = 'operator-test-token';

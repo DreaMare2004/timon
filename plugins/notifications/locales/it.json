@@ -1,0 +1,106 @@
+{
+  "notifications": {
+    "kind": {
+      "alert": "Avviso",
+      "action_required": "Serve te",
+      "report": "Report"
+    },
+    "urgent": "Urgente",
+    "dismissed": "Ignorata",
+    "archiveTitle": "Notifiche — Archivio",
+    "loading": "Caricamento…",
+    "empty": "Nessuna notifica.",
+    "emptyFiltered": "Nessuna notifica dei tipi mostrati qui.",
+    "prefs": {
+      "title": "Menu della campanella",
+      "hint": "Cosa elencano il menu della campanella e il widget Notifiche, per questo account.",
+      "types": "Tipi mostrati",
+      "type": {
+        "action_required": "Servono te",
+        "alert": "Avvisi",
+        "report": "Report"
+      },
+      "lastType": "Almeno un tipo resta visibile.",
+      "max": "Mostra al massimo",
+      "maxRange": "notifiche ({min}–{max})"
+    },
+    "sounds": {
+      "title": "Suoni",
+      "hint": "Un suono quando succede qualcosa, per questo account. Lo riproduce una scheda o finestra aperta, dopo che ci hai fatto clic.",
+      "volume": "Volume",
+      "muted": "Disattivato",
+      "sound": "Suono",
+      "listen": "Ascolta {sound}",
+      "enable": "Suono per “{event}”",
+      "event": {
+        "taskStarted": {
+          "label": "Attività avviata",
+          "description": "Una tua attività Kanban inizia l’esecuzione: una volta per attività, non di nuovo ai tentativi successivi. I seguiti di revisione, merge e documentazione restano silenziosi.",
+          "toast": "Mostra anche una notifica",
+          "toastDescription": "Un avviso a schermo con il titolo dell’attività, anche con il suono disattivato."
+        },
+        "taskDone": {
+          "label": "Attività conclusa",
+          "description": "Un’attività Kanban viene contrassegnata come conclusa."
+        },
+        "taskBlocked": {
+          "label": "Attività bloccata o fallita",
+          "description": "Un’attività Kanban si ferma: bloccata, fallita o senza quota."
+        },
+        "missionDone": {
+          "label": "Missione terminata",
+          "description": "Un agente termina il suo turno in una conversazione che hai avviato — non le missioni delle attività Kanban, che hanno i propri suoni."
+        },
+        "approval": {
+          "label": "Approvazione necessaria",
+          "description": "Un agente attende te: una scheda di permesso o di domanda."
+        }
+      },
+      "toast": {
+        "taskStarted": "Attività avviata"
+      },
+      "custom": {
+        "option": "Il mio file",
+        "browse": "Scegli un file audio per “{event}”",
+        "clear": "Rimuovi {name}",
+        "error": {
+          "too_large": "Quel file supera {kib} KiB.",
+          "too_long": "Quel suono dura più di {seconds} secondi.",
+          "unsupported": "Questo browser non può riprodurre quel file. Prova WAV, MP3, OGG, FLAC o M4A.",
+          "no_audio": "Nessuna uscita audio disponibile.",
+          "failed": "Impossibile salvare il suono. Riprova."
+        }
+      },
+      "name": {
+        "chime": "Campanello",
+        "bell": "Campana",
+        "pop": "Pop",
+        "ping": "Ping",
+        "rise": "Salita",
+        "fall": "Discesa"
+      }
+    },
+    "bell": {
+      "open": "Notifiche",
+      "unread": "Notifiche — {count} non lette"
+    },
+    "ago": "fa",
+    "feed": {
+      "markRead": "Segna come letta",
+      "markAllRead": "Segna tutte come lette",
+      "seeAll": "Vedi tutte le notifiche",
+      "actionOnly": "Solo da gestire",
+      "actionOnlyHint": "Mostra solo le notifiche che aspettano un tuo intervento",
+      "emptyActionOnly": "Niente ti sta aspettando."
+    }
+  },
+  "widgetCatalog": {
+    "bell": {
+      "title": "Campanella delle notifiche",
+      "description": "Una campanella con il numero di notifiche attive; l’elenco si apre al clic."
+    }
+  },
+  "widgets": {
+    "saveError": "Impossibile salvare il layout. Riprova."
+  }
+}

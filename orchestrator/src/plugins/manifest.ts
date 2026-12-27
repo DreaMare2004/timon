@@ -18,6 +18,7 @@
  * The field's key comes from `BRAND.manifestKey` and is never hard-coded:
  * it is a public contract frozen with Phase P, and it has a single source.
  */
+import { isIP } from 'node:net';
 import { z } from 'zod';
 import { binaryIdentityProblem, credentialDirProblem } from '../backends/provider-declarations.js';
 import { BACKEND_HOME_DIRS, providerBackendsProblems } from '../backends/builtin-declarations.js';
@@ -27,6 +28,11 @@ import { PLUGIN_HOOK_NAME_RE, RESERVED_PLUGIN_ID } from './webhook-path.js';
 import { SECRET_NAME_RE } from '../secrets/resolve.js';
 import { reservedRouteSegment } from './reserved-routes.js';
 import { parseIntegrationId } from './integration-primitives.js';
+import {
+  STANDALONE_MIN_SIZE, STANDALONE_PERMISSIONS, STANDALONE_ROUTE_RE, standaloneAppNameProblem,
+} from '../standalone-apps/format.js';
+import { classifyAddress } from './net-guard.js';
+import type { Capability } from '../host/types.js';
 
 /**
  * Version of the `PluginContext` contract (§10.4) this daemon implements.
@@ -192,13 +198,17 @@ import { parseIntegrationId } from './integration-primitives.js';
  * Projects view's "To do" band. A manifest naming the slot must declare 24:
  * a host 23 has neither the slot nor the hook (docs/SDK-COMPAT.md §148).
  *
+ * 26 — the host half can ask the operator for approval of mission spawning
+ * or a declared HTTP host with `ctx.permissions.request`, and a manifest can
+ * declare the remote MCP servers it may ask to attach (`mcpServers`).
+ *
  * 27 — a model's context window in what a provider discovers. An entry of
  * `ModelsStrategy.discover` / `Dialect.discoverModels` may carry
  * `contextWindow` (tokens): a positive integer reaches the catalogue for a
  * model the profile gives no window, below the profile's own figure and the
  * one the user typed. Additive and not gated: an older Timon drops the field,
- * so a provider that needs the gauge filled declares 27. 25 and 26 are taken
- * by two waves not on `main` yet (docs/SDK-COMPAT.md §156, §157, §158).
+ * so a provider that needs the gauge filled declares 27. 25 was never
+ * published and 26 is the wave above (docs/SDK-COMPAT.md §156, §157, §158).
  *
  * 28 — a plugin's profile on the official Responses provider. A profile
  * registered with `ctx.backends.registerProfile` on a provider the release
@@ -212,11 +222,151 @@ import { parseIntegrationId } from './integration-primitives.js';
  * no plugin may run (`claude`, `codex`) and does not qualify is refused at
  * registration from 28 on, and kept inactive with its reason before
  * (docs/SDK-COMPAT.md §160).
+ *
+ * 30 — the `standalone` block of a `page` plugin: its page installed as an app
+ * of the system, with a window of its own, a name and an icon (Dock, taskbar,
+ * launcher). The block is strict, unlike the manifest around it: it names what
+ * the desktop writes on the system, so a misspelt key is refused rather than
+ * ignored. A manifest carrying it must declare 30. No release ships 29: the
+ * marketplace wave that held it joined 38 (docs/SDK-COMPAT.md §164, §182).
+ *
+ * 31 — a read-only mission (`missions.spawn({ readOnly: true })`: the `plan`
+ * mode at every turn, no MCP server, no pre-allow, a backend that cannot
+ * guarantee it refused) and a plugin's own sealed secrets
+ * (`ctx.storage.secrets`), docs/SDK-COMPAT.md §165. Also
+ * `ctx.permissionSource.explain` / `explainAll`, the core's evaluator applied
+ * to a list of rights the plugin passes (§168).
+ * Same unpublished wave: the source of project memberships (`ctx.projectMembership`, sensitive
+ * `projects:membership-source`) and `PluginProject.ownerUserId`, §167.
+ *
+ * 32 — `license.features` and `ctx.license.entitled(feature)`: a plugin names
+ * the licence features it needs, loads only while the licence includes them,
+ * and can check one at any time (docs/SDK-COMPAT.md §171). A daemon before it
+ * would drop the block and load the plugin ungated, hence the floor.
+ * Missions also accept first-turn images and scoped GitHub issue operations
+ * in read-only mode.
+ *
+ * 33 — `ctx.accountLinks` and the sensitive `accounts:act-for`: a plugin asks
+ * to act for one local account, the account's holder accepts or declines in
+ * the core's own screens, and the plugin then acts for it within the actions
+ * accepted. Before it, no daemon knew the permission. Same contract:
+ * built-in, signed and developer-mode plugins can manage connections of their
+ * own types during pairing in a superadmin's browser session
+ * (`connections:users:write`).
+ *
+ * 35 — `readOnly: { agentMessages: { to, max, accountLink? } }`: a read-only
+ * mission may leave a few messages in the inbox of the agents its plugin lists,
+ * through one structured tool. Needs `messages:send`, already in the contract.
+ * Off a request, the messages belong to the account that accepted the link
+ * named in `accountLink`: `ctx.accountLinks` gains the action `messages.send`
+ * and its list of `agents`. A daemon before it refuses both. 34 is taken by
+ * waves not on `main` yet.
+ *
+ * 36 — `ctx.missions.spawn({ newConversation: true })`: the mission starts a
+ * conversation of its own instead of resuming the latest one its agent had for
+ * the same owner, which every job of a plugin shares. A daemon before it
+ * ignores the option, and resumes.
+ *
+ * 37 — Kanban pipelines. The `kanban.pipeline.editor` slot, the editor of the
+ * Kanban pipelines (`usePipelineEditor`): a manifest naming it must declare
+ * 37. And `ctx.kanban.pipelines` (the Kanban pipelines a plugin owns, the
+ * step kinds and proofs it contributes) and `ctx.approvals` (the pending
+ * approvals of the caller's chains), under `kanban-pipelines:read` /
+ * `:write` / `:extend` and `approvals:read`, with the events
+ * `kanban_pipeline_*` and `approval_*`: a manifest declaring one of these
+ * permissions must declare 37. In the browser, a `project.settings` row may
+ * name a `section` of its own. Not 25, the number their branch took: daemons
+ * publishing 26 to 36 shipped without them and would accept such a plugin.
+ *
+ * 38 — the foundations of the plugin marketplace. The manifest's
+ * presentation fields (`title`, `summary`, `categories`, `keywords`,
+ * `homepage`, `repository`, `support`), read by the daemon and by the
+ * marketplace's worker, and the loader's `skipped:revoked` state, the refusal
+ * of a plugin the marketplace revoked. Additive and not gated: an older Timon
+ * drops the fields, and a manifest declaring less than 38 sees an invalid
+ * presentation field dropped rather than refused, so a plugin written before
+ * them never breaks on a key it happened to carry (docs/SDK-COMPAT.md §162).
+ * And the three slots of the app's catalog: `marketplace.card` (a card of the
+ * Discover tab and of a publisher's page), `marketplace.page` (a plugin's
+ * page) and `marketplace.plugin.section` (a block added to that page), read
+ * through `useMarketplaceCard` / `useMarketplacePage`: a manifest naming one
+ * must declare 38 (docs/SDK-COMPAT.md §163).
+ * And the pieces the screens of the Plugins area share: `plugins.tile`,
+ * `plugins.row`, `plugins.install` and `plugins.empty`, read through
+ * `usePluginTile`, `usePluginRow`, `usePluginInstallButton` and
+ * `usePluginEmptyState` (docs/SDK-COMPAT.md §183).
+ * And the bento at the head of Discover, `plugins.bento`, read through
+ * `usePluginBento`.
+ * And the head of the Plugins area: the type chips, `plugins.types`, read
+ * through `usePluginTypes`.
+ * And the call to Timon Pro, `plugins.pro`, read through `usePluginPro`.
+ * And the card connectors and skills share: `items.tile`, `items.row` and
+ * `items.page`, read through `useItemTile`, `useItemRow` and `useItemPage`
+ * (docs/SDK-COMPAT.md §184).
+ * And the two pieces several skill screens share: `skills.recipients` and
+ * `skills.holders`, read through `useSkillRecipients` and `useSkillHolders`
+ * (docs/SDK-COMPAT.md §186).
+ * And "Who can use it?" of an MCP server, `connectors.access`, read through
+ * `useConnectorAccess` (docs/SDK-COMPAT.md §190).
+ * And the banner at the head of the pages of the Plugins area, `plugins.cover`,
+ * read through `usePluginCover`, with the `palette` it can be painted with and
+ * the `cover` of the items' page value (`ItemPageValue.cover`).
+ * And `scope` on the servers of `ctx.mcpServers`, read only: `all` when a
+ * person gave the server to every agent.
+ * And `system`, reserved for packages signed by Timon, and `requires`, the plugins and Timon modules a plugin cannot run without,
+ * each with the oldest version it works with, `hostCapabilities`, what the
+ * machine must offer, and the loader's
+ * `skipped:dependency` state when one is missing (docs/SDK-COMPAT.md §192).
+ *
+ * 39 — contracts between plugins (`ctx.contracts`): a plugin defines a
+ * contract, others implement it, and only its owner lists them and calls the
+ * one it chose. With the manifest's `implements` and the permissions
+ * `contracts:define`, `contracts:implement` (sensitive, signed plugins only)
+ * and `contracts:call:users` (sensitive): a manifest using any of them must
+ * declare 39.
+ *
+ * 40 — call engines, speech synthesis and a replaceable call bubble
+ * (`kind: voice`, `kind: speech`, `ctx.voice`).
+ *
+ * 41 — messaging with no public route. A transport may `listen` on an outgoing
+ * connection instead of `receive`-ing HTTP requests, hand over a message with
+ * its sender, place, conversation and attachments, follow the life of a reply
+ * (`onAccepted`, `onProgress`, `onFinished`), carry the agent's questions
+ * (`onQuestion`, under `questions:answer`) and write on the agent's behalf in
+ * the places the owner opened (`places`, `post`). And `status`, `access` and
+ * `remove` of `ctx.connections`. Additive and not gated: a transport written
+ * for contract 3 runs as before, one with no `receive` is refused by an older
+ * daemon when it registers.
+ *
+ * 42 — HTML cards over messaging. A transport that declares `cards` gets the
+ * cards an agent shows with `ui_render` while it answers one of its messages,
+ * one `send` step each, and hands a tap back through `sink.cardAction`. A tap
+ * reaches the agent as data from a third party: it answers no question and no
+ * permission. Additive and not gated: without `cards` nothing changes, and an
+ * older daemon ignores it.
  */
-export const PLUGIN_API_VERSION = 28;
+export const PLUGIN_API_VERSION = 42;
+
+/** First contract that knows `license.features` and `ctx.license.entitled`. */
+export const LICENSE_FEATURES_API_VERSION = 32;
+
+/** First contract that lets a plugin write the connections of its own types during pairing. */
+const USER_CONNECTION_WRITES_API_VERSION = 33;
+
+/** First contract that knows the `standalone` block of a `page` plugin. */
+export const STANDALONE_API_VERSION = 30;
+
+/** First contract that validates the presentation fields; a manifest declaring less sees an invalid one dropped. */
+export const PRESENTATION_API_VERSION = 38;
+
+/** First contract that knows `requires`, the dependencies between plugins. */
+export const REQUIRES_API_VERSION = 38;
 
 /** First contract whose `registerProfile` refuses, rather than keeps inactive, a profile that could never launch. */
 export const PROFILE_LAUNCH_DIAGNOSTIC_API_VERSION = 28;
+
+/** First contract that knows `ctx.accountLinks` and the `accounts:act-for` permission. */
+export const ACCOUNT_LINKS_API_VERSION = 33;
 
 /** First contract that knows `ctx.fetchPublicImage` and the `http:public-images` permission. */
 export const PUBLIC_IMAGES_API_VERSION = 20;
@@ -224,11 +374,22 @@ export const PUBLIC_IMAGES_API_VERSION = 20;
 /** First contract that knows `ctx.businessEvents.on`, `listens` and `events:publish:users`. */
 export const EVENTS_LISTEN_API_VERSION = 22;
 
+/** First contract that knows `ctx.contracts`, `implements` and the `contracts:*` permissions. */
+export const CONTRACTS_API_VERSION = 39;
+
 /** First contract that knows `ctx.google`, the `google:use` permission and the `google` block. */
 export const GOOGLE_API_VERSION = 22;
 
 /** First contract whose `ctx.mcpServers.put` takes a `plugin` transport (a route of the plugin's own). */
 export const MCP_PLUGIN_ROUTE_API_VERSION = 22;
+
+/** First contract that knows `ctx.kanban.pipelines`, `ctx.approvals` and their permissions. */
+export const KANBAN_PIPELINES_API_VERSION = 37;
+
+/** The permissions of {@link KANBAN_PIPELINES_API_VERSION}. */
+const KANBAN_PIPELINE_PERMISSIONS: readonly string[] = [
+  'kanban-pipelines:read', 'kanban-pipelines:write', 'kanban-pipelines:extend', 'approvals:read',
+];
 
 /** First contract that knows the `team` kind and the `timon.team` block. */
 export const TEAM_API_VERSION = 21;
@@ -269,6 +430,7 @@ export const MASCOT_PARTS_SLOT = 'mascot.parts';
  * plugin, then its bundle dies on a missing import nobody sees.
  */
 export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze({
+  'voice.engine': 40, 'speech.engine': 40, 'call.bubble': 40,
   notices: 17,
   'notices.card': 17,
   'updates.dialog': 17,
@@ -287,10 +449,31 @@ export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze
   'agents.workspace.menu': 23,
   'agents.help.item': 23,
   'project.signal': 24,
+  'kanban.pipeline.editor': 37,
+  'marketplace.card': 38,
+  'marketplace.page': 38,
+  'marketplace.plugin.section': 38,
+  'plugins.tile': 38,
+  'plugins.row': 38,
+  'plugins.install': 38,
+  'plugins.empty': 38,
+  'plugins.bento': 38,
+  'plugins.cover': 38,
+  'plugins.types': 38,
+  'plugins.pro': 38,
+  'items.tile': 38,
+  'items.row': 38,
+  'items.page': 38,
+  'skills.recipients': 38,
+  'skills.holders': 38,
+  'connectors.access': 38,
 });
 
 /** A public path relative to the plugin prefix: lowercase segments or `:name` parameters, never a wildcard. */
 export const PLUGIN_PUBLIC_PATH_RE = /^(\/([a-z0-9][a-z0-9-]{0,62}|:[a-zA-Z][a-zA-Z0-9]{0,30})){1,6}\/?$/;
+
+/** A licence feature a manifest may name (`license.features`): never a wildcard. */
+export const LICENSE_FEATURE_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 /**
  * Cordis services a third-party plugin has the right to name in its `inject`
@@ -327,6 +510,8 @@ export const PLUGIN_PERMISSIONS = [
   'triggers:execute',
   'routines:read',
   'routines:write',
+  // Deprecated with the legacy ctx.pipelines (Kanban pipelines replace it), still
+  // accepted so a plugin that declares them installs as before.
   'pipelines:read',
   'pipelines:write',
   'pipelines:run',
@@ -346,6 +531,10 @@ export const PLUGIN_PERMISSIONS = [
   'accounts:provision',
   // API 15 — the source of the accounts' rights (`ctx.permissionSource`), sensitive, signed plugins only.
   'accounts:permissions-source',
+  // API 31 — the source of project memberships (`ctx.projectMembership`), sensitive, signed plugins only.
+  'projects:membership-source',
+  // API 33 — acts for one local account that accepted it (`ctx.accountLinks`), sensitive, signed plugins only.
+  'accounts:act-for',
   // API 15 — anonymous routes under the plugin's own prefix (manifest `routes.publicPaths`), sensitive.
   'http:public',
   'plugins:read',
@@ -379,6 +568,10 @@ export const PLUGIN_PERMISSIONS = [
   'events:publish:users',
   // Receives the business events of another plugin, named in the manifest's `listens`. Sensitive.
   'events:listen',
+  // API 39 — contracts between plugins (`ctx.contracts`). The last two are sensitive.
+  'contracts:define',
+  'contracts:implement',
+  'contracts:call:users',
   'workflows:read',
   'workflows:run',
   'workflows:triggers:register',
@@ -388,6 +581,7 @@ export const PLUGIN_PERMISSIONS = [
   'connections:write',
   'connections:register',
   'connections:users:read',
+  'connections:users:write',
   'webhooks:receive',
   'agents:read',
   'agents:manage',
@@ -429,6 +623,7 @@ export const PLUGIN_PERMISSIONS = [
   'onboarding:read',
   // API 14 — a dictation engine hears the user's voice (TODO #484). Sensitive.
   'dictation:engine',
+  'voice:engine', 'speech:engine', 'call:bubble',
   // API 19 — the GitHub repository of a project (`ctx.forge`). Both sensitive.
   'forge:read',
   'forge:propose',
@@ -436,6 +631,14 @@ export const PLUGIN_PERMISSIONS = [
   'http:public-images',
   // API 22 — Gmail, Calendar and Drive of the Google accounts granted to the plugin (`ctx.google`). Sensitive.
   'google:use',
+  // API 37 — Kanban pipelines and approvals (`ctx.kanban.pipelines`,
+  // `ctx.approvals`). Never implied by the legacy `pipelines:*`.
+  'kanban-pipelines:read',
+  'kanban-pipelines:write',
+  'kanban-pipelines:extend',
+  'approvals:read',
+  // API 26 — asks a person to attach a server of `mcpServers` to an agent. Sensitive.
+  'mcp:attach',
 ] as const;
 export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number];
 
@@ -452,6 +655,8 @@ export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number];
 export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'accounts:provision', // adds accounts to the install and opens their sessions: who holds it decides who gets in
   'accounts:permissions-source', // answers which rights every account holds
+  'projects:membership-source', // decides who reaches each project, and switches the install to members-only
+  'accounts:act-for', // answers, stops, talks to and starts work for an account that accepted it, with nobody signed in
   'http:public', // opens routes to anyone, without a session
   // Work of other people
   'missions:control', // kills, forks and sends into running missions
@@ -488,8 +693,11 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'secrets:broker', // calls an API or fetches a git credential under a brokered identity
   'mcp:issue', // issues bearer tokens for the remote MCP
   'connections:users:read', // other accounts' connections and their secrets
+  'connections:users:write', // opens an approved destination for the plugin
   'events:listen', // receives the payloads another plugin publishes: reading that plugin's data
   'events:publish:users', // publishes events under another account's identity, so that account's workflows run
+  'contracts:implement', // receives the requests of the plugin that owns the contract, and acts for the account behind each one
+  'contracts:call:users', // calls other plugins under a named account's identity, with nobody signed in
   'accounts:read', // lists accounts
   'accounts:manage', // disables accounts, shares subscription accounts
   'plugins:read', // which plugins and modules are installed, and in what state
@@ -509,12 +717,34 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
   'browser:control', // drives a signed-in browsing session and can fill saved credentials
   'browser:annotations:read', // what the user pointed at in their browser, what they said about it and what the page showed
   'browser:annotations:write', // resolves, links and deletes those annotations
+  'voice:engine', // receives microphone audio and possibly conversation history
+  'speech:engine', // receives replies for synthesis
   'dictation:engine', // hears the user's voice and turns it into text, which may leave the window
   'forge:read', // a project's issues and pull requests, read with the project's GitHub account, private repositories included
   'forge:propose', // puts a public comment, to be published under the project's GitHub account, before a person
   'http:public-images', // GETs any public host with no allowlist: the URL it asks for is seen by that host
   'google:use', // reads, and within its scopes writes, the mail, calendar and files of the Google accounts granted to it
+  'kanban-pipelines:write', // writes pipelines, which decide what runs unattended after every task
+  'kanban-pipelines:extend', // its step kinds run in the daemon on every job whose pipeline names them
+  'mcp:attach', // asks to give an agent the tools of a remote MCP server; each attachment waits for a person's consent
 ] as const satisfies readonly PluginPermission[]);
+
+const SENSITIVE: ReadonlySet<string> = new Set(SENSITIVE_PLUGIN_PERMISSIONS);
+
+/**
+ * Granted by the manifest, usable only by a plugin whose origin is vouched for:
+ * signed, shipped with Timon, or admitted by `developer.unsignedPlugins`. The
+ * manifest cannot tell its own signature, so the integration session enforces
+ * it. Facades with the same rule and a check of their own are not listed here.
+ */
+export const SIGNED_ONLY_PLUGIN_PERMISSIONS = Object.freeze([
+  'contracts:implement', // whoever answers a contract receives what its owner sends
+] as const satisfies readonly PluginPermission[]);
+
+/** The sensitive ones among `permissions`, in their order. */
+export function sensitivePermissions(permissions: readonly string[]): string[] {
+  return permissions.filter((permission) => SENSITIVE.has(permission));
+}
 
 /**
  * Permissions that read or use only what the plugin, or the account it serves,
@@ -522,6 +752,7 @@ export const SENSITIVE_PLUGIN_PERMISSIONS = Object.freeze([
  * `SENSITIVE_PLUGIN_PERMISSIONS`; a permission belongs to exactly one of the two.
  */
 export const ORDINARY_PLUGIN_PERMISSIONS = Object.freeze([
+  'call:bubble', // displays the current call and its recent turns
   'missions:spawn', // the caller's own missions, bounded by the operator's `pluginPolicy.spawn`
   'missions:read', // the caller's missions and their skeleton, no content
   'kanban:write', // creates and updates tasks on the caller's own board
@@ -543,6 +774,7 @@ export const ORDINARY_PLUGIN_PERMISSIONS = Object.freeze([
   'usage:collect', // reports usage for a backend
   'events:register', // declares events in the plugin's own namespace
   'events:publish', // publishes events in the plugin's own namespace
+  'contracts:define', // names a contract in the plugin's own namespace; only signed plugins can answer it
   'workflows:read', // existence and shape of the caller's workflows
   'workflows:triggers:register', // adds a trigger type; nothing runs until a person wires it
   'workflows:executors:register', // adds a node type; it runs only in workflows a person started
@@ -569,6 +801,8 @@ export const ORDINARY_PLUGIN_PERMISSIONS = Object.freeze([
   'docs:read', // the public documentation, which anyone reads on docs.timon-ai.com
   'license:read', // the edition, `lite` or `expert`, and nothing of the licence itself
   'users:read', // lets the plugin check the caller's `users:read` right; it reads nothing itself
+  'kanban-pipelines:read', // the built-in pipelines and the plugin's own
+  'approvals:read', // the pending approvals of the caller's chains, ids and step names only
 ] as const satisfies readonly PluginPermission[]);
 
 export function isPluginPermission(value: string): value is PluginPermission {
@@ -616,6 +850,8 @@ export const PLUGIN_KINDS = [
   'behavior',
   'provider',
   'dictation',
+  'voice',
+  'speech',
   'bundle',
   'team',
 ] as const;
@@ -642,6 +878,8 @@ const KIND_SLOT: Readonly<Record<PluginKind, string | null>> = Object.freeze({
   behavior: null,
   provider: null,
   dictation: 'dictation.engine',
+  voice: 'voice.engine',
+  speech: 'speech.engine',
   bundle: null,
   team: null,
 });
@@ -696,6 +934,121 @@ const TeamSchema = z.object({
       'invalid team manifest (expected: a JSON file of the package, e.g. `team.json`)',
     ),
 });
+
+/**
+ * The `standalone` block of a `page` plugin (API 30): its page installed as an
+ * app of the system. `z.strictObject`, unlike the manifest: every key ends up
+ * written on the system by the desktop (a launcher's name, its icon, what its
+ * window may do), so an unknown one is a mistake to name, not a future field
+ * to ignore. Formats in `standalone-apps/format.ts`, contract in docs/PLUGINS.md.
+ */
+const PluginStandaloneSchema = z.strictObject({
+  enabled: z.boolean().default(true),
+  route: z.string()
+    .regex(STANDALONE_ROUTE_RE, 'invalid `standalone.route` (expected a path relative to the plugin\'s `route`: `\'\'` for the page itself, or lowercase segments such as `inbox` — no leading `/`, host, scheme, query, `..`, space or control character)')
+    .default(''),
+  defaultName: z.string().superRefine((name, ctx) => {
+    const why = standaloneAppNameProblem(name);
+    if (why) ctx.addIssue({ code: 'custom', message: `invalid \`standalone.defaultName\`: ${why}` });
+  }),
+  icon: z.string().regex(
+    /^(?!\/)(?!.*\.\.)[\w./-]+\.(svg|png)$/,
+    'invalid `standalone.icon` (expected an SVG or PNG of the package, e.g. `app-icon.svg`)',
+  ),
+  minSize: z.strictObject({
+    width: z.number().int().min(STANDALONE_MIN_SIZE.width.min).max(STANDALONE_MIN_SIZE.width.max),
+    height: z.number().int().min(STANDALONE_MIN_SIZE.height.min).max(STANDALONE_MIN_SIZE.height.max),
+  }).optional(),
+  permissions: z.array(z.enum(STANDALONE_PERMISSIONS, {
+    error: `unknown \`standalone.permissions\` entry (expected one of: ${STANDALONE_PERMISSIONS.join(', ')})`,
+  })).max(STANDALONE_PERMISSIONS.length)
+    .refine((list) => new Set(list).size === list.length, 'duplicate `standalone.permissions` entry')
+    .default([]),
+});
+export type PluginStandaloneDecl = z.infer<typeof PluginStandaloneSchema>;
+
+/** A control character (newline, tab, escape…) has no place in a line a catalogue prints. */
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTER_RE = /[\u0000-\u001f\u007f]/;
+
+/** One line of text: trimmed, bounded, no control character. */
+function oneLine(max: number) {
+  return z.string().trim().min(1).max(max)
+    .refine((text) => !CONTROL_CHARACTER_RE.test(text), 'expected one line of text, without control characters');
+}
+
+/**
+ * An `https://` address with a host and no credentials. Never `http:` nor a
+ * script scheme: the marketplace and the app render these as links a person
+ * clicks, so a manifest must not be able to hand them anything else.
+ */
+function isHttpsUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.hostname !== '' && url.username === '' && url.password === '';
+  } catch {
+    return false;
+  }
+}
+const HttpsUrlSchema = z.string().trim().max(2048).refine(isHttpsUrl, 'expected an `https://` address');
+
+/** Deliberately loose: an address a person writes to, not a deliverability check. */
+const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/;
+
+/**
+ * Presentation fields (API 38): what the marketplace and the plugin's page show
+ * about it, beside `label`, `description`, `author`, `cover`, `icon` and
+ * `screenshots`. Read by the daemon and by the marketplace's worker, so they
+ * live in the manifest; a price never does. All optional and not defaulted: a
+ * manifest written before them parses to the same object.
+ *
+ * `categories` is a SHAPE, not a closed list: the catalogue owns the list and
+ * may grow it without a daemon release; it files an unknown one under its own
+ * default. Kept in one record so `readManifest` can drop them one by one for an
+ * older contract (`withoutInvalidPresentation`).
+ */
+export const PRESENTATION_FIELDS = {
+  /** Long title of the plugin's page; `label` stays the short name of cards. */
+  title: oneLine(100),
+  /** One sentence for the catalogue's cards and search results. */
+  summary: oneLine(200),
+  categories: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,31}$/, 'invalid category (expected a lowercase slug, e.g. `productivity`)'))
+    .min(1).max(3)
+    .refine((list) => new Set(list).size === list.length, 'duplicate category'),
+  keywords: z.array(oneLine(32)).min(1).max(10)
+    .refine((list) => new Set(list.map((k) => k.toLowerCase())).size === list.length, 'duplicate keyword'),
+  homepage: HttpsUrlSchema,
+  /** The plugin's source repository, a page a person opens (not npm's `{ type, url }` object). */
+  repository: HttpsUrlSchema,
+  /** Where a user asks for help: an `https://` page or an e-mail address. */
+  support: z.string().trim().max(320).refine((value) => isHttpsUrl(value) || EMAIL_RE.test(value),
+    'expected an `https://` address or an e-mail address'),
+  /**
+   * Colours of the banner at the head of the plugin's page. Strict `#rrggbb`
+   * only, never a CSS string: the app writes them into a style.
+   */
+  palette: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/, 'expected a `#rrggbb` colour')).min(2).max(4),
+} as const;
+export type PluginPresentationField = keyof typeof PRESENTATION_FIELDS;
+
+/**
+ * Before contract 38 these keys meant nothing to the daemon, and an unknown key
+ * is ignored (`PluginManifestSchema`). A plugin that declares less keeps that
+ * promise: a presentation field it carries is kept when valid and dropped when
+ * not, never a refusal. From 38 on, an invalid one refuses the manifest.
+ */
+function withoutInvalidPresentation(field: unknown): unknown {
+  if (typeof field !== 'object' || field === null || Array.isArray(field)) return field;
+  const record = field as Record<string, unknown>;
+  if (typeof record.apiVersion === 'number' && record.apiVersion >= PRESENTATION_API_VERSION) return field;
+  let kept: Record<string, unknown> | null = null;
+  for (const [key, schema] of Object.entries(PRESENTATION_FIELDS)) {
+    if (!(key in record) || schema.safeParse(record[key]).success) continue;
+    kept ??= { ...record };
+    delete kept[key];
+  }
+  return kept ?? field;
+}
 
 const PluginSettingSchema = z.object({
   key: z.string().min(1),
@@ -790,7 +1143,7 @@ const DICTATION_ENGINE_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
  * `*.example.com` for its subdomains. Never a URL, a port or a path: the
  * operator reads it as a destination.
  */
-const POLICY_HOST_RE = /^(\*\.)?(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+export const POLICY_HOST_RE = /^(\*\.)?(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 const DictationEngineDeclSchema = z.object({
   id: z.string().regex(DICTATION_ENGINE_ID_RE, 'invalid engine id (expected a slug: `acme-whisper`)'),
@@ -812,6 +1165,20 @@ const DictationEngineDeclSchema = z.object({
   ]),
 });
 export type PluginDictationEngineDecl = z.infer<typeof DictationEngineDeclSchema>;
+
+const SpeechEngineSchema = DictationEngineDeclSchema.extend({
+  webrtc: z.string().trim().min(1).max(80).regex(/^[^\x00-\x1f\x7f]+$/).optional(),
+}).strict();
+const VoiceEngineSchema = SpeechEngineSchema.extend({ context: z.literal('history').optional() });
+const distinctEngines = (list: { id: string }[]) => new Set(list.map(e => e.id)).size === list.length;
+const PluginVoiceSchema = z.object({
+  engines: z.array(VoiceEngineSchema).min(1).max(8).refine(distinctEngines, 'duplicate engine id'),
+}).strict();
+const PluginSpeechSchema = z.object({
+  engines: z.array(SpeechEngineSchema).min(1).max(8).refine(distinctEngines, 'duplicate engine id'),
+}).strict();
+export type PluginVoiceDecl = z.infer<typeof PluginVoiceSchema>;
+export type PluginSpeechDecl = z.infer<typeof PluginSpeechSchema>;
 
 /**
  * What a `dictation` plugin says of itself (API 14). `models` is a pack of
@@ -882,6 +1249,42 @@ const PluginHttpDeclSchema = z.object({
 });
 export type PluginHttpDecl = z.infer<typeof PluginHttpDeclSchema>;
 
+/** First contract whose manifest declares `mcpServers` and the `mcp:attach` permission. */
+export const MCP_ATTACH_API_VERSION = 26;
+
+/** The id of a server in `mcpServers`: a slug, unique within the manifest. */
+export const PLUGIN_MCP_SERVER_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+/**
+ * The URL of a declared MCP server, as far as reading it can tell: `http(s)`, a
+ * and no credentials, query or fragment. The address is checked again when a
+ * person approves and at each launch (`mcp-url-guard.ts`).
+ */
+function mcpServerUrlRefusal(raw: string): string | null {
+  let url: URL;
+  try { url = new URL(raw); } catch { return 'invalid url'; }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return 'the url must be http or https';
+  if (url.username || url.password) return 'the url must not carry credentials';
+  if (/[?#]/.test(url.href)) return 'the url must not carry a query or a fragment';
+  const host = url.hostname.replace(/^\[|\]$|\.$/g, '').toLowerCase();
+  if (isIP(host)) return classifyAddress(host) === 'public' ? null : 'the url must use a public IP address';
+  if (host.startsWith('*.') || !POLICY_HOST_RE.test(host) || host.endsWith('.localhost')) {
+    return 'the url must name a public host';
+  }
+  return null;
+}
+
+const PluginMcpServerDeclSchema = z.strictObject({
+  id: z.string().regex(PLUGIN_MCP_SERVER_ID_RE, 'invalid MCP server id (expected a slug: `acme-search`)'),
+  name: z.string().min(1).max(80).regex(/^[^\u0000-\u001f\u007f]+$/, 'invalid name (expected one line of text)').optional(),
+  url: z.string().max(2_048).superRefine((value, check) => {
+    const refusal = mcpServerUrlRefusal(value);
+    if (refusal) check.addIssue({ code: 'custom', message: refusal });
+  }).transform((value) => new URL(value).href),
+  why: DeclReasonSchema.optional(),
+});
+export type PluginMcpServerDecl = z.infer<typeof PluginMcpServerDeclSchema>;
+
 /**
  * The Google scopes a plugin may ask for (`ctx.google`, API 22), in Google's
  * short form: only those on Timon's consent screen. `PluginGoogleScope` spells
@@ -899,6 +1302,22 @@ const PluginGoogleDeclSchema = z.object({
   why: DeclReasonSchema.optional(),
 });
 export type PluginGoogleDecl = z.infer<typeof PluginGoogleDeclSchema>;
+
+/** What `requires` may name: a plugin by its id, or a bundled module (`@timon/kanban`). */
+const REQUIRED_ID_RE = /^(?:[a-z0-9-]{3,40}|@timon\/[a-z0-9-]{2,40})$/;
+
+/**
+ * API 38 — id → oldest version that will do. A floor and not a range: a plugin
+ * published today cannot know which later version would break it, and a ceiling
+ * would switch it off on the update of another plugin.
+ */
+const PluginRequiresSchema = z.record(
+  z.string().regex(REQUIRED_ID_RE, 'invalid id (expected a plugin id, or a Timon module such as `@timon/kanban`)'),
+  z.string().regex(/^\d{1,9}\.\d{1,9}\.\d{1,9}$/, 'invalid version (expected the oldest one that will do, `1.4.0`)'),
+).refine((map) => Object.keys(map).length <= 20, 'at most 20 dependencies');
+
+/** What a machine may offer, as `timon doctor` names it (`host/types.ts`). */
+const HOST_CAPABILITIES = ['systemd', 'containers', 'gui', 'git', 'grepai', 'uvx', 'keyring'] as const satisfies readonly Capability[];
 
 const PluginClientSchema = z.object({
   /**
@@ -951,6 +1370,16 @@ export const PluginManifestSchema = z.object({
    * first, then these, de-duplicated.
    */
   screenshots: z.array(CoverSchema).default([]),
+  /** API 38 — presentation for the marketplace and the plugin's page; see `PRESENTATION_FIELDS`. */
+  title: PRESENTATION_FIELDS.title.optional(),
+  summary: PRESENTATION_FIELDS.summary.optional(),
+  categories: PRESENTATION_FIELDS.categories.optional(),
+  keywords: PRESENTATION_FIELDS.keywords.optional(),
+  homepage: PRESENTATION_FIELDS.homepage.optional(),
+  repository: PRESENTATION_FIELDS.repository.optional(),
+  support: PRESENTATION_FIELDS.support.optional(),
+  // A banner colour is never worth refusing a plugin for: an invalid one is ignored.
+  palette: PRESENTATION_FIELDS.palette.optional().catch(undefined),
   permissions: z.array(z.enum(PLUGIN_PERMISSIONS)).default([]),
   client: PluginClientSchema.optional(),
   /**
@@ -965,6 +1394,13 @@ export const PluginManifestSchema = z.object({
   modifies: z.array(z.string().min(1)).default([]),
   /** Ids installed by a bundle. Empty everywhere else. */
   contains: z.array(z.string().regex(/^[a-z0-9-]{3,40}$/, 'invalid `contains` id')).default([]),
+  /** API 38 — what must run for this plugin to run; see `PluginRequiresSchema`. */
+  requires: PluginRequiresSchema.optional(),
+  /** API 38 — what the machine must offer for this plugin to run. */
+  hostCapabilities: z.array(z.enum(HOST_CAPABILITIES)).min(1)
+    .refine((list) => new Set(list).size === list.length, 'duplicate host capability').optional(),
+  /** API 38 — areas of the system API, for packages signed by Timon (`system-api/index.ts`). */
+  system: z.array(z.string().regex(/^[a-z][a-z0-9-]{1,39}$/, 'invalid system area')).min(1).max(40).optional(),
   settings: z.array(PluginSettingSchema).default([]),
   /** Incoming webhooks, permission `webhooks:receive`. Optional, not
    *  defaulted: manifests built in code before it existed stay valid. */
@@ -977,10 +1413,14 @@ export const PluginManifestSchema = z.object({
   provider: PluginProviderSchema.optional(),
   /** Read for `kind: dictation` only; see `PluginDictationSchema`. */
   dictation: PluginDictationSchema.optional(),
+  voice: PluginVoiceSchema.optional(),
+  speech: PluginSpeechSchema.optional(),
   /** The parts of a mascot pack (API 15); see `PluginMascotSchema`. */
   mascot: PluginMascotSchema.optional(),
   /** Read for `kind: team` only (API 21); see `TeamSchema`. */
   team: TeamSchema.optional(),
+  /** Read for `kind: page` only (API 30); see `PluginStandaloneSchema`. */
+  standalone: PluginStandaloneSchema.optional(),
   /**
    * The vault entries and the hosts the plugin will ask for, by name, so the
    * install sheet can show them (TODO #599). Optional and not defaulted: a
@@ -992,6 +1432,14 @@ export const PluginManifestSchema = z.object({
     .refine((list) => new Set(list.map((s) => s.name)).size === list.length, 'duplicate secret name')
     .optional(),
   http: PluginHttpDeclSchema.optional(),
+  /**
+   * API 26 — remote MCP servers the plugin may ask to attach to an agent
+   * (`ctx.permissions.request`, permission `mcp:attach`). A declaration attaches
+   * nothing: each attachment waits for a person's consent.
+   */
+  mcpServers: z.array(PluginMcpServerDeclSchema).min(1).max(10)
+    .refine((list) => new Set(list.map((s) => s.id)).size === list.length, 'duplicate MCP server id')
+    .optional(),
   /**
    * API 15 — folder of the package holding the migrations of the plugin's own
    * database (`NNN-name.sql`, numbered from 1). Requires `storage:sql`.
@@ -1005,6 +1453,15 @@ export const PluginManifestSchema = z.object({
   listens: z.array(z.string().refine((name) => parseIntegrationId(name) !== undefined,
     'invalid event name (expected `<plugin>:<name>@<version>`, e.g. `timon-mail:mail.received@1`)')).max(50)
     .refine((list) => new Set(list).size === list.length, 'duplicate event name')
+    .optional(),
+  /**
+   * API 39 — contracts of other plugins this plugin implements
+   * (`ctx.contracts.implement`), by full name `<plugin>:<name>@<version>`.
+   * Requires `contracts:implement`; a name absent from this list cannot be implemented.
+   */
+  implements: z.array(z.string().refine((name) => parseIntegrationId(name) !== undefined,
+    'invalid contract name (expected `<plugin>:<name>@<version>`, e.g. `acme-notes:exporter@1`)')).max(50)
+    .refine((list) => new Set(list).size === list.length, 'duplicate contract name')
     .optional(),
   /**
    * API 15 — routes reachable without a session, under the plugin's own prefix
@@ -1022,7 +1479,18 @@ export const PluginManifestSchema = z.object({
       path: z.string().regex(PLUGIN_PUBLIC_PATH_RE, 'a path under the plugin prefix: `/segment` or `/:param`, no wildcard'),
     })).max(10).default([]),
   }).optional(),
-  license: z.object({ required: z.boolean().default(false) }).prefault({}),
+  license: z.object({
+    required: z.boolean().default(false),
+    /**
+     * API 32 — licence features the plugin needs, exact names. No wildcard
+     * by construction: the charset has no `*`, and a feature is matched
+     * against the signed claim by equality only.
+     */
+    features: z.array(z.string().regex(LICENSE_FEATURE_RE, 'a licence feature: lowercase letters, digits, `.`, `_` or `-`, at most 64 characters'))
+      .max(16)
+      .refine((list) => new Set(list).size === list.length, 'licence features must be unique')
+      .optional(),
+  }).prefault({}),
 });
 /**
  * `kind` is always a list here, never `undefined`: `readManifest` infers it
@@ -1089,6 +1557,8 @@ function kindMismatch(manifest: PluginManifest): string | null {
 
   const dictation = dictationMismatch(manifest);
   if (dictation) return dictation;
+  const calls = callMismatch(manifest);
+  if (calls) return calls;
 
   const mascot = mascotMismatch(manifest);
   if (mascot) return mascot;
@@ -1107,9 +1577,17 @@ function kindMismatch(manifest: PluginManifest): string | null {
   if (kinds.includes('page')) {
     if (!manifest.route) return '`kind: page` without `route` — a page is mounted by its route.';
     const reserved = reservedRouteSegment(manifest.route);
-    if (reserved) return `\`route: ${manifest.route}\` is under \`${reserved}\`, a route of the product — a page takes a path of its own, such as one named after the plugin.`;
+    // A page of the product may live in a package. `system` is what says so, and
+    // the loader refuses it to any package Timon does not vouch for (`systemRefusal`).
+    if (reserved && !manifest.system) return `\`route: ${manifest.route}\` is under \`${reserved}\`, a route of the product — a page takes a path of its own, such as one named after the plugin.`;
   } else if (manifest.route) {
     return '`route` is only read for `kind: page`.';
+  }
+
+  // A standalone app is a page in a window of its own: without a page there is nothing to open.
+  if (manifest.standalone) {
+    if (!kinds.includes('page')) return '`standalone` is read only for `kind: page` — the app opens the plugin\'s page in a window of its own.';
+    if (manifest.apiVersion < STANDALONE_API_VERSION) return `\`standalone\` needs \`apiVersion: ${STANDALONE_API_VERSION}\` or later.`;
   }
 
   for (const kind of kinds) {
@@ -1119,6 +1597,7 @@ function kindMismatch(manifest: PluginManifest): string | null {
       }
       continue;
     }
+    if (kind === 'overlay' && slots.includes('call.bubble')) continue;
     const required = KIND_SLOT[kind];
     if (required && !slots.includes(required)) {
       return `\`kind: ${kind}\` but \`client.slots\` does not name \`${required}\` — this slot admits exact names only, a \`*.widget\` zone does not stand in for it.`;
@@ -1179,7 +1658,36 @@ function dictationMismatch(manifest: PluginManifest): string | null {
   if (!block || (!block.engines.length && !block.models)) {
     return '`kind: dictation` needs a `dictation` block with at least one engine or a `models` pack — it says where the voice goes.';
   }
-  for (const engine of block.engines) {
+  return egressProblem(manifest, block.engines);
+}
+
+function callMismatch(manifest: PluginManifest): string | null {
+  const slots = manifest.client?.slots ?? [];
+  for (const kind of ['voice', 'speech'] as const) {
+    const block = manifest[kind];
+    const permission = `${kind}:engine` as const;
+    if (!manifest.kind.includes(kind)) {
+      if (block || slots.includes(`${kind}.engine`) || manifest.permissions.includes(permission)) {
+        return `${kind}.engine needs kind: ${kind}.`;
+      }
+      continue;
+    }
+    if (!manifest.permissions.includes(permission)) return `kind: ${kind} needs permission ${permission}.`;
+    if (!block) return `kind: ${kind} needs a ${kind}.engines declaration.`;
+    const problem = egressProblem(manifest, block.engines);
+    if (problem) return problem;
+  }
+  if (slots.includes('call.bubble') || manifest.permissions.includes('call:bubble')) {
+    if (!manifest.kind.includes('overlay') || !slots.includes('call.bubble') || !manifest.permissions.includes('call:bubble')) {
+      return 'call.bubble needs kind: overlay, the call.bubble slot and permission call:bubble.';
+    }
+  }
+  return null;
+}
+
+function egressProblem(manifest: PluginManifest, engines: (PluginDictationEngineDecl & { webrtc?: string })[]): string | null {
+  for (const engine of engines) {
+    if (engine.webrtc && engine.egress === 'none') return 'WebRTC requires a destination other than egress: none.';
     if (Array.isArray(engine.egress) && !manifest.permissions.includes('http:outbound')) {
       return `engine \`${engine.id}\` sends the voice to ${engine.egress.join(', ')} but the plugin does not declare \`http:outbound\`.`;
     }
@@ -1228,6 +1736,14 @@ function secretsHttpMismatch(manifest: PluginManifest): string | null {
   if (hosts.length && !manifest.permissions.includes('http:outbound')) {
     return `\`http.hosts\` names ${hosts.map((h) => h.host).join(', ')} but the plugin does not declare \`http:outbound\`.`;
   }
+  const servers = manifest.mcpServers ?? [];
+  if (servers.length && !manifest.permissions.includes('mcp:attach')) {
+    return `\`mcpServers\` names ${servers.map((s) => s.id).join(', ')} but the plugin does not declare \`mcp:attach\`.`;
+  }
+  // Unlike a host, the permission alone names nothing a person could consent to.
+  if (manifest.permissions.includes('mcp:attach') && !servers.length) {
+    return 'the plugin declares `mcp:attach` but no server in `mcpServers`.';
+  }
   return null;
 }
 
@@ -1236,9 +1752,14 @@ function secretsHttpMismatch(manifest: PluginManifest): string | null {
  * package without one would be admitted, then fail at the first dictation.
  * Judged by the loader, which alone knows whether a host half exists.
  */
-export function dictationHostProblem(manifest: Pick<PluginManifest, 'dictation'>, hasHostHalf: boolean): string | null {
+export function daemonAudioEngine(manifest: Pick<PluginManifest, 'dictation' | 'voice' | 'speech'>) {
+  return [manifest.dictation, manifest.voice, manifest.speech].flatMap(block => block?.engines ?? [])
+    .find(engine => engine.runtime === 'daemon');
+}
+
+export function dictationHostProblem(manifest: Pick<PluginManifest, 'dictation' | 'voice' | 'speech'>, hasHostHalf: boolean): string | null {
   if (hasHostHalf) return null;
-  const engine = manifest.dictation?.engines.find((e) => e.runtime === 'daemon');
+  const engine = daemonAudioEngine(manifest);
   return engine
     ? `engine \`${engine.id}\` runs in the daemon but the plugin has no host half (\`main\` or \`index.js\`) to serve its \`ctx.api\` routes.`
     : null;
@@ -1249,15 +1770,21 @@ export function dictationHostProblem(manifest: Pick<PluginManifest, 'dictation'>
  * per engine, for the install sheets (`timon plugin add`, the gallery's
  * preview). Empty for any other plugin.
  */
-export function dictationEgressLines(manifest: Pick<PluginManifest, 'kind' | 'dictation'>): string[] {
-  if (!manifest.kind.includes('dictation') || !manifest.dictation) return [];
-  const lines = manifest.dictation.engines.map((engine) => {
-    const where = engine.egress === 'none' ? 'stays in this window'
-      : engine.egress === 'daemon' ? 'is sent to the daemon of the active machine'
-      : `is sent to ${engine.egress.join(', ')}`;
-    return `${engine.id}: your voice ${where}`;
-  });
-  if (manifest.dictation.models) lines.push('models: brings models for the built-in engine; your voice stays on this machine');
+export function dictationEgressLines(manifest: Pick<PluginManifest, 'kind' | 'dictation' | 'voice' | 'speech' | 'permissions'>): string[] {
+  const lines: string[] = [];
+  if (manifest.permissions.includes('call:bubble')) lines.push('call bubble: reads recent turns during the call');
+  for (const kind of ['dictation', 'voice', 'speech'] as const) {
+    for (const engine of manifest[kind]?.engines ?? []) {
+      const where = engine.egress === 'none' ? 'stays in this window'
+        : engine.egress === 'daemon' ? 'is sent to the daemon of the active machine'
+        : `is sent to ${engine.egress.join(', ')}`;
+      const data = kind === 'speech' ? 'reply text' : kind === 'voice' ? 'call audio and reply text' : 'your voice';
+      const rtc = 'webrtc' in engine && engine.webrtc ? `; WebRTC: ${engine.webrtc}` : '';
+      const history = 'context' in engine && engine.context ? '; includes recent messages' : '';
+      lines.push(`${engine.id}: ${data} ${where}${rtc}${history}`);
+    }
+  }
+  if (manifest.dictation?.models) lines.push('models: brings models for the built-in engine; your voice stays on this machine');
   return lines;
 }
 
@@ -1299,7 +1826,7 @@ export function readManifest(
     return fail('manifest', `no \`${BRAND.manifestKey}\` field in package.json — this package is not a ${BRAND.displayName} plugin`);
   }
 
-  const parsed = PluginManifestSchema.safeParse(field);
+  const parsed = PluginManifestSchema.safeParse(withoutInvalidPresentation(field));
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((i) => `${i.path.length ? i.path.join('.') : '<root>'}: ${i.message}`)
@@ -1348,6 +1875,15 @@ export function readManifest(
   if (manifest.listens?.length && !manifest.permissions.includes('events:listen')) {
     return fail('manifest', '`listens` requires permission `events:listen`');
   }
+  // `ctx.contracts` is contract 39: a manifest written for an older one cannot know it.
+  if (manifest.apiVersion < CONTRACTS_API_VERSION) {
+    const contracts = manifest.permissions.find((permission) => permission.startsWith('contracts:'));
+    if (contracts) return fail('manifest', `permission \`${contracts}\` needs \`apiVersion: ${CONTRACTS_API_VERSION}\` or later`);
+    if (manifest.implements !== undefined) return fail('manifest', `\`implements\` needs \`apiVersion: ${CONTRACTS_API_VERSION}\` or later`);
+  }
+  if (manifest.implements?.length && !manifest.permissions.includes('contracts:implement')) {
+    return fail('manifest', '`implements` requires permission `contracts:implement`');
+  }
   if (manifest.webhooks?.length && !manifest.permissions.includes('webhooks:receive')) {
     return fail('manifest', '`webhooks` requires permission `webhooks:receive`');
   }
@@ -1366,9 +1902,41 @@ export function readManifest(
   if (manifest.permissions.includes('google:use') && !manifest.google) {
     return fail('manifest', 'permission `google:use` requires a `google` block naming the scopes the plugin asks for');
   }
+  if ((manifest.permissions.includes('mcp:attach') || manifest.mcpServers) && manifest.apiVersion < MCP_ATTACH_API_VERSION) {
+    return fail('manifest', `\`mcpServers\` and permission \`mcp:attach\` need \`apiVersion: ${MCP_ATTACH_API_VERSION}\` or later`);
+  }
+  if (manifest.requires !== undefined) {
+    if (manifest.apiVersion < REQUIRES_API_VERSION) {
+      return fail('manifest', `\`requires\` needs \`apiVersion: ${REQUIRES_API_VERSION}\` or later`);
+    }
+    if (Object.hasOwn(manifest.requires, manifest.id)) return fail('manifest', `plugin \`${manifest.id}\`: \`requires\` names the plugin itself`);
+  }
+  if (manifest.hostCapabilities !== undefined && manifest.apiVersion < REQUIRES_API_VERSION) {
+    return fail('manifest', `\`hostCapabilities\` needs \`apiVersion: ${REQUIRES_API_VERSION}\` or later`);
+  }
+  if (manifest.system !== undefined && manifest.apiVersion < REQUIRES_API_VERSION) {
+    return fail('manifest', `\`system\` needs \`apiVersion: ${REQUIRES_API_VERSION}\` or later`);
+  }
+  if (manifest.client?.external.includes('@timon/system') && manifest.system === undefined) {
+    return fail('manifest', '`@timon/system` in `client.external` is reserved to packages signed by Timon, which declare `system`');
+  }
+  if (manifest.license.features !== undefined && manifest.apiVersion < LICENSE_FEATURES_API_VERSION) {
+    return fail('manifest', `\`license.features\` needs \`apiVersion: ${LICENSE_FEATURES_API_VERSION}\` or later`);
+  }
+  if (manifest.permissions.includes('accounts:act-for') && manifest.apiVersion < ACCOUNT_LINKS_API_VERSION) {
+    return fail('manifest', `permission \`accounts:act-for\` needs \`apiVersion: ${ACCOUNT_LINKS_API_VERSION}\` or later`);
+  }
+  if (manifest.permissions.includes('connections:users:write') && manifest.apiVersion < USER_CONNECTION_WRITES_API_VERSION) {
+    return fail('manifest', `permission \`connections:users:write\` needs \`apiVersion: ${USER_CONNECTION_WRITES_API_VERSION}\` or later`);
+  }
   // `ctx.fetchPublicImage` is contract 20: a manifest written for an older one cannot know it.
   if (manifest.permissions.includes('http:public-images') && manifest.apiVersion < PUBLIC_IMAGES_API_VERSION) {
     return fail('manifest', `permission \`http:public-images\` needs \`apiVersion: ${PUBLIC_IMAGES_API_VERSION}\` or later`);
+  }
+  // `ctx.kanban.pipelines` and `ctx.approvals` are contract 37.
+  const kanbanPipelines = manifest.permissions.find((permission) => KANBAN_PIPELINE_PERMISSIONS.includes(permission));
+  if (kanbanPipelines && manifest.apiVersion < KANBAN_PIPELINES_API_VERSION) {
+    return fail('manifest', `permission \`${kanbanPipelines}\` needs \`apiVersion: ${KANBAN_PIPELINES_API_VERSION}\` or later`);
   }
   // A format other than `standard` is contract 8: a daemon that predates it
   // refuses the manifest on its apiVersion, with a message naming the cause.

@@ -3,10 +3,6 @@
     "common": {
       "loading": "Laden…"
     },
-    "dreams": {
-      "pending": "{count} in behandeling",
-      "empty": "Geen droom in behandeling"
-    },
     "accountUsage": {
       "disconnected": "Niet aangemeld",
       "connectCliThen": "Meld je via de CLI aan bij {name}: voer {command} uit, daarna {then}.",

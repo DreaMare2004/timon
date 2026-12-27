@@ -129,15 +129,15 @@ async function renderMission(setup: boolean, asked = true): Promise<Rendered> {
   }
 }
 
-test('the normal chat still shows the tool calls, the permission badge and the running call', async () => {
+test('the normal chat still shows the tool calls, who waits for an answer and the running call', async () => {
   const r = await renderMission(false);
   assert.equal(r.bubbles, 3, 'the tools-only bubble, the text bubble and the running one');
   assert.match(r.text, /Timon · Docs Search/, 'the tool pills');
   assert.match(r.text, /step 2/);
   assert.match(r.text, /running Timon Ask · Question/, 'the live bubble');
   assert.match(r.text, /Timon Ask · Question\d/, 'the running-tool bar and its timer');
-  assert.match(r.text, /permission/);
-  assert.match(r.text, /The agent has a question:/);
+  assert.match(r.text, /is waiting for your answer/);
+  assert.match(r.text, /asked you a question\. Answer it above the message field\./, 'its place in the thread');
   assert.match(r.text, /Which language do you prefer\?/);
 });
 

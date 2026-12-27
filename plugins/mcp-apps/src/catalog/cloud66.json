@@ -1,0 +1,59 @@
+{
+  "slug": "cloud66",
+  "name": "Cloud 66",
+  "publisher": "Cloud 66",
+  "category": "code",
+  "tagline": {
+    "en": "Applications, deployments and servers",
+    "fr": "Applications, déploiements et serveurs"
+  },
+  "description": {
+    "en": "Lets your agents inspect your Cloud 66 applications, servers and deployment logs and, within the permissions you grant, deploy applications and create clusters or deployment profiles. Deleting an application or a profile asks for your approval in the browser.",
+    "fr": "Vos agents consultent vos applications, serveurs et journaux de déploiement Cloud 66 et, dans les droits que vous accordez, déploient des applications et créent des clusters ou profils de déploiement. Supprimer une application ou un profil demande votre accord dans le navigateur."
+  },
+  "examples": {
+    "en": [
+      "Did the last deployment of this application succeed?",
+      "List the servers of my production application",
+      "Deploy the latest version of the web application"
+    ],
+    "fr": [
+      "Le dernier déploiement de cette application a-t-il réussi ?",
+      "Liste les serveurs de mon application de production",
+      "Déploie la dernière version de l’application web"
+    ]
+  },
+  "mcp": {
+    "url": "https://app.cloud66.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.cloud66.com",
+    "privacy": "https://www.cloud66.com/privacy/",
+    "terms": "https://www.cloud66.com/terms/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://help.cloud66.com/node/mcp/connecting-your-ai-agent"
+  },
+  "icon": {
+    "monogram": "C6",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "-3 -5 209 209",
+      "paths": [
+        {"d": "M177.4,1.353 C177.4,1.353 142.891,21.404 101.84,0.416 L101.592,0.364 C60.547,21.354 26.033,1.301 26.033,1.301 C10.442,28.101 2.985,51.625 1.176,72.211 L202.255,72.211 C200.439,51.637 192.979,28.131 177.4,1.353 Z", "fill": "#3C72B9"},
+        {"d": "M202.677,79.197 L0.756,79.197 C-1.607,167.197 101.592,198.133 101.592,198.133 L101.84,198.184 C101.841,198.184 205.085,167.235 202.677,79.197 Z", "fill": "#57BD5C"}
+      ],
+      "source": "https://www.cloud66.com/logo.svg"
+    }
+  },
+  "palette": ["#3C72B9", "#57BD5C"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

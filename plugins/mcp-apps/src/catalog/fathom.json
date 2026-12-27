@@ -1,0 +1,73 @@
+{
+  "slug": "fathom",
+  "name": "Fathom",
+  "publisher": "Fathom",
+  "category": "productivity",
+  "tagline": {
+    "en": "Recorded meetings, summaries and transcripts",
+    "fr": "Réunions enregistrées, résumés et transcriptions"
+  },
+  "description": {
+    "en": "Lets your agents list your Fathom recordings, read their summaries, transcripts and action items, and find who said what. Some searches need a team plan.",
+    "fr": "Vos agents listent vos enregistrements Fathom, lisent leurs résumés, transcriptions et actions, et retrouvent qui a dit quoi. Certaines recherches demandent une offre d’équipe."
+  },
+  "examples": {
+    "en": [
+      "Summarise my meetings of this week",
+      "What did the customer say about pricing?",
+      "Prepare me for tomorrow’s call with this company"
+    ],
+    "fr": [
+      "Résume mes réunions de la semaine",
+      "Qu’a dit le client au sujet du prix ?",
+      "Prépare-moi à l’appel de demain avec cette entreprise"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.fathom.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.fathom.ai",
+    "privacy": "https://www.fathom.ai/privacy",
+    "terms": "https://www.fathom.ai/terms"
+  },
+  "registry": {
+    "name": "ai.fathom.api/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Fa",
+    "color": "#000000",
+    "logo": {
+      "viewBox": "-3.54 -2.78 158.94 158.94",
+      "paths": [
+        {
+          "d": "M0.921 102.282V133.75C0.921 142.004 6.058 149.478 13.778 151.959C26.896 156.161 38.944 146.302 38.944 133.578V121.731L0.921 102.282Z",
+          "fill": "#007299"
+        },
+        {
+          "d": "M131.888 95.77C129.031 95.77 126.132 95.118 123.402 93.728L11.824 36.963C2.581 32.258 -1.715 20.935 2.591 11.376C7.087 1.368 18.788 -2.781 28.377 2.095L139.934 58.85C149.292 63.608 153.578 75.53 148.893 85.057C145.564 91.846 138.852 95.77 131.867 95.77H131.888Z",
+          "fill": "#00BEFF"
+        },
+        {
+          "d": "M75.884 124.447C73.027 124.447 70.128 123.795 67.397 122.405L11.824 94.134C2.581 89.43 -1.715 78.107 2.591 68.548C7.087 58.54 18.788 54.391 28.388 59.267L83.94 87.527C93.299 92.285 97.584 104.207 92.9 113.733C89.57 120.523 82.858 124.447 75.874 124.447H75.884Z",
+          "fill": "#00BEFF"
+        }
+      ],
+      "source": "https://fathom.ai"
+    }
+  },
+  "palette": [
+    "#007299",
+    "#00BEFF",
+    "#00222E"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "call": {
+    "mediaTitle": "Appel vocal",
+    "frame": {
+      "label": "Appel vocal"
+    },
+    "guard": {
+      "label": "Commandes de l'appel",
+      "open": "Micro ouvert",
+      "muted": "Micro coupé",
+      "ended": "Appel terminé",
+      "hangUp": "Raccrocher",
+      "close": "Fermer",
+      "hear": "Activer le son",
+      "move": "Déplacer la fenêtre d'appel avec les flèches",
+      "mute": "Couper le micro",
+      "unmute": "Rouvrir le micro",
+      "openConversation": "Ouvrir la conversation",
+      "restart": "Rappeler",
+      "connecting": "Connexion…",
+      "reconnecting": "Reconnexion…",
+      "sphere": "Appel vocal avec {name}. Les flèches déplacent la sphère, plus et moins changent sa taille."
+    },
+    "consent": {
+      "title": "Autoriser {engine} dans vos appels ?",
+      "from": "Du plugin {plugin}",
+      "scope": "Ce choix ne vaut que pour {machine}. Timon redemande si le plugin change ce qu'il envoie ou à qui.",
+      "allow": "Autoriser",
+      "deny": "Refuser",
+      "audio": "Votre voix et les réponses",
+      "history": "Votre voix, les réponses et les derniers messages de la conversation",
+      "text": "Le texte des réponses",
+      "window": "Rien ne quitte cette fenêtre, d'après le plugin.",
+      "daemon": "Envoyé au daemon Timon de {machine}.",
+      "hosts": "Envoyé à {hosts}.",
+      "webrtc": "Envoyé à {service} par une liaison directe.",
+      "declared": "Le plugin nomme lui-même ce service : Timon ne peut pas vérifier cette liaison directe."
+    },
+    "replace": {
+      "title": "Terminer l'appel en cours ?",
+      "body": "Un seul appel est possible à la fois. En démarrer un autre raccroche celui-ci.",
+      "confirm": "Raccrocher et démarrer"
+    }
+  }
+}

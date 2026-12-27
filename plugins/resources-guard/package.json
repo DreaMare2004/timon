@@ -1,0 +1,32 @@
+{
+  "name": "@timon-ai/plugin-resources-guard",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+  },
+  "timon": {
+    "id": "resources-guard",
+    "apiVersion": 38,
+    "categories": ["monitoring"],
+    "kind": ["behavior"],
+    "label": "Resource guard",
+    "description": "Stops missions from overloading the machine.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "hostCapabilities": ["systemd"],
+    "system": ["missions", "notifications", "resources"],
+    "license": {
+      "required": false
+    }
+  }
+}

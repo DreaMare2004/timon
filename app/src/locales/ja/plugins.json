@@ -1,4 +1,85 @@
 {
+  "accountLinks": {
+    "review": "確認",
+    "revoke": "取り消す",
+    "revoking": "取り消し中…",
+    "withdrawRequest": "リクエストを取り下げる",
+    "revokeOf": "{name} を取り消す",
+    "withdrawOf": "{name} のリクエストを取り下げる",
+    "reviewOf": "{name} のリクエストを確認",
+    "actions": {
+      "questionsResolve": "あなたのミッションの質問に回答する",
+      "missionsSend": "あなたのミッションにメッセージを送る",
+      "missionsKill": "あなたのミッションを停止する",
+      "missionsSpawn": "あなたの名前でミッションを開始する",
+      "kanbanAdd": "あなたの名前でタスクを作成する",
+      "messagesSend": "あなたのエージェントにメッセージを残す"
+    },
+    "status": {
+      "pending": "{date} まで回答待ち",
+      "active": "{date} まで有効",
+      "suspended": "一時停止中：{reason}",
+      "expired": "{date} に期限切れ",
+      "revoked": "{date} に終了：{reason}"
+    },
+    "reasons": {
+      "declined": "拒否されました",
+      "holder": "所有者が取り消しました",
+      "superadmin": "管理者が取り消しました",
+      "plugin": "プラグインが取り下げました",
+      "replaced": "新しいリンクに置き換えられました",
+      "pluginRemoved": "プラグインが削除されました",
+      "pluginInactive": "プラグインがオフになっています",
+      "accountInactive": "このアカウントは現在ここで操作できません",
+      "pluginAccessWithdrawn": "このアカウントはもうプラグインを使用できません"
+    },
+    "dialog": {
+      "requestTitle": "プラグインがあなたの代わりに操作することを求めています",
+      "requestDescription": "何を、どのくらいの期間行うかを確認してください。設定からいつでも取り消せます。",
+      "detailTitle": "アカウントの代わりに操作するプラグイン",
+      "detailDescription": "このリンクでプラグインに許可されることと、その期限。",
+      "loading": "読み込み中…",
+      "unavailable": "このリクエストはもうあなたの回答を待っていません。",
+      "close": "閉じる",
+      "allow": "許可",
+      "allowing": "許可中…",
+      "refuse": "拒否",
+      "refusing": "拒否中…"
+    },
+    "facts": {
+      "account": "アカウント",
+      "subject": "対象",
+      "remote": "別のマシンから：{machine}",
+      "status": "状態",
+      "actions": "できること",
+      "agents": "エージェント",
+      "duration": "期間",
+      "days": "回答から {days, plural, other {# 日間}}",
+      "daysUntil": "{days, plural, other {# 日間}}、{date} まで",
+      "limits": "上限",
+      "limitsValue": "1 時間あたり開始 {spawns} 件とメッセージ {sends} 件、同時に {running} 件のミッション"
+    },
+    "settings": {
+      "title": "承認",
+      "empty": "あなたの代わりに操作するプラグインはありません。"
+    },
+    "rights": {
+      "title": "アカウントの代わりに操作",
+      "active": "有効 {count} 件",
+      "pending": "回答待ち {count} 件",
+      "suspended": "一時停止 {count} 件",
+      "none": "有効なリンクはありません",
+      "show": "表示",
+      "dialogTitle": "{plugin} はこれらのアカウントの代わりに操作します",
+      "dialogDescription": "各アカウントが自分のリクエストに回答します。取り消すとリンクはすぐに終了します。",
+      "revokeAll": "すべて取り消す"
+    },
+    "errors": {
+      "signIn": "セッションの有効期限が切れました。もう一度サインインしてください。",
+      "load": "プラグインのリンクを読み込めませんでした。もう一度お試しください。",
+      "answer": "Timon は回答を確認できませんでした。リンクを開き直して状態を確認してください。"
+    }
+  },
   "pluginsPage": {
     "kind": {
       "widget": "ウィジェット",
@@ -66,7 +147,7 @@
         "description": "あなたのアカウント、そのセッション、ログイン画面。"
       },
       "@timon/plugins": {
-        "label": "プラグインギャラリー",
+        "label": "Marketplace",
         "description": "同梱のモジュールとサードパーティのパッケージを一覧表示し、オン/オフの状態を書き込みます。"
       },
       "@timon/secrets-vault": {
@@ -93,166 +174,20 @@
         "label": "ミッション",
         "description": "ミッションを起動、追跡、記録します。ページ: /missions、/multichat、/messages。"
       },
-      "@timon/projects": {
-        "label": "プロジェクト",
-        "description": "プロジェクトの登録: cwd、ロール、フォルダーとエージェントの対応付け。"
-      },
-      "@timon/notifications": {
-        "label": "通知",
-        "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
-      },
-      "@timon/web-push": {
-        "label": "Web プッシュ",
-        "description": "Web Push によるスマートフォンへのシステム通知。通知センターと VAPID キーが必要です。"
-      },
-      "@timon/memory": {
-        "label": "メモリ",
-        "description": "長期記憶のルールと、ミッションに注入される内容の監査。"
-      },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "タスクボード: code、review、merge、その他のパイプライン。「TO DO」列は保留にしたアイデアを置く場所で、オーケストレーターがそこから作業を拾うことはありません。"
-      },
-      "@timon/kanban-code": {
-        "label": "コードパイプライン",
-        "description": "code タスクごとに専用の git ワークツリーとブランチを用意し、レビューしてマージします。Git プラグインが必要です。"
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "チャットの Git カードで、プロジェクトのブランチ、チェックアウト、GitHub のリモートを扱います。Kanban の有無にかかわらず動作し、このマシンに git が必要です。"
-      },
-      "@timon/todo-outcomes": {
-        "label": "TODO の結果",
-        "description": "TO DO のアイデアに結果と作成者向けの公開メモを付け、todo_resolved イベントでアイデアの出所のチャネルに通知します。使うには設定で「アイデアの結果」をオンにしてください。"
-      },
-      "@timon/routines": {
-        "label": "ルーティン",
-        "description": "スケジュールされたジョブ: 自らミッションを起動する cron 風のルーティン。"
-      },
-      "@timon/triggers": {
-        "label": "トリガー",
-        "description": "ネイティブのトリガー: スケジュール、Webhook、内部イベントで、TO DO のアイデア、エージェントのタスク、通知を実行します。"
-      },
-      "@timon/workflows": {
-        "label": "ワークフロー",
-        "description": "視覚的な自動化フロー、実行、その完全な実行トレース。"
-      },
-      "@timon/dreams": {
-        "label": "ドリーム",
-        "description": "夜間の処理: オーケストレーターが提案する改善の手がかりと機会、およびそれらを順位付けするプロジェクトのスコアリング。"
-      },
-      "@timon/agent-chat": {
-        "label": "エージェントチャット",
-        "description": "1 枚のカードに 1 エージェントのスレッド。各インスタンスがエージェントと、アバターの下に並ぶサブエージェントを選びます。"
-      },
-      "@timon/resources-guard": {
-        "label": "リソースガード",
-        "description": "ミッションの cgroup が積み重ならないようにします。systemd が必要です。ない場合、同じマシン上の 2 つのデーモンが互いを強制終了します。"
-      },
-      "@timon/vault": {
-        "label": "ボールト",
-        "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "プロジェクトのセマンティックインデックス。grepai のバイナリと、ウォッチャーを維持するための systemd が必要です。"
-      },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "プロジェクトごとのコンテナの状態と起動/停止。コンテナエンジンが必要です。"
-      },
-      "@timon/browser-embedded": {
-        "label": "埋め込みブラウザー",
-        "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
-      },
-      "@timon/browser-recording": {
-        "label": "ブラウザーの記録",
-        "description": "組み込みブラウザーで操作の流れを記録・確認し、エージェントにスキルへ変換させます。"
-      },
-      "@timon/browser-annotations": {
-        "label": "ブラウザーの注釈",
-        "description": "組み込みブラウザーの要素を指し、変えたいことを伝えて、エージェントに送ります。"
-      },
-      "@timon/terminal-native": {
-        "label": "ホストのターミナル",
-        "description": "マシンのターミナルまたはファイルマネージャーをデスクトップのウィンドウで開きます。グラフィカルなセッションが必要です。"
-      },
-      "@timon/terminal-web": {
-        "label": "組み込みターミナル",
-        "description": "Timon 内のターミナル (デスクトップ、ブラウザー、スマートフォン) で、このマシン上のシェルを実行します。開く権限のあるアカウント専用です。"
-      },
-      "@timon/ui-documents": {
-        "label": "チャット内のドキュメント",
-        "description": "エージェント、あなた、またはプラグインが会話内に表示する対話型の HTML ドキュメント。サンドボックス化されたフレームで Timon から隔離されます。"
-      },
-      "@timon/orchestrator-self": {
-        "label": "デーモン",
-        "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"
-      },
       "@timon/web-app": {
         "label": "Web アプリ",
         "description": "Compose の代わりに、Next.js の UI をデーモンの子プロセスとして起動します。"
       },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
-      },
-      "@timon/tts": {
-        "label": "読み上げ",
-        "description": "ミッションの出力のテキスト読み上げ。"
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live 音声",
-        "description": "OpenAI GPT-Live による、ミッションとのライブ音声会話。"
-      },
-      "@timon/video-factory": {
-        "label": "動画ファクトリー",
-        "description": "静止画とプロンプトから動画をレンダリングします。"
-      },
-      "@timon/telemetry": {
-        "label": "使用状況統計",
-        "description": "匿名の使用状況統計を Timon チームに送信します: どの機能が使われているか、ターンの状況、セットアップがどこで止まるか。あなたのコンテンツ、名前、パスは決して送信しません。「プライバシー」の設定でオフにできます。"
-      },
-      "@timon/machines": {
-        "label": "マシン",
-        "description": "他の Timon マシンをこのマシンとペアリングし、そのアクセス権を保管庫に保持して、インターフェースをマシン間で切り替えます。オンにするまでオフです。"
-      },
-      "@timon/company": {
-        "label": "Company",
-        "description": "エージェントを編集可能な組織図で整理します。"
-      },
-      "@timon/agents-projects": {
-        "label": "エージェント · プロジェクト",
-        "description": "プロジェクトごとにまとめたエージェント。キャンバスとは別に無効にできます。"
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "TIMとプロジェクトのエージェントをチーム別・プロジェクト別にまとめ、選んだエージェントのチャットを表示します。"
-      },
-      "@timon/files-widget": {
-        "label": "ファイル",
-        "description": "チャットのファイルカード: エージェントの作業フォルダーのファイルを閲覧・編集します。"
-      },
-      "@timon/skills-widget": {
-        "label": "スキル",
-        "description": "チャットのスキルカード: エージェントのスキルをオン・オフします。"
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "チャットの MCP カード: エージェントの MCP サーバーをオン・オフします。"
-      },
-      "@timon/mcp-apps": {
-        "label": "公式コネクタ",
-        "description": "MCP タブの公式コネクタ: GitHub、Linear、Notion などの提供元のリモート MCP サーバーをワンクリックで接続します。"
+      "@timon/marketplace": {
+        "label": "プラグインカタログ",
+        "description": "timon-ai.com にある Timon 署名済みのオンラインプラグインカタログを閲覧し、オフラインでも使えるよう保存します。オフにすると、サイトには一切接続せず、Marketplace にはインストール済みのプラグインだけが表示されます。"
       }
     },
     "install": {
       "sectionLabel": "プラグインをインストール",
-      "button": "プラグインをインストール",
       "reading": "読み込み中…",
       "pickFolder": "プラグインのフォルダーを選択…",
       "pickArchive": "プラグインのアーカイブ (.tgz または .zip) を選択…",
-      "hintDesktop": "プラグインのフォルダー、またはその .tgz / .zip アーカイブ。インストール前に詳細が表示されます。",
       "available": "プラグインフォルダーにあるが未インストール ({count})",
       "previewFailed": "このプラグインを読み取れませんでした",
       "pickerFailed": "ファイルの選択画面を開けませんでした。",
@@ -277,7 +212,6 @@
       },
       "alreadyInstalled": "バージョン {version} はすでにインストールされています。インストールすると置き換わります。",
       "replacesPackage": "この ID は、すでにインストールされていない別のパッケージ {pkg} のものでした。これをインストールすると、{pkg} に付与されていたもの (保管庫のシークレット、開放したホスト、承認) が取り消されます。その設定と保存データは削除され (シークレットの設定は再入力が必要)、データフォルダーはごみ箱に移動されます。ユーザーの接続は承認待ちに戻り、キーは削除されます。",
-      "updatesUnsigned": "このパッケージの未署名のコピーから更新: データ、設定、付与はそのまま保持されます。",
       "childReplacesPackage": "このバンドルが含む {id} は、すでにインストールされていない別のパッケージ {pkg} の ID を使います。これをインストールすると、{pkg} に付与されていたもの (保管庫のシークレット、開放したホスト、承認) が取り消されます。その設定と保存データは削除され (シークレットの設定は再入力が必要)、データフォルダーはごみ箱に移動されます。ユーザーの接続は承認待ちに戻り、キーは削除されます。",
       "childrenAccess": {
         "title": "このバンドルが含むプラグイン",
@@ -367,12 +301,25 @@
         "refused": "このプログラムはプラグインからは決して実行できません。",
         "not-provider": "このプラグインはプロバイダーではありません。",
         "not-grantable": "チェックしたシークレットはこのシートからは付与できません。",
-        "conflict": "保管庫が付与を拒否しました: この名前のシークレットはすでに付与されています。「シークレット」ページで解決してください。"
+        "conflict": "保管庫が付与を拒否しました: この名前のシークレットはすでに付与されています。「シークレット」ページで解決してください。",
+        "unreviewed-acknowledgement-required": "このプラグインは人による確認を受けておらず、機密性の高い権限を要求しています。先にインストール画面で同意してください。"
       },
       "pickFolderRemote": "接続中のマシンでプラグインのフォルダーを選択…",
       "pickArchiveRemote": "接続中のマシンでプラグインのアーカイブを選択…",
-      "uploadArchive": "このコンピューターからアーカイブを送信…",
-      "hintRemote": "このウィンドウが接続しているマシン上のプラグインのフォルダーまたはその .tgz / .zip アーカイブ、またはこのコンピューターから送信するアーカイブ。インストール前に詳細が表示されます。"
+      "uploadArchive": "このコンピューターからアーカイブを送信…"
+    },
+    "spawn": {
+      "title": "ミッションの開始",
+      "lead": "開始するミッションごとに、このマシンの AI サブスクリプションを使用します。",
+      "quota": "{minutes} 分あたり最大 {max, plural, other {# 件}}のミッション（すべてのプラグイン共通の上限）。",
+      "allow": "ミッションの開始を許可する",
+      "allowHint": "チェックしない場合、最初のミッションは拒否され、カードで確認されます。あとで詳細画面から許可できます。",
+      "state": {
+        "approved": "ミッションの開始を許可済み",
+        "signed": "発行元の署名により許可",
+        "denied": "timon.config.json で拒否 (pluginPolicy.spawn.denied)",
+        "none": "未許可：ミッションは拒否されます"
+      }
     },
     "team": {
       "unsigned": "未署名",
@@ -403,7 +350,6 @@
       "removeFailed": "インストールを削除できませんでした: {reason}",
       "trashFailed": "{count, plural, other {エージェント # 体}}をゴミ箱に移動できませんでした: {names}",
       "members": "チーム",
-      "insertsNone": "なし: チームパックはエージェントを作成するだけです",
       "cardLine": "{names} · {count, plural, =0 {未設定} other {プロジェクト #}}",
       "from": "{name} {version} から",
       "fromDetail": "作成者: {name} · {date} にインストール",
@@ -411,7 +357,7 @@
       "pickTitle": "インストール済みのチーム",
       "pickDescription": "有効なチームパックを選んでください。アシスタントの最後のステップまで何もインストールされません。",
       "pickEmpty": "有効なチームパックはありません。",
-      "pickBrowse": "プラグインで探す",
+      "pickBrowse": "Marketplace で探す",
       "pickLine": "{count, plural, other {# エージェント}} · {installed, plural, =0 {未設定} other {# プロジェクト}}",
       "roles": "ロール",
       "rolesHint": "チームが作成する新しいプロジェクトで設定",
@@ -425,6 +371,262 @@
         "research": "リサーチ",
         "doc": "ドキュメント",
         "chore": "雑務"
+      }
+    },
+    "catalog": {
+      "publisher": "公開元: {publisher}",
+      "trust": {
+        "official": "公式",
+        "verified": "検証済み",
+        "community": "コミュニティ"
+      },
+      "trustHint": {
+        "official": "Timon チームが作成しました。",
+        "verified": "担当者がコードを確認し、公開元の身元も確認しました。",
+        "community": "自動チェックのみです。まだ誰もコードを確認していません。"
+      },
+      "disclaimerTitle": {
+        "official": "Timon 製プラグイン",
+        "verified": "サードパーティ製プラグイン（審査済み）",
+        "community": "未検証"
+      },
+      "disclaimer": {
+        "official": "Timon チームが作成しました。インストールすると、あなたのアカウントの権限で Timon 内で実行されます。",
+        "verified": "このプラグインはカタログに掲載される前に人が審査していますが、Timon はその動作を保証しません。インストールすると、あなたのアカウントの権限で Timon 内で実行されます。",
+        "community": "Timon はこのプラグインを自動でチェックして署名しましたが、Timon の担当者はそのコードを確認していません。インストールすると、あなたのアカウントの権限で Timon 内で実行されます。信頼できる作者のプラグインだけをインストールしてください。"
+      },
+      "unverifiedChild": "このバンドルに含まれるプラグインは未検証です。Timon が自動でチェックして署名しましたが、人による確認は行われていません。",
+      "unreviewedRisk": {
+        "title": "誰も確認していない機密性の高い権限",
+        "body": "Timon の担当者はこのコードを確認していませんが、作業を読むだけでなく変更する権限を要求しています:",
+        "accept": "これらの権限を読み、誰も確認していないプラグインに付与することに同意します"
+      },
+      "permissionsTitle": "できること",
+      "permissionsNone": "自身の画面以外には何もしません。",
+      "sensitive": "（要注意）",
+      "permission": {
+        "httpOutbound": "インターネットにアクセスする",
+        "httpPublic": "サインインなしで誰でも開けるページを公開する",
+        "httpPublicImages": "公開アドレスの画像を表示する",
+        "hostExec": "このコンピューターでプログラムを実行する",
+        "mcpIssue": "エージェントに Timon のツールへのアクセスを与える",
+        "mcpAttach": "自身の MCP サーバーをあなたのエージェントに接続する許可を求める",
+        "accountsActFor": "承諾したアカウントの代理で、誰もサインインしていなくても操作する",
+        "membershipSource": "各プロジェクトにアクセスできる人を決める",
+        "missions": "エージェントのミッションを開始・閲覧・操作する",
+        "kanban": "カンバンのタスクを閲覧・変更する",
+        "todos": "TO DO リストを閲覧・変更する",
+        "triggers": "トリガーを閲覧・変更・実行する",
+        "routines": "ルーチンを閲覧・変更する",
+        "pipelines": "パイプラインを閲覧・変更・実行する",
+        "notify": "通知を送る",
+        "storage": "自身のデータをこのコンピューターに保存する",
+        "settings": "独自の設定を持つ",
+        "secrets": "保管庫のシークレットを使う",
+        "accounts": "アカウントを閲覧・管理する",
+        "plugins": "他のプラグインを閲覧・管理する",
+        "system": "Timon の状態とログを読み取る",
+        "backup": "バックアップを閲覧・管理する",
+        "browser": "内蔵ブラウザーを使う",
+        "docs": "Timon のドキュメントを読む",
+        "license": "ライセンスを読み取る",
+        "users": "ユーザー一覧を読み取る",
+        "events": "Timon のイベントを受信・発行する",
+        "realtime": "画面にリアルタイム更新を送る",
+        "usage": "使用量を読み取り・記録する",
+        "backends": "AI プロバイダーを閲覧・追加する",
+        "workflows": "ワークフローを閲覧・実行する",
+        "transports": "メッセージの送信経路を追加する",
+        "contracts": "共通の契約を通じて他のプラグインと連携する",
+        "connections": "外部サービスへの接続を閲覧・管理する",
+        "webhooks": "外部サービスからの呼び出しを受ける",
+        "agents": "エージェントを閲覧・管理する",
+        "messages": "エージェント間のメッセージを閲覧・送信する",
+        "skills": "スキルを閲覧・変更する",
+        "mcpServers": "MCP サーバーを閲覧・変更する",
+        "uiDocuments": "チャット内のドキュメントを閲覧・表示する",
+        "questions": "質問を閲覧・回答する",
+        "notifications": "通知を閲覧・変更する",
+        "memory": "エージェントのメモリを閲覧・変更する",
+        "projects": "プロジェクトを閲覧・管理する",
+        "series": "タスクシリーズを閲覧・管理する",
+        "worktrees": "ワークツリーを閲覧・管理する",
+        "layout": "画面レイアウトを閲覧・提案する",
+        "chat": "チャットにメディアやコマンドを追加する",
+        "onboarding": "初期設定の回答を読み取る",
+        "dictation": "音声入力エンジンを提供する",
+        "forge": "コードホスティング上の変更を閲覧・提案する",
+        "google": "あなたの Google 接続を使う"
+      }
+    },
+    "discover": {
+      "updateAdds": "{from} から {to} への更新です。このバージョンは、許可済みの内容に加えて次を要求します: {list}。",
+      "updateAddsNothing": "{from} から {to} への更新です。許可済みの内容以外は要求しません。"
+    },
+    "packages": {
+      "browser-annotations": {
+        "label": "ブラウザーの注釈",
+        "description": "組み込みブラウザーの要素を指し、変えたいことを伝えて、エージェントに送ります。"
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "プロジェクトごとのコンテナの状態と起動/停止。コンテナエンジンが必要です。"
+      },
+      "discord": {
+        "label": "Discord",
+        "description": "自分のボットまたは Timon アプリを使って、Discord のダイレクトメッセージ、チャンネル、スレッドでエージェントと話せます。"
+      },
+      "video-factory": {
+        "label": "動画ファクトリー",
+        "description": "静止画とプロンプトから動画をレンダリングします。"
+      },
+      "orchestrator-self": {
+        "label": "デーモン",
+        "description": "UI からオーケストレーターを再起動・再ビルドします。systemd が必要です。"
+      },
+      "browser-recording": {
+        "label": "ブラウザーの記録",
+        "description": "組み込みブラウザーで操作の流れを記録・確認し、エージェントにスキルへ変換させます。"
+      },
+      "todo-outcomes": {
+        "label": "TODO の結果",
+        "description": "TO DO のアイデアに結果と作成者向けの公開メモを付け、todo_resolved イベントでアイデアの出所のチャネルに通知します。使うには設定で「アイデアの結果」をオンにしてください。"
+      },
+      "terminal-web": {
+        "label": "組み込みターミナル",
+        "description": "Timon 内のターミナル (デスクトップ、ブラウザー、スマートフォン) で、このマシン上のシェルを実行します。開く権限のあるアカウント専用です。"
+      },
+      "tts": {
+        "label": "読み上げ",
+        "description": "ミッションの出力のテキスト読み上げ。"
+      },
+      "web-push": {
+        "label": "Web プッシュ",
+        "description": "Web Push によるスマートフォンへのシステム通知。通知センターと VAPID キーが必要です。"
+      },
+      "mcp-apps": {
+        "label": "公式コネクタ",
+        "description": "MCP タブの公式コネクタ: GitHub、Linear、Notion などの提供元のリモート MCP サーバーをワンクリックで接続します。"
+      },
+      "ui-documents": {
+        "label": "チャット内のドキュメント",
+        "description": "エージェント、あなた、またはプラグインが会話内に表示する対話型の HTML ドキュメント。サンドボックス化されたフレームで Timon から隔離されます。"
+      },
+      "routines": {
+        "label": "ルーティン",
+        "description": "スケジュールされたジョブ: 自らミッションを起動する cron 風のルーティン。"
+      },
+      "git": {
+        "label": "Git",
+        "description": "チャットの Git カードで、プロジェクトのブランチ、チェックアウト、GitHub のリモートを扱います。Kanban の有無にかかわらず動作し、このマシンに git が必要です。"
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "プロジェクトのセマンティックインデックス。grepai のバイナリと、ウォッチャーを維持するための systemd が必要です。"
+      },
+      "terminal-native": {
+        "label": "ホストのターミナル",
+        "description": "マシンのターミナルまたはファイルマネージャーをデスクトップのウィンドウで開きます。グラフィカルなセッションが必要です。"
+      },
+      "slack": {
+        "label": "Slack",
+        "description": "自分の Slack アプリまたは Timon アプリで、ダイレクトメッセージやスレッドからエージェントに話しかけます。"
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "自分のボットまたは Timon アプリを使って、個人チャット、グループ、トピックでエージェントと話せます。"
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Timon のリレー経由で、WhatsApp からエージェントと会話できます。"
+      },
+      "resources-guard": {
+        "label": "リソースガード",
+        "description": "ミッションの cgroup が積み重ならないようにします。systemd が必要です。ない場合、同じマシン上の 2 つのデーモンが互いを強制終了します。"
+      },
+      "vault": {
+        "label": "ボールト",
+        "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
+      },
+      "call": {
+        "label": "音声通話",
+        "description": "どの音声エンジンでも、エージェントとの音声会話を管理します。GPT-Live に必要です。"
+      },
+      "gpt-live": {
+        "label": "GPT-Live 音声",
+        "description": "OpenAI GPT-Live による、ミッションとのライブ音声会話。"
+      },
+      "dreams": {
+        "label": "ドリーム",
+        "description": "夜間の処理: オーケストレーターが提案する改善の手がかりと機会、およびそれらを順位付けするプロジェクトのスコアリング。"
+      },
+      "memory": {
+        "label": "メモリ",
+        "description": "長期記憶のルールと、ミッションに注入される内容の監査。"
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "チャットの MCP カード: エージェントの MCP サーバーをオン・オフします。"
+      },
+      "skills-widget": {
+        "label": "スキル",
+        "description": "チャットのスキルカード: エージェントのスキルをオン・オフします。"
+      },
+      "files-widget": {
+        "label": "ファイル",
+        "description": "チャットのファイルカード: エージェントの作業フォルダーのファイルを閲覧・編集します。"
+      },
+      "agent-chat": {
+        "label": "エージェントチャット",
+        "description": "1 枚のカードに 1 エージェントのスレッド。各インスタンスがエージェントと、アバターの下に並ぶサブエージェントを選びます。"
+      },
+      "company": {
+        "label": "Company",
+        "description": "エージェントを編集可能な組織図で整理します。"
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "タスクボード: code、review、merge、その他のパイプライン。「TO DO」列は保留にしたアイデアを置く場所で、オーケストレーターがそこから作業を拾うことはありません。"
+      },
+      "kanban-code": {
+        "label": "コードパイプライン",
+        "description": "code タスクごとに専用の git ワークツリーとブランチを用意し、レビューしてマージします。git が必要です。"
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "TIMとプロジェクトのエージェントをチーム別・プロジェクト別にまとめ、選んだエージェントのチャットを表示します。"
+      },
+      "telemetry": {
+        "label": "使用状況統計",
+        "description": "匿名の使用状況統計を Timon チームに送信します: どの機能が使われているか、ターンの状況、セットアップがどこで止まるか。あなたのコンテンツ、名前、パスは決して送信しません。「プライバシー」の設定でオフにできます。"
+      },
+      "agents-projects": {
+        "label": "エージェント · プロジェクト",
+        "description": "プロジェクトごとにまとめたエージェント。キャンバスとは別に無効にできます。"
+      },
+      "workflows": {
+        "label": "ワークフロー",
+        "description": "視覚的な自動化フロー、実行、その完全な実行トレース。"
+      },
+      "triggers": {
+        "label": "トリガー",
+        "description": "ネイティブのトリガー: スケジュール、Webhook、内部イベントで、TO DO のアイデア、エージェントのタスク、通知を実行します。"
+      },
+      "browser-embedded": {
+        "label": "埋め込みブラウザー",
+        "description": "プロジェクトごとの永続プロファイル付き Chromium。Traefik 経由で公開されます。"
+      },
+      "notifications": {
+        "label": "通知",
+        "description": "アプリ内の通知センター。エージェントがあなたに知らせるためのチャネルです。"
+      },
+      "machines": {
+        "label": "マシン",
+        "description": "他の Timon マシンをこのマシンとペアリングし、そのアクセス権を保管庫に保持して、インターフェースをマシン間で切り替えます。オンにするまでオフです。"
+      },
+      "projects": {
+        "label": "プロジェクト",
+        "description": "プロジェクトの一覧、その活動と消費量。"
       }
     }
   },

@@ -21,7 +21,8 @@ const STATIC_ALLOWED: ReadonlySet<string> = new Set([join('app', 'chat', 'chat-r
 
 /** The screens that used to import it statically (TODO #517). */
 const ON_DEMAND: readonly string[] = [
-  join('plugins-client', 'bots', 'bots-page.tsx'),
+  // The conversation of the packages: the TIMs page, the agent chats of the cockpit.
+  join('lib', 'plugin-host', 'system-kit.ts'),
   join('app', 'multichat', 'chat-slot.tsx'),
   join('app', 'setup', 'agent', 'page.tsx'),
 ];
@@ -51,7 +52,7 @@ test('the screens that show a chat on the side load it with next/dynamic', () =>
     const source = readFileSync(join(SRC, file), 'utf8');
     assert.match(
       source,
-      /const ChatClient = dynamic\(\(\) => import\('@\/app\/chat\/chat-client'\)\.then\(\(m\) => m\.ChatClient\), \{ ssr: false \}\);/,
+      /const ChatClient = dynamic(?:<[^>]+>)?\(\(\) => import\('@\/app\/chat\/chat-client'\)\.then\(\(m\) => m\.ChatClient\), \{ ssr: false \}\);/,
       `${file}: ChatClient through next/dynamic`,
     );
   }

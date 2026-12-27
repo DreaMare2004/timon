@@ -1,0 +1,10 @@
+{
+  "panel": {
+    "remaining": "~{duration} rimanenti",
+    "stalledFor": "fermo da {duration}"
+  },
+  "widget": {
+    "title": "Video factory",
+    "description": "L’avanzamento di ogni lavoro video all’interno del suo passo corrente."
+  }
+}

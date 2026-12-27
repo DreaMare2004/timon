@@ -1,0 +1,72 @@
+{
+  "slug": "smartlead",
+  "name": "Smartlead",
+  "publisher": "Smartlead",
+  "category": "marketing",
+  "tagline": {
+    "en": "Cold email campaigns, leads and replies",
+    "fr": "Campagnes de prospection par e-mail, contacts et réponses"
+  },
+  "description": {
+    "en": "Lets your agents create campaigns and sequences, add leads, work the shared inbox, test deliverability and read statistics. Starting a campaign or replying sends real email, and some searches and tests spend credits.",
+    "fr": "Vos agents créent campagnes et séquences, ajoutent des prospects, traitent la boîte de réception, testent la délivrabilité et lisent les statistiques. Lancer une campagne ou répondre envoie de vrais e-mails, et certaines recherches et tests consomment des crédits."
+  },
+  "examples": {
+    "en": [
+      "Show the reply rate of each active campaign",
+      "Which replies came from interested leads today?",
+      "Draft a three-step sequence for this offer"
+    ],
+    "fr": [
+      "Donne le taux de réponse de chaque campagne active",
+      "Quelles réponses de prospects intéressés aujourd’hui ?",
+      "Rédige une séquence en trois étapes pour cette offre"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.smartlead.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.smartlead.ai",
+    "privacy": "https://www.smartlead.ai/privacy-policy",
+    "terms": "https://www.smartlead.ai/new-terms-and-conditions"
+  },
+  "registry": {
+    "name": "ai.smartlead/smartlead",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Sm",
+    "color": "#6E58F1",
+    "logo": {
+      "viewBox": "5.8 5.9 28.6 28.6",
+      "paths": [
+        {
+          "d": "M5.77344 17.095C5.77344 13.6447 8.55981 10.8477 11.997 10.8477H12.3549C13.8089 10.8477 14.9875 12.0308 14.9875 13.4903V20.6997C14.9875 22.1593 13.8089 23.3423 12.3549 23.3423H11.997C8.55981 23.3423 5.77344 20.5454 5.77344 17.095Z"
+        },
+        {
+          "d": "M16.4062 11.9526C16.4062 11.2826 16.7982 10.675 17.4074 10.4011L26.467 6.32634C27.5876 5.82235 28.8533 6.64534 28.8533 7.87791V26.4506C28.8533 27.6911 27.5727 28.5141 26.4506 27.9946L17.3909 23.8018C16.7907 23.5241 16.4062 22.9211 16.4062 22.2578V21.3979C16.4062 20.6906 16.8426 20.0571 17.5019 19.8073L22.5513 17.8941C23.2817 17.6173 23.2817 16.5802 22.5513 16.3034L17.5019 14.3902C16.8426 14.1403 16.4062 13.5069 16.4062 12.7995V11.9526Z"
+        },
+        {
+          "d": "M34.2182 18.5853V18.2067C34.2182 16.1156 32.5295 14.4204 30.4465 14.4204C30.3422 14.4204 30.2578 14.5051 30.2578 14.6097V22.1823C30.2578 22.2868 30.3422 22.3716 30.4465 22.3716C32.5295 22.3716 34.2182 20.6764 34.2182 18.5853Z"
+        },
+        {
+          "d": "M11.9922 25.7605C11.9922 25.3887 12.2924 25.0874 12.6627 25.0874H16.1711C16.5415 25.0874 16.8417 25.3887 16.8417 25.7605V31.7405C16.8417 33.0847 15.7561 34.1745 14.417 34.1745C13.0778 34.1745 11.9922 33.0847 11.9922 31.7405V25.7605Z"
+        }
+      ],
+      "source": "https://cdn.prod.website-files.com/6204a703ff61516512c04f55/66f1559407af2449526f6d99_logoheader.svg"
+    }
+  },
+  "palette": [
+    "#6E58F1",
+    "#00056A"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic registration of client TIMON accepted (201)"
+  }
+}

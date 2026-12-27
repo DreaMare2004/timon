@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { waitUntil } from './test-wait';
 import test from 'node:test';
+import { boardSource } from './kanban/board-test-dom';
 
 /**
  * The Kanban's project filter, as rendered: the stored choice is read before
@@ -55,7 +56,7 @@ test('a stored project filter windows the board and the reset clears it', async 
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const { resetSlotsForTests } = await import('./plugin-host/slots');
   resetSlotsForTests();
-  const { KanbanClient } = await import('../plugins-client/kanban/kanban-page');
+  const { KanbanClient } = await boardSource('kanban-page');
 
   const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
   const root = createRoot(document.getElementById('root')!);

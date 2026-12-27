@@ -39,8 +39,10 @@ import { getHost } from './host/index.js';
 import type { ExecResult } from './host/types.js';
 import { cleanConcludedIntegrations, type CleanupDeps } from './integration-cleanup.js';
 import { landIntegration } from './integration-landing.js';
+import { advanceJobGithubSteps, type JobStepsDeps } from './job-github-steps.js';
 import { advanceRepairs, type RepairDeps } from './landing-repair.js';
 import { proposeResolutionCommentsOf } from './issue-resolution.js';
+import { claimIntegrationBusy } from './git-integration.js';
 import { readProjectIntegration } from './project-integration.js';
 import type { TodoClosure } from './todo-closure.js';
 import { notifyIntegrationOutcome } from './wake.js';
@@ -72,6 +74,8 @@ export type PollerDeps = {
   cleanup?: CleanupDeps;
   /** What reading the issues of imported ideas reaches (`contributor-landing.ts`). */
   contributors?: ContributorLandingDeps;
+  /** What the GitHub steps of a job's pipeline reach (`job-github-steps.ts`). */
+  jobSteps?: JobStepsDeps;
 };
 
 /**
@@ -292,6 +296,15 @@ export async function pollOpenIntegrations(deps: PollerDeps = {}): Promise<Map<s
   } catch (err) {
     console.error(`[landing-poller] repairs: ${(err as Error).message}`);
   }
+  // Then what the jobs' pipelines ask of their open pull requests: a repair
+  // asked now is pushed by a later pass, once its chain converged.
+  try {
+    await advanceJobGithubSteps(deps.jobSteps ?? {
+      ...(deps.runners ? { preview: { runners: deps.runners }, repairs: { runners: deps.runners } } : {}),
+    });
+  } catch (err) {
+    console.error(`[landing-poller] pipeline steps: ${(err as Error).message}`);
+  }
 
   const open = dbApi.listOpenIntegrations();
   const branches = dbApi.listRemoteBranchIntegrations().filter((row) => branchJobFinished(row));
@@ -316,6 +329,11 @@ export async function pollOpenIntegrations(deps: PollerDeps = {}): Promise<Map<s
       else console.warn(`[landing-poller] cannot fetch ${at.remote}/${at.target}: ${fetched.reason}`);
     }
     for (const row of rows) {
+      const release = claimIntegrationBusy(row.repo, row.branch);
+      if (!release) {
+        results.set(row.id, 'unknown');
+        continue;
+      }
       try {
         results.set(row.id, row.state === 'branch'
           ? await pollBranchRow(row, tracking, at, notify)
@@ -323,6 +341,8 @@ export async function pollOpenIntegrations(deps: PollerDeps = {}): Promise<Map<s
       } catch (err) {
         console.error(`[landing-poller] ${row.branch}: ${(err as Error).message}`);
         results.set(row.id, 'unknown');
+      } finally {
+        release();
       }
     }
   }

@@ -1,5 +1,5 @@
 /**
- * Layout of the Settings dialog: 9 categories, each split into horizontal
+ * Layout of the Settings dialog: categories, each split into horizontal
  * tabs. The daemon groups (`Memory — injection`, `Infra`…) are storage
  * buckets, too fine and too mixed to be shown as-is; this table files each
  * row, graft slot and plugin pane into a (category, tab) pair.
@@ -16,6 +16,7 @@
  */
 import type { SettingsPluginOrigin } from './settings-plugin-categories';
 import type { ProviderAccess } from './provider-access';
+import { ENGINE_ID_RE } from './audio/declaration';
 
 export type SettingsCategoryId =
   | 'instructions'
@@ -27,6 +28,7 @@ export type SettingsCategoryId =
   | 'network'
   | 'system'
   | 'secrets'
+  | 'security'
   | 'plugins';
 
 export type SettingsNavGroupId = 'workspace' | 'agents' | 'machine' | 'extensions';
@@ -41,14 +43,14 @@ export type SettingsNavGroupId = 'workspace' | 'agents' | 'machine' | 'extension
 export const SETTINGS_NAV_GROUPS: readonly { id: SettingsNavGroupId; titled: boolean; categories: readonly SettingsCategoryId[] }[] = [
   { id: 'workspace', titled: false, categories: ['interface'] },
   { id: 'agents', titled: true, categories: ['models', 'instructions', 'memory', 'missions', 'resources'] },
-  { id: 'machine', titled: true, categories: ['network', 'secrets', 'system'] },
+  { id: 'machine', titled: true, categories: ['network', 'secrets', 'security', 'system'] },
   { id: 'extensions', titled: false, categories: ['plugins'] },
 ];
 
 export const SETTINGS_CATEGORY_IDS: readonly SettingsCategoryId[] = SETTINGS_NAV_GROUPS.flatMap((group) => group.categories);
 
 /** Device-local panes: no row in the settings table. */
-export type NativePaneId = 'language' | 'push' | 'voice' | 'webui' | 'desktop' | 'installation' | 'instructions' | 'preamble' | 'fallback' | 'secrets' | 'connections' | 'devices' | 'developer' | 'isolation' | 'privacy';
+export type NativePaneId = 'language' | 'push' | 'voice' | 'webui' | 'desktop' | 'installation' | 'instructions' | 'preamble' | 'fallback' | 'secrets' | 'connections' | 'devices' | 'developer' | 'isolation' | 'accountLinks' | 'privacy';
 
 type Placement = { category: SettingsCategoryId; tab: string };
 
@@ -82,6 +84,8 @@ export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab
     { id: 'backends', kind: 'plugin', pluginId: PROVIDERS_PLUGIN },
     { id: 'fallback', kind: 'native', pane: 'fallback' },
     { id: 'breaker', kind: 'rows' },
+    // What an agent in local-LLM mode keeps in its prompt and tools, by memory profile.
+    { id: 'local-llm', kind: 'rows' },
     { id: 'quotas', kind: 'plugin', pluginId: 'quota-monitor' },
   ],
   missions: [
@@ -119,8 +123,6 @@ export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab
     // The version and its update: every signed-in account sees it, only
     // `settings:write` checks or switches the check (the pane of `@timon/updates`).
     { id: 'updates', kind: 'plugin', pluginId: '@timon/updates' },
-    // The mission fence (GHSA-f58g): superadmin only, like the machine it guards.
-    { id: 'security', kind: 'native', pane: 'isolation' },
     // The safety net (TODO #476): nightly backup retention, and the agent
     // trash whose list the agents plugin grafts below the rows.
     { id: 'backup', kind: 'rows' },
@@ -128,12 +130,21 @@ export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab
     { id: 'desktop', kind: 'native', pane: 'desktop' },
     // What Timon keeps on the computer and for how long, then the anonymous
     // usage statistics of the telemetry module, painted below.
-    { id: 'privacy', kind: 'native', pane: 'privacy', hosts: '@timon/telemetry' },
+    { id: 'privacy', kind: 'native', pane: 'privacy', hosts: 'telemetry' },
   ],
   secrets: [
     { id: 'vault', kind: 'native', pane: 'secrets' },
     // Per-account plugin connections: every signed-in user has some to manage.
     { id: 'connections', kind: 'native', pane: 'connections' },
+  ],
+  // Who may reach what: the mission fence, the machine's, then the plugins a
+  // person let act for their own account. A viewer who sees neither has no
+  // Security category at all.
+  security: [
+    // The mission fence (GHSA-f58g): superadmin only, like the machine it guards.
+    { id: 'isolation', kind: 'native', pane: 'isolation' },
+    // Plugins acting for the signed-in account: personal, so every account has it.
+    { id: 'account-links', kind: 'native', pane: 'accountLinks' },
   ],
   plugins: [
     // Developer mode, the door unsigned plugins go through: superadmin only,
@@ -149,6 +160,7 @@ const GROUP_PLACEMENT: Readonly<Record<string, Placement>> = {
   Reaper: { category: 'missions', tab: 'cleanup' },
   Worktrees: { category: 'missions', tab: 'cleanup' },
   'LLM fallback': { category: 'models', tab: 'fallback' },
+  'Local LLM': { category: 'models', tab: 'local-llm' },
   Resources: { category: 'resources', tab: 'schedule' },
   'Memory — injection': { category: 'memory', tab: 'injection' },
   'Global digest': { category: 'memory', tab: 'injection' },
@@ -166,9 +178,12 @@ const GROUP_PLACEMENT: Readonly<Record<string, Placement>> = {
 
 const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   TIMON_BRAIN_VAULT: { category: 'memory', tab: 'obsidian' },
+  TIMON_BRAIN_VAULTS: { category: 'memory', tab: 'obsidian' },
   TIMON_VAULT_AGENT_WRITE: { category: 'memory', tab: 'obsidian' },
   TIMON_VAULT_MCP_SERVER: { category: 'memory', tab: 'obsidian' },
   TIMON_PREAPPROVED_MCP_TOOLS: { category: 'missions', tab: 'permissions' },
+  // Painted by the Claude provider's page and by the bottom of the Connectors page.
+  TIMON_ACCOUNT_CONNECTORS: { category: 'models', tab: 'backends' },
   // What an agent's MCP servers receive, next to what they may call without asking.
   TIMON_MCP_STDIO_BRIDGE: { category: 'missions', tab: 'permissions' },
   // `Misc` and `Infra` strays that have a home: Diagnostics keeps logs and retention.
@@ -181,8 +196,9 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   TIMON_PUBLIC_API_URL: { category: 'network', tab: 'urls' },
   TIMON_PUBLIC_APP_URL: { category: 'network', tab: 'urls' },
   TIMON_ALLOW_HTTP: { category: 'network', tab: 'urls' },
-  // Painted by the Voice pane itself (GptLiveSettings), next to its key.
+  // Painted with the voice calls, in the Voice pane.
   TIMON_GPT_LIVE_ENABLED: { category: 'interface', tab: 'voice' },
+  TIMON_GPT_LIVE_PACE: { category: 'interface', tab: 'voice' },
   // Owned by routines / agents (hidden with them) but filed with the safety
   // net rather than under Plugins, where an owner would send them.
   TIMON_BACKUP_KEEP: { category: 'system', tab: 'backup' },
@@ -199,16 +215,16 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   TIMON_UPDATE_CHANNEL: { category: 'system', tab: 'updates' },
 };
 
-/** Bundled plugins whose settings belong to a functional category. */
+/** Plugins of Timon whose settings belong to a functional category, by short id: a module that becomes a package keeps its tab. */
 const OWNER_PLACEMENT: Readonly<Record<string, Placement>> = {
-  '@timon/browser-embedded': { category: 'network', tab: 'browser' },
-  '@timon/browser-recording': { category: 'network', tab: 'browser' },
-  '@timon/browser-annotations': { category: 'network', tab: 'browser' },
-  '@timon/web-push': { category: 'network', tab: 'urls' },
-  '@timon/terminal-native': { category: 'interface', tab: 'terminal' },
+  'browser-embedded': { category: 'network', tab: 'browser' },
+  'browser-recording': { category: 'network', tab: 'browser' },
+  'browser-annotations': { category: 'network', tab: 'browser' },
+  'web-push': { category: 'network', tab: 'urls' },
+  'terminal-native': { category: 'interface', tab: 'terminal' },
   // The built-in terminal's own switch: "terminal unavailable" sends people to Interface › Terminal.
-  '@timon/terminal-web': { category: 'interface', tab: 'terminal' },
-  '@timon/dreams': { category: 'memory', tab: 'dreaming' },
+  'terminal-web': { category: 'interface', tab: 'terminal' },
+  dreams: { category: 'memory', tab: 'dreaming' },
 };
 
 /** Graft slot of each native group → the tab that paints it. */
@@ -218,6 +234,7 @@ const GRAFT_PLACEMENT: Readonly<Record<string, Placement>> = {
   Push: { category: 'interface', tab: 'notifications' },
   // `settings.voice` was declared without a tab to paint it: a graft there never showed.
   Voice: { category: 'interface', tab: 'voice' },
+  Browser: { category: 'network', tab: 'browser' },
 };
 
 /** `LLM fallback` holds two features: the quota switch and the breaker. The
@@ -239,7 +256,7 @@ export type SettingsRowLike = {
 export function placeSetting(row: SettingsRowLike): Placement {
   const byKey = KEY_PLACEMENT[row.key];
   if (byKey) return byKey;
-  if (row.owner) return OWNER_PLACEMENT[row.owner] ?? { category: 'plugins', tab: row.owner };
+  if (row.owner) return OWNER_PLACEMENT[row.owner.replace(/^@timon\//, '')] ?? { category: 'plugins', tab: row.owner };
   if (row.group === 'LLM fallback') return splitFallback(row.key) ?? GROUP_PLACEMENT[row.group]!;
   return GROUP_PLACEMENT[row.group] ?? { category: 'system', tab: 'diagnostics' };
 }
@@ -286,6 +303,8 @@ export type SettingsLayoutInput = {
   secrets?: boolean;
   /** The viewer is the superadmin: the machine's installation is theirs alone. */
   superadmin?: boolean;
+  /** Someone is signed in: their own plugin links are theirs to see. */
+  signedIn?: boolean;
   /** The viewer's level of the Providers screen; `none` drops the tab (and so its search entry). Absent = shown. */
   providers?: ProviderAccess;
 };
@@ -293,6 +312,8 @@ export type SettingsLayoutInput = {
 function ownerActive(owner: string | null | undefined, states: ReadonlyMap<string, string>): boolean {
   if (!owner) return true;
   const state = states.get(owner);
+  // A package of Timon can be removed: once the list is read, not in it is gone.
+  if (state === undefined && states.size > 0 && !owner.startsWith('@timon/')) return false;
   return state === undefined || state === 'active';
 }
 
@@ -343,6 +364,7 @@ export function buildSettingsLayout(input: SettingsLayoutInput): SettingsCategor
         if (tab.pane === 'desktop' && !input.desktop) continue;
         if (tab.pane === 'secrets' && !input.secrets) continue;
         if ((tab.pane === 'installation' || tab.pane === 'developer' || tab.pane === 'isolation') && !input.superadmin) continue;
+        if (tab.pane === 'accountLinks' && !input.signedIn) continue;
         if (tab.hosts) {
           const plugin = pluginById.get(tab.hosts);
           if (plugin) placedPlugins.add(plugin.id);
@@ -394,22 +416,38 @@ export function buildSettingsLayout(input: SettingsLayoutInput): SettingsCategor
   return categories;
 }
 
-export type SettingsTarget = { category: SettingsCategoryId; tab: string | null };
+export type SettingsTarget = { category: SettingsCategoryId; tab: string | null; dictationEngine?: string };
 
 function isCategory(value: string): value is SettingsCategoryId {
   return (SETTINGS_CATEGORY_IDS as readonly string[]).includes(value);
 }
 
 /**
+ * Former addresses of a tab that moved, kept so a link saved or pasted before
+ * the move still lands on it: the mission fence was System › Security, the
+ * plugin links an account view at the foot of the column.
+ */
+const MOVED_PARAMS: Readonly<Record<string, SettingsTarget>> = {
+  'system/security': { category: 'security', tab: 'isolation' },
+  'plugin-links': { category: 'security', tab: 'account-links' },
+};
+
+/**
  * `?settings=<category>[/<tab>]`. A plugin tab id carries its own `/`
- * (`@scope/name`), so only the first `/` separates the two.
+ * (`@scope/name`), so only Voice interprets a third segment as an engine page.
  */
 export function parseSettingsParam(raw: string | null): SettingsTarget | null {
   if (raw === null) return null;
+  const moved = Object.prototype.hasOwnProperty.call(MOVED_PARAMS, raw) ? MOVED_PARAMS[raw] : undefined;
+  if (moved) return moved;
   const cut = raw.indexOf('/');
   const category = cut === -1 ? raw : raw.slice(0, cut);
   const tab = cut === -1 ? null : raw.slice(cut + 1) || null;
   if (!isCategory(category)) return { category: 'interface', tab: null };
+  if (category === 'interface' && tab?.startsWith('voice/')) {
+    const id = tab.slice('voice/'.length);
+    return ENGINE_ID_RE.test(id) ? { category, tab: 'voice', dictationEngine: id } : { category, tab: 'voice' };
+  }
   return { category, tab };
 }
 
@@ -425,6 +463,9 @@ export function parseSettingsAccountView(raw: string | null): SettingsAccountVie
 }
 
 export function formatSettingsParam(target: SettingsTarget): string {
+  if (target.category === 'interface' && target.tab === 'voice' && target.dictationEngine && ENGINE_ID_RE.test(target.dictationEngine)) {
+    return `interface/voice/${target.dictationEngine}`;
+  }
   return target.tab ? `${target.category}/${target.tab}` : target.category;
 }
 
@@ -435,7 +476,11 @@ export function resolveSettingsTarget(
 ): { category: SettingsCategory; tab: SettingsTab } | null {
   const category = layout.find((c) => c.id === target.category) ?? layout[0];
   if (!category) return null;
-  const tab = category.tabs.find((t) => t.id === target.tab) ?? category.tabs[0]!;
+  // A module that became a package lost its `@timon/` prefix: a link saved before still names it so.
+  const packaged = target.tab?.startsWith('@timon/') ? target.tab.slice('@timon/'.length) : null;
+  const tab = category.tabs.find((t) => t.id === target.tab)
+    ?? category.tabs.find((t) => t.id === packaged)
+    ?? category.tabs[0]!;
   return { category, tab };
 }
 
@@ -444,6 +489,7 @@ const LEGACY_SLUGS: Readonly<Record<string, SettingsTarget>> = {
   notifications: { category: 'interface', tab: 'notifications' },
   voice: { category: 'interface', tab: 'voice' },
   webui: { category: 'network', tab: 'webui' },
+  browser: { category: 'network', tab: 'browser' },
   devices: { category: 'network', tab: 'devices' },
   desktop: { category: 'system', tab: 'desktop' },
   missions: { category: 'missions', tab: 'execution' },

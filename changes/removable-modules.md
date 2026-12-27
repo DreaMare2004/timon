@@ -1,0 +1,4 @@
+---
+type: changed
+---
+The Kanban and its code pipeline, Brain, browser annotations, browser recording, the built-in browser, the Chrome extension's side panel, the chat's Files, Skills and MCP cards, the cockpit's agent chats, the Company org chart, computer use, Docker, documents in the chat, dreams, Git, Google for agents, grepai, machines, memory, the notification centre, the official connectors, the Projects card with the activity and token figures of the projects, the Projects view of the Agents page, reading answers aloud, the resource limits, routines, Telegram, both terminals, the TIMs page, the Timon daemon card, TODO outcomes, triggers, the video factory card, the usage statistics, voice calls, Web Push and workflows are now plugins you can uninstall and reinstall. Uninstalling the Projects card never removes a project. Your settings, your data and the place of their widgets and menu entries are kept.

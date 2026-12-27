@@ -57,10 +57,17 @@ export type McpServer = {
      *  boot. */
     public_only?: boolean;
     /** Set when the server was connected from the Apps catalogue
-     *  (`@timon/mcp-apps`): the slug of its entry. Disconnecting from Apps only
+     *  (the `mcp-apps` package): the slug of its entry. Disconnecting from Apps only
      *  ever removes a server that carries it, never one a user added by hand. */
     app_slug?: string;
+    /** API 38 — who gets the server. `all`: every agent at its next launch, one
+     *  created later included, unless it names the server in
+     *  `excluded_mcp_servers`. Absent: only the agents that list it in
+     *  `mcp_servers`. A person sets it; a plugin reads it and never writes it. */
+    scope?: McpScope;
 };
+/** API 38 — see `McpServer.scope`. */
+export type McpScope = 'all' | 'agents';
 export type McpSummary = Omit<McpServer, 'transport'> & {
     transport_type: McpTransport;
     tools_count: number;

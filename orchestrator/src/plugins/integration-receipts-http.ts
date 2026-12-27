@@ -18,7 +18,7 @@ import { auditRequest } from '../users/audit-actor.js';
 import { isPersonAuth } from '../users/identity.js';
 import { IntegrationQueueError, type IntegrationReceipt, type IntegrationStore } from './integration-store.js';
 import { RECEIPT_LIST_LIMIT, RECEIPT_STATUSES, receiptView } from './integration-receipt-view.js';
-import type { PluginMessagingConnection } from './integration-types.js';
+import type { PluginConnectionStatus, PluginMessagingConnection } from './integration-types.js';
 import { apiError } from '../api-error.js';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -56,7 +56,11 @@ function refused(res: Response, error: unknown): void {
   res.status(500).json(apiError('receipt_request_failed', 'receipt request failed'));
 }
 
-export function registerIntegrationReceiptRoutes(router: Router, store: IntegrationStore): void {
+/** `listening`: the state of a connection's listener, `off` for a transport that has none. */
+export function registerIntegrationReceiptRoutes(
+  router: Router, store: IntegrationStore,
+  listening: (connectionId: string) => PluginConnectionStatus = () => ({ state: 'off', reason: null, since: 0, retryAt: null }),
+): void {
   /** The receipt and its connection, or the 404 that also hides another account's. */
   const owned = (req: Request, res: Response, actor: Actor): { row: IntegrationReceipt; connection: PluginMessagingConnection } | null => {
     const id = String(req.params.id ?? '');
@@ -84,6 +88,7 @@ export function registerIntegrationReceiptRoutes(router: Router, store: Integrat
           transport: connection.transport,
           agent: connection.agent,
           enabled: connection.enabled,
+          listener: listening(connection.id),
           owner: ownerView(connection, actor),
           counts: store.receiptCounts(connection.id),
           receipts: store.listTroubled(connection.id, status ?? null, limit).map(receiptView),

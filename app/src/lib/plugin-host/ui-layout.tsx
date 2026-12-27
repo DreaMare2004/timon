@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { TopBar } from '@/components/topbar';
 import { WidgetZone } from '@/components/widget-host/widget-zone';
 import { IslandWorkspace } from '@/components/islands/island-workspace';
@@ -8,6 +9,9 @@ import type { SlotChildren } from './slots';
 import { NEXT_ROUTER_KEY } from './page-slot';
 import { SETTINGS_GRAFT_SLOTS } from './settings-slots';
 import { t } from '@/lib/i18n';
+import { isConfirmEmailPath, isInvitePath, isLoginPath, isOnboardingPath, isVerifyEmailPath } from '@/lib/auth';
+import { SETUP_PATH } from '@/lib/first-run-gate';
+import { isStandalonePath } from '@/lib/standalone-app';
 
 export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // Keyed by route since U.10: the Next tree holds the reserved
@@ -90,9 +94,9 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // Badges a plugin adds to an idea, in every place its badges show (widget
   // lines, Kanban TO DO column, detail). Declared at boot for the same reason.
   'kanban.todo.badge': 'list',
-  // Sections a plugin adds at the head of the MCP tab of Capabilities, above
-  // the user's own servers (the official connectors of `@timon/mcp-apps`).
-  // Declared at boot for the same reason: the tab opens much later.
+  // Sections a plugin adds at the head of the Connectors space of Plugins, above
+  // the user's own servers (the official connectors of the `mcp-apps` package).
+  // Declared at boot for the same reason: the space opens much later.
   'mcp.featured': 'list',
   // The built-in browser's chrome (`components/browser-chrome.tsx`): controls
   // in its address bar, drawers it opens over the page, and layers over the
@@ -112,6 +116,11 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // declaring any widget slot is admitted into all of them.
   'sidebar.left.widget': 'list',
   'sidebar.right.widget': 'list',
+  // The chat's two columns. Declared at boot and not by the chat: a package
+  // registers its card wherever the app was opened, and leaving the chat
+  // would otherwise take every card with the zone, for good.
+  'chat.left.widget': 'list',
+  'chat.right.widget': 'list',
   // The top bar's own widget zone. A line, not a column: only a widget that
   // registers a flat form (`bar: true`) is let in — see `widget-dnd.ts`.
   // `topbar.item` above keeps its contract for plain controls.
@@ -133,6 +142,9 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // admission, and `register` also wants `dictation:engine`. Declared at boot:
   // an engine registers long before anyone dictates.
   'dictation.engine': 'keyed',
+  'voice.engine': 'keyed',
+  'speech.engine': 'keyed',
+  'call.bubble': 'single',
 };
 
 /**
@@ -147,6 +159,38 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
  */
 export const OVERLAY_LAYER_CLASS =
   'pointer-events-none fixed inset-0 z-[40] [&>*]:pointer-events-auto';
+
+const OAUTH_PATH_PREFIX = '/oauth';
+
+/**
+ * Pages where the overlay layer must stay empty, whatever a plugin declared:
+ * nobody is signed in to the workspace yet (login, an invitation, the mailed
+ * codes, the onboarding), the machine is still being configured (`/setup`),
+ * an outside MCP client's own flow (`/oauth/*`), or a standalone app's window,
+ * which shows its app alone (`MainWindowOnly`'s own reason). A mascot plugin
+ * has nobody of the workspace to greet there.
+ */
+export function isOverlayGatedPath(pathname: string): boolean {
+  return isLoginPath(pathname) || isInvitePath(pathname) || isConfirmEmailPath(pathname)
+    || isVerifyEmailPath(pathname) || isOnboardingPath(pathname)
+    || pathname === SETUP_PATH || pathname.startsWith(`${SETUP_PATH}/`)
+    || pathname === OAUTH_PATH_PREFIX || pathname.startsWith(`${OAUTH_PATH_PREFIX}/`)
+    || isStandalonePath(pathname);
+}
+
+/**
+ * The overlay layer, mounted once on the root layout (not on `AppFrame`):
+ * `/agents`, `/multichat`, `/chat`, `/events` and
+ * `/projects` render their own chrome without going through `AppFrame`, and
+ * an overlay plugin (a mascot with no route filtering of its own) never
+ * painted there. Gated by `isOverlayGatedPath` so it stays empty on the
+ * surfaces nobody is signed into the workspace on.
+ */
+export function OverlayLayer(): React.ReactElement | null {
+  const pathname = usePathname();
+  if (isOverlayGatedPath(pathname ?? '/')) return null;
+  return <SlotRegion name="overlay" label={t('layout.overlay')} className={OVERLAY_LAYER_CLASS} />;
+}
 
 export function AppFrame(): React.ReactElement {
   return (
@@ -188,7 +232,6 @@ export function AppFrame(): React.ReactElement {
           emptyClassName="w-56 border-dashed bg-transparent"
         />
       </main>
-      <SlotRegion name="overlay" label={t('layout.overlay')} className={OVERLAY_LAYER_CLASS} />
     </div>
   );
 }

@@ -1,0 +1,59 @@
+{
+  "slug": "helpscout",
+  "name": "Help Scout",
+  "publisher": "Help Scout",
+  "category": "marketing",
+  "tagline": {
+    "en": "Customer conversations and support reports",
+    "fr": "Conversations clients et rapports d’assistance"
+  },
+  "description": {
+    "en": "Lets your agents search your Help Scout conversations and customers and pull reports. The server is read-only: it cannot create, send, edit or delete anything. Searching the Docs knowledge base also needs a Docs API key.",
+    "fr": "Vos agents cherchent dans les conversations et les clients Help Scout et tirent des rapports. Le serveur est en lecture seule : il ne crée, n’envoie, ne modifie ni ne supprime rien. La recherche dans la base Docs demande en plus une clé API Docs."
+  },
+  "examples": {
+    "en": [
+      "What are customers complaining about most this week?",
+      "Find the last conversation with this customer and summarise it",
+      "How long did we take to reply last month?"
+    ],
+    "fr": [
+      "De quoi les clients se plaignent-ils le plus cette semaine ?",
+      "Retrouve la dernière conversation avec ce client et résume-la",
+      "En combien de temps avons-nous répondu le mois dernier ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.helpscout.net/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.helpscout.com",
+    "privacy": "https://www.helpscout.com/company/legal/privacy/",
+    "terms": "https://www.helpscout.com/company/legal/terms-of-service/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.helpscout.com/article/1779-connect-your-ai-agent-with-help-scout-to-search-conversations-and-pull-reports"
+  },
+  "icon": {
+    "monogram": "HS",
+    "color": "#304DDB",
+    "logo": {
+      "viewBox": "0 0 96 96",
+      "paths": [
+        {
+          "d": "M45.73 25.659C52.747 18.573 52.747 7.085 45.73 0L13.262 32.786C6.246 39.872 6.246 51.359 13.262 58.445L45.73 25.659ZM13.334 95.743C6.317 88.658 6.317 77.17 13.334 70.084L82.737 0C89.754 7.085 89.754 18.573 82.737 25.659L13.334 95.743ZM50.266 96C43.25 88.915 43.25 77.427 50.266 70.341L82.734 37.555C89.751 44.641 89.751 56.128 82.734 63.214L50.266 96Z"
+        }
+      ],
+      "source": "https://www.helpscout.com/images/favicon/favicon.svg"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

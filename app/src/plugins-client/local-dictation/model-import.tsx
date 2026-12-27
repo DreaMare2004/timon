@@ -76,7 +76,7 @@ export function importErrorKey(code: ImportErrorCode): string {
   return `dictation.import.errors.${ERROR_KEYS[code] ?? code}`;
 }
 
-export function ModelImport({ models }: { models: readonly ModelListing[] | null }): ReactElement | null {
+export function ModelImport(): ReactElement | null {
   const store = localEngine();
   const [step, setStep] = useState<ImportStep>({ kind: 'idle' });
   const [family, setFamily] = useState<string | null>(null);
@@ -110,13 +110,13 @@ export function ModelImport({ models }: { models: readonly ModelListing[] | null
 
   const needs = step.kind === 'needs' ? step : null;
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-3 break-words rounded-xl bg-panel p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[12px] leading-snug text-muted-foreground">{t('dictation.import.trust')}</p>
         <Button size="sm" variant="outline" disabled={step.kind === 'picking'} onClick={() => pick({})}>
           {step.kind === 'picking' ? <Loader2 className="size-3.5 animate-spin" /> : null}
           {t('dictation.import.button')}
         </Button>
-        <p className="text-[12px] leading-snug text-muted-foreground">{t('dictation.import.trust')}</p>
       </div>
       {step.kind === 'done' ? (
         <p role="status" className="text-[12px] text-muted-foreground">{t('dictation.import.done', { model: step.label })}</p>
@@ -125,7 +125,7 @@ export function ModelImport({ models }: { models: readonly ModelListing[] | null
         <p role="alert" className="text-[12px] text-destructive">{t(importErrorKey(step.code))}</p>
       ) : null}
       {needs ? (
-        <div className="space-y-3 rounded-md bg-background/70 p-3">
+        <div className="space-y-3">
           {needs.candidates.length > 0 ? (
             <div className="space-y-1.5">
               <p className="text-[12px] font-medium">{t('dictation.import.whichFamily')}</p>
@@ -152,7 +152,7 @@ export function ModelImport({ models }: { models: readonly ModelListing[] | null
               // i18n-exempt: language codes
               placeholder="fr, en"
               aria-invalid={invalidLanguages}
-              className="h-8 w-full max-w-xs rounded-md bg-muted/60 px-2.5 text-[13px] outline-none focus-visible:ring-1 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
+              className="h-8 w-full max-w-xs rounded-md bg-field/60 px-2.5 text-[13px] outline-none focus-visible:ring-1 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
             />
             <span className={`block text-[12px] ${invalidLanguages ? 'text-destructive' : 'text-muted-foreground'}`}>
               {t(invalidLanguages ? 'dictation.import.languagesInvalid' : 'dictation.import.languagesHint')}

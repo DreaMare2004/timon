@@ -73,7 +73,7 @@ export function ProductProviderRow(): ReactElement | null {
 function UpdateAvailable({ className }: { className?: string }): ReactElement {
   return (
     <span data-provider-update
-      className={cn('inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400', className)}>
+      className={cn('inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning', className)}>
       <ArrowUpCircle aria-hidden className="size-3" />
       {t('providerList.updateAvailable')}
     </span>

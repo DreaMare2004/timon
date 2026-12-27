@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { config } from '../../config/load.js';
 import { dbApi } from '../../db.js';
 import { apiError } from '../../api-error.js';
-import { licenseState } from '../../license/runtime.js';
+import { licenseState } from '../../license/index.js';
 import { setupListenerExposed, verifySetupToken } from '../../users/setup-token.js';
 import { checkThrottle, clearThrottle } from '../../users/login-throttle.js';
 import { noteAuthFailure, sendThrottled, throttleIp, throttleKeys } from '../../users/throttle-http.js';

@@ -1,0 +1,20 @@
+{
+  "panel": {
+    "state": "status",
+    "rebuilding": "rebuild…",
+    "since": "sinds",
+    "mem": "geh.",
+    "build": "build",
+    "restartTitle": "Herstart het orchestratorproces — beëindigt alle lopende missies. Bevestiging vereist.",
+    "rebuildTitle": "npm run build en herstart als de build slaagt — beëindigt alle lopende missies. Bevestiging vereist.",
+    "confirm": "Bevestigen?",
+    "restarting": "Herstarten…",
+    "restart": "Herstarten",
+    "building": "Build…",
+    "rebuild": "Opnieuw bouwen"
+  },
+  "widget": {
+    "title": "Timon-daemon",
+    "description": "De toestand van Timon zelf, voor het project timon."
+  }
+}

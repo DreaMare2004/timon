@@ -8,7 +8,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { chatNavigationMode, openChat } from '@/lib/chat-navigation';
+import { chatNavigationMode, followAppLinks, openChat } from '@/lib/chat-navigation';
+import { announceAccount } from './account-change';
+import { forgetAllChatMissions, putCachedChatMission } from './chat-mission-cache';
 import {
   chatMissionWait,
   chatSwitchMission,
@@ -67,6 +69,23 @@ async function withWindow<T>(url: string, run: (pushed: string[], routed: string
   }
 }
 
+test('a chat already in the account cache needs no speculative tail read', async () => {
+  await withWindow(`${HERE}/chat?agent=A`, () => {
+    announceAccount('reader');
+    try {
+      assert.equal(putCachedChatMission('warm', { state: {}, lastEventId: 41, bytes: 42 }), true);
+      const router = { push() {} };
+      openChat('/chat?agent=B&mission=warm', router);
+      assert.equal(takePreloadedChatMission('warm'), null);
+      openChat('/chat?agent=C&mission=cold', router);
+      assert.ok(takePreloadedChatMission('cold'));
+    } finally {
+      forgetAllChatMissions();
+      announceAccount(null);
+    }
+  });
+});
+
 test('openChat pushes history from a chat, the router from elsewhere, nothing in place', async () => {
   await withWindow(`${HERE}/chat?agent=A`, (pushed, routed) => {
     const router = { push: (href: string) => { routed.push(href); } };
@@ -83,6 +102,40 @@ test('openChat pushes history from a chat, the router from elsewhere, nothing in
     openChat('/chat?agent=A', { push: (href) => { routed.push(href); } });
     assert.deepEqual(pushed, []);
     assert.deepEqual(routed, ['/chat?agent=A']);
+  });
+});
+
+test('a link to a page of Timon in a message opens in place, every other click is left to the browser', async () => {
+  await withWindow(`${HERE}/chat?agent=A`, async (pushed, routed) => {
+    const thread = document.getElementById('root')!;
+    thread.innerHTML = '<p><a id="page" href="/kanban?view=list"><b>board</b></a><a id="chat" href="/chat?agent=B">chat</a>'
+      + '<a id="away" href="https://elsewhere.example/kanban">x</a><a id="file" href="/api/ui/export">x</a>'
+      + '<a id="apart" href="/kanban" target="_blank">x</a><a id="anchor" href="#top">x</a><a id="claimed" href="/kanban">x</a></p>';
+    document.body.insertAdjacentHTML('beforeend', '<a id="outside" href="/kanban">x</a>');
+    document.getElementById('claimed')!.addEventListener('click', (event) => event.preventDefault());
+    // Read last, then cancelled: jsdom follows no link and would only complain.
+    const taken: Record<string, boolean> = {};
+    const stop = followAppLinks(() => thread, { push: (href) => { routed.push(href); } });
+    window.addEventListener('click', (event) => {
+      taken[(event.target as Element).closest('a')!.id] = event.defaultPrevented;
+      event.preventDefault();
+    });
+    const click = (selector: string, init: MouseEventInit = {}) => {
+      document.querySelector(selector)!.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+    };
+    click('#page', { ctrlKey: true });
+    assert.equal(taken.page, false, 'Ctrl+click still opens a tab');
+    for (const id of ['away', 'file', 'apart', 'anchor', 'outside']) { click(`#${id}`); assert.equal(taken[id], false, id); }
+    click('#claimed');
+    assert.deepEqual([pushed, routed], [[], []]);
+    click('#page b');
+    assert.equal(taken.page, true, 'the browser loads no page, which would end a call');
+    assert.deepEqual(routed, ['/kanban?view=list']);
+    click('#chat');
+    assert.deepEqual(pushed, ['/chat?agent=B']);
+    stop();
+    click('#page');
+    assert.equal(routed.length, 1);
   });
 });
 

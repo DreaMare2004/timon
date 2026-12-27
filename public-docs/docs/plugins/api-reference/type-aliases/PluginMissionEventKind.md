@@ -3,7 +3,7 @@
 
 # Type Alias: PluginMissionEventKind
 
-> **PluginMissionEventKind** = `"mission_started"` \| `"turn_complete"` \| `"mission_title_changed"` \| `"event"` \| `"event_delta"`
+> **PluginMissionEventKind** = `"mission_started"` \| `"turn_complete"` \| `"mission_title_changed"` \| `"mission_outcome"` \| `"mission_quiet"` \| `"job_settled"` \| `"event"` \| `"event_delta"`
 
 Mission control and traces, API 10. `ctx.missions` gains `send`, `kill`,
 `fork`, `stopScope` (permission `missions:control`) and `search`, `summarize`

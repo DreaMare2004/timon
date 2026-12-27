@@ -23,6 +23,7 @@ const { createPluginContext, daemonHost, PluginPermissionError, PLUGIN_EVENT_KIN
 const { PluginMissionError } = await import('./missions-facade.js');
 const { runPluginRequest } = await import('./als.js');
 const { dbApi } = await import('../db.js');
+const { reportTurnEnd } = await import('../mission-return.js');
 const { bus } = await import('../bus.js');
 const { agentDir } = await import('../paths.js');
 const { TimonConfigSchema } = await import('../config/schema.js');
@@ -259,6 +260,46 @@ test('traces.get hides what was said (prompt, channel metadata, message bodies, 
   await reader.dispose(); await full.dispose();
 });
 
+test('no surface tells a plugin who asked for the work, nor the declared summary without missions:transcript', async () => {
+  const trace = randomUUID();
+  dbApi.createMission('t-asked', 'timon.coder', 'work', undefined, ada.id, trace);
+  dbApi.setMissionAskedBy('t-asked', 'person');
+  dbApi.setMissionLineage('t-asked', { parentAgent: 'timon.pilot' });
+  dbApi.setMissionReturnOwed('t-asked', 1);
+  dbApi.setMissionOutcome('t-asked', { outcome: 'blocked', summary: 'SECRET-SUMMARY' });
+  dbApi.enqueueMessage({ id: `msg-${trace}`, fromMission: 't-asked', fromAgent: 'timon.coder', toAgent: 'timon.reviewer', kind: 'request', payload: 'x', askedBy: 'person' });
+  dbApi.createTask(`task-${trace}`, 'visible title', 'timon.coder', { ownerUserId: ada.id, traceId: trace });
+  dbApi.setTaskAskedBy(`task-${trace}`, 'person');
+  const reader = await pluginWith(A, ['missions:read', 'kanban:read']);
+  const full = await pluginWith(A, [...ALL, 'kanban:read']);
+  type Row = { id: string; outcome_summary: string | null; last_outcome_summary: string | null };
+  async function checkViews(reported: boolean) {
+    for (const access of [reader, full]) {
+      const { plugin } = access;
+      const summary = access === full ? 'SECRET-SUMMARY' : null;
+      await asAda(async () => {
+        const get = await plugin.missions.get('t-asked') as Row;
+        const list = await plugin.missions.list({ limit: 200 }) as Row[];
+        const view = await plugin.traces.get(trace) as { missions: Row[] };
+        for (const [name, rows] of Object.entries({ get: [get], list, trace: view.missions })) {
+          const row = rows.find((m) => m.id === 't-asked');
+          assert.ok(row, name);
+          assert.equal(row.outcome_summary, reported ? null : summary, name);
+          assert.equal(row.last_outcome_summary, summary, name);
+        }
+        const seen = JSON.stringify([get, list, view, await plugin.kanban.get(`task-${trace}`), await plugin.kanban.list()]);
+        assert.ok(seen.includes('visible title'));
+        assert.ok(!seen.includes('asked_by'));
+        if (access === reader) assert.ok(!seen.includes('SECRET-SUMMARY'));
+      });
+    }
+  }
+  await checkViews(false);
+  assert.equal(reportTurnEnd('t-asked', false), true);
+  await checkViews(true);
+  await reader.dispose(); await full.dispose();
+});
+
 test('spawn overrides: a job or an unprivileged account may only restate the agent', async () => {
   withPolicy({ spawn: { approved: [A], max: 50 } });
   const seen: Array<Record<string, unknown>> = [];
@@ -274,14 +315,51 @@ test('spawn overrides: a job or an unprivileged account may only restate the age
   assert.equal(await codeOf(() => asAda(() => plugin.missions.spawn({ ...base, model: 'no-such-model' }))), 'override_denied');
   assert.equal(await codeOf(() => asAda(() => plugin.missions.spawn({ ...base, backend: 'no-such-backend' }))), 'override_denied');
   assert.equal(await codeOf(() => asAda(() => plugin.missions.spawn({ ...base, allow: 'Bash' as never }))), 'invalid');
-  assert.equal(await codeOf(() => asAnonymous(() => plugin.missions.spawn({ ...base, allow: ['Bash'] }))), 'override_denied', 'anonymous is restricted too');
+  assert.equal(await codeOf(() => asAnonymous(() => plugin.missions.spawn({ ...base, allow: ['Bash'] }))), 'forbidden', 'anonymous spawns nothing');
   assert.equal(seen.length, 1, 'a refused spawn never reaches the host');
   assert.equal(seen[0]?.channel, `plugin:${A}`);
-  const root = member('root', [A], ['agents:privileged-config']);
+  const root = member('root', [A], ['missions:spawn', 'agents:privileged-config']);
   const privileged = await runPluginRequest(identityOf(root), () => plugin.missions.spawn({ ...base, allow: ['Bash'], extraSkills: ['s'] }));
   assert.equal(privileged, 'm-new');
   assert.deepEqual(seen[1]?.allow, ['Bash']);
   assert.deepEqual(seen[1]?.extraSkills, ['s']);
+  await dispose();
+});
+
+test('spawn in a request needs missions:spawn on the calling account, as the spawn route does (TODO #1379)', async () => {
+  const { identityFromRequest } = await import('./als.js');
+  const { intersectMissionTokenPermissions } = await import('../users/permissions.js');
+  withPolicy({ spawn: { approved: [A], max: 50 } });
+  const seen: string[] = [];
+  const { plugin, dispose } = await pluginWith(A, ['missions:spawn'], (base) => ({
+    ...base,
+    missions: { ...base.missions, spawn: async (input) => { seen.push(input.ownerUserId ?? 'none'); return 'm-new'; } },
+  }));
+  const base = { agent: 'timon.coder', mission: 'go' };
+  // What a plugin route enters for a request: `identityFromRequest`, from the authenticated caller.
+  const viaRoute = <T>(auth: Record<string, unknown> | undefined, fn: () => Promise<T>) =>
+    runPluginRequest(identityFromRequest({ auth } as never), fn);
+
+  assert.equal(await codeOf(() => asCat(() => plugin.missions.spawn(base))), 'forbidden', 'cat lacks missions:spawn');
+  const session = (user: typeof cat) => ({ kind: 'session', user, isSuperadmin: false });
+  assert.equal(await codeOf(() => viaRoute(session(cat), () => plugin.missions.spawn(base))), 'forbidden');
+  // A mission's token: its cap leaves `missions:spawn` out, even for a launcher who holds it.
+  const root = member('root-launcher', [A], ['*']);
+  const missionToken = {
+    kind: 'api-token', user: root, isSuperadmin: false, missionId: 'm-ada', actorId: root.id,
+    permissions: intersectMissionTokenPermissions(root, dbApi.listPermissionsForUser(root.id)),
+  };
+  assert.ok(missionToken.permissions.includes('kanban:write'), 'the token carries the rest of the cap');
+  assert.equal(await codeOf(() => viaRoute(missionToken, () => plugin.missions.spawn(base))), 'forbidden', 'a mission token spawns nothing');
+  assert.equal(await codeOf(() => viaRoute(undefined, () => plugin.missions.spawn(base))), 'forbidden', 'anonymous spawns nothing');
+  assert.deepEqual(seen, [], 'a refused spawn never reaches the host');
+
+  // The account that holds the right passes, and owns its mission.
+  assert.equal(await asAda(() => plugin.missions.spawn(base)), 'm-new');
+  assert.equal(await viaRoute(session(ada), () => plugin.missions.spawn(base)), 'm-new');
+  // A job acts as the plugin: no account to check, the spawn policy bounds it.
+  assert.equal(await plugin.missions.spawn(base), 'm-new');
+  assert.deepEqual(seen, [ada.id, ada.id, `plugin:${A}`]);
   await dispose();
 });
 

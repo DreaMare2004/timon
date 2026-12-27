@@ -1,0 +1,106 @@
+{
+  "notifications": {
+    "kind": {
+      "alert": "提醒",
+      "action_required": "待你处理",
+      "report": "报告"
+    },
+    "urgent": "紧急",
+    "dismissed": "已忽略",
+    "archiveTitle": "通知归档",
+    "loading": "正在加载…",
+    "empty": "暂无通知。",
+    "emptyFiltered": "没有符合所选类型的通知。",
+    "prefs": {
+      "title": "铃铛菜单",
+      "hint": "设置此账号在铃铛菜单和通知小组件中显示的内容。",
+      "types": "显示的通知类型",
+      "type": {
+        "action_required": "待你处理",
+        "alert": "提醒",
+        "report": "报告"
+      },
+      "lastType": "至少保留一种通知类型。",
+      "max": "最多显示",
+      "maxRange": "条通知（{min}–{max}）"
+    },
+    "sounds": {
+      "title": "提示音",
+      "hint": "设置此账号各类事件的提示音。你在打开的标签页或窗口内点击后，提示音只会在其中一处播放。",
+      "volume": "音量",
+      "muted": "已静音",
+      "sound": "提示音",
+      "listen": "试听{sound}",
+      "enable": "为“{event}”播放提示音",
+      "event": {
+        "taskStarted": {
+          "label": "任务开始",
+          "description": "你的看板任务开始运行时播放。每个任务只播放一次，重试时不再播放，后续的审查、合并和文档任务也不会播放。",
+          "toast": "同时显示通知",
+          "toastDescription": "即使关闭提示音，也会在屏幕上显示包含任务标题的通知。"
+        },
+        "taskDone": {
+          "label": "任务完成",
+          "description": "看板任务标记为已完成时播放。"
+        },
+        "taskBlocked": {
+          "label": "任务受阻或失败",
+          "description": "看板任务因受阻、失败或配额用尽而停止时播放。"
+        },
+        "missionDone": {
+          "label": "任务会话结束",
+          "description": "智能体在你发起的会话中结束一轮处理时播放。看板任务的会话有独立的提示音。"
+        },
+        "approval": {
+          "label": "需要确认",
+          "description": "智能体等待你处理权限请求或问题卡片时播放。"
+        }
+      },
+      "toast": {
+        "taskStarted": "任务开始"
+      },
+      "custom": {
+        "option": "自定义文件",
+        "browse": "为“{event}”选择音频文件",
+        "clear": "移除 {name}",
+        "error": {
+          "too_large": "该文件超过 {kib} KiB。",
+          "too_long": "该音频时长超过 {seconds} 秒。",
+          "unsupported": "此浏览器无法播放该文件。请尝试 WAV、MP3、OGG、FLAC 或 M4A 格式。",
+          "no_audio": "没有可用的音频输出。",
+          "failed": "无法保存提示音。请重试。"
+        }
+      },
+      "name": {
+        "chime": "风铃声",
+        "bell": "铃声",
+        "pop": "轻爆声",
+        "ping": "叮声",
+        "rise": "上扬音",
+        "fall": "下落音"
+      }
+    },
+    "bell": {
+      "open": "通知",
+      "unread": "通知 · {count} 条未读"
+    },
+    "ago": "前",
+    "feed": {
+      "markRead": "标为已读",
+      "markAllRead": "全部标为已读",
+      "seeAll": "查看所有通知",
+      "actionOnly": "仅显示待我处理",
+      "actionOnlyHint": "只显示需要你处理的通知",
+      "emptyActionOnly": "没有需要你处理的通知。"
+    }
+  },
+  "widgetCatalog": {
+    "bell": {
+      "title": "通知铃",
+      "description": "在铃铛上显示当前通知数量；点击可打开列表。"
+    }
+  },
+  "widgets": {
+    "saveError": "无法保存布局，请重试。"
+  }
+}

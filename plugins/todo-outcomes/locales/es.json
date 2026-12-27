@@ -1,0 +1,22 @@
+{
+  "fieldResolution": "resultado",
+  "resolutionHint": "Cada cambio se comunica al autor en su canal, junto con la nota pública. Haz clic en el resultado activo para quitarlo.",
+  "resolutionClosesHint": "Este resultado también cierra la idea. Se comunica al autor en su canal, junto con la nota pública.",
+  "fieldDuplicateOf": "duplicado de",
+  "duplicateOfInvalid": "Se esperaba TIM-0001 o SUG-0001.",
+  "fieldPublicNote": "nota pública",
+  "publicNotePlaceholder": "Unas palabras para el autor: qué cambió, qué falta…",
+  "publicNoteWarning": "Visible para el autor, venga de donde venga la idea. Deja los detalles privados en la descripción.",
+  "noteOnlyWarning": "La nota se guardará pero no se comunicará al autor: para avisarle, establece el resultado al mismo tiempo.",
+  "resolution": {
+    "fixed": "Corregido",
+    "declined": "Rechazado",
+    "duplicate": "Duplicado",
+    "needs_info": "Falta información",
+    "in_progress": "En curso",
+    "planned": "Planificado"
+  },
+  "save": "Guardar resultado",
+  "saved": "Resultado guardado",
+  "saveError": "No se pudo guardar el resultado"
+}

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { CONFIG_FILE } from '../config/load.js';
-import { canonicalizeIds, isRetiredModuleId } from '../kernel/legacy-ids.js';
+import { canonicalizeIds, isRetiredModuleId, PACKAGED_MODULES } from '../kernel/legacy-ids.js';
 import { dbApi } from '../db.js';
 import { installedPackages } from '../plugins/loader.js';
 import { fixedComposition, singleSuperadmin, compositionWritePending, LicenseCapabilityError } from './capabilities.js';
@@ -24,6 +24,8 @@ export function assertLicenseCompatible(next: LicenseState): void {
       for (const [id, setting] of Object.entries(canonicalizeIds(cfg.modules ?? {}))) {
         // A module the product no longer ships cannot run either way: its key is not an override to reset.
         if (isRetiredModuleId(id)) continue;
+        // A package shipped with Timon stays switchable under a fixed composition.
+        if (id in PACKAGED_MODULES) continue;
         const wanted = typeof setting === 'object' && setting !== null ? (setting as { enabled?: unknown }).enabled : setting;
         const included = next.modules !== '*' && next.modules.includes(id);
         if ((wanted === true && !included) || (wanted === false && included)) {

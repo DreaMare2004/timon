@@ -20,7 +20,7 @@ import { taskProjectSlug } from '../task-project.js';
 import { scopedDb } from '../users/scoped-db.js';
 import {
   commandRequestView, offeredChoices, resolveCommandRequest,
-} from '../plugins-bundled/terminal-web/command-requests.js';
+} from '../command-requests/requests.js';
 
 const LIST_MAX = 50;
 const TEXT_MAX = 300;
@@ -279,7 +279,7 @@ export function answerCard(user: UserRow, id: string, answer: Answer): AnswerOut
 }
 
 /** Whether a bus event may change what this person's control room shows (a hint to refetch, never data). */
-export function touchesControl(user: UserRow, ev: { kind: string; missionId?: string; type?: string; ownerUserId?: string | null }): boolean {
+export function touchesControl(user: UserRow, ev: { kind: string; missionId?: string | null; type?: string; ownerUserId?: string | null }): boolean {
   switch (ev.kind) {
     case 'notifications_changed':
     case 'mission_started':

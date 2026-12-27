@@ -492,7 +492,7 @@ test('the licence is not a catalogue module', async () => {
   assert.equal(CATALOG.some((m) => m.id === 'core-license'), false);
   assert.equal('core-license' in BUNDLED_IDENTITY, false);
   // The count goes down as "end of the core tier" takes the modules that can
-  // be disabled out of the kernel (30/08: `@timon/projects` went `std`, the
+  // be disabled out of the kernel (30/08: the projects module went `std`, the
   // secrets vault `opt`, the notification centre `std`, the memory `opt`).
   // 05/11/2026: `@timon/users` joins it.
   assert.equal(CATALOG.filter((m) => m.tier === 'core').length, 8);
@@ -578,6 +578,12 @@ test('L-3: a downgrade requires force: true', async () => {
     assert.equal(licenseState().edition, 'lite');
     // Going up asks for nothing.
     assert.equal((await post(port, '/api/license', { token: token({ edition: 'expert', modules: '*' }) })).status, 200);
+    // White Label is a right too: gaining it is free, losing it needs force.
+    const withWhiteLabel = { edition: 'expert', modules: '*', features: ['whitelabel'] };
+    assert.equal((await post(port, '/api/license', { token: token(withWhiteLabel) })).status, 200);
+    assert.equal((await post(port, '/api/license', { token: token({ edition: 'expert', modules: '*' }) })).status, 409);
+    assert.deepEqual(licenseState().features, ['whitelabel'], 'the refused token changed nothing');
+    assert.equal((await post(port, '/api/license', { token: token({ edition: 'expert', modules: '*' }), force: true })).status, 200);
     setLicenseState(readLicense(join(process.env.TIMON_HOME!, 'absent.jwt'), { keys }));
   });
 });

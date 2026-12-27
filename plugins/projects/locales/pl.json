@@ -1,0 +1,9 @@
+{
+  "loading": "Wczytywanie...",
+  "failed": "Nie udało się wczytać.",
+  "empty": "Brak projektów. Utwórz projekt.",
+  "widget": {
+    "title": "Przegląd projektów",
+    "description": "Twoje projekty; kliknięcie otwiera projekt w Agentach."
+  }
+}

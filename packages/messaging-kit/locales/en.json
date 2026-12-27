@@ -1,0 +1,135 @@
+{
+  "chat": {
+    "claimed": "You are now the owner of this connection. Write to me whenever you like.",
+    "requested": "Your request was passed on. You can write here once it is accepted in Timon.",
+    "nothingToStop": "Nothing is running here.",
+    "needsTimon": "The agent is waiting for an answer in Timon.",
+    "settled": "Already settled in Timon.",
+    "closed": "This question is closed.",
+    "notYours": "This choice is not yours to make.",
+    "typeNumber": "Reply with the number of your choice.",
+    "typeNumbers": "Reply with the numbers of your choices, for example 1, 3.",
+    "ownWords": "You can also reply in your own words.",
+    "done": "Confirm",
+    "allow": "Allow once",
+    "deny": "Deny",
+    "filesSkipped": "Not read: {names}. A message can carry 10 files and 18 MB.",
+    "failed": "The agent could not answer. The details are in Timon."
+  },
+  "mode": {
+    "title": "Connect {name}",
+    "another": "Add a connection",
+    "official": "Timon app",
+    "officialHint": "One click, through Timon's relay",
+    "own": "Your own bot",
+    "ownHint": "Direct, without our servers",
+    "checking": "Checking…",
+    "off": "The Timon app is not available for {name} yet.",
+    "unreachable": "Timon's relay cannot be reached right now."
+  },
+  "state": {
+    "row": "Receive messages",
+    "connecting": "Connecting…",
+    "online": "Connected",
+    "error": "Cannot connect",
+    "off": "Off"
+  },
+  "agent": {
+    "row": "Agent that answers",
+    "choose": "Choose an agent"
+  },
+  "owner": {
+    "row": "Owner",
+    "none": "Nobody yet"
+  },
+  "chats": {
+    "section": "Linked to",
+    "none": "Nothing yet",
+    "offline": "The relay is not answering"
+  },
+  "key": {
+    "row": "Bot credentials",
+    "kept": "In the vault"
+  },
+  "leave": {
+    "row": "Disconnect {name}",
+    "title": "Disconnect {name}?",
+    "detail": "The agent stops answering there. Its people and places are forgotten."
+  },
+  "requests": {
+    "section": "Requests"
+  },
+  "people": {
+    "section": "People",
+    "direct": "Direct chat",
+    "refused": "Refused"
+  },
+  "places": {
+    "section": "Channels and groups",
+    "none": "None opened",
+    "members": "Who can talk to the agent",
+    "listed": "People you allow",
+    "everyone": "Everyone there",
+    "warning": "Anyone who can write there will put the agent to work on this computer.",
+    "post": "The agent may write there on its own",
+    "posts": "Writes on its own",
+    "pick": "Choose a channel or a group",
+    "empty": "The bot sees no channel or group yet."
+  },
+  "link": {
+    "title": "Link {name}",
+    "check": "Confirm only if {name} shows these same digits",
+    "asked": "Only open a link you asked for.",
+    "code": "Or send this code to the bot",
+    "waiting": "Waiting for you to confirm in {name}…",
+    "done": "Linked: {label}",
+    "expired": "This link has expired."
+  },
+  "claim": {
+    "title": "Become the owner",
+    "send": "Send this code to the bot",
+    "sendTo": "Send this code to {bot}",
+    "waiting": "Waiting for the code…",
+    "done": "{name} is the owner",
+    "expired": "This code has expired."
+  },
+  "action": {
+    "connect": "Connect",
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "open": "Open {name}",
+    "openGroup": "Link a group",
+    "openDirect": "Open the direct chat",
+    "link": "Link",
+    "unlink": "Unlink {name}",
+    "claim": "Show the code",
+    "change": "Change",
+    "replace": "Replace",
+    "disconnect": "Disconnect",
+    "allow": "Allow {name}",
+    "refuse": "Refuse {name}",
+    "forget": "Remove {name}",
+    "edit": "Change {name}",
+    "add": "Add",
+    "remove": "Remove",
+    "more": "Show more",
+    "again": "Start again",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "error": {
+    "person_required": "Sign in to do this.",
+    "not_found": "This connection no longer exists.",
+    "invalid": "Something is missing or wrong in what you entered.",
+    "bot_refused": "These credentials were refused. Check that you copied them whole.",
+    "bot_unreachable": "{name} cannot be reached right now.",
+    "host_closed": "Timon does not let this plugin reach {name} yet. Allow it on the plugin's page, then try again.",
+    "bot_taken": "Another connection already uses this bot.",
+    "bot_other": "These credentials belong to another bot. Add a connection for it.",
+    "official_off": "The Timon app is not available for {name} yet.",
+    "relay_unreachable": "Timon's relay cannot be reached right now.",
+    "relay_busy": "Too many requests. Wait a moment.",
+    "failed": "This did not work. The details are in Timon's log."
+  }
+}

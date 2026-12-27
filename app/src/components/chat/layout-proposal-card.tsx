@@ -32,7 +32,9 @@ import {
 } from '@/lib/layout-proposals';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { cardFrameClass, useDockedCard } from './docked-card';
 import { PROPOSAL_KINDS } from './layout-proposal-kinds';
+import { usePackagedProposalKind } from './packaged-proposal-kinds';
 
 /** A decided copy wins over a pending one; among pending ones, the later read. */
 function freshest(event: LayoutProposalView, listed: LayoutProposalView | null): LayoutProposalView {
@@ -58,9 +60,11 @@ export function LayoutProposalCard({
 }): ReactElement {
   const [fresh, setFresh] = useState<LayoutProposalView | null>(null);
   const [busy, setBusy] = useState(false);
+  const docked = useDockedCard();
   const shown = freshest(proposal, fresh);
   const pending = shown.status === 'pending';
-  const kind = PROPOSAL_KINDS[shown.kind];
+  const packaged = usePackagedProposalKind(shown.kind);
+  const kind = PROPOSAL_KINDS[shown.kind] ?? packaged;
   const workspace = useWorkspaceLayout();
   const owner = ownerOverride ?? workspace.owner;
   const catalog = useWidgetCatalog();
@@ -86,13 +90,15 @@ export function LayoutProposalCard({
       return true;
     }
     const reasons = outcome.problems?.map((p) => p.message).join('; ') ?? '';
-    const key = outcome.error === 'stale' && kind?.labels?.stale ? kind.labels.stale : `layoutProposal.errors.${outcome.error}`;
+    const key = outcome.error === 'stale' && kind?.labels?.stale ? kind.labels.stale
+      : outcome.error === 'forbidden' && reasons && kind?.labels?.forbidden ? kind.labels.forbidden
+        : `layoutProposal.errors.${outcome.error}`;
     toast.error(t(key, { reasons }));
     if (outcome.error === 'already_decided') void reload();
     return false;
   }, [shown, reload, kind]);
 
-  const decide = useCallback(async (decision: ProposalDecision) => {
+  const decide = useCallback(async (decision: ProposalDecision, choice?: string) => {
     // No claim the browser could not honour: without a resolved account it would
     // tell the agent "applied" and write nothing.
     if (busy || !pending || (decision === 'applied' && (!kind || !owner))) return;
@@ -103,10 +109,11 @@ export function LayoutProposalCard({
       if (reason) { toast.error(t('layoutProposal.cannotApply', { reason })); return; }
       const releases = decision === 'applied' && kind?.prepare ? await kind.prepare(shown.payload, context) : undefined;
       if (typeof releases === 'string') { toast.error(t('layoutProposal.cannotApply', { reason: releases })); return; }
-      if (!settled(await resolveLayoutProposal(shown.id, decision), decision) || decision !== 'applied' || !kind) return;
+      const outcome = await resolveLayoutProposal(shown.id, decision, choice);
+      if (!settled(outcome, decision) || decision !== 'applied' || !kind) return;
       const result = await kind.apply(shown.payload, { ...context, navigate: requestNavigation, ...(releases ? { releases } : {}) });
       if (!result.ok) toast.error(t('layoutProposal.writeFailed'));
-      else toast.success(t(kind.labels?.applied ?? 'layoutProposal.applied'));
+      else toast.success((outcome.ok && outcome.proposal ? kind.appliedStateOf?.(outcome.proposal.payload) : null) ?? t(kind.labels?.applied ?? 'layoutProposal.applied'));
       if (result.missing.length) toast.warning(t('layoutProposal.missing', { titles: result.missing.map(titleOf).join(', ') }));
     } finally {
       setBusy(false);
@@ -129,6 +136,7 @@ export function LayoutProposalCard({
   }, [busy, shown.missionId, decide]);
 
   const Preview = kind?.Preview;
+  const choices = kind?.choicesOf?.(shown.payload) ?? null;
   const title = useMemo(() => kind?.titleOf?.(shown.payload) ?? (shown.project
     ? t(kind?.labels?.titleFrom ?? 'layoutProposal.titleFrom', { agent: shown.agent, project: shown.project })
     : t(kind?.labels?.title ?? 'layoutProposal.title', { agent: shown.agent })), [shown.agent, shown.project, shown.payload, kind]);
@@ -136,28 +144,30 @@ export function LayoutProposalCard({
   return (
     <div
       // Same columns as the bubbles above and below, avatar gutter included.
-      className="grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]"
+      className={docked ? 'min-w-0' : 'grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]'}
       // The deep-link of a notification looks for this attribute, as for a permission card.
       data-perm-id={shown.id}
       data-layout-proposal={shown.status}
     >
-      {avatar ?? <span aria-hidden />}
+      {!docked && (avatar ?? <span aria-hidden />)}
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
-          <span className="text-[11.5px] font-medium text-foreground">{shown.agent}</span>
-          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] lowercase text-primary">
-            {t(kind?.labels?.badge ?? 'layoutProposal.badge')}
-          </span>
-          <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{time}</span>
-        </div>
+        {!docked && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
+            <span className="text-[11.5px] font-medium text-foreground">{shown.agent}</span>
+            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] lowercase text-primary">
+              {t(kind?.labels?.badge ?? 'layoutProposal.badge')}
+            </span>
+            <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{time}</span>
+          </div>
+        )}
         <div
           className={cn(
-            'flex flex-col gap-2.5 rounded-xl rounded-tl-sm border bg-card px-3.5 py-3 text-[13px] shadow-elev-1 transition-[border-color,box-shadow] duration-200 dark:bg-surface-2',
-            pending
+            'flex flex-col gap-2.5',
+            cardFrameClass(docked, pending
               ? 'border-primary/40'
               : shown.status === 'dismissed'
                 ? 'border-border'
-                : 'border-[hsl(var(--success)/0.5)]',
+                : 'border-[hsl(var(--success)/0.5)]'),
             highlighted && 'ring-2 ring-primary shadow-[0_0_28px_hsl(var(--primary)/0.45)]',
           )}
         >
@@ -170,21 +180,49 @@ export function LayoutProposalCard({
             ? <Preview payload={shown.payload} titleOf={titleOf} />
             : <p className="text-[12.5px] text-muted-foreground">{t('layoutProposal.unknownKind')}</p>}
           {pending ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                size="sm"
-                className="h-7 gap-1.5"
-                disabled={busy || !kind || !owner}
-                onClick={() => void decide('applied')}
-                data-decision="applied"
-              >
-                <Check className="size-3" />
-                {t(kind?.applyLabel ?? 'layoutProposal.apply')}
-              </Button>
+            <div className="flex flex-wrap items-center gap-2" data-card-actions>
+              {choices ? choices.map((option, index) => (
+                <Button
+                  key={option.choice}
+                  size="sm"
+                  variant={index === 0 ? 'default' : 'flat'}
+                  className="h-7 gap-1.5"
+                  disabled={busy || !kind || !owner}
+                  onClick={() => void decide('applied', option.choice)}
+                  data-decision="applied"
+                  data-choice={option.choice}
+                >
+                  <Check className="size-3" />
+                  {t(option.label)}
+                </Button>
+              )) : (
+                <Button
+                  size="sm"
+                  className="h-7 gap-1.5"
+                  disabled={busy || !kind || !owner}
+                  onClick={() => void decide('applied')}
+                  data-decision="applied"
+                >
+                  <Check className="size-3" />
+                  {t(kind?.applyLabelOf?.(shown.payload) ?? kind?.applyLabel ?? 'layoutProposal.apply')}
+                </Button>
+              )}
+              {kind?.secondary && (
+                <Button
+                  size="sm"
+                  variant="flat"
+                  className="h-7 gap-1.5"
+                  disabled={busy}
+                  onClick={() => kind.secondary!.run(shown.payload, requestNavigation)}
+                  data-decision="secondary"
+                >
+                  {t(kind.secondary.label)}
+                </Button>
+              )}
               {shown.kind === NAVIGATE_PROPOSAL_KIND && (
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="flat"
                   className="h-7 gap-1.5"
                   disabled={busy || !kind || !owner}
                   onClick={() => void guide()}
@@ -195,7 +233,7 @@ export function LayoutProposalCard({
               )}
               <Button
                 size="sm"
-                variant="outline"
+                variant="flat"
                 className="h-7 gap-1.5"
                 disabled={busy}
                 onClick={() => void decide('dismissed')}
@@ -215,9 +253,11 @@ export function LayoutProposalCard({
               )}
             >
               {shown.status === 'dismissed' ? <X className="size-3" /> : <Check className="size-3" />}
-              {shown.status === 'applied' && kind?.labels?.stateApplied
-                ? t(kind.labels.stateApplied)
-                : t(`layoutProposal.state.${shown.status}`)}
+              {shown.status === 'applied' && kind?.appliedStateOf?.(shown.payload)
+                ? kind.appliedStateOf(shown.payload)
+                : shown.status === 'applied' && kind?.labels?.stateApplied
+                  ? t(kind.labels.stateApplied)
+                  : t(`layoutProposal.state.${shown.status}`)}
             </span>
           )}
         </div>

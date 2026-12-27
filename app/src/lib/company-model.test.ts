@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { companyMembers, legacyManagers, readOrganization, setTitle, withoutManagers } from '@/plugins-client/company/model';
+import test, { before } from 'node:test';
+import { packagePart } from '@/lib/package-client-test-dom';
+import type * as Model from '../../../plugins/company/src/model';
+
+let model: typeof Model;
+before(async () => { model = await packagePart<typeof Model>('company', ['model.ts']); });
 
 const agents = [
   { name: 'main', role: 'orchestrator', main: true },
@@ -11,7 +15,7 @@ const agents = [
 ];
 
 test('the chart follows the shared hierarchy: reports_to, project lead, pole lead', () => {
-  const { members } = companyMembers(agents, readOrganization(null), [
+  const { members } = model.companyMembers(agents, model.readOrganization(null), [
     { slug: 'clients', name: 'Clients', lead_agent: 'pilot', projects: ['shop'] },
   ]);
   const manager = Object.fromEntries(members.map((m) => [m.id, m.manager]));
@@ -19,18 +23,18 @@ test('the chart follows the shared hierarchy: reports_to, project lead, pole lea
 });
 
 test('a lead-less pole has no card: its projects report to the main agent', () => {
-  const { members } = companyMembers(agents, readOrganization(null), [
+  const { members } = model.companyMembers(agents, model.readOrganization(null), [
     { slug: 'clients', name: 'Clients', lead_agent: null, projects: ['shop'] },
   ]);
   assert.equal(members.find((m) => m.id === 'shop.main')?.manager, 'main');
 });
 
 test('managers the chart stored on its own are handed over once, titles stay', () => {
-  const org = readOrganization({ positions: { 'shop.coder': { title: 'Dev', manager: 'pilot' }, writer: { manager: 'main' }, pilot: { manager: 'ghost' } } });
+  const org = model.readOrganization({ positions: { 'shop.coder': { title: 'Dev', manager: 'pilot' }, writer: { manager: 'main' }, pilot: { manager: 'ghost' } } });
   // writer already has a reports_to: the config wins, nothing to move.
-  assert.deepEqual(legacyManagers(agents, org), [{ agent: 'shop.coder', manager: 'pilot' }]);
-  assert.deepEqual(withoutManagers(org).positions['shop.coder'], { title: 'Dev' });
+  assert.deepEqual(model.legacyManagers(agents, org), [{ agent: 'shop.coder', manager: 'pilot' }]);
+  assert.deepEqual(model.withoutManagers(org).positions['shop.coder'], { title: 'Dev' });
   // A stored manager no longer bends the chart.
-  assert.equal(companyMembers(agents, org).members.find((m) => m.id === 'shop.coder')?.manager, 'shop.main');
-  assert.deepEqual(setTitle(org, 'pilot', 'COO').positions.pilot, { title: 'COO' });
+  assert.equal(model.companyMembers(agents, org).members.find((m) => m.id === 'shop.coder')?.manager, 'shop.main');
+  assert.deepEqual(model.setTitle(org, 'pilot', 'COO').positions.pilot, { title: 'COO' });
 });

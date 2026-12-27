@@ -1,0 +1,68 @@
+{
+  "slug": "outer",
+  "name": "Outer",
+  "publisher": "Outer",
+  "category": "code",
+  "tagline": {
+    "en": "Host the apps your agent builds",
+    "fr": "Héberger les applications que construit votre agent"
+  },
+  "description": {
+    "en": "Lets your agents create, deploy and manage small web apps hosted by Outer, with database, sign-in and email. An app they publish is reachable by link; they can invite collaborators by email and delete an app for good.",
+    "fr": "Vos agents créent, déploient et gèrent de petites applications web hébergées par Outer, avec base de données, connexion et e-mail. Une application publiée est accessible par lien ; ils peuvent inviter par e-mail et supprimer définitivement."
+  },
+  "examples": {
+    "en": [
+      "Make an RSVP page for my event",
+      "List my apps and their addresses",
+      "Why did the last deploy of this app fail?"
+    ],
+    "fr": [
+      "Fais une page de réponse à mon invitation",
+      "Liste mes applications et leurs adresses",
+      "Pourquoi le dernier déploiement de cette application a-t-il échoué ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://outer.now/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://outer.now",
+    "privacy": "https://outer.now/privacy",
+    "terms": "https://outer.now/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://outer.now/docs"
+  },
+  "icon": {
+    "monogram": "Ou",
+    "color": "#F5F3FF",
+    "logo": {
+      "viewBox": "47.309 53.88 343.46 343.46",
+      "paths": [
+        {
+          "d": "M309.039,381.495C240.211,421.232,144.004,383.645,94.331,297.610C44.659,211.575,60.211,109.463,129.039,69.725C197.867,29.988,294.074,67.575,343.746,153.610C393.419,239.645,377.867,341.757,309.039,381.495M290.752,347.213C344.284,316.306,356.381,236.885,317.746,169.969C279.113,103.053,204.284,73.819,150.752,104.726C97.219,135.633,85.123,215.053,123.757,281.969C162.391,348.885,237.219,378.120,290.752,347.213",
+          "fill": "#4634FF"
+        },
+        {
+          "d": "M129.039,381.495C60.211,341.757,44.659,239.645,94.331,153.610C144.004,67.576,240.211,29.988,309.039,69.726C377.867,109.464,393.419,211.576,343.747,297.610C294.074,383.645,197.867,421.233,129.039,381.495M149.584,348.517C203.117,379.424,277.945,350.189,316.579,283.273C355.213,216.357,343.117,136.937,289.584,106.030C236.052,75.122,161.223,104.357,122.590,171.273C83.955,238.189,96.052,317.610,149.584,348.517",
+          "fill": "#34A5FF"
+        }
+      ],
+      "source": "https://outer.now/favicon.svg"
+    }
+  },
+  "palette": [
+    "#4634FF",
+    "#34A5FF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: anonymous initialize 200, OAuth metadata; one dynamic client registration as TIMON accepted (201)"
+  }
+}

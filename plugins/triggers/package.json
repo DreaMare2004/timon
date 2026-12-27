@@ -1,0 +1,41 @@
+{
+  "name": "@timon-ai/plugin-triggers",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "triggers",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["page"],
+    "label": "Triggers",
+    "description": "Starts work on a schedule or when something happens.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "route": "/triggers",
+    "requires": {
+      "@timon/kanban": "0.1.18"
+    },
+    "system": ["agents", "automations", "events", "http", "identity", "kit", "missions", "notifications", "proposals", "routines", "triggers"],
+    "client": {
+      "slots": ["nav.item", "page"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "line": {
+    "label": "grepai セマンティックインデックス"
+  },
+  "state": {
+    "stale": "古い状態 — {age} 前から停止",
+    "upToDate": "最新{age}",
+    "neverIndexed": "未インデックス",
+    "stopped": "ウォッチャー停止{age}",
+    "crashing": "ウォッチャーが繰り返し異常終了、自動再起動を一時停止",
+    "crashingError": "ウォッチャーが繰り返し異常終了、自動再起動を一時停止 · {error}"
+  },
+  "action": {
+    "stop": "grepai ウォッチャーを停止",
+    "restart": "grepai ウォッチャーを再起動",
+    "rebuild": "grepai のインデックスを再構築",
+    "index": "プロジェクトをインデックス (grepai index)"
+  },
+  "problem": {
+    "stopped": "インデックスの監視が停止中",
+    "neverIndexed": "未インデックス"
+  },
+  "band": {
+    "restartAll": "すべて再起動({count})",
+    "indexAll": "すべてインデックス化({count})",
+    "stopped": "{count, plural, other {監視が停止中}}",
+    "neverIndexed": "{count, plural, other {未インデックス}}"
+  }
+}

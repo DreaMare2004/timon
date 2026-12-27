@@ -1,0 +1,59 @@
+{
+  "slug": "mural",
+  "name": "Mural",
+  "publisher": "Mural",
+  "category": "design",
+  "tagline": {
+    "en": "Shared whiteboards for teams",
+    "fr": "Tableaux blancs partagés en équipe"
+  },
+  "description": {
+    "en": "Lets your agents read your Mural boards and write on them: add and organise content, turn research or meeting notes into themes, and prepare workshop boards. What the agent writes is visible to everyone who shares the board.",
+    "fr": "Vos agents lisent vos tableaux Mural et y écrivent : ajouter et organiser du contenu, classer par thèmes des notes de recherche ou de réunion, préparer un tableau d’atelier. Ce que l’agent écrit est visible de tous ceux qui partagent le tableau."
+  },
+  "examples": {
+    "en": [
+      "Group the feedback of this board by theme",
+      "Prepare a workshop board from this problem statement",
+      "Summarise the decisions noted on our planning board"
+    ],
+    "fr": [
+      "Regroupe par thème les retours de ce tableau",
+      "Prépare un tableau d’atelier à partir de ce problème",
+      "Résume les décisions notées sur notre tableau de planification"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp-canvas.mural.co/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.mural.co",
+    "privacy": "https://www.mural.co/terms/privacy-statement",
+    "terms": "https://www.mural.co/terms/terms-of-service"
+  },
+  "registry": {
+    "name": "co.mural/mural",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Mu",
+    "color": "#FF4B4B",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M20.53 8.118H24v13.258h-3.47V8.118zM5.497 6.094A2.03 2.03 0 0 1 7.524 8.12h3.47a5.503 5.503 0 0 0-5.497-5.497A5.503 5.503 0 0 0 0 8.121h3.47a2.03 2.03 0 0 1 2.027-2.027zm2.027 15.285 3.47-.002V8.12h-3.47v13.258zm8.952-.005v-3.468h-3.47l-2.013.001v3.47l5.483-.003zm0-13.256a2.03 2.03 0 0 1 2.027-2.027V2.62a5.503 5.503 0 0 0-5.497 5.497v9.788h3.47V8.118zm4.055 0H24a5.503 5.503 0 0 0-5.497-5.497v3.47a2.03 2.03 0 0 1 2.027 2.027zM0 21.378h3.47V8.122H0V21.38z"
+        }
+      ],
+      "source": "https://cdn.jsdelivr.net/npm/simple-icons@latest/icons/mural.svg"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

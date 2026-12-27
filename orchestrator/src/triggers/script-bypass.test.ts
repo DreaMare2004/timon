@@ -24,7 +24,9 @@ import type { RequestAuth } from '../users/identity.js';
 
 const { db, dbApi } = await import('../db.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
-const { registerRoutes, TRIGGER_CREATED_UNATTENDED_EVENT } = await import('../plugins-bundled/triggers/routes.js');
+const { registerRoutes } = await import('../../../plugins/triggers/src/routes.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
+const { TRIGGER_CREATED_UNATTENDED_EVENT } = await import('./unattended.js');
 const { createBodyParser } = await import('../kernel/body-parser.js');
 const { getScriptPins, getTriggerRow, disableUnapprovedAgentTriggers } = await import('./store.js');
 

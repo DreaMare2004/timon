@@ -428,11 +428,11 @@ export function MultichatClient() {
 
       <style>{`
         .mc-needs-action {
-          animation: mc-pulse-amber 1.4s ease-in-out infinite;
+          animation: mc-pulse-warning 1.4s ease-in-out infinite;
         }
-        @keyframes mc-pulse-amber {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0); }
-          50% { box-shadow: 0 0 0 6px rgba(245,158,11,0.35); }
+        @keyframes mc-pulse-warning {
+          0%, 100% { box-shadow: 0 0 0 0 hsl(var(--warning) / 0); }
+          50% { box-shadow: 0 0 0 6px hsl(var(--warning) / 0.35); }
         }
       `}</style>
     </div>

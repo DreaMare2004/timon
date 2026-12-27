@@ -3,7 +3,7 @@
 /**
  * `useBrowserAnnotations()` — the annotations of the built-in browser an occupant of
  * `browser.toolbar` / `browser.drawer` / `browser.surface` is painted in (TODO #468). The ✎
- * button, the drawer and the PWA layer of `@timon/browser-annotations` are built on it, and a
+ * button, the drawer and the PWA layer of the `browser-annotations` package are built on it, and a
  * third-party plugin can be too (exported by `@timon/ui`).
  *
  * Reading `live` is free: it comes from the browser status, which every viewer receives.
@@ -36,10 +36,10 @@ import { announceBrowserAnnotationsPosted } from '@/lib/browser-panel-bus';
 import { depositAttachment, listPendingAttachments, MAX_BOX_ITEMS } from '@/lib/pending-attachments';
 import { t } from '@/lib/i18n';
 
-/** Key of the drawer of `@timon/browser-annotations` in `browser.drawer`. */
+/** Key of the drawer of the `browser-annotations` package in `browser.drawer`. */
 export const BROWSER_ANNOTATIONS_DRAWER = 'annotations';
 /** Plugin named on what it deposits in the composer, for display only. */
-const SOURCE = '@timon/browser-annotations';
+const SOURCE = 'browser-annotations';
 /** What an occupant that may not read sees: stable, so its memo holds. */
 const UNREAD: BrowserAnnotationMeta[] = [];
 const UNREAD_DETAILS: Readonly<Record<string, BrowserAnnotationDetail>> = Object.freeze({});

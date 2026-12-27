@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { placePopover, placeSheet, wantsSheet, type PopoverAlign, type PopoverPlacement, type PopoverPosition, type Viewport } from '@/lib/popover-placement';
+import { usePackageScope } from '@/lib/plugin-host/package-scope';
 import { NativeViewCover } from '@/lib/native-view-cover';
 
 /**
@@ -66,6 +67,7 @@ export function AnchoredPopover({
   children?: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const scope = usePackageScope();
   const [pos, setPos] = useState<PopoverPosition | null>(null);
   const [area, setArea] = useState<Required<Viewport> | null>(null);
   // The latest `onClose` without re-subscribing the listeners on every render
@@ -137,6 +139,7 @@ export function AnchoredPopover({
       <NativeViewCover />
       <div
         ref={panel}
+        {...scope}
         id={id}
         role="dialog"
         aria-label={label}

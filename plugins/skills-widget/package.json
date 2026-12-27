@@ -1,0 +1,38 @@
+{
+  "name": "@timon-ai/plugin-skills-widget",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "skills-widget",
+    "apiVersion": 38,
+    "categories": ["agents"],
+    "kind": ["widget"],
+    "label": "Skills",
+    "description": "The chat's Skills card: switch the agent's skills on and off.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "requires": {
+      "@timon/agents": "0.1.18"
+    },
+    "system": ["kit"],
+    "client": {
+      "slots": ["chat.right.widget"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

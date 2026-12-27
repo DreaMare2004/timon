@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { waitUntil } from './test-wait';
 import test from 'node:test';
+import { boardSource } from './kanban/board-test-dom';
 
 /**
  * The Kanban's two entry points into the series graph, as rendered.
@@ -70,7 +71,7 @@ test('the series graph icon only on series tasks, focused on its task; no series
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const { resetSlotsForTests } = await import('./plugin-host/slots');
   resetSlotsForTests();
-  const { KanbanClient } = await import('../plugins-client/kanban/kanban-page');
+  const { KanbanClient } = await boardSource('kanban-page');
 
   const pushed: string[] = [];
   const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push(path: string) { pushed.push(path); }, replace() {} };

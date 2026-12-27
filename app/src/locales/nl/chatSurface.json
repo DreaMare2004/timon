@@ -2,7 +2,18 @@
   "chatSurface": {
     "permission": "toestemming",
     "permissionToUse": "De agent vraagt toestemming om {tool} te gebruiken",
+    "waitingCard": {
+      "answer": "{agent} wacht op je antwoord",
+      "decide": "{agent} heeft je beslissing nodig",
+      "left": "{count, plural, one {nog # vraag} other {nog # vragen}}",
+      "fold": "Inklappen",
+      "unfold": "Uitklappen",
+      "asked": "{agent} heeft je een vraag gesteld. Beantwoord die boven het berichtveld.",
+      "askedDecision": "{agent} heeft je beslissing nodig. Antwoord boven het berichtveld.",
+      "setAside": "opzijgezet: je hebt in plaats daarvan een bericht gestuurd"
+    },
     "permissionState": {
+      "set_aside": "opzijgezet",
       "pending": "in afwachting",
       "allowed": "toegestaan",
       "denied": "geweigerd",

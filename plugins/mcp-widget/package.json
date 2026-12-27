@@ -1,0 +1,38 @@
+{
+  "name": "@timon-ai/plugin-mcp-widget",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "mcp-widget",
+    "apiVersion": 38,
+    "categories": ["agents"],
+    "kind": ["widget"],
+    "label": "MCP",
+    "description": "The chat's MCP card: switch the agent's MCP servers on and off.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "requires": {
+      "@timon/agents": "0.1.18"
+    },
+    "system": ["kit"],
+    "client": {
+      "slots": ["chat.right.widget"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

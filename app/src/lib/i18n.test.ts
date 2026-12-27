@@ -12,7 +12,7 @@ useSourceLocaleLoader();
 
 test('collects the fragments of the English locale', () => {
   setLocale('en');
-  assert.equal(t('agentsGrid.gitPush', { count: 2 }), 'git push — 2 commits');
+  assert.equal(t('agentsGrid.card.problem.commands', { count: 2 }), '2 commands waiting');
   assert.equal(t('taskForm.create'), 'Create task');
   assert.equal(t('browserPanel.native.profile'), 'Browser profile');
   assert.equal(t('llm.confirmTitle'), 'Switch LLM?');
@@ -69,9 +69,9 @@ test('a language added by a single folder is discovered, loaded, pluralised and 
   cpSync(join(DEFAULT_PATHS.sourceDir, 'en'), join(root, 'en'), { recursive: true });
   mkdirSync(join(root, 'pl'));
   writeFileSync(join(root, 'pl', 'meta.json'), JSON.stringify({ name: 'Polski', dir: 'ltr' }));
-  writeFileSync(join(root, 'pl', 'cockpit.json'), JSON.stringify({
-    cockpit: {
-      dreams: { pending: '{count, plural, one {# oczekujący} few {# oczekujące} many {# oczekujących} other {# oczekującego}}' },
+  writeFileSync(join(root, 'pl', 'core.json'), JSON.stringify({
+    session: {
+      pluginLinksWaiting: '{count, plural, one {# oczekujący} few {# oczekujące} many {# oczekujących} other {# oczekującego}}',
     },
   }));
   try {
@@ -79,10 +79,10 @@ test('a language added by a single folder is discovered, loaded, pluralised and 
     assert.equal(availableLocales().find((info) => info.tag === 'pl')?.name, 'Polski');
     await loadLocale('pl');
     assert.equal(getLocale(), 'pl');
-    assert.equal(t('cockpit.dreams.pending', { count: 1 }), '1 oczekujący');
-    assert.equal(t('cockpit.dreams.pending', { count: 2 }), '2 oczekujące');
-    assert.equal(t('cockpit.dreams.pending', { count: 5 }), '5 oczekujących');
-    assert.equal(t('cockpit.dreams.pending', { count: 22 }), '22 oczekujące');
+    assert.equal(t('session.pluginLinksWaiting', { count: 1 }), '1 oczekujący');
+    assert.equal(t('session.pluginLinksWaiting', { count: 2 }), '2 oczekujące');
+    assert.equal(t('session.pluginLinksWaiting', { count: 5 }), '5 oczekujących');
+    assert.equal(t('session.pluginLinksWaiting', { count: 22 }), '22 oczekujące');
     assert.equal(t('taskForm.create'), 'Create task', 'a key Polish lacks reads in English');
   } finally {
     setLocale('en');

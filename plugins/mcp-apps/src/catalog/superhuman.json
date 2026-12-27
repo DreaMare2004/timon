@@ -1,0 +1,61 @@
+{
+  "slug": "superhuman",
+  "name": "Superhuman Mail",
+  "publisher": "Superhuman",
+  "category": "productivity",
+  "tagline": {
+    "en": "Your inbox and calendar in Superhuman Mail",
+    "fr": "Votre messagerie et votre agenda Superhuman Mail"
+  },
+  "description": {
+    "en": "Lets your agents search your email and events, draft replies in your voice, set reminders, and create or update calendar events. They can send emails for you and discard drafts. A Business plan or higher and Ask AI are required.",
+    "fr": "Vos agents cherchent dans vos e-mails et votre agenda, rédigent des réponses à votre manière, posent des rappels et créent ou modifient des événements. Ils peuvent envoyer des e-mails en votre nom et supprimer des brouillons. Un abonnement Business ou supérieur et Ask AI sont nécessaires."
+  },
+  "examples": {
+    "en": [
+      "Which emails are still waiting for my answer?",
+      "Draft a reply to this thread in my tone",
+      "Put a 30-minute call with this contact on Thursday"
+    ],
+    "fr": [
+      "Quels e-mails attendent encore ma réponse ?",
+      "Rédige une réponse à ce fil avec mon ton habituel",
+      "Cale un appel de 30 minutes avec ce contact jeudi"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.mail.superhuman.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://superhuman.com/mail",
+    "privacy": "https://superhuman.com/legal/privacy-policy",
+    "terms": "https://superhuman.com/legal/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://help.superhuman.com/api/v2/help_center/en-us/articles/46005696690317.json"
+  },
+  "icon": {
+    "monogram": "Sh",
+    "color": "#241013",
+    "logo": {
+      "viewBox": "4.19 3.84 14.75 14.75",
+      "paths": [
+        {
+          "d": "M11.5715 3.84741C12.8036 3.84741 13.8014 4.84317 13.8014 6.07133C13.8014 7.29949 12.8036 8.29525 11.5715 8.29525C10.3393 8.29525 9.34159 7.29949 9.34159 6.07133C9.34159 4.84317 10.3393 3.84741 11.5715 3.84741ZM15.779 18.4993H15.781L11.9101 16.3796C11.6997 16.2634 11.4432 16.2634 11.2329 16.3796L7.36202 18.4993C6.73891 18.8399 6.0598 18.1487 6.41838 17.5395L10.9664 9.83397C11.2369 9.37517 11.9041 9.37517 12.1745 9.83397L16.7226 17.5395C17.0812 18.1487 16.4041 18.8399 15.779 18.4993Z",
+          "fill": "#DEDBD5"
+        }
+      ],
+      "source": "https://superhuman.com/mail"
+    }
+  },
+  "palette": ["#241013", "#DEDBD5"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "slug": "clickup",
+  "name": "ClickUp",
+  "publisher": "ClickUp",
+  "category": "productivity",
+  "tagline": {
+    "en": "Tasks, docs, comments and time tracking",
+    "fr": "Tâches, documents, commentaires et suivi du temps"
+  },
+  "description": {
+    "en": "Lets your agents search your ClickUp workspace, create, update, merge and delete tasks, track time, work on Docs, and post comments and chat messages on your behalf.",
+    "fr": "Vos agents cherchent dans votre espace ClickUp, créent, modifient, fusionnent et suppriment des tâches, suivent le temps, travaillent sur les Docs, et publient des commentaires et des messages en votre nom."
+  },
+  "examples": {
+    "en": [
+      "What is due for my team this week?",
+      "Create a task for this bug and set it to high priority",
+      "Write a status update from the tasks closed since Monday"
+    ],
+    "fr": [
+      "Qu’est-ce que mon équipe doit rendre cette semaine ?",
+      "Crée une tâche en priorité haute pour ce bug",
+      "Rédige un point d’avancement à partir des tâches closes depuis lundi"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.clickup.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://clickup.com",
+    "privacy": "https://clickup.com/terms/privacy",
+    "terms": "https://clickup.com/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developer.clickup.com/docs/connect-an-ai-assistant-to-clickups-mcp-server"
+  },
+  "icon": {
+    "monogram": "CU",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M2 18.439L5.69 15.611C7.651 18.171 9.734 19.35 12.053 19.35C14.36 19.35 16.383 18.184 18.256 15.646L22 18.405C19.298 22.065 15.941 24 12.053 24C8.178 24 4.788 22.078 2 18.439Z",
+          "fill": "#7B68EE"
+        },
+        {
+          "d": "M12.04 6.15L5.472 11.81L2.436 8.29L12.055 0L21.598 8.296L18.548 11.805Z",
+          "fill": "#FF4F81"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=clickup"
+    }
+  },
+  "palette": [
+    "#7B68EE",
+    "#FF4F81",
+    "#49CCF9"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (200)"
+  }
+}

@@ -26,6 +26,8 @@ Every kind needs `events:subscribe`. Most also need the read permission of what 
 | `workflow_run` | nothing | `runId`, `nodeId`, `status` | yes | [below](#signals) |
 | `workflow_proposal` | nothing | `workflowId`, `missionId` | yes | [below](#signals) |
 | `mission_started`, `turn_complete`, `mission_title_changed` | `missions:read` | the mission and the `origin` of the change | yes | [Controlling missions](missions-control.md#events) |
+| `mission_outcome`, `mission_quiet` (API 40) | `missions:read` | the mission, its agent, the declared `outcome` (`done`, `blocked`, `needs_decision`), `origin` | no | [Controlling missions](missions-control.md#events) |
+| `job_settled` (API 40) | `missions:read` and `kanban:read` | a whole job that is over, stuck or waiting: `missionId`, `job`, `title`, `outcome`, `merged`, `summary`, `origin` | no | [Controlling missions](missions-control.md#when-a-whole-job-is-over) |
 | `event`, `event_delta` | `missions:transcript` | a transcript row; a live fragment of an answer | `event` only | [Controlling missions](missions-control.md#events) |
 | `task_created`, `task_updated`, `task_assigned`, `task_deleted`, `task_unblocked` | `kanban:read` | the task, `changed` and `previous` for an update, `origin` | no | [Kanban sync](kanban-sync.md#hear-the-changes) |
 | `todo_done`, `todo_resolved`, `todo_deleted` | `todos:read` | the idea, `origin` | no | [Permissions](permissions.md#keeping-a-to-do-idea-and-a-ticket-in-step) |
@@ -34,7 +36,9 @@ Every kind needs `events:subscribe`. Most also need the read permission of what 
 | `memory_rule_added`, `memory_rule_removed` | `memory:read` | a rule your plugin wrote, `origin` | no | [Memory](memory.md) |
 | `project_created`, `project_updated` | `projects:read` (or `projects:manage`) | the project, `changed`, `origin` | no | [Projects, series and worktrees](projects-series-worktrees.md) |
 | `agent_created`, `agent_updated`, `agent_deleted` | `agents:read` | an agent your plugin created, `origin` | no | [Agents](agents.md) |
-| `routine_*`, `trigger_*`, `pipeline_*`, `workflow_run_started`, `workflow_run_cancelled` | the entity's read permission | the object, `origin` | no | [Automations](automations.md#events) |
+| `routine_*`, `trigger_*`, `pipeline_*` (deprecated with `ctx.pipelines`), `workflow_run_started`, `workflow_run_cancelled` | the entity's read permission | the object, `origin` | no | [Automations](automations.md#events) |
+| `kanban_pipeline_created`, `kanban_pipeline_updated`, `kanban_pipeline_deleted` | `kanban-pipelines:read` (or `:write`) | a Kanban pipeline your plugin owns, `origin` | no | [Kanban pipelines](kanban-pipelines.md#events) |
+| `approval_pending`, `approval_resolved` | `approvals:read` | the approval's ids and step, `status` for a decision, `origin` | no | [Kanban pipelines](kanban-pipelines.md#approvals) |
 | `browser_recording_*` | `browser:recordings:read` (or `:write`) | the recording's metadata, `origin` | no | [The built-in browser](browser.md#recordings) |
 | `browser_annotation_*` | `browser:annotations:read` (or `:write`) | the annotation's metadata, `origin` | no | [The built-in browser](browser.md#annotations) |
 
@@ -84,7 +88,7 @@ If either limit blocks your plugin, describe the use case in a feature request; 
 
 ## Order
 
-- **Inside one family**, handlers run one at a time per plugin, in the order the events happened. A handler that awaits finishes before the next event of that family starts. The families are the mission, task, question, TO DO, agent, project, memory, automation, UI document and browser events, each with its own queue.
+- **Inside one family**, handlers run one at a time per plugin, in the order the events happened. A handler that awaits finishes before the next event of that family starts. The families are the mission, task, question, TO DO, agent, project, memory, automation, Kanban pipeline and approval, UI document and browser events, each with its own queue.
 - **Between families, nothing is guaranteed.** `task_blocked` and `task_updated` (or a signal and a detail event) can reach you in either order, and an event of one family can overtake a slower handler of another. There is no sequence number.
 - **Between a signal and a detail event** the order is not guaranteed either, even though the two come from the same change.
 

@@ -32,7 +32,7 @@ import { slotEntries } from '@/lib/plugin-host/slots';
 import { eraseLayout, loadLayout, saveLayout } from '@/lib/ui-layout-store';
 import { cn } from '@/lib/utils';
 import { workspaceScope } from '@/lib/workspace-scope';
-import { navLabelKeyOf } from '@/plugins-client/nav';
+import { navLabelOf } from '@/lib/nav-labels';
 
 export function knownTypes(types: ReadonlyMap<string, IslandContentType>): Map<string, KnownType> {
   return new Map([...types].map(([id, type]) => [id, {
@@ -86,8 +86,7 @@ const VIEW_LABELS: Readonly<Record<string, string>> = {
 
 export function routeTitle(view: string): string {
   const own = Object.entries(VIEW_LABELS).find(([href]) => (href === '/' ? view === '/' : view === href || view.startsWith(`${href}/`)));
-  const key = navLabelKeyOf(view) ?? own?.[1];
-  return key ? t(key) : t('islands.page');
+  return navLabelOf(view) ?? t(own?.[1] ?? 'islands.page');
 }
 
 export function Schematic({ node, grow, added, titleOf }: {
@@ -111,7 +110,7 @@ export function Schematic({ node, grow, added, titleOf }: {
     <div
       className={cn(
         'flex min-h-0 min-w-0 flex-col gap-0.5 overflow-hidden rounded-md px-1.5 py-1 text-[10.5px] leading-tight',
-        fresh ? 'bg-primary/15 text-foreground ring-1 ring-primary/40' : 'bg-muted/70 text-muted-foreground',
+        fresh ? 'bg-primary/25 text-foreground' : 'bg-muted/70 text-muted-foreground',
       )}
       style={style}
       data-island-preview={fresh ? 'new' : 'kept'}

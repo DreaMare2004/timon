@@ -28,7 +28,7 @@ function capabilities(active: boolean, builtIn?: boolean) {
   };
 }
 
-async function paint(ctx: TestContext, terminal: { enabled: boolean; reason?: string }, moduleActive: boolean, builtIn?: { module: boolean; enabled: boolean }): Promise<string> {
+async function paint(ctx: TestContext, terminal: { enabled: boolean; reason?: string }, moduleActive: boolean, builtIn?: { module: boolean; enabled: boolean }, asked: string[] = []): Promise<string> {
   const { JSDOM } = await import('jsdom');
   const { resetCapabilitiesCacheForTests } = await import('@/lib/capabilities');
   const { resetTerminalEnabledCacheForTests, TerminalButton } = await import('@/components/chat/composer');
@@ -53,6 +53,7 @@ async function paint(ctx: TestContext, terminal: { enabled: boolean; reason?: st
 
   ctx.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
     const url = String(input);
+    asked.push(url);
     if (url.includes('/api/ui/terminal/web')) {
       // A daemon without the built-in terminal answers 404.
       if (!builtIn) return new Response(null, { status: 404 });
@@ -98,6 +99,14 @@ test('the terminal action is offered when the host reports enabled', async (t) =
 test('the terminal action stays hidden when the module is inactive even if GET lies', async (t) => {
   const html = await paint(t, { enabled: true }, false);
   assert.equal(html.includes('Open a terminal'), false);
+});
+
+test('without the plugin the host is not even asked, and the button is gone', async (t) => {
+  const asked: string[] = [];
+  const html = await paint(t, { enabled: true }, false, undefined, asked);
+  assert.equal(html.includes('Open a terminal'), false);
+  await paint(t, { enabled: true }, true, undefined, asked);
+  assert.ok(asked.includes('/api/ui/terminal'), 'back with the plugin');
 });
 
 test('the built-in terminal takes over the button, even on a host without gui', async (t) => {

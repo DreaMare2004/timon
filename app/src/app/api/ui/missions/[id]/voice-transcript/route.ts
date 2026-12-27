@@ -1,5 +1,5 @@
 /**
- * Same-origin proxy for the GPT-Live journal: one spoken turn written into the
+ * Same-origin proxy for the journal of a voice call: one spoken turn written into the
  * mission's history. The daemon never hands it to the agent.
  */
 import { proxyJson } from '@/lib/ui/proxy';

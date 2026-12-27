@@ -11,6 +11,7 @@ import type { ReactElement } from 'react';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
 import { PluginVaultConsent } from '@/components/plugin-vault-consent';
 import { ProviderInstallConsent } from '@/components/provider-install-consent';
+import { callLines } from '@/lib/voice/lines';
 import { declarationLines, readDictationDecl } from '@/lib/dictation/destination';
 import {
   childAsksVault,
@@ -21,12 +22,13 @@ import {
   type VaultTicks,
 } from '@/lib/plugin-install';
 import { t } from '@/lib/i18n';
+import { permissionWords } from '@/lib/plugin-permissions';
 import { settingsPath } from '@/lib/settings-path';
 import { cn } from '@/lib/utils';
 
 const TONE: Record<'ok' | 'warn' | 'danger', string> = {
   ok: 'text-emerald-700 dark:text-emerald-400',
-  warn: 'text-amber-800 dark:text-amber-300',
+  warn: 'text-warning',
   danger: 'text-destructive',
 };
 
@@ -43,7 +45,7 @@ export function PluginInstallChildren({ items, allowed, vaultTicks, busy, unsign
   if (items.length === 0) return null;
   return (
     <div className="space-y-2" data-testid="bundle-children-access">
-      <p className="m-0 text-[12px] font-medium">{t('pluginsPage.install.childrenAccess.title')}</p>
+      <p className="m-0 text-[13px] font-medium">{t('pluginsPage.install.childrenAccess.title')}</p>
       {items.map((child) => (
         <Child
           key={child.id}
@@ -72,7 +74,7 @@ function Child({ child, allow, vaultTicks, busy, unsignedLoads, onAllow, onVault
   const lands = child.state === 'install';
   const tampered = child.signature?.state === 'tampered';
   const decl = lands ? readDictationDecl(child.dictation) : null;
-  const voice = decl ? declarationLines(decl) : [];
+  const voice = lands ? [...(decl ? declarationLines(decl) : []), ...callLines(child)] : [];
   const signature = child.signature ? signatureSummary(child.signature, unsignedLoads) : null;
   const named = childAsksVault(child) && !tampered ? child : null;
   const ticks = named ? childVaultTicks(named, vaultTicks) : null;
@@ -80,20 +82,20 @@ function Child({ child, allow, vaultTicks, busy, unsignedLoads, onAllow, onVault
   const note = !lands ? child.state : tampered ? 'tampered' : child.engineError ? 'nodeEngine' : null;
   return (
     <div className="space-y-2 rounded-md bg-muted/40 p-3" data-child={child.id}>
-      <p className="m-0 text-[12px] tabular-nums">
+      <p className="m-0 text-[13px] tabular-nums">
         <span className="font-medium">{child.label ?? child.id}</span>
         {child.pkg !== null && <span className="text-muted-foreground">{` · ${child.pkg} · ${child.version ?? ''}`}</span>}
         {signature && <span className={cn('font-medium', TONE[signature.tone])}>{` · ${signature.text}`}</span>}
       </p>
       {lands && (
-        <p className="m-0 text-[12px] text-muted-foreground" data-child-permissions>
+        <p className="m-0 text-[13px] text-muted-foreground" data-child-permissions>
           {t('pluginsPage.install.childrenAccess.permissions', {
-            list: child.permissions.length > 0 ? child.permissions.join(', ') : t('pluginsPage.install.permissionsNone'),
+            list: child.permissions.length > 0 ? permissionWords(child.permissions) : t('pluginsPage.install.permissionsNone'),
           })}
         </p>
       )}
       {note && (
-        <p className="m-0 text-[12px] text-muted-foreground" data-child-note={note}>
+        <p className="m-0 text-[13px] text-muted-foreground" data-child-note={note}>
           {t(`pluginsPage.install.childrenAccess.state.${note}`, { settingsPath: settingsPath('models', 'backends'), reason: child.engineError ?? '' })}
         </p>
       )}

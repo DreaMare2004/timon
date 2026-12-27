@@ -5,36 +5,17 @@
     "devLogo": "显示开发版标志"
   },
   "apps": {
-    "title": "官方连接器",
-    "subtitle": "一键连接智能体所用服务的 MCP 服务器。",
-    "loadFailed": "无法加载连接器。请确认 Timon 正在运行，然后重新加载页面。",
-    "footer": "每个连接器都是由发布者托管的远程 MCP 服务器，会接收智能体发送的数据。建立连接后，还需在智能体的 MCP 服务器设置中添加该连接器。仅加载本地 MCP 服务器的后端会跳过远程连接器。",
-    "category": {
-      "code": "代码",
-      "data": "数据",
-      "design": "设计",
-      "productivity": "效率工具",
-      "business": "支付"
-    },
     "status": {
       "connected": "已连接",
       "blocked": "名称已占用"
     },
     "action": {
       "connect": "连接",
-      "finishSignIn": "完成登录",
       "disconnect": "断开连接"
-    },
-    "card": {
-      "open": "打开 {name}"
     },
     "details": {
       "status": {
-        "available": "未连接",
-        "connecting": "正在连接…",
-        "consent": "等待你登录",
-        "connected": "已连接",
-        "blocked": "已存在同名的 MCP 服务器"
+        "available": "未连接"
       },
       "examples": "你可以这样问",
       "keyKept": "密钥保存在 Timon 的密钥库中，只会发送给此连接器。",
@@ -42,27 +23,21 @@
       "getKey": "获取密钥",
       "consentPending": "请在打开的页面上登录，然后返回这里。",
       "openConsent": "重新打开登录页面",
-      "attachHint": "已连接为 MCP 服务器 {id}。请在智能体的 MCP 服务器设置中添加它。",
-      "blockedHint": "名为 {id} 的 MCP 服务器是手动添加的。要使用此连接器，请在「你的 MCP 服务器」中重命名或删除该服务器。",
       "remoteOnly": "如果后端仅加载本地 MCP 服务器，其智能体将无法使用此连接器。",
       "website": "网站",
       "privacy": "隐私政策",
       "terms": "使用条款",
-      "endpoint": "MCP 端点：",
       "connection": "连接",
       "info": "信息",
       "developer": "开发者",
       "category": "类别",
       "signInWith": "在浏览器中使用你的 {name} 账号登录。",
-      "noAccount": "无需账号。",
-      "read": "读取"
+      "noAccount": "无需账号。"
     },
     "confirm": {
-      "disconnect": "要断开与 {name} 的连接吗？",
-      "disconnectDetail": "这将移除对应的 MCP 服务器及其密钥（如有）。使用该服务器的智能体下次启动时将无法再使用其工具。"
+      "disconnect": "要断开与 {name} 的连接吗？"
     },
     "toast": {
-      "connected": "已连接 {name}",
       "consentOpened": "{name}：请在打开的页面上完成登录。",
       "connectFailed": "无法连接 {name}：{error}",
       "disconnected": "已断开与 {name} 的连接",
@@ -72,9 +47,6 @@
   "pageToc": {
     "title": "本页目录",
     "label": "本页各节"
-  },
-  "mcpTab": {
-    "yourServers": "你的 MCP 服务器"
   },
   "roles": {
     "modified": "已修改",
@@ -117,13 +89,16 @@
     "copyFailed": "无法复制路径。",
     "copyPath": "复制路径",
     "delete": "删除技能",
-    "deleteConfirm": "要删除 /{id} 吗？\n{path}",
+    "deleteConfirm": "要删除“{name}”吗？",
     "deleted": "已删除 /{id}",
     "deleteFailed": "无法删除技能。",
     "command": "命令",
     "skill": "技能",
     "readOnly": "只读",
-    "storedAt": "存储位置：{path}"
+    "storedAt": "存储位置：{path}",
+    "deleteHolders": "将失去它的智能体（{count}）：{agents}。",
+    "deleteNoHolder": "没有智能体拥有它。",
+    "deleteHoldersUnknown": "无法读取哪些智能体拥有它。"
   },
   "skillAttach": {
     "title": "此技能的分配范围",
@@ -177,7 +152,7 @@
   "skillMission": {
     "unavailable": "在任务会话中不可用",
     "unavailableHint": "任务会话不会加载 ~/.claude。请先将此技能导入 {brand}，再分配给智能体。",
-    "notAttachable": "在任务会话中不可用：请先从「技能」页面将其导入 {brand}，再进行分配",
+    "notAttachable": "在任务会话中不可用：请先从「Marketplace」→「技能」将其导入 {brand}，再进行分配",
     "import": "导入 {brand}",
     "importTitle": "将 /{id} 导入 {brand}",
     "importHint": "将技能文件夹复制到 {path}。副本会成为可分配给智能体的 {brand} 技能，原文件夹保留不动。",
@@ -210,10 +185,6 @@
     "sectionProjectHint": "<project>/.claude — 只有在此项目中工作的 Claude Code 智能体才会原生加载",
     "sectionPlugin": "插件",
     "sectionPluginHint": "由已安装的插件提供，只读，任务会话不会加载",
-    "search": "按 ID、标题或描述搜索…",
-    "count": "{count} 项技能可用",
-    "newSkill": "新建 {brand} 技能",
-    "empty": "尚无技能。点击「新建 {brand} 技能」创建，技能将保存在 {path}。",
     "shadowed": "已被同名技能覆盖",
     "readOnly": "只读",
     "createTitle": "新建 {brand} 技能",
@@ -223,10 +194,7 @@
     "creating": "正在创建…",
     "exists": "此 ID 已被其他 {brand} 技能使用。",
     "noWorkspace": "请打开带有工作区的页面来查看此技能。",
-    "template": "# {id}\n\n请在此编写技能启用时智能体必须遵循的指令。\n",
-    "title": "技能目录",
-    "lead": "技能是可复用的指令文件。要将技能分配给智能体，请前往",
-    "leadLink": "编辑智能体配置"
+    "template": "# {id}\n\n请在此编写技能启用时智能体必须遵循的指令。\n"
   },
   "kanbanDelete": {
     "confirm": "要删除此任务吗？此操作无法撤销。",
@@ -267,47 +235,75 @@
     "workspaceSaved": "已保存工作区 {name}",
     "workspaceDeleted": "已删除工作区 {name}"
   },
-  "agentsActions": {"createWorkspace": "创建工作区"},
-  "agentsWheel": {"label": "选择工作区", "all": "所有工作区", "card": "{name}：{projects} 个项目，{agents} 个智能体", "projects": "{count} 个项目", "agents": "{count} 个智能体", "edit": "编辑 {name}", "fold": "收起工作区卡片", "unfold": "显示工作区卡片", "unfoldNamed": "{name}：显示工作区卡片"},
-  "agentsArrangement": {"label": "画布布局", "free": "自由星座", "circle": "圆形", "line": "横排", "orgChart": "组织结构图", "back": "{name}：再次选择可返回{fallback}"},
-  "agentsMobile": {"all": "全部", "menu": "选项", "help": "帮助", "workspace": "工作区：{name}。选择其他工作区", "close": "关闭", "expandWorkspaces": "打开工作区页面", "collapseWorkspaces": "返回工作区转盘", "carousel": "轮播", "slide": "卡片", "slidePosition": "第 {index} 张，共 {count} 张"},
-  "agentsSearch": {"label": "查找智能体", "placeholder": "名称、项目或工作区", "results": "匹配的智能体", "empty": "没有匹配的智能体", "working": "工作中", "needsYou": "等待你处理", "resting": "空闲"},
-  "agentsHelp": {"searchCanvas": "按 F3、Ctrl+F、Ctrl+K 或 / 查找智能体（Mac 上用 Cmd）。", "searchProjects": "按 F3、Ctrl+F、Ctrl+K 或 / 搜索项目（Mac 上用 Cmd）。", "workspaceWheel": "转动底部的卡片（滚轮、拖动、方向键）或点击其中一张来选择工作区；卡片上方的箭头可将其收起。", "workspaceMenu": "右键点击工作区可更改颜色、重命名，或只显示该工作区。", "emptyWorkspace": "空工作区显示为一个旋转的地球仪。", "label": "智能体页面帮助", "title": "此页面如何使用", "workspace": "工作区用来归类项目。", "workspaceLead": "工作区的负责人智能体协调其项目。", "project": "一个项目有一个或多个智能体。", "projectLead": "项目的协调器协调其智能体。", "free": "智能体可以是自由的，不属于任何项目。", "main": "没有直属上级的智能体向主协调器汇报。", "drag": "把智能体拖到另一个节点上即可挂接。", "menuCanvas": "右键点击节点或背景查看操作。", "menu": "右键点击背景，或使用 + 按钮查看操作。", "diagram": "工作区包含两个项目及其智能体；自由智能体在外面。", "diagramWorkspace": "工作区", "diagramProject": "项目", "diagramAgents": "智能体", "diagramFree": "自由智能体"},
-  "vaultNotConfigured": "请在「设置」中选择笔记库，即可显示笔记。",
+  "agentsActions": {
+    "createWorkspace": "创建工作区"
+  },
+  "agentsWheel": {
+    "label": "选择工作区",
+    "all": "所有工作区",
+    "card": "{name}：{projects} 个项目，{agents} 个智能体",
+    "projects": "{count} 个项目",
+    "agents": "{count} 个智能体",
+    "edit": "编辑 {name}",
+    "fold": "收起工作区卡片",
+    "unfold": "显示工作区卡片",
+    "unfoldNamed": "{name}：显示工作区卡片"
+  },
+  "agentsArrangement": {
+    "label": "画布布局",
+    "free": "自由星座",
+    "circle": "圆形",
+    "line": "横排",
+    "orgChart": "组织结构图",
+    "back": "{name}：再次选择可返回{fallback}"
+  },
+  "agentsMobile": {
+    "all": "全部",
+    "menu": "选项",
+    "help": "帮助",
+    "workspace": "工作区：{name}。选择其他工作区",
+    "close": "关闭",
+    "expandWorkspaces": "打开工作区页面",
+    "collapseWorkspaces": "返回工作区转盘",
+    "carousel": "轮播",
+    "slide": "卡片",
+    "slidePosition": "第 {index} 张，共 {count} 张"
+  },
+  "agentsSearch": {
+    "label": "查找智能体",
+    "placeholder": "名称、项目或工作区",
+    "results": "匹配的智能体",
+    "empty": "没有匹配的智能体",
+    "working": "工作中",
+    "needsYou": "等待你处理",
+    "resting": "空闲"
+  },
+  "agentsHelp": {
+    "searchCanvas": "按 F3、Ctrl+F、Ctrl+K 或 / 查找智能体（Mac 上用 Cmd）。",
+    "searchProjects": "按 F3、Ctrl+F、Ctrl+K 或 / 搜索项目（Mac 上用 Cmd）。",
+    "workspaceWheel": "转动底部的卡片（滚轮、拖动、方向键）或点击其中一张来选择工作区；卡片上方的箭头可将其收起。",
+    "workspaceMenu": "右键点击工作区可更改颜色、重命名，或只显示该工作区。",
+    "emptyWorkspace": "空工作区显示为一个旋转的地球仪。",
+    "label": "智能体页面帮助",
+    "title": "此页面如何使用",
+    "workspace": "工作区用来归类项目。",
+    "workspaceLead": "工作区的负责人智能体协调其项目。",
+    "project": "一个项目有一个或多个智能体。",
+    "projectLead": "项目的协调器协调其智能体。",
+    "free": "智能体可以是自由的，不属于任何项目。",
+    "main": "没有直属上级的智能体向主协调器汇报。",
+    "drag": "把智能体拖到另一个节点上即可挂接。",
+    "menuCanvas": "右键点击节点或背景查看操作。",
+    "menu": "右键点击背景，或使用 + 按钮查看操作。",
+    "diagram": "工作区包含两个项目及其智能体；自由智能体在外面。",
+    "diagramWorkspace": "工作区",
+    "diagramProject": "项目",
+    "diagramAgents": "智能体",
+    "diagramFree": "自由智能体"
+  },
   "bots": {
-    "back": "返回",
-    "botMenu": "{name} 的菜单",
-    "teamMenu": "团队 {team} 的菜单",
-    "noTeamYet": "暂无团队，可在下方栏中新建。",
-    "teamEmpty": "此团队暂无 TIM。可通过 TIM 的菜单将其移入此团队。",
-    "noMatch": "没有符合条件的 TIM。",
-    "search": "搜索",
-    "clearSearch": "清除搜索",
-    "noTeam": "无团队",
-    "newTeam": "新建团队",
-    "renameTeam": "重命名团队",
-    "deleteTeam": "删除团队",
-    "teamName": "名称",
-    "create": "创建",
-    "save": "保存",
-    "teamCreated": "团队已创建",
-    "teamRenamed": "团队名称已保存",
-    "teamDeleted": "已删除团队「{team}」。原有的 TIM 将保留，但不再属于任何团队。",
-    "teamsExplain": "同一团队的 TIM 可以互相对话，不同团队的 TIM 不能互相对话。",
-    "moveToTeam": "移入团队",
-    "leaveTeam": "退出团队",
-    "forbidden": "你的账号无权修改团队。",
-    "daemonUnreachable": "无法连接 Timon。",
-    "writeFailed": "更改请求被拒绝。",
-    "newBot": "新建 TIM",
     "welcomeConversation": "{name} 的欢迎对话",
-    "welcomeSkip": "跳过欢迎对话",
-    "emptyNoBots": "暂无 TIM。创建一个后，即可在这里与它对话。",
-    "talksWithTeam": "{bot} 属于团队 {team}，只能与该团队的 TIM 对话。",
-    "talksWithAll": "{bot} 不属于任何团队，可以与所有 TIM 对话。",
-    "crossTeamRefused": "请求被拒绝：{from} 和 {to} 不在同一团队。",
-    "emptyTitle": "从左侧选择一个 TIM 开始对话。",
-    "showRail": "显示 TIM 列表"
+    "welcomeSkip": "跳过欢迎对话"
   },
   "workingAgents": {
     "options": "工作中的智能体显示选项",
@@ -336,23 +332,18 @@
   "nav": {
     "cockpit": "控制台",
     "chat": "聊天",
-    "brain": "大脑",
     "agents": "智能体",
-    "bots": "TIM 列表",
     "multichat": "多聊",
-    "projects": "项目",
     "kanban": "看板",
     "git": "Git",
     "routines": "例行任务",
     "triggers": "触发器",
     "workflows": "工作流",
     "memory": "记忆",
-    "dreams": "梦境",
     "settings": "设置",
     "stats": "统计",
     "missions": "任务会话",
     "inbox": "收件箱",
-    "capabilities": "能力",
     "terminal": "终端",
     "activity": "活动",
     "skills": "技能",
@@ -367,7 +358,7 @@
     "browser": "浏览器",
     "darkTheme": "深色主题",
     "lightTheme": "浅色主题",
-    "plugins": "插件",
+    "plugins": "Marketplace",
     "customize": "自定义菜单",
     "customizeDone": "完成",
     "reorder": "移动 {page}：拖动该项，或按空格键后使用方向键移动",
@@ -387,161 +378,18 @@
     }
   },
   "workflows": {
-    "agent": "主控智能体",
-    "agentHint": "选择一个现有智能体。它会在画布聊天中回复，并在每次运行时被唤醒。",
-    "agentRequired": "请选择负责此工作流的主控智能体。",
-    "noAgent": "未分配智能体",
-    "agentSaveError": "无法更换智能体。",
-    "runNeedsAgent": "运行前，请先在设置中分配主控智能体。",
-    "runNeedsPublish": "请先发布工作流，再运行已发布的版本。",
-    "issuesTitle": "工作流暂时无法运行。",
-    "issuesHint": "请修正以下节点，再重新发布或运行。",
-    "triggerNativeHint": "此节点是原生触发器。请前往触发器页面查看日志、速率限制和筛选条件。",
-    "regenerateSecret": "重新生成签名密钥",
-    "secretShownOnce": "签名密钥仅显示一次，请将它交给发送方。",
-    "secretError": "无法重新生成密钥。",
-    "title": "工作流",
-    "description": "构建、运行和检查由智能体自主执行的工作流。",
-    "new": "新建工作流",
-    "createTitle": "新建工作流",
-    "create": "创建",
-    "name": "名称",
-    "slug": "工作流标识",
-    "slugHint": "仅可使用小写字母、数字、点号、连字符和下划线。",
-    "creating": "正在创建…",
-    "createError": "无法创建工作流。",
-    "notFound": "此工作流不存在。",
-    "backToList": "返回工作流列表",
-    "emptyTitle": "暂无工作流",
-    "emptyHint": "工作流是由触发器、智能体和条件组成的流程图。绘制并发布后，即可在每次运行中查看各智能体的操作。",
-    "neverRun": "尚未运行",
-    "runCount": "运行 {n} 次",
-    "draftOnly": "草稿",
-    "enabled": "已启用",
-    "disabled": "已禁用",
-    "add": "添加",
-    "nodeCount": "{n} 个节点",
-    "label": "标签",
-    "deleteNode": "删除节点",
-    "identityRef": "现有智能体",
-    "identityInline": "内联身份",
-    "agentRef": "智能体",
-    "agentRefHint": "运行时会读取该智能体的 config.json 和系统提示词，并应用下方的覆盖设置。",
-    "inline": "内联身份",
-    "instructions": "指令",
-    "instructionsHint": "发布时创建的临时智能体所用的系统提示词。",
-    "model": "模型",
-    "modelInheritRef": "引用的智能体所用的模型",
-    "modelInheritPilot": "运行工作流的任务会话所用的模型",
-    "reasoning": "推理",
-    "permissionMode": "权限模式",
-    "inherit": "继承",
-    "skills": "技能",
-    "mcpServers": "MCP 服务器",
-    "allowedTools": "工具",
-    "allowedToolsHint": "用逗号分隔工具名称或匹配模式。这些工具将与智能体自身的工具列表合并。",
-    "noCatalogue": "目录中暂无内容。",
-    "filter": "筛选…",
-    "execution": "执行",
-    "inputHint": "发送给智能体的任务说明。模板：'{{input.x}}'、'{{vars.x}}'、'{{nodes.<id>.output}}'。",
-    "routesHint": "额外的输出端口，智能体可通过 ```json timon:output 代码块（'{ \"route\": \"…\" }'）选择。",
-    "headersHint": "请以 '{{secrets.NAME}}' 的形式在请求头的值中引用保管库密钥，切勿放在 URL 或请求体中。",
-    "allowPrivateNetworkHint": "允许请求访问本机、本地网络或 Tailscale。只有管理员的工作流可以启用此选项。",
-    "completionHint": "turn：节点在收到首轮结果后结束。explicit：智能体调用 `timon workflow node done` 完成节点。",
-    "triggerState": "触发器",
-    "triggerNotArmed": "发布时创建。发布工作流后即可获得其原生触发器。",
-    "webhookHint": "向此原生路由发送带 JSON 请求体的 POST 请求，并使用其密钥签名（默认采用 Standard Webhooks）。",
-    "copied": "已复制",
-    "nextRun": "下次运行",
-    "lastRun": "上次运行",
-    "nativeStartedBy": "由以下原生触发器启动：",
-    "nativeNone": "没有原生触发器启动此节点。请为触发器添加“运行工作流”操作：",
-    "nativeOpen": "打开触发器",
-    "nativeDisabled": "已关闭",
-    "connections": "连接",
-    "noConnections": "尚未连接。从一个端口拖到另一个节点即可连接。",
-    "incoming": "传入连接",
-    "outgoing": "传出连接",
-    "removeEdge": "移除连接",
-    "ports": "端口",
-    "edge": "连接",
-    "condition": "条件",
-    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
-    "conditionHint": "可选。支持路径、字面量、== != < <= > >= contains matches exists，以及 and / or / not。",
-    "loopEdge": "循环连接",
-    "loopHint": "每次走这条连接时，目标节点及其后续节点都会重新运行，直至达到迭代次数上限（最多 100 次）。",
-    "maxIterations": "最大迭代次数",
-    "invalidJson": "JSON 格式无效。",
-    "tidy": "整理布局",
-    "variables": "变量",
-    "variablesHint": "在所有模板和条件中均可通过 '{{vars.name}}' 引用。",
-    "noVariables": "暂无变量。",
-    "addVariable": "添加变量",
-    "settings": "设置",
-    "settingsHint": "onError：fail 会在首个节点失败时停止运行；continue 允许其他分支继续运行直至结束。overlap：指定已有运行尚未结束时如何处理新的触发。",
-    "runs": "运行记录",
-    "noRuns": "暂无运行记录。",
-    "runVersion": "运行 v{n}",
-    "neverPublished": "未发布",
-    "runDraft": "运行草稿",
-    "publish": "发布",
-    "published": "已发布 v{n}",
-    "publishError": "无法发布工作流。",
-    "runError": "无法启动运行。",
-    "deleteWorkflow": "删除工作流",
-    "deleteConfirm": "要删除“{name}”及其所有版本和运行记录吗？此操作无法撤销。",
-    "deleteError": "无法删除工作流。",
-    "save": {
-      "dirty": "未保存",
-      "saving": "正在保存…",
-      "saved": "已保存",
-      "error": "保存失败"
-    },
     "trace": "追踪",
     "allKinds": "全部",
     "openChat": "打开聊天",
     "openTrace": "打开追踪",
-    "openRun": "查看运行",
-    "wholeRun": "整次运行",
     "loadOlder": "加载更早的跨度（还有 {count} 条）",
-    "spansTruncated": "共 {total} 条跨度，当前显示最近的 {shown} 条。选择一个任务会话即可查看其中的所有跨度。",
-    "runSpansTruncated": "本次运行共有 {total} 条跨度，当前显示其中 {shown} 条，包括工作流步骤和最近的其他跨度。",
     "spansPruned": "此任务会话的时间线（{count} 条跨度）已按保留策略清理。工具调用、错误和耗时仍计入统计，事件也完整保留。",
     "rebuildSpans": "重建时间线",
     "rebuildFailed": "无法重建时间线。",
-    "tracePruned": "此追踪中有 {count} 条较早的跨度已按保留策略清理。请选择任务会话以重建其时间线。",
     "noSpans": "暂无跨度记录。",
-    "traceWaiting": "正在等待首条跨度记录…",
     "noPayload": "无载荷。",
     "input": "输入",
     "output": "输出",
-    "run": "运行",
-    "draft": "草稿",
-    "runNotFound": "此运行记录不存在。",
-    "backToBuilder": "返回工作流编辑器",
-    "cancelRun": "取消运行",
-    "cancelConfirm": "确认取消运行",
-    "cancelError": "无法取消运行。",
-    "openInBuilder": "在工作流编辑器中打开",
-    "noAgentNode": "此工作流没有智能体节点。",
-    "traceNotFound": "此追踪不存在。",
-    "backToMissions": "任务会话",
-    "allMissions": "所有任务会话",
-    "tasks": "任务",
-    "messages": "消息",
-    "mode": {
-      "graph": "流程图",
-      "agent": "智能体"
-    },
-    "status": {
-      "ok": "已完成",
-      "running": "运行中",
-      "waiting": "等待中",
-      "error": "失败",
-      "cancelled": "已取消",
-      "skipped": "已跳过",
-      "idle": "空闲"
-    },
     "runStatus": {
       "pending": "排队中",
       "running": "运行中",
@@ -570,224 +418,7 @@
       "node": "节点",
       "workflow": "工作流"
     },
-    "human": {
-      "title": "等待你的回应",
-      "stale": "此问题已不再等待回答。"
-    },
-    "kpi": {
-      "missions": "任务会话",
-      "tools": "工具",
-      "errors": "错误",
-      "duration": "耗时",
-      "tokens": "词元",
-      "cost": "费用"
-    },
-    "facets": {
-      "agent": "智能体",
-      "instructions": "指令",
-      "noInstructions": "暂无指令。",
-      "refInstructions": "@{agent} 的系统提示词（system-prompt.md）。",
-      "schedule": "定时计划",
-      "noSchedule": "没有定时触发器。",
-      "triggers": "触发器",
-      "noTriggers": "未连接触发器。",
-      "channels": "渠道",
-      "channelWorkflow": "由工作流引擎启动",
-      "channelChat": "运行结束后可在聊天中继续",
-      "setIdentity": "设置身份",
-      "memory": "记忆",
-      "noMemory": "附近没有记忆节点。",
-      "memoryScope": "记忆范围",
-      "tools": "工具",
-      "inherited": "继承自智能体配置。",
-      "subagents": "子智能体",
-      "noSubagents": "没有子智能体。",
-      "observed": "运行中已观测到",
-      "skills": "技能",
-      "noSkills": "没有技能。"
-    },
-    "buildWithAi": "用 AI 构建",
-    "resizeChat": "调整工作流聊天区域大小",
-    "chatAgentError": "无法加载工作流智能体。",
-    "retryChatAgent": "重试",
-    "architectError": "无法连接到工作流设计智能体。",
-    "proposal": "提案",
-    "accept": "接受",
-    "reject": "拒绝",
-    "noDiff": "提案未包含改动。",
-    "nodesAdded": "新增",
-    "nodesRemoved": "移除",
-    "nodesModified": "修改",
-    "openInCanvas": "在画布中打开",
-    "convertToWorkflow": "转换为工作流",
-    "convertConfirm": "要将此例行任务转换为工作流吗？该例行任务将被禁用，但不会被删除。",
-    "widget": {
-      "title": "工作流运行记录",
-      "all": "所有工作流",
-      "empty": "暂无运行记录。"
-    },
-    "palette": {
-      "search": "搜索节点…",
-      "hint": "拖到画布上，或点击以添加到所选节点旁。",
-      "noMatch": "没有匹配的节点。"
-    },
-    "cat": {
-      "trigger": "触发器",
-      "agent": "智能体",
-      "logic": "逻辑",
-      "action": "操作",
-      "human": "人工交互",
-      "memory": "记忆",
-      "end": "输出"
-    },
-    "cron": {
-      "hourly": "每小时",
-      "daily": "每天上午 9 点",
-      "night": "每天凌晨 2 点",
-      "weekly": "每周一上午 9 点",
-      "monthly": "每月 1 日"
-    },
-    "summary": {
-      "manual": "通过运行按钮、CLI 或 API 启动",
-      "noCron": "未设置定时计划",
-      "webhook": "POST /api/triggers/hooks/…",
-      "noEvent": "未设置事件种类",
-      "explicit": "显式完成",
-      "noSkill": "未设置技能",
-      "noExpr": "未设置表达式",
-      "cases": "{n} 个匹配分支",
-      "noBin": "未设置命令",
-      "noUrl": "未设置 URL",
-      "parallel": "分流至所有传出连接",
-      "noQuestion": "未设置问题",
-      "noDelay": "未设置延迟",
-      "noTemplate": "未设置模板"
-    },
-    "fields": {
-      "slug": "路由",
-      "auth": "签名",
-      "cron": "Cron",
-      "tz": "时区",
-      "kind": "种类",
-      "filter": "筛选条件",
-      "input": "任务说明",
-      "completion": "完成方式",
-      "routes": "输出路由",
-      "timeoutMs": "超时（毫秒）",
-      "retries": "重试次数",
-      "skillId": "技能",
-      "expr": "表达式",
-      "on": "值路径",
-      "cases": "匹配分支",
-      "bin": "命令",
-      "url": "URL",
-      "method": "请求方法",
-      "headers": "请求头",
-      "allowPrivateNetwork": "私有网络（仅管理员）",
-      "args": "参数",
-      "cwd": "工作目录",
-      "env": "密钥（名称）",
-      "mode": "模式",
-      "n": "N",
-      "question": "问题",
-      "options": "选项",
-      "type": "类型",
-      "title": "标题",
-      "body": "内容",
-      "scope": "范围",
-      "query": "查询",
-      "text": "文本",
-      "agent": "智能体",
-      "project": "项目",
-      "role": "角色",
-      "ms": "延迟（毫秒）",
-      "template": "模板",
-      "name": "名称",
-      "default": "默认值",
-      "description": "说明"
-    },
-    "settingsKeys": {
-      "maxParallel": "最大并行节点数",
-      "onError": "错误处理",
-      "overlap": "运行重叠处理",
-      "timeoutMs": "运行超时（毫秒）",
-      "maxCostUsd": "费用上限（美元）"
-    },
-    "node": {
-      "trigger_manual": {
-        "label": "手动启动",
-        "desc": "通过运行按钮、CLI 或 API 启动。"
-      },
-      "trigger_schedule": {
-        "label": "定时计划",
-        "desc": "原生定时触发器，可设置 Cron 表达式和时区。"
-      },
-      "trigger_webhook": {
-        "label": "Webhook",
-        "desc": "带签名验证的原生 Webhook 路由，以 JSON 请求体作为输入。"
-      },
-      "trigger_event": {
-        "label": "事件",
-        "desc": "原生事件触发器，支持任务会话完成、任务完成、待办等事件。"
-      },
-      "agent": {
-        "label": "智能体",
-        "desc": "使用现有智能体或内联智能体运行任务会话。"
-      },
-      "skill": {
-        "label": "技能",
-        "desc": "由智能体使用一项技能处理输入。"
-      },
-      "condition": {
-        "label": "条件",
-        "desc": "根据表达式的 true 或 false 结果分流。"
-      },
-      "switch": {
-        "label": "多路分支",
-        "desc": "每个匹配的分支对应一个端口。"
-      },
-      "script": {
-        "label": "脚本",
-        "desc": "在限制条件下执行命令，并将标准输出作为节点输出。"
-      },
-      "http": {
-        "label": "HTTP 请求",
-        "desc": "在限制条件下调用一次 Web 服务，并将响应作为输出。"
-      },
-      "parallel": {
-        "label": "并行",
-        "desc": "分流至所有传出连接。"
-      },
-      "join": {
-        "label": "汇合",
-        "desc": "等待全部分支、任意一个分支或 N 个分支汇合。"
-      },
-      "human": {
-        "label": "人工交互",
-        "desc": "提出问题并等待回答。"
-      },
-      "notify": {
-        "label": "通知",
-        "desc": "在通知中心发送报告或提醒。"
-      },
-      "memory_read": {
-        "label": "读取记忆",
-        "desc": "搜索记忆中的规则。"
-      },
-      "memory_write": {
-        "label": "写入记忆",
-        "desc": "记录一条经验或规则。"
-      },
-      "wait": {
-        "label": "等待",
-        "desc": "暂停指定时长，重启后仍可继续等待。"
-      },
-      "output": {
-        "label": "输出",
-        "desc": "根据模板生成输出并结束本次运行。"
-      }
-    },
-    "noMission": "未打开任务会话。"
+    "openInCanvas": "在画布中打开"
   },
   "session": {
     "logout": "退出登录",
@@ -803,7 +434,8 @@
     "passwordSaving": "正在保存…",
     "account": "账号",
     "profile": "个人资料",
-    "license": "许可证"
+    "license": "许可证",
+    "pluginLinksWaiting": "{count, plural, other {# 个请求待答复}}"
   },
   "profile": {
     "eyebrow": "账号",
@@ -937,83 +569,10 @@
       "report": "报告"
     },
     "urgent": "紧急",
-    "dismissed": "已忽略",
     "copy": "复制",
     "copied": "已复制",
     "copyFailed": "复制失败（浏览器拒绝访问剪贴板）",
-    "archiveTitle": "通知归档",
-    "loading": "正在加载…",
-    "empty": "暂无通知。",
-    "emptyFiltered": "没有符合所选类型的通知。",
-    "prefs": {
-      "title": "铃铛菜单",
-      "hint": "设置此账号在铃铛菜单和通知小组件中显示的内容。",
-      "types": "显示的通知类型",
-      "type": {
-        "action_required": "待你处理",
-        "alert": "提醒",
-        "report": "报告"
-      },
-      "lastType": "至少保留一种通知类型。",
-      "max": "最多显示",
-      "maxRange": "条通知（{min}–{max}）"
-    },
-    "sounds": {
-      "title": "提示音",
-      "hint": "设置此账号各类事件的提示音。你在打开的标签页或窗口内点击后，提示音只会在其中一处播放。",
-      "volume": "音量",
-      "muted": "已静音",
-      "sound": "提示音",
-      "listen": "试听{sound}",
-      "enable": "为“{event}”播放提示音",
-      "event": {
-        "taskStarted": {
-          "label": "任务开始",
-          "description": "你的看板任务开始运行时播放。每个任务只播放一次，重试时不再播放，后续的审查、合并和文档任务也不会播放。",
-          "toast": "同时显示通知",
-          "toastDescription": "即使关闭提示音，也会在屏幕上显示包含任务标题的通知。"
-        },
-        "taskDone": {
-          "label": "任务完成",
-          "description": "看板任务标记为已完成时播放。"
-        },
-        "taskBlocked": {
-          "label": "任务受阻或失败",
-          "description": "看板任务因受阻、失败或配额用尽而停止时播放。"
-        },
-        "missionDone": {
-          "label": "任务会话结束",
-          "description": "智能体在你发起的会话中结束一轮处理时播放。看板任务的会话有独立的提示音。"
-        },
-        "approval": {
-          "label": "需要确认",
-          "description": "智能体等待你处理权限请求或问题卡片时播放。"
-        }
-      },
-      "toast": {
-        "taskStarted": "任务开始"
-      },
-      "custom": {
-        "option": "自定义文件",
-        "browse": "为“{event}”选择音频文件",
-        "clear": "移除 {name}",
-        "error": {
-          "too_large": "该文件超过 {kib} KiB。",
-          "too_long": "该音频时长超过 {seconds} 秒。",
-          "unsupported": "此浏览器无法播放该文件。请尝试 WAV、MP3、OGG、FLAC 或 M4A 格式。",
-          "no_audio": "没有可用的音频输出。",
-          "failed": "无法保存提示音。请重试。"
-        }
-      },
-      "name": {
-        "chime": "风铃声",
-        "bell": "铃声",
-        "pop": "轻爆声",
-        "ping": "叮声",
-        "rise": "上扬音",
-        "fall": "下落音"
-      }
-    }
+    "empty": "暂无通知。"
   },
   "settings": {
     "title": "设置",
@@ -1243,44 +802,11 @@
       }
     }
   },
-  "orchestratorSelf": {
-    "state": "状态",
-    "rebuilding": "正在重新构建…",
-    "since": "启动时间",
-    "mem": "内存",
-    "build": "构建",
-    "restartTitle": "重启协调器进程会终止所有运行中的任务会话。需要确认。",
-    "rebuildTitle": "运行 npm run build，构建成功后重启。这会终止所有运行中的任务会话。需要确认。",
-    "confirm": "确定？",
-    "restarting": "正在重启…",
-    "restart": "重启",
-    "building": "正在构建…",
-    "rebuild": "重新构建"
-  },
   "common": {
     "cancel": "取消",
     "loading": "正在加载…",
     "close": "关闭",
     "save": "保存"
-  },
-  "gitRemoteCreate": {
-    "title": "创建远程仓库",
-    "repoName": "仓库名称",
-    "charsReplaced": "不允许的字符已替换为「-」",
-    "visibility": "可见性",
-    "private": "私有",
-    "public": "公开",
-    "publicWarning": "公开仓库会立即变得可被索引，任何人都可以克隆。请检查",
-    "publicWarningEnd": "，并确认提交历史中没有密钥等敏感信息。",
-    "description": "描述",
-    "optional": "选填",
-    "branchPushed": "要推送的分支",
-    "becomesDefault": "此分支将成为仓库的默认分支。",
-    "commitsWillLeave": "首次推送将上传 {count} 个提交。",
-    "account": "账号",
-    "unknown": "未知",
-    "creating": "正在创建…",
-    "createAndPush": "创建并推送"
   },
   "browserToggle": {
     "close": "收起浏览器",
@@ -1352,9 +878,9 @@
       "title": "输入另一台计算机的代码",
       "lead": "请在 Machines 插件的 {path} → 添加计算机中，输入另一台计算机显示的代码。",
       "licence": "你的许可证不包含 Machines 插件，因此此计算机未运行该插件。",
-      "off": "此计算机上的 Machines 插件已关闭，请在「插件」中通过对应卡片启用。",
+      "off": "此计算机上的 Machines 插件已关闭，请在「Marketplace」中通过对应卡片启用。",
       "other": "此计算机未运行 Machines 插件：{reason}",
-      "open": "在「插件」中打开 Machines"
+      "open": "在「Marketplace」中打开 Machines"
     },
     "codeTitle": "配对码",
     "codeHint": "在用于控制此计算机的另一台计算机上，打开 {path} → 添加计算机（须先启用 Machines 插件），然后输入此配对码和此计算机的地址。配对码仅可使用一次。",
@@ -1474,6 +1000,11 @@
     "countFailed": "{count} 条失败",
     "countRetrying": "{count} 条正在重试",
     "countQueued": "{count} 条等待处理",
+    "listener": {
+      "connecting": "正在连接",
+      "online": "在线",
+      "error": "未连接"
+    },
     "disabled": "已禁用",
     "handledBy": "由 {agent} 处理",
     "ownedBy": "归属：{name}",
@@ -1604,7 +1135,7 @@
         "appearance": "外观",
         "language": "语言",
         "notifications": "通知",
-        "voice": "语音听写",
+        "voice": "语音",
         "terminal": "终端"
       },
       "models": {
@@ -1664,7 +1195,7 @@
         "appearance": "主题 深色 浅色 模式 颜色 调色板 外观 皮肤",
         "language": "语言 区域 法语 英语 français 简体中文 翻译",
         "notifications": "推送 提醒 浏览器 声音 角标",
-        "voice": "麦克风 话筒 语音 听写 whisper gpt-live 对话 讲话",
+        "voice": "麦克风 话筒 语音 听写 whisper gpt-live 对话 讲话 通话",
         "terminal": "shell 控制台 pty 字体"
       },
       "models": {
@@ -1723,6 +1254,7 @@
       "TIMON_ALLOW_HTTP": "不安全 明文 http https tls",
       "TIMON_LOG_SYSTEM_PROMPT": "调试 提示词 日志 详细",
       "TIMON_GPT_LIVE_ENABLED": "语音 对话 openai 实时",
+      "TIMON_GPT_LIVE_PACE": "语音 对话 语速 速度 慢 快",
       "TIMON_PERMISSION_FORM_TIMEOUT_MS": "表单 问题 到期 过期 超时 倒计时 自主"
     }
   },
@@ -1739,45 +1271,6 @@
     "backendDefault": "{backend} · 默认模型",
     "clear": "移除",
     "saveFailed": "无法保存备用模型"
-  },
-  "dreamsPage": {
-    "improve": "改进建议",
-    "opportunity": "机会",
-    "loadInstrError": "无法加载指令",
-    "instrSaved": "指令已保存，将在下次做梦时生效",
-    "loadError": "无法加载梦境",
-    "kept": "已保留",
-    "rejected": "已拒绝",
-    "snoozed": "已暂缓",
-    "dreamStatus": "梦境：{label}",
-    "dreamingToast": "正在做梦…（最多几分钟）",
-    "failed": "失败",
-    "dreamDone": "做梦完成：{improve} 条改进建议、{opportunity} 个机会",
-    "dreamingEnabled": "已启用做梦，将在今晚运行一次",
-    "dreamingDisabled": "已停用做梦（例如休假时），夜间不会运行",
-    "tabActive": "待审核",
-    "tabAccepted": "已保留",
-    "tabSnoozed": "已暂缓",
-    "tabRejected": "已拒绝",
-    "toggleOnTitle": "做梦已启用，点击可停用（例如休假时）",
-    "toggleOffTitle": "做梦已停用，点击可重新启用",
-    "dreamingOn": "做梦已开启",
-    "dreamingOff": "做梦已关闭",
-    "instructions": "指令",
-    "dreaming": "正在做梦…",
-    "dreamNow": "立即做梦",
-    "instrHelp1": "每晚都会读取这些指令，以引导梦境内容（当前重点、切入角度、应避免的内容）。各部分",
-    "instrHelp2": "输出格式保持不变。",
-    "saving": "正在保存…",
-    "activeHelp": "这些想法由系统每晚做梦时生成。保留后可手动转为任务，不会自动执行；暂缓后会在 14 天后重新出现；拒绝后不会再次推荐。",
-    "noneActive": "没有待审核的想法。今晚将自动做梦，也可以点击“立即做梦”。",
-    "nothingHere": "暂无内容。",
-    "effort": "所需投入",
-    "conviction": "把握程度",
-    "source": "来源",
-    "keep": "保留",
-    "snooze": "暂缓",
-    "reject": "拒绝"
   },
   "llmDialog": {
     "missingModel": "缺少模型",
@@ -2012,6 +1505,8 @@
       "inProgress": "进行中",
       "missionEnded": "任务会话已结束",
       "missionFailed": "任务会话失败",
+      "needsDecision": "需要决定",
+      "noConclusion": "已停止，未得出结论",
       "verdictPass": "已批准",
       "verdictChanges": "需要修改",
       "verdictUnknown": "暂无结论",
@@ -2174,6 +1669,8 @@
       "nextMessage": "从下一条消息开始生效",
       "changed": "权限模式将从下一条消息起设为：{mode}",
       "changeFailed": "无法更改权限模式",
+      "agentKept": "智能体没有切换：仍在其自身的“{agentMode}”模式下运行。",
+      "agentKeptUnknown": "智能体没有切换：仍在其自身的模式下运行。",
       "bypassTitle": "要绕过权限检查吗？",
       "bypassConfirm": "智能体将直接运行所有工具，不显示允许或拒绝的确认卡片，也不进行分类判断，直到你选择其他模式。",
       "bypassCancel": "取消",
@@ -2233,11 +1730,9 @@
     "openRootInExplorer": "在系统文件管理器中打开根目录",
     "revealNoDesktop": "此文件位于运行 Timon 守护进程的计算机上，但该计算机没有可显示文件的桌面会话。请在该计算机上使用 Timon 桌面应用打开它。",
     "refreshFiles": "刷新文件列表",
-    "cannotOpen": "无法打开 {path}",
     "dirtyWorkingTreeConfirm": "工作树中有 {count} 个文件存在未提交的更改。仍要切换到“{branch}”吗？",
     "checkoutFailed": "切换分支失败",
     "refresh": "刷新",
-    "clean": "无未提交的更改",
     "occupiedByWorktree": "已被工作树占用",
     "currentBranch": "当前分支",
     "openInSystemExplorer": "在系统文件管理器中打开 — {name}",
@@ -2254,10 +1749,6 @@
       "pathCopied": "路径已复制",
       "pathCopyFailed": "无法复制路径（浏览器拒绝访问剪贴板）"
     },
-    "less": "收起",
-    "attachedClickToDetach": "已添加，点击移除",
-    "clickToAttach": "点击添加到智能体",
-    "availableNatively": "仅由 Claude Code 智能体原生加载，Codex 等其他后端不加载（无法手动添加）",
     "stepIndex": "第 {n} 步",
     "editAgent": "编辑 {name}",
     "thinkingLabel": "推理",
@@ -2270,6 +1761,7 @@
     "originMissionReturn": "任务会话结果",
     "originDispatcher": "任务说明",
     "originFork": "分叉",
+    "originChannel": "消息服务",
     "originSystem": "系统",
     "handover": {
       "titleRecovery": "原生会话不可用",
@@ -2294,6 +1786,7 @@
       "title": "聊天外观",
       "flatBubbles": "无边框消息气泡",
       "flatInput": "无边框输入框",
+      "showTitle": "对话标题",
       "toolCalls": "工具调用",
       "enterWhileWorking": "智能体工作时按 Enter 的操作",
       "enterWhileWorkingMode": {
@@ -2430,8 +1923,6 @@
     "deactivate": "停用",
     "restore": "恢复",
     "switch": "仍要切换",
-    "convert": "转换",
-    "renew": "续期",
     "detach": "分离",
     "cut": "仍要剪切",
     "discardChanges": "放弃未保存的更改？",
@@ -2483,6 +1974,7 @@
     }
   },
   "editPage": {
+    "mcpAccountConnectorsBlocked": "账户连接器对所有代理均已屏蔽。可在“Marketplace → 连接器”页面底部更改。",
     "tabs": {
       "label": "智能体设置",
       "avatar": "头像",
@@ -2595,9 +2087,6 @@
   "route": {
     "unknown": "没有为 {path} 注册页面。",
     "loading": "正在加载插件…",
-    "pluginOff": "此插件已关闭。",
-    "pluginOffHint": "请在插件库中启用此插件后再使用 {path}。",
-    "openPlugins": "打开插件库",
     "forbiddenTitle": "访问被拒绝",
     "forbidden": "你没有权限查看此页面。"
   },
@@ -2609,21 +2098,9 @@
     "topbarCenterWidgets": "顶部栏中央"
   },
   "widgetCatalog": {
-    "botsRail": {
-      "title": "TIMs",
-      "description": "按团队和项目分组显示你的 TIM 与项目智能体；选择一个即可打开聊天。"
-    },
     "clock": {
       "title": "时钟",
       "description": "显示当前时间和日期。"
-    },
-    "dreams": {
-      "title": "梦境",
-      "description": "智能体昨夜想出的改进建议和新机会，等你审阅。"
-    },
-    "vault": {
-      "title": "知识库关系图",
-      "description": "用关系图展示知识库里的笔记及其链接。"
     },
     "recentMissions": {
       "title": "近期任务会话",
@@ -2645,14 +2122,6 @@
       "title": "项目待办",
       "description": "查看单个项目的待办笔记，可整理其中的想法、转为任务或关闭。"
     },
-    "workflowRuns": {
-      "title": "工作流运行记录",
-      "description": "查看各工作流最近的运行记录和结果。"
-    },
-    "projects": {
-      "title": "项目概览",
-      "description": "查看你的项目；点击即可在「智能体」页面打开项目。"
-    },
     "workingAgents": {
       "title": "工作中的智能体",
       "description": "查看正在工作的智能体，置顶项优先；点击即可打开聊天。可显示所有智能体、仅显示协调器，或按项目分组。"
@@ -2669,69 +2138,17 @@
       "title": "智能体注入内容",
       "description": "查看 Timon 在智能体启动时提供的规则、记忆、技能等内容，排查行为偏差。"
     },
-    "bell": {
-      "title": "通知铃",
-      "description": "在铃铛上显示当前通知数量；点击可打开列表。"
-    },
-    "newAgentChat": {
-      "title": "新建智能体聊天",
-      "description": "用一张空白卡片为另一个智能体打开聊天。"
-    },
-    "agentChat": {
-      "title": "智能体聊天",
-      "description": "在控制台与 {agent} 聊天；可在顶部添加其他智能体的头像，方便切换。"
-    },
     "missionsList": {
       "title": "任务会话列表",
       "description": "查看当前聊天中智能体的任务会话；可选择、新建或停止会话。"
-    },
-    "files": {
-      "title": "文件",
-      "description": "浏览和编辑项目工作目录中的文件。"
-    },
-    "gitBranches": {
-      "title": "分支",
-      "description": "仓库的工作区和分支：查看更改，切换分支。"
-    },
-    "gitGraph": {
-      "title": "提交图",
-      "description": "仓库的提交关系图，以及其分支和工作树。"
-    },
-    "gitPublish": {
-      "title": "发布",
-      "description": "仓库的发布状态：远程、待推送的提交、推送和拉取。"
     },
     "agentTasks": {
       "title": "智能体任务清单",
       "description": "查看智能体为当前任务会话维护的清单。"
     },
-    "videoFactory": {
-      "title": "视频工厂",
-      "description": "查看每项视频作业在当前步骤的进度。"
-    },
-    "docker": {
-      "title": "Docker 容器",
-      "description": "查看项目服务栈是否正在运行、可用的本地 URL，以及哪些服务已停止；可启动、重启或停止服务栈。"
-    },
-    "timonDaemon": {
-      "title": "Timon 守护进程",
-      "description": "在 timon 项目中查看 Timon 自身的状态。"
-    },
     "missionDetails": {
       "title": "任务会话详情",
       "description": "查看当前聊天中任务会话的状态、模型和费用。"
-    },
-    "agentSkills": {
-      "title": "智能体技能",
-      "description": "查看并启用或停用当前聊天中智能体的技能。"
-    },
-    "mcpServers": {
-      "title": "MCP 服务器",
-      "description": "查看并启用或停用当前聊天中智能体的 MCP 服务器。"
-    },
-    "trace": {
-      "title": "任务会话追踪",
-      "description": "逐步查看当前聊天中任务会话的对话轮次和工具调用。"
     }
   },
   "widgets": {
@@ -2789,7 +2206,6 @@
     "transparent": "透明背景",
     "untitled": "隐藏标题",
     "detach": "拆分标签页",
-    "manage": "管理",
     "tabs": "小组件",
     "insert": "插入到此处",
     "append": "添加到下方",
@@ -2817,22 +2233,20 @@
   },
   "secretsPage": {
     "title": "机密",
-    "subtitle": "API 密钥和令牌以加密方式存储，仅在你授权的范围内提供给智能体。",
-    "writeOnlyNotice": "默认不显示已存储的值。要查看，请点击「显示」（需输入账户密码）；要修改，请替换该值。",
-    "new": "新建机密",
-    "refresh": "刷新",
-    "empty": "尚无机密。守护进程仍会读取 ~/.timon/secrets.env，但未向任何智能体授权。",
+    "new": "新建",
+    "empty": "还没有密钥。创建一个，再开放给需要它的智能体。",
+    "noMatch": "没有匹配的机密。",
+    "gone": "没有名为 {name} 的密钥。",
     "saved": "机密已保存。",
     "confirmDelete": "删除 {name}？依赖它的智能体将无法再访问它。",
-    "configured": "已配置",
+    "confirmDeleteValue": "删除 {name} 的这个值？",
     "notConfigured": "未配置",
-    "daemonOnly": "仅限守护进程",
-    "updatedAt": "更新于 {date}",
-    "edit": "编辑",
-    "delete": "删除",
-    "editTitle": "编辑机密",
     "newTitle": "新建机密",
-    "keepValue": "保留已存储的值",
+    "newHint": "在你把它开放给项目、智能体或插件之前，没有人能收到。",
+    "create": "创建",
+    "replace": "替换",
+    "replaceValue": "替换值",
+    "replaceTitle": "替换 {name} 的值",
     "reveal": {
       "title": "显示 {name}",
       "askPassword": "请验证账户密码以查看此机密。",
@@ -2851,60 +2265,31 @@
       "close": "关闭",
       "button": "显示"
     },
-    "search": "搜索机密",
-    "filterProject": "按项目筛选",
-    "filterProjectHint": "仅显示此项目可访问的机密：全局机密和已授予此项目的机密。",
-    "allProjects": "所有项目",
-    "noMatch": "没有匹配的机密。",
-    "valueHidden": "已存储，不显示。",
-    "replace": "替换",
-    "grantsHint": "授权范围可叠加。未设置范围时，机密仅保留在守护进程中，不会提供给任何智能体。全局范围覆盖所有智能体，但不覆盖插件；插件必须按名称单独授权。",
-    "backendReservationHint": "「仅限后端」不是新增授权对象，而是收紧密钥的使用范围：密钥只进入指定后端的进程，其他后端、智能体工具和插件均无法获取。其余授权范围决定该后端的哪些任务会话可以获得密钥；未设置其他范围时，该后端的所有会话都可获得。移除此限制后，其余范围内的任务会话无论使用哪个后端，都可获得密钥。",
-    "removeGrant": "移除此授权范围",
-    "addGrant": "添加授权范围",
-    "noScopeRef": "无可用项",
-    "pluginGrant": {
-      "title": "向插件授予机密",
-      "ask": "要向插件 {plugin} 授予机密 {name} 吗？",
-      "inject": "该插件可以读取机密的值。只有这个插件会收到该机密，全局共享不覆盖插件。",
-      "broker": "该插件可使用此机密调用 {hosts}，但始终无法看到机密的值。调用还要求插件清单声明 http:outbound 权限，且目标主机已通过 pluginPolicy.http.allow 或 pluginPolicy.http.byPlugin 向该插件开放。",
-      "revoke": "你可以随时在机密编辑器中撤销授权。",
-      "missing": "机密库中没有名为 {name} 的机密。请先创建，再在机密编辑器中向插件授权。",
-      "already": "插件 {plugin} 已获授 {name}。",
-      "choose": "有多个名为 {name} 的机密。请选择要授予的机密：",
-      "grant": "授权",
-      "done": "已将 {name} 授予 {plugin}。"
-    },
     "field": {
       "name": "名称",
       "nameHint": "环境变量标识符：仅可使用大写字母、数字和下划线，且必须以字母开头。",
       "value": "值",
       "valuePlaceholder": "粘贴机密值",
-      "mode": "模式",
-      "grants": "授权范围",
       "note": "备注",
-      "brokerPreset": "守护进程如何使用此机密",
+      "brokerPreset": "Timon 如何使用此机密",
       "brokerHosts": "允许的主机",
-      "brokerHostsHint": "每行一个主机名。必须设置允许列表，否则任何智能体都能让守护进程将密钥发送到任意地址。请填写完整主机名或 .domain 后缀，不要包含协议或路径。",
+      "brokerHostsHint": "每行一个主机名。必须设置允许列表，否则任何智能体都能让 Timon 将密钥发送到任意地址。请填写完整主机名或 .domain 后缀，不要包含协议或路径。",
       "brokerHeader": "请求头名称",
-      "brokerQuery": "查询参数名称",
-      "brokerTemplate": "请求头值",
-      "brokerTemplateHint": "守护进程会将 '{{value}}' 替换为已存储的机密值。"
+      "brokerJson": "规范 (JSON)"
     },
-    "scope": {
-      "global": "全局",
-      "project": "项目",
-      "agent": "智能体",
-      "plugin": "插件",
-      "backend": "仅限后端"
+    "brokerSpecKept": "已保留原有代理配置。",
+    "brokerSpecEdit": "修改配置",
+    "brokerPreset": {
+      "bearer": "Bearer 令牌",
+      "header": "自定义请求头",
+      "git": "GitHub (git)",
+      "advanced": "自定义模板"
     },
-    "mode": {
-      "inject": "注入",
-      "broker": "代理"
-    },
-    "modeHint": {
-      "inject": "智能体通过环境变量接收密钥。",
-      "broker": "智能体只能获取调用结果，无法获取密钥。"
+    "brokerPresetHint": {
+      "bearer": "通过 Authorization 请求头发送：Bearer 后接已存储的值。",
+      "header": "通过你指定名称的请求头发送，该请求头只包含已存储的值。",
+      "git": "Timon 在任务会话的工作树中响应 Git 凭据协议请求。",
+      "advanced": "直接编辑规范：类型、主机以及值的注入方式。"
     },
     "error": {
       "name": "名称无效：仅可使用大写字母、数字和下划线，且必须以字母开头。",
@@ -2912,25 +2297,103 @@
       "brokerHosts": "代理模式至少需要一个允许的主机。",
       "brokerHostFormat": "主机只需填写主机名，不能包含协议、端口、路径或通配符。",
       "brokerHeader": "必须填写请求头名称。",
-      "brokerQuery": "必须填写查询参数名称。",
       "brokerTemplate": "请求头值必须包含 '{{value}}'。",
-      "brokerReserved": "代理模式的机密不能设为仅限后端，否则任何请求都无法使用它。请移除后端范围或切换到注入模式。"
+      "brokerJson": "该 JSON 不是有效的代理规范。"
     },
-    "brokerSpecKept": "已保留原有代理配置。",
-    "brokerSpecEdit": "修改配置",
-    "brokerPreset": {
-      "bearer": "Bearer 令牌",
-      "header": "自定义请求头",
-      "query": "查询参数",
-      "git": "Git 凭据",
-      "advanced": "自定义模板"
+    "pluginGrant": {
+      "title": "向插件授予机密",
+      "broker": "该插件可使用此机密调用 {hosts}，但始终无法看到机密的值。调用还要求插件清单声明 http:outbound 权限，且目标主机已通过 pluginPolicy.http.allow 或 pluginPolicy.http.byPlugin 向该插件开放。",
+      "choose": "有多个名为 {name} 的机密。请选择要授予的机密：",
+      "grant": "授权",
+      "ask": "把 {name} 开放给 {plugin}？",
+      "already": "{plugin} 已经收到 {name}。",
+      "done": "已把 {name} 开放给 {plugin}。",
+      "inject": "该插件将能读取它的值，且只有这个插件能收到：向所有智能体开放的密钥不会到达插件。",
+      "revoke": "你可以随时在密钥详情中撤回。",
+      "missing": "保险库中没有名为 {name} 的密钥。请先创建，再在其详情中开放给该插件。"
     },
-    "brokerPresetHint": {
-      "bearer": "通过 Authorization 请求头发送：Bearer 后接已存储的值。",
-      "header": "通过你指定名称的请求头发送，该请求头只包含已存储的值。",
-      "query": "通过你指定名称的查询参数发送。智能体仍无法看到该值。",
-      "git": "守护进程在任务会话的工作树中响应 Git 凭据协议请求。",
-      "advanced": "自行填写请求头名称和替换模板。"
+    "phrase": {
+      "everyone": "所有智能体",
+      "daemonOnly": "仅 Timon",
+      "theAgents": "智能体",
+      "withOwnValue": "{base} · {who} 使用单独的值",
+      "withOwnValues": "{base} · {count} 个单独的值",
+      "usedByTimonFor": "Timon 为{who}使用",
+      "reservedFor": "仅限 {backend} 后端的凭据使用（不会进入智能体的环境）",
+      "unusable": "无法使用：经由代理调用，但仅限 {backend} 后端的凭据使用",
+      "neverShown": "从不显示",
+      "until": "直到 {date}",
+      "expiredOn": "{date} 已到期"
+    },
+    "summary": {
+      "general": "所有智能体都收到通用值。",
+      "apartAndGeneral": "{who} 使用自己的值，其他智能体都收到通用值。",
+      "apartOnly": "收到者：{who}。其他智能体收不到。",
+      "nobody": "没有人收到：只有 Timon 保管。",
+      "onBackend": "仅限 {backend} 后端的凭据使用，不会进入智能体的环境。",
+      "unusable": "无法使用：Timon 通过代理调用，而代理从不提供限定到某个后端（{backend}）的密钥。请移除后端条件，或将其作为环境变量使用。",
+      "until": "直到 {date}。",
+      "expired": "自 {date} 起不再分发。"
+    },
+    "usage": {
+      "inject": "环境变量",
+      "injectHint": "智能体在自己的环境中收到该值。",
+      "broker": "由 Timon 使用，从不显示",
+      "brokerHint": "Timon 代替智能体发起调用，且仅限这些主机。",
+      "variable": "变量名为"
+    },
+    "brokerAdvanced": "高级模式 (JSON)",
+    "brokerSimple": "返回模板",
+    "recipient": {
+      "everyone": "所有智能体",
+      "project": "项目",
+      "agent": "智能体",
+      "plugin": "插件",
+      "projectNamed": "项目 {name}",
+      "agentNamed": "智能体 {name}",
+      "pluginNamed": "插件 {name}",
+      "theProject": "项目 {name}",
+      "theAgent": "智能体 {name}",
+      "thePlugin": "插件 {name}",
+      "kindLabel": "接收方",
+      "refLabel": "具体哪个",
+      "none": "无可选项"
+    },
+    "access": {
+      "receivedBy": "接收方",
+      "remove": "移除",
+      "addRecipient": "添加",
+      "deleteValue": "删除此值"
+    },
+    "apart": {
+      "title": "单独的值",
+      "hint": "同名 {name}，但只属于某一个接收方。",
+      "add": "添加值"
+    },
+    "condition": {
+      "addTitle": "添加条件",
+      "extendTitle": "延期",
+      "backendKind": "仅限某个后端的凭据",
+      "expiryKind": "直到某天",
+      "backendHint": "只有该后端自己的进程会通过配置档案的凭据收到它。它不会进入智能体的环境，代理也不会提供它。",
+      "expiryHint": "过了这一天，没有人再能收到。",
+      "forValue": "针对哪个值",
+      "add": "添加",
+      "extend": "延期"
+    },
+    "history": {
+      "empty": "还没有人收到或使用过这个密钥。",
+      "denied": "已拒绝",
+      "mission": "任务",
+      "kind": {
+        "inject": "在环境中收到",
+        "broker": "Timon 发起的调用",
+        "reveal": "已显示值",
+        "create": "已创建",
+        "request": "已请求",
+        "erase": "已清除",
+        "fill": "在浏览器中输入"
+      }
     }
   },
   "pluginsPage": {
@@ -2938,12 +2401,11 @@
     "title": "此设备上安装的插件",
     "subtitle": "查看此设备上安装的所有插件，包括未启用的插件。停用插件不会删除本地文件或设置。",
     "inserts": "接入位置",
-    "insertsNone": "无（仅主机端）",
     "modifies": "修改项",
     "contains": "安装内容",
-    "enable": "启用 {name}",
-    "disable": "停用 {name}",
     "notInLicence": "不在你的许可证范围内",
+    "revoked": "已被 Timon 撤销：不再运行，其数据会保留。",
+    "revokedReason": "已被 Timon 撤销（{reason}）：不再运行，其数据会保留。",
     "coreLocked": "核心模块，守护进程必须依赖它才能运行。",
     "themeLocked": "此模块提供所有颜色变量，停用后应用将没有配色。请在「外观」中更换主题。",
     "layoutLocked": "此模块绘制整个界面，停用后应用将一片空白。请在「外观」中更换布局。",
@@ -3234,28 +2696,6 @@
     "transfer_pending": "上一台设备的令牌尚未过期。请等待令牌过期后再激活此设备。",
     "transfer_pending_until": "上一台设备的令牌尚未过期。此设备可从 {until} 起激活。"
   },
-  "todoOutcomes": {
-    "fieldResolution": "处理结果",
-    "resolutionHint": "每次变更都会连同公开备注一起通知作者，发送到其所在的频道。点击当前选中的结果可将其清除。",
-    "resolutionClosesHint": "此结果也会关闭该想法，并连同公开备注一起发送到作者所在的频道。",
-    "fieldDuplicateOf": "重复项编号",
-    "duplicateOfInvalid": "请输入 TIM-0001 或 SUG-0001 格式的编号。",
-    "fieldPublicNote": "公开备注",
-    "publicNotePlaceholder": "给作者留句话：改了什么、还缺什么…",
-    "publicNoteWarning": "无论想法来自哪里，作者都能看到这条备注。请将不宜公开的细节留在描述中。",
-    "noteOnlyWarning": "备注会保存，但不会通知作者。如需通知作者，请同时设置处理结果。",
-    "resolution": {
-      "fixed": "已修复",
-      "declined": "不采纳",
-      "duplicate": "重复",
-      "needs_info": "需要补充信息",
-      "in_progress": "进行中",
-      "planned": "已计划"
-    },
-    "save": "保存处理结果",
-    "saved": "处理结果已保存",
-    "saveError": "无法保存处理结果"
-  },
   "projectTodo": {
     "detail": {
       "title": "想法 #{id}",
@@ -3378,10 +2818,8 @@
       "close": "关闭"
     },
     "choice": {
-      "title": "语音输入引擎",
-      "intro": "选择在 {machine} 上用于聊天和控制台语音模式的引擎。",
+      "title": "引擎",
       "auto": "自动",
-      "autoHint": "优先使用 Timon 自带的引擎。在浏览器中，优先使用浏览器的识别功能，而不是插件。",
       "webSpeech": "浏览器（Web Speech）",
       "webSpeechHint": "使用浏览器的语音识别功能。Chrome 和 Edge 会将语音发送到各自厂商的服务。",
       "unavailableOption": "{engine}（不可用）",
@@ -3438,15 +2876,15 @@
       }
     },
     "settings": {
-      "title": "本地语音输入（桌面应用）",
+      "models": "模型",
+      "manage": "管理",
       "description": "桌面应用在本机处理语音输入，语音数据不会离开本机。语音模型大小为 {size}，只需下载一次。",
       "descriptionNoSize": "桌面应用在本机处理语音输入，语音数据不会离开本机。所用的语音模型只需下载一次。",
       "notDownloaded": "尚未下载语音模型。",
       "delete": "删除语音模型"
     },
     "voice": {
-      "intro": "桌面应用在本机处理语音输入，语音数据不会离开本机。语音模型只需下载一次，并保存在本机。",
-      "language": "语音输入语言",
+      "language": "语言",
       "auto": "自动",
       "languageHint": "语音输入语言为 {language}。如果最擅长识别该语言的模型已安装，就会使用它。",
       "languageAutoHint": "自动模式由模型判断语言。语句较短时，模型可能切换到英语。",
@@ -3537,11 +2975,9 @@
     "hint": "跟随浏览器或电脑的语言设置。更改后会重新加载页面。"
   },
   "voiceSettings": {
-    "title": "语音听写",
-    "graceHint": "短暂停顿不会打断听写。连续静默 {seconds} 秒后会自动结束，也可以随时手动停止。",
+    "title": "听写",
     "pushToTalk": "按住按键说话",
     "pushToTalkDescription": "按住按键时开始听写，松开即停止。关闭此功能后，点击麦克风按钮即可开始或停止听写。",
-    "key": "按键",
     "keyDescription": "按下要用于听写的按键，按 Esc 可取消。不能使用会输入文字的按键，以免影响消息输入。",
     "changeKey": "更改按键",
     "capturing": "请按下一个键…",
@@ -3679,148 +3115,18 @@
       "tasks": "待处理任务"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live 语音通话",
-    "description": "在任务会话中直接开口交流，自然轮流说话，也能随时打断。语音由 OpenAI GPT-Live 处理，具体工作仍由会话中的智能体执行，回复也会写入聊天。",
-    "enable": "启用语音通话模式",
-    "enableDescription": "在聊天的麦克风旁添加通话按钮。OpenAI 会按语音使用时长向你的密钥所属账号收费，约每分钟 0.05 美元。",
-    "key": "OpenAI API 密钥",
-    "keyPresent": "已存入保险库",
-    "keyMissing": "未设置",
-    "keyDescription": "以 {name} 为名称存入密钥保险库。只有守护进程可以读取，任何智能体都不会收到此密钥。保存后不会再显示。",
-    "keyReplacePlaceholder": "输入新密钥以替换已保存的密钥",
-    "saveKey": "保存到保险库",
-    "replaceKey": "替换",
-    "keySaved": "密钥已存入保险库。",
-    "keyFailed": "无法保存密钥。",
-    "keyForbidden": "你的账号无权写入密钥保险库。",
-    "toggleFailed": "无法更改此设置。",
-    "needsKey": "保存密钥后才会显示语音通话功能。"
-  },
-  "gptLive": {
-    "start": "开始语音通话（GPT-Live）",
+  "voiceCall": {
+    "start": "开始语音通话",
     "stop": "结束语音通话",
     "connecting": "正在连接语音通话…",
     "live": "语音通话中",
-    "errorDisabled": "GPT-Live 已在 {settingsPath} 中禁用。",
-    "errorNoKey": "保险库中没有 GPT-Live API 密钥，请在 {settingsPath} 中添加。",
-    "errorBadKey": "OpenAI 拒绝了 GPT-Live API 密钥。",
-    "errorRateLimited": "OpenAI 目前限制了 GPT-Live 会话，请稍后重试。",
-    "errorMic": "麦克风访问权限被拒绝。",
-    "errorGeneric": "无法开始语音通话：{detail}",
-    "errorDropped": "语音通话已中断。",
-    "closing": "正在结束语音通话…",
-    "voiceTag": "语音",
-    "voiceUserHint": "GPT-Live 通话中的发言（语音转写）",
-    "voiceAgentHint": "由 GPT-Live 朗读"
-  },
-  "routinesPage": {
-    "edit": "编辑例行任务",
-    "new": "新建例行任务",
-    "close": "关闭",
-    "name": "名称 *",
-    "namePlaceholder": "每日备份、每周审计…",
-    "prompt": "提示词 / 任务说明 *",
-    "promptPlaceholder": "智能体每次触发时要做什么",
-    "agent": "智能体 *",
-    "taskType": "任务类型",
-    "cron": "Cron 表达式 *",
-    "project": "项目（标识符，可选）",
-    "enabled": "已启用",
-    "mcpServers": "每个任务的 MCP 服务器",
-    "mcpServersHint": "任务启动时没有 MCP 服务器：请选择智能体每次运行所需的服务器。",
-    "noMcpServers": "未配置 MCP 服务器",
-    "cancel": "取消",
-    "saving": "正在保存…",
-    "creating": "正在创建…",
-    "save": "保存",
-    "create": "创建例行任务",
-    "updated": "例行任务已更新",
-    "created": "例行任务已创建",
-    "failed": "操作失败：{status}",
-    "toggleFailed": "无法切换例行任务的启用状态",
-    "deleteConfirm": "要删除此例行任务吗？",
-    "deleted": "例行任务已删除",
-    "deleteFailed": "无法删除例行任务",
-    "conversionFailed": "转换失败",
-    "workflowCreated": "工作流已创建",
-    "newButton": "+ 新建例行任务",
-    "count": "{count} 个例行任务",
-    "empty": "尚未配置例行任务。创建后可通过 Cron 定期向看板添加任务。",
-    "disable": "点击禁用",
-    "enable": "点击启用",
-    "next": "下次：{date}",
-    "last": "上次：{date}",
-    "delete": "删除",
-    "presets": {
-      "every5": "每 5 分钟",
-      "hourly": "每小时",
-      "daily9": "每天上午 9 点",
-      "daily2": "每天凌晨 2 点",
-      "monday9": "每周一上午 9 点",
-      "monthly": "每月 1 日上午 9 点"
-    }
+    "dictationStopped": "听写已停止：语音通话正在使用麦克风。",
+    "dictationBlocked": "语音通话正在使用麦克风。请先结束通话再听写。",
+    "tag": "语音",
+    "userHint": "语音通话中的发言（语音转写）",
+    "agentHint": "语音通话中说出的内容"
   },
   "triggersPage": {
-    "eventUnavailable": {
-      "event_not_registered": "此插件事件当前未注册。",
-      "owner_not_an_account": "此触发器没有可接收插件事件的所属账户。",
-      "owner_cannot_use_plugin": "触发器的所有者无法使用此插件。"
-    },
-    "title": "触发器",
-    "subtitle": "按计划、收到 Webhook 或发生内部事件时，可自动执行操作，例如创建待办想法、向智能体分派任务或发送通知。",
-    "tabsLabel": "触发来源",
-    "tabs": {
-      "routines": "例行任务",
-      "webhooks": "Webhook",
-      "events": "事件"
-    },
-    "tabHints": {
-      "routines": "定时计划（cron）：每到设定时间就执行操作。",
-      "webhooks": "外部服务使用密钥签名，向 Timon 的指定地址发起请求。",
-      "events": "由 Timon 内部事件触发，例如任务关闭、任务会话结束、智能体发送消息或收到通知。"
-    },
-    "redirecting": "例行任务页面已移至「触发器」下的「例行任务」标签页…",
-    "loopback": {
-      "body": "守护进程仅监听本机（回环地址）。如需从外部访问 Webhook，必须自行配置隧道或反向代理；Timon 不会主动开放访问。",
-      "none": "未经身份验证的路由仅响应本机直接发给守护进程的请求。切勿通过隧道对外开放此类路由。"
-    },
-    "scheduleTriggers": "定时触发器",
-    "scheduleTriggersHint": "按计划创建待办想法、发送通知或按模板向智能体分派任务。",
-    "loading": "正在加载…",
-    "forbidden": "你的账号没有管理触发器所需的 triggers:manage 权限。",
-    "loadFailed": "无法加载触发器：{error}",
-    "count": "{count} 个触发器",
-    "empty": {
-      "schedule": "暂无定时触发器。",
-      "webhook": "暂无 Webhook。创建一个，让 GitHub、GitLab 或机器人等服务向 Timon 提交工作。",
-      "event": "暂无事件触发器。"
-    },
-    "enable": "点击启用",
-    "disable": "点击停用",
-    "delete": "删除",
-    "deleteConfirm": "要删除触发器「{name}」吗？它的日志也会一并删除。",
-    "deleted": "已删除触发器",
-    "copyUrl": "复制 Webhook 地址",
-    "urlCopied": "已复制地址",
-    "copyFailed": "复制失败：剪贴板拒绝了此次操作。",
-    "byAgent": "由 {agent} 发出",
-    "auth": {
-      "github": "GitHub 签名",
-      "gitlab": "GitLab 令牌",
-      "standard": "Standard Webhooks",
-      "generic": "Timon 签名",
-      "none": "无身份验证"
-    },
-    "events": {
-      "task_done": "任务完成",
-      "task_blocked": "任务受阻",
-      "mission_complete": "任务会话结束",
-      "agent_message": "智能体消息",
-      "notification": "通知",
-      "todo_done": "待办想法已完成",
-      "todo_resolved": "待办想法处理结果"
-    },
     "actions": {
       "todo": "待办想法",
       "task": "智能体任务",
@@ -3828,226 +3134,6 @@
       "workflow": "运行工作流",
       "webhook": "发送 Webhook",
       "script": "运行脚本"
-    },
-    "sources": {
-      "schedule": "定时",
-      "webhook": "Webhook",
-      "event": "事件"
-    },
-    "new": {
-      "schedule": "+ 新建定时触发器",
-      "webhook": "+ 新建 Webhook",
-      "event": "+ 新建事件触发器"
-    },
-    "saved": "已保存触发器",
-    "rotate": "更换密钥",
-    "rotateConfirm": "要为「{name}」更换密钥吗？当前密钥会立即失效，必须更新发送方的配置。",
-    "rotateFailed": "守护进程未返回密钥",
-    "rotateOutbound": "更换签名密钥",
-    "rotateOutboundConfirm": "要为「{name}」更换签名密钥吗？接收方在配置新密钥前会拒绝它的请求。",
-    "scriptApproval": {
-      "unapproved": "脚本未批准",
-      "changed": "脚本在批准后已更改",
-      "reapprove": "重新批准",
-      "confirm": "按当前状态批准“{name}”的脚本？之后的运行将使用这些文件。",
-      "done": "脚本已批准"
-    },
-    "secret": {
-      "title": "Webhook 密钥",
-      "outboundTitle": "出站请求签名密钥",
-      "howtoOutbound": "将此密钥粘贴到接收服务的配置中。每个请求都携带 webhook-id、webhook-timestamp 和 webhook-signature（遵循 Standard Webhooks，使用此 whsec_ 密钥对 \"id.timestamp.body\" 计算 HMAC-SHA256）。此密钥不用于 Timon 接收的任何 Webhook。",
-      "once": "请立即复制，关闭后不再显示。如果丢失，请为此 Webhook 更换密钥。",
-      "label": "密钥（已遮盖）",
-      "copy": "复制密钥",
-      "copied": "已复制密钥",
-      "copyFailed": "复制失败：密钥已显示并选中，请在关闭前手动复制（Ctrl+C / ⌘C）。",
-      "revealedLabel": "密钥（因复制失败而显示）",
-      "done": "我已复制",
-      "howto": {
-        "github": "GitHub：打开仓库的 Settings → Webhooks → Add webhook。将下方地址填入 Payload URL，将内容类型设为 application/json，并将此密钥填入 Secret。",
-        "gitlab": "GitLab：打开 Settings → Webhooks。将下方地址填入 URL，将此密钥填入 Secret token。GitLab 会原样发送令牌，因此截获的请求可被重放。如果发送方支持签名，建议优先使用签名方式。",
-        "standard": "Standard Webhooks（Svix、Clerk、Resend 等）：将此签名密钥（whsec_…）粘贴到提供商的端点设置中。",
-        "generic": "自定义发送方：发送 X-Timon-Timestamp（Unix 时间戳，单位为秒）和 X-Timon-Signature: sha256=<hex HMAC-SHA256 of \"timestamp.body\" with this secret>。超过 5 分钟的请求会被拒绝。",
-        "none": "无需密钥：此路由仅响应来自本机的请求。"
-      }
-    },
-    "editor": {
-      "newTitle": "新建{source}触发器",
-      "editTitle": "编辑{source}触发器",
-      "steps": {
-        "source": "来源",
-        "filter": "筛选",
-        "action": "操作"
-      },
-      "stepN": "{n}. {label}",
-      "next": "下一步",
-      "back": "上一步",
-      "create": "创建触发器",
-      "refused": "守护进程拒绝了请求：{error}",
-      "discardPrompt": "要放弃对此触发器的修改吗？",
-      "keepEditing": "继续编辑",
-      "discard": "放弃修改",
-      "name": "名称 *",
-      "namePlaceholder": {
-        "schedule": "每周摘要",
-        "webhook": "GitHub 议题",
-        "event": "任务受阻提醒"
-      },
-      "cron": "Cron 表达式 *",
-      "tz": "时区（可选）",
-      "tzHint": "填写 IANA 时区名称。留空则使用守护进程的时区。",
-      "slug": "路由名称 *",
-      "slugHint": "仅使用小写字母、数字和连字符。此名称将作为请求地址的最后一段。",
-      "auth": "身份验证",
-      "authHint": {
-        "github": "X-Hub-Signature-256：请求正文的 HMAC。创建时自动生成密钥。",
-        "gitlab": "X-Gitlab-Token：每次请求都发送密钥原文。",
-        "standard": "使用 webhook-id、webhook-timestamp 和 webhook-signature 请求头，允许 ±5 分钟的时间偏差。",
-        "generic": "使用 X-Timon-Timestamp 和 X-Timon-Signature，允许 ±5 分钟的时间偏差。",
-        "none": "不验证来源：仅接受本机直接发给守护进程的请求。"
-      },
-      "event": "事件",
-      "advanced": "请求限流与合并",
-      "rateLimit": "每分钟请求数（默认 30）",
-      "coalesceKey": "合并依据（字段路径）",
-      "coalesceQuiet": "静默期（秒）",
-      "coalesceMax": "最长等待时间（秒，可选）",
-      "coalesceHint": "同一对象的多次连续请求会合并，静默期结束后只执行一次操作。如果请求一直未停，也会在达到最长等待时间时执行一次。",
-      "enabled": "已启用",
-      "noFilterForSchedule": "定时触发没有载荷，无需筛选。请继续配置操作。",
-      "filterMode": "筛选",
-      "filterModes": {
-        "none": "所有请求",
-        "simple": "按条件筛选",
-        "json": "JSON（高级）"
-      },
-      "combine": "执行条件",
-      "combineAll": "满足所有条件",
-      "combineAny": "满足任一条件",
-      "conditionPath": "条件 {n} 的路径",
-      "conditionOp": "条件 {n} 的运算符",
-      "conditionValue": "条件 {n} 的值",
-      "removeCondition": "移除条件 {n}",
-      "caseInsensitive": "忽略大小写",
-      "addCondition": "+ 添加条件",
-      "ops": {
-        "equals": "等于",
-        "not_equals": "不等于",
-        "contains": "包含",
-        "in": "属于",
-        "regex": "匹配正则表达式",
-        "exists": "存在",
-        "missing": "不存在"
-      },
-      "pathHint": "用点号分隔载荷字段路径，例如 issue.title、commits.0.id；用 headers.X-GitHub-Event 读取请求头。「属于」的多个候选值用逗号分隔。",
-      "filterJson": "筛选器（JSON）",
-      "filterJsonHint": "用 '{\"all\": […]}'、'{\"any\": […]}' 或 '{\"not\": …}' 组合形如 '{\"op\", \"path\", …}' 的条件。",
-      "filterIgnored": "未通过筛选的请求会收到 \"ignored\" 响应并记入日志，不会执行任何操作。",
-      "templateHint": "用 '{field.path}' 插入载荷中的值，例如 '{issue.title}'。",
-      "variables": "此处可用：",
-      "untrusted": "载荷中的值属于不可信输入，插入任务提示词时会附带警告。智能体只能在此处选择，不能由载荷指定。",
-      "actionN": "操作 {n}",
-      "actionType": "操作 {n} 的类型",
-      "webhookUrl": "地址（HTTPS）*",
-      "webhookHint": "Timon 向此地址 POST '{type, timestamp, data}'，其中 data 是收到的原始载荷。请求使用密钥签名，密钥仅在保存时显示一次。失败后会延时重试，总共最多尝试 10 次。所有通过筛选的数据都会发送到本机之外。",
-      "removeAction": "移除",
-      "addAction": "+ 添加操作",
-      "todoText": "想法 *",
-      "todoNotes": "备注",
-      "project": "项目（slug）",
-      "urgency": "紧急程度",
-      "urgencyHint": "模板渲染后的值必须是以下之一，否则不会保留：{list}。",
-      "agent": "智能体 *",
-      "agentHint": "接收此任务的智能体。",
-      "taskType": "任务类型",
-      "taskTitle": "任务标题",
-      "taskPrompt": "提示词 *",
-      "rawPrompt": "提示词将原样发送，包括其中的模板。",
-      "priority": "优先级",
-      "notifyTitle": "标题 *",
-      "notifyBody": "正文",
-      "levelReport": "报告",
-      "levelAlert": "警报",
-      "urgent": "紧急",
-      "silentReturn": "不向协调器汇报",
-      "silentReturnHint": "智能体的报告只保存在任务指定的位置（如想法的备注或通知），不会回传给协调器。",
-      "workflow": "工作流",
-      "workflowHint": "运行工作流的已发布版本，并将载荷作为本次运行的输入。",
-      "workflowUnpublished": "{name}（未发布）",
-      "workflowNode": "起始节点",
-      "workflowNoEntry": "此工作流没有可用的入口节点（手动、定时、Webhook 或事件）。",
-      "workflowsOff": "工作流模块已关闭。重新启用前，此操作不会执行。",
-      "scriptNote": "直接在本机运行程序，不使用智能体或模型，每次触发都不消耗 token。只有你能配置此操作，智能体不能配置。",
-      "scriptCommand": "程序 *",
-      "scriptCommandHint": "可填写 PATH 中的程序名、绝对路径或相对于工作目录的路径。默认不经 Shell；如需使用，请显式指定，例如将 bash 设为程序，将 -c 和命令行分别设为参数。",
-      "scriptArgs": "参数",
-      "scriptArgsHint": "每行一个参数，原样传入，不会插入任何载荷内容。",
-      "scriptCwd": "工作目录 *",
-      "scriptCwdHint": "已登记项目内的绝对路径，程序将在此目录中运行。",
-      "scriptEnv": "要注入的密钥",
-      "scriptEnvHint": "填写密钥库中用逗号分隔的密钥名称（须为注入模式，且已获全局或此项目的使用授权）。密钥值不会出现在日志中。",
-      "scriptTimeout": "超时时间（秒）",
-      "scriptNotify": "运行失败时提醒我",
-      "scriptOverlap": "允许上一次运行尚未结束时开始新一次运行"
-    },
-    "errors": {
-      "name": "请输入触发器名称。",
-      "cron": "请输入 cron 表达式。",
-      "slug": "路由名称只能包含小写字母、数字和连字符，且必须以字母或数字开头。",
-      "rateLimit": "每分钟请求数必须是正整数。",
-      "coalesceQuiet": "静默期必须介于 0.5 至 3600 秒之间。",
-      "coalesceMax": "最长等待时间须介于 0.5 至 86400 秒之间，也可留空。",
-      "path": "无效路径：{path}",
-      "value": "请为 {path} 的条件输入一个值。",
-      "filterJson": "筛选器不是有效的 JSON 对象。",
-      "noAction": "请至少添加一个操作。",
-      "todoText": "操作 {n}：请输入想法内容。",
-      "webhookUrl": "操作 {n}：请输入不含用户名和密码的 HTTPS 地址。",
-      "taskAgent": "操作 {n}：请选择智能体。",
-      "taskPrompt": "操作 {n}：请输入任务提示词。",
-      "notifyTitle": "操作 {n}：请输入通知标题。",
-      "workflowTarget": "操作 {n}：请选择工作流及其起始节点。",
-      "scriptCommand": "操作 {n}：请指定要运行的程序。",
-      "scriptCwd": "操作 {n}：工作目录必须是绝对路径。",
-      "scriptEnv": "操作 {n}：「{name}」不是有效的密钥名称（仅限 A-Z、0-9 和 _）。",
-      "scriptTimeout": "操作 {n}：超时时间必须是 1 至 {max} 秒之间的整数。"
-    },
-    "status": {
-      "received": "已接收",
-      "ignored": "已忽略",
-      "duplicate": "重复请求",
-      "coalesced": "已合并",
-      "error": "出错",
-      "rejected": "已拒绝",
-      "test": "测试",
-      "dry_run": "试运行"
-    },
-    "test": {
-      "open": "发送示例",
-      "title": "发送示例 — {name}",
-      "payload": "载荷（粘贴 JSON）",
-      "headers": "请求头（JSON，可选）",
-      "schedule": "定时触发没有载荷，示例使用点击时的时间。",
-      "execute": "实际执行操作",
-      "dryRunHint": "试运行只预览操作将创建的内容，不会实际创建。",
-      "executeHint": "操作会实际执行，并在日志中标记为测试。",
-      "send": "发送示例",
-      "badPayload": "载荷不是有效的 JSON。",
-      "badHeaders": "请求头必须是值均为字符串的 JSON 对象，例如 '{\"X-GitHub-Event\": \"issues\"}'。",
-      "ignored": "此载荷未通过筛选，不会执行任何操作。",
-      "done": "已创建（{id}）"
-    },
-    "journal": {
-      "open": "日志",
-      "title": "日志 — {name}",
-      "hint": "查看最近的请求：已接收、被筛选器忽略、出错或重复（重放或已处理过的重试）等。",
-      "refresh": "刷新",
-      "empty": "暂无请求。",
-      "payload": "收到的载荷",
-      "scriptExit": "退出码 {code}",
-      "scriptTimedOut": "已超时停止",
-      "scriptNotStarted": "未启动",
-      "scriptDuration": "{s} 秒"
     }
   },
   "backendAccounts": {
@@ -4128,12 +3214,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "来自你的 claude.ai 账号的连接器（只读）",
         "hint": "由 claude 从你的 claude.ai 账号加载，可在聊天侧栏中为每个智能体单独启用或停用。"
       },
       "claudeCli": {
-        "badge": "claude（本地配置）",
         "readOnly": "来自本地 claude 配置的服务器（只读）",
         "hint": "由 claude 从本机配置（~/.claude.json、项目的 .mcp.json 或插件）加载，可在聊天侧栏中为每个智能体单独启用或停用。"
       }
@@ -4398,8 +3482,6 @@
   "uiDocument": {
     "unavailable": "此 Timon 实例未启用文档功能，无法显示此文档。",
     "expired": "此文档已不再保留，因为所属对话已结束一段时间。",
-    "dismissed": "此文档已关闭。",
-    "answered": "已回答",
     "enter": "与文档交互",
     "arm": "点击操作文档",
     "neutralized": "此文档试图抢占焦点。文档仍然可见，但已无法操作。",
@@ -4407,7 +3489,6 @@
     "focusTaken": "此文档试图抢占焦点。",
     "loadFailed": "无法加载此文档。",
     "left": "此文档已离开原页面，不再显示。",
-    "pending": "等待回答",
     "fullscreen": "全屏",
     "exitFullscreen": "退出全屏",
     "dismissPending": "不回答并关闭",
@@ -4481,22 +3562,6 @@
     "nudgeBody": "立即压缩，以更短的上下文继续对话。",
     "nudgeAction": "压缩上下文"
   },
-  "pushToggle": {
-    "loading": "正在加载推送设置…",
-    "unsupported": "此处无法使用推送通知：需要 HTTPS 来源（例如 Tailscale 地址）或 localhost。",
-    "disabled": "服务器未配置推送通知：缺少 VAPID 密钥（TIMON_VAPID_PUBLIC_KEY 和机密库中的 TIMON_VAPID_PRIVATE_KEY）。设置后请重启服务。",
-    "denied": "此网站的通知已被阻止。请在浏览器设置中重新允许通知，再刷新页面。",
-    "serverRefused": "服务器拒绝了订阅请求。",
-    "enabled": "已为此设备开启通知。",
-    "disabledHere": "已为此设备关闭通知。",
-    "sent": "已发送到 {count} 台设备。",
-    "failed": "失败",
-    "on": "此设备已开启通知",
-    "off": "此设备已关闭通知",
-    "test": "测试",
-    "turnOff": "关闭",
-    "turnOn": "为此设备开启通知"
-  },
   "telemetrySettings": {
     "tab": "隐私",
     "title": "匿名使用统计",
@@ -4506,31 +3571,9 @@
     "lockedConfig": "此设置由 timon.config.json 中的 telemetry.enabled 控制，请在该文件中修改。",
     "lockedConfigMalformed": "timon.config.json 中 telemetry.enabled 的值不是 true 或 false，已关闭共享。",
     "inactiveBuild": "无论此设置如何，当前 Timon 构建均不会发送统计数据。",
-    "sentTitle": "会发送哪些信息",
-    "neverTitle": "绝不会发送哪些信息",
     "learnMore": "阅读隐私声明",
-    "loadFailed": "无法读取此设置。",
     "saveFailed": "无法保存此设置。",
     "forbidden": "只有此 Timon 实例的管理员才能更改此设置。"
-  },
-  "dockerPanel": {
-    "unreachable": "无法连接 Docker 守护进程，不能读取容器状态。",
-    "stack": "容器栈",
-    "state": "状态",
-    "upCount": "{up}/{total} 个正在运行",
-    "url": "URL",
-    "building": "正在构建…",
-    "rebuildContainer": "重建 {name}",
-    "rebuildFailed": "重建失败：{error}",
-    "restartContainer": "重启 {name}",
-    "startContainer": "启动 {name}",
-    "start": "启动",
-    "starting": "正在启动…",
-    "stop": "停止",
-    "stopping": "正在停止…",
-    "restart": "重启",
-    "rebuilding": "正在重建…",
-    "rebuildStack": "重建整个容器栈（docker compose up -d --build）"
   },
   "mobileAgentList": {
     "open": "智能体列表",
@@ -4594,11 +3637,59 @@
       "install": "重启并安装",
       "verified": "已下载并验证",
       "verifiedWindows": "已下载并验证。安装需要几分钟：Timon 会先关闭，然后自动重新打开。",
-      "installer": "下载安装程序",
+      "installer": "下载到这台电脑",
       "allInstallers": "所有安装程序",
       "progress": "下载进度"
     }
   },
-  "agencyOffer": {"label": "合作伙伴", "title": "合作伙伴计划", "status": {"none": "尚未申请", "sent": "申请已发送", "sentOn": "申请已于 {date} 发送", "pending": "申请等待发送", "withdrawing": "撤回等待发送", "invalid": "申请被拒绝：请检查后重新申请", "refused": "申请未发送：请重新申请"}, "apply": "申请", "update": "更新申请", "withdraw": "撤回申请", "more": "更多", "loadFailed": "无法读取合作伙伴计划申请。", "failed": "无法记录该请求。请重试。", "withdrawn": "申请已撤回。", "recorded": "申请已记录。"},
-  "agencyApplication": {"title": "申请加入合作伙伴计划", "description": "介绍一下你的代理机构。Timon 团队会通过邮件回复你。", "agencyName": "代理机构名称", "firstName": "名", "lastName": "姓", "email": "电子邮件地址", "phone": "电话", "country": "国家/地区", "countryPlaceholder": "选择国家/地区", "message": "留言", "optional": "可选", "consent": "我同意 Timon 使用这些信息处理我的申请。", "privacyLink": "隐私政策", "submit": "发送申请", "sending": "正在发送…", "cancel": "取消", "failed": "无法记录申请。请重试。", "rejected": "申请被拒绝。请检查各字段后重试。", "error": {"required": "必填。", "tooLong": "最多 {max} 个字符。", "singleLine": "仅限一行。", "email": "请输入有效的电子邮件地址。", "phone": "只能包含数字、空格和 + ( ) . -", "country": "请选择国家/地区。", "consent": "勾选此框以提交申请。"}}
+  "agencyOffer": {
+    "label": "合作伙伴",
+    "title": "合作伙伴计划",
+    "status": {
+      "none": "尚未申请",
+      "sent": "申请已发送",
+      "sentOn": "申请已于 {date} 发送",
+      "pending": "申请等待发送",
+      "withdrawing": "撤回等待发送",
+      "invalid": "申请被拒绝：请检查后重新申请",
+      "refused": "申请未发送：请重新申请"
+    },
+    "apply": "申请",
+    "update": "更新申请",
+    "withdraw": "撤回申请",
+    "more": "更多",
+    "loadFailed": "无法读取合作伙伴计划申请。",
+    "failed": "无法记录该请求。请重试。",
+    "withdrawn": "申请已撤回。",
+    "recorded": "申请已记录。"
+  },
+  "agencyApplication": {
+    "title": "申请加入合作伙伴计划",
+    "description": "介绍一下你的代理机构。Timon 团队会通过邮件回复你。",
+    "agencyName": "代理机构名称",
+    "firstName": "名",
+    "lastName": "姓",
+    "email": "电子邮件地址",
+    "phone": "电话",
+    "country": "国家/地区",
+    "countryPlaceholder": "选择国家/地区",
+    "message": "留言",
+    "optional": "可选",
+    "consent": "我同意 Timon 使用这些信息处理我的申请。",
+    "privacyLink": "隐私政策",
+    "submit": "发送申请",
+    "sending": "正在发送…",
+    "cancel": "取消",
+    "failed": "无法记录申请。请重试。",
+    "rejected": "申请被拒绝。请检查各字段后重试。",
+    "error": {
+      "required": "必填。",
+      "tooLong": "最多 {max} 个字符。",
+      "singleLine": "仅限一行。",
+      "email": "请输入有效的电子邮件地址。",
+      "phone": "只能包含数字、空格和 + ( ) . -",
+      "country": "请选择国家/地区。",
+      "consent": "勾选此框以提交申请。"
+    }
+  }
 }

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
-import { Button, getLocale, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t } from '@timon/ui';
+import { Button, getLocale, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, useDictationSettingsPage } from '@timon/ui';
 import type { InterimChoice, ModelListing, SpeechState } from './desktop-speech';
 import { localEngine } from './local-engine';
 import { ModelCatalog } from './model-catalog';
@@ -16,25 +16,28 @@ import {
 } from './model-view';
 import { updateVoiceSettings, type VoiceSettings } from './voice-settings';
 
-/**
- * Settings → Interface → Voice dictation, desktop app only (vault note §4):
- * the dictation language, the provisional text, the catalog of speech
- * models (download, cancel, delete), the model per language and the import
- * of a local model. All of it is kept by this client: the models are on
- * this machine. A desktop that cannot list its catalog gets the pane of its
- * single model, as before.
- */
 export function LocalDictationSettings(): ReactElement {
   const state = useLocalEngineState();
   const models = useLocalModels();
+  const page = useDictationSettingsPage();
+  if (models) return <VoicePane state={state} models={models} />;
+  if (page?.isOpen) return <SingleModelPane state={state} />;
+  const view = modelView(state, true);
+  return <ModelsRow status={view.phase === 'consent' ? t('dictation.settings.notDownloaded') : <ModelStatusLine view={view} />} />;
+}
+
+function ModelsRow({ status }: { status: ReactNode }): ReactElement {
+  const page = useDictationSettingsPage();
   return (
-    <section className="mt-8 max-w-2xl space-y-4">
-      <div>
-        <h3 className="text-[13px] font-semibold tracking-[-0.01em]">{t('dictation.settings.title')}</h3>
-        <p className="mt-1 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('dictation.voice.intro')}</p>
+    <div className="order-last flex items-center justify-between gap-3">
+      <div className="min-w-0 space-y-1">
+        <p className="text-[13px] font-medium">{t('dictation.settings.models')}</p>
+        <div className="space-y-1 break-words text-xs text-muted-foreground">{status}</div>
       </div>
-      {models ? <VoicePane state={state} models={models} /> : <SingleModelPane state={state} />}
-    </section>
+      <Button className="h-7 shrink-0 text-xs" type="button" size="sm" variant="outline" disabled={!page} onClick={page?.open}>
+        {t('dictation.settings.manage')}
+      </Button>
+    </div>
   );
 }
 
@@ -45,7 +48,7 @@ function SingleModelPane({ state }: { state: SpeechState | null }): ReactElement
   const [deleting, setDeleting] = useState(false);
   const engine = localEngine();
   return (
-    <div className="space-y-3 rounded-lg bg-muted/40 p-4">
+    <div className="space-y-3 rounded-xl bg-panel p-4 [&_button]:h-auto [&_button]:min-h-8 [&_button]:max-w-full [&_button]:whitespace-normal">
       <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
         {view.totalBytes > 0 ? t('dictation.settings.description', { size: modelSize(view) }) : t('dictation.settings.descriptionNoSize')}
       </p>
@@ -99,80 +102,101 @@ export function perLanguageRows(lang: string, settings: VoiceSettings, models: r
 
 function VoicePane({ state, models }: { state: SpeechState | null; models: readonly ModelListing[] }): ReactElement {
   const settings = useVoiceSettings();
-  const last = useLastSession();
-  const offers = useLocalPackOffers();
   const locale = getLocale();
   const lang = effectiveLanguage(settings.language, locale, models);
   const engine = state?.engine ?? 'available';
   const active = activeModel(lang, settings, models);
-  const usedFor = new Map<string, string[]>(active ? [[active.id, [languageLabel(lang, locale)]]] : []);
+  const page = useDictationSettingsPage();
+  if (page?.isOpen) return <ModelManager lang={lang} settings={settings} models={models} engine={engine} active={active} />;
+  const selectClass = 'h-7 w-40 max-w-[60%] shrink-0 text-[12px]';
+  const downloads = models.filter(({ state }) => state.status !== 'absent' && state.status !== 'ready');
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor="dictation-language" className="text-[13px] font-medium">{t('dictation.voice.language')}</label>
+        <Select value={lang} onValueChange={(language) => updateVoiceSettings((current) => ({ ...current, language }))}>
+          <SelectTrigger
+            id="dictation-language"
+            className={selectClass}
+            title={t(lang === 'auto' ? 'dictation.voice.languageAutoHint' : 'dictation.voice.languageHint', { language: languageLabel(lang, locale, true) })}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="auto">{t('dictation.voice.auto')}</SelectItem>
+            {catalogLanguages(models).map((code) => <SelectItem key={code} value={code}>{languageName(code, locale)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor="dictation-interim" className="text-[13px] font-medium">{t('dictation.voice.interim')}</label>
+        <Select
+          value={settings.interim}
+          onValueChange={(next) => {
+            const choice = INTERIM_CHOICES.find(({ value }) => value === next);
+            if (choice) updateVoiceSettings((current) => ({ ...current, interim: choice.value }));
+          }}
+        >
+          <SelectTrigger id="dictation-interim" className={selectClass} title={t('dictation.voice.interimHint')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {INTERIM_CHOICES.map(({ value, key }) => <SelectItem key={value} value={value}>{t(`dictation.voice.interimChoices.${key}`)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <ModelsRow status={engine !== 'available' ? t('dictation.model.unavailable') : (
+        <>
+          {active ? <p>{active.label}</p> : downloads.length === 0 ? t('dictation.settings.notDownloaded') : null}
+          {downloads.map((entry) => (
+            <div key={entry.id}>
+              {entry.label}
+              <ModelStatusLine view={modelStateView(engine, entry.state, true)} />
+            </div>
+          ))}
+        </>
+      )} />
+    </>
+  );
+}
+
+function ModelManager({ lang, settings, models, engine, active }: {
+  lang: string;
+  settings: VoiceSettings;
+  models: readonly ModelListing[];
+  engine: SpeechState['engine'];
+  active: ModelListing | null;
+}): ReactElement {
+  const last = useLastSession();
+  const offers = useLocalPackOffers();
+  const usedFor = new Map<string, string[]>(active ? [[active.id, [languageLabel(lang, getLocale())]]] : []);
   const precise = engine === 'available' ? preciseSuggestion(lang, models) : null;
   const lastModel = last ? models.find((entry) => entry.id === last.modelId)?.label ?? last.modelId : null;
 
   return (
-    <>
-      <div className="space-y-4 rounded-lg bg-muted/40 p-4">
-        <div className="space-y-1.5">
-          <p id="dictation-language-label" className="text-[13px] font-medium">{t('dictation.voice.language')}</p>
-          <Select value={lang} onValueChange={(value) => { updateVoiceSettings((current) => ({ ...current, language: value })); }}>
-            <SelectTrigger aria-labelledby="dictation-language-label" className="w-60">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="auto">{t('dictation.voice.auto')}</SelectItem>
-              {catalogLanguages(models).map((code) => (
-                <SelectItem key={code} value={code}>{languageName(code, locale)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
-            {t(lang === 'auto' ? 'dictation.voice.languageAutoHint' : 'dictation.voice.languageHint', { language: languageLabel(lang, locale, true) })}
-          </p>
-        </div>
-        <div className="space-y-1.5">
-          <p id="dictation-interim-label" className="text-[13px] font-medium">{t('dictation.voice.interim')}</p>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="dictation-interim-label">
-            {INTERIM_CHOICES.map((choice) => (
-              <Button
-                key={choice.value}
-                size="sm"
-                variant={settings.interim === choice.value ? 'secondary' : 'ghost'}
-                aria-pressed={settings.interim === choice.value}
-                onClick={() => { updateVoiceSettings((current) => ({ ...current, interim: choice.value })); }}
-              >
-                {t(`dictation.voice.interimChoices.${choice.key}`)}
-              </Button>
-            ))}
-          </div>
-          <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('dictation.voice.interimHint')}</p>
-        </div>
-        {last && lastModel ? (
-          <p className="text-[12px] text-muted-foreground">
-            {t('dictation.voice.lastSession', {
-              model: lastModel,
-              language: languageLabel(last.language ?? 'auto', locale, true),
-              interim: t(`dictation.voice.interimChoices.${last.interim === 'final-only' ? 'finalOnly' : last.interim}`),
-            })}
-          </p>
-        ) : null}
-      </div>
-
+    <div className="space-y-6 [&_button:not([role=combobox])]:h-auto [&_button]:min-h-8 [&_button]:max-w-full [&_button:not([role=combobox])]:whitespace-normal">
+      {last && lastModel ? (
+        <p className="break-words text-xs text-muted-foreground">
+          {t('dictation.voice.lastSession', {
+            model: lastModel,
+            language: languageLabel(last.language ?? 'auto', getLocale(), true),
+            interim: t(`dictation.voice.interimChoices.${last.interim === 'final-only' ? 'finalOnly' : last.interim}`),
+          })}
+        </p>
+      ) : null}
       {precise ? <PreciseModelCard entry={precise} lang={lang} engine={engine} /> : null}
 
-      <div className="space-y-3">
-        <h4 className="text-[13px] font-semibold">{t('dictation.catalog.title')}</h4>
-        {engine === 'available' ? (
-          <>
-            <ModelImport models={models} />
-            <ModelCatalog models={models} offers={offers} engine={engine} usedFor={usedFor} />
-          </>
-        ) : (
-          <p className="text-[12px] text-muted-foreground">{t('dictation.model.unavailable')}</p>
-        )}
-      </div>
-
-      {engine === 'available' ? <PerLanguageModels lang={lang} settings={settings} models={models} /> : null}
-    </>
+      {engine === 'available' ? (
+        <>
+          <ModelImport />
+          <ModelCatalog models={models} offers={offers} engine={engine} usedFor={usedFor} />
+          <PerLanguageModels lang={lang} settings={settings} models={models} />
+        </>
+      ) : (
+        <p className="text-[12px] text-muted-foreground">{t('dictation.model.unavailable')}</p>
+      )}
+    </div>
   );
 }
 
@@ -184,7 +208,7 @@ function PreciseModelCard({ entry, lang, engine }: { entry: ModelListing; lang: 
   const language = languageName(lang, locale, true);
   const size = formatBytes(entry.sizeBytes, locale);
   return (
-    <div className="space-y-2 rounded-lg bg-primary/5 p-4">
+    <div className="space-y-3 rounded-xl bg-panel p-4">
       <p className="text-[13px] font-medium">{t('dictation.voice.preciseTitle', { language, size })}</p>
       <p className="max-w-[65ch] text-[12px] leading-snug text-muted-foreground">
         {t('dictation.voice.preciseBody', { model: entry.label, language })}
@@ -198,7 +222,7 @@ function PreciseModelCard({ entry, lang, engine }: { entry: ModelListing; lang: 
 function PerLanguageModels({ lang, settings, models }: { lang: string; settings: VoiceSettings; models: readonly ModelListing[] }): ReactElement {
   const locale = getLocale();
   return (
-    <details className="group rounded-lg bg-muted/40 p-4">
+    <details className="rounded-xl bg-panel p-4">
       <summary className="cursor-pointer text-[13px] font-medium">{t('dictation.voice.perLanguage')}</summary>
       <p className="mt-2 max-w-[65ch] text-[12px] leading-snug text-muted-foreground">{t('dictation.voice.perLanguageHint')}</p>
       <ul className="mt-3 space-y-2">
@@ -222,7 +246,7 @@ function PerLanguageModels({ lang, settings, models }: { lang: string; settings:
                   });
                 }}
               >
-                <SelectTrigger aria-labelledby={id} className="w-64">
+                <SelectTrigger aria-labelledby={id} className="w-64 min-w-0 max-w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

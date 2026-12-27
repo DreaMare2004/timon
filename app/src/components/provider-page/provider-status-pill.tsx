@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 /** The one family of pastilles: green ready, yellow action needed, red blocked, grey switched off. */
 const DOT: Readonly<Record<StatusTone, string>> = {
   ready: 'bg-emerald-500',
-  action: 'bg-amber-500',
+  action: 'bg-warning',
   blocked: 'bg-destructive',
   off: 'bg-muted-foreground/50',
 };

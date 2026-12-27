@@ -28,7 +28,7 @@ and carry the writer's origin, which the browser stream does not.
 
 ###### kind
 
-`"mission_complete"` \| `"task_done"` \| `"task_blocked"` \| `"mission_started"` \| `"turn_complete"` \| `"mission_title_changed"` \| `"notifications_changed"` \| `"workflow_run"` \| `"workflow_proposal"`
+`"mission_started"` \| `"turn_complete"` \| `"mission_title_changed"` \| `"mission_complete"` \| `"task_done"` \| `"task_blocked"` \| `"notifications_changed"` \| `"workflow_run"` \| `"workflow_proposal"`
 
 ###### handler
 
@@ -189,9 +189,21 @@ it, the entry shows at the end of the main list and cannot be moved or
 hidden. The host owns the editing row (grip, eye) and makes the entry's
 own content inert meanwhile: paint a plain link, nothing more.
 
+In `project.settings`, `section` (API 37) puts the row in a section of
+its own in the project's panel, placed after the product section it
+names; it throws on any other slot. An older host ignores it and paints
+the row under "Integrations".
+
+In `call.bubble`, `bubble` (API 40) says whether the component wants a
+window outside the call's conversation; it throws on any other slot.
+
 ##### Parameters
 
 ###### options
+
+###### bubble?
+
+[`CallBubbleOptions`](CallBubbleOptions.md)
 
 ###### children?
 
@@ -213,13 +225,25 @@ own content inert meanwhile: paint a plain link, nothing more.
 
 [`MascotPart`](MascotPart.md)
 
+###### section?
+
+[`ProjectSettingsSectionOptions`](ProjectSettingsSectionOptions.md)
+
 ###### slot
 
 `string`
 
+###### speech?
+
+[`SpeechEngine`](SpeechEngine.md)
+
 ###### view?
 
 [`AgentsViewOptions`](AgentsViewOptions.md)
+
+###### voice?
+
+[`VoiceEngine`](VoiceEngine.md)
 
 ###### widget?
 

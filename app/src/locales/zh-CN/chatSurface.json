@@ -30,7 +30,18 @@
     },
     "permission": "权限请求",
     "permissionToUse": "智能体请求使用 {tool} 的权限",
+    "waitingCard": {
+      "answer": "{agent} 正在等待您的回答",
+      "decide": "{agent} 需要您做决定",
+      "left": "还剩 {count} 个问题",
+      "fold": "收起",
+      "unfold": "展开",
+      "asked": "{agent} 向您提了一个问题。请在消息输入框上方回答。",
+      "askedDecision": "{agent} 需要您做决定。请在消息输入框上方回答。",
+      "setAside": "已搁置：您改为发送了一条消息"
+    },
     "permissionState": {
+      "set_aside": "已搁置",
       "pending": "待处理",
       "allowed": "已允许",
       "denied": "已拒绝",

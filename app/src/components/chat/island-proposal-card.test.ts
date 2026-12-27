@@ -10,7 +10,7 @@ import test, { type TestContext } from 'node:test';
 import { toast } from 'sonner';
 import { defaultIslandTree, insertAt, type IslandParams, type IslandTree } from '@/lib/island-tree';
 import type { LayoutProposalView } from '@/lib/layout-proposals';
-import { killTerminalOfTab } from '@/lib/terminal-island-params';
+import { killTerminalOfTab } from '../../../../plugins/terminal-web/src/island-params';
 
 const TERMINAL = '@timon/terminal-web:session';
 const proposal = (over: Partial<LayoutProposalView> = {}): LayoutProposalView => ({

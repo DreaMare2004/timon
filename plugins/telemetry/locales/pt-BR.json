@@ -1,0 +1,15 @@
+{
+  "title": "Estatísticas de uso anônimas",
+  "share": "Compartilhar estatísticas de uso anônimas",
+  "turnOff": "Desativar",
+  "turnOn": "Ativar",
+  "details": "O que é enviado",
+  "more": "Mais ações",
+  "close": "Fechar",
+  "sentTitle": "O que é enviado",
+  "sent": "Versão do app, sistema operacional, tipo de processador e nível de licença; inicializações e atualizações do app; quais partes do app são abertas; etapas de configuração; recursos usados e se funcionaram; turnos, com duração, resultado e contagem de tokens; quais ferramentas integradas e provedores de IA são usados; uma contagem diária de agentes, projetos e plugins; ações de tarefas, plugins, licença e navegador.",
+  "neverTitle": "O que nunca é enviado",
+  "never": "Seus prompts, respostas ou arquivos; nomes dos seus projetos, agentes, skills, rotinas ou servidores MCP; caminhos, URLs e comandos; mensagens de erro; seu e-mail, nome de usuário ou nome do computador. Seu endereço de rede nunca é colocado em um evento, embora o servidor o veja, como qualquer servidor.",
+  "learnMore": "Ler o aviso de privacidade",
+  "loadFailed": "Não foi possível ler esta configuração."
+}

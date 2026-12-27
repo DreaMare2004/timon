@@ -19,7 +19,7 @@ const { agentDir } = await import('../paths.js');
 const { evaluateExpr, refusedMatchesPattern, MAX_EXPR_LENGTH } = await import('./expr.js');
 const { createRun } = await import('./engine.js');
 const { parseWorkflowDefinition, parseWorkflowDraft } = await import('./schema.js');
-const { registerRoutes } = await import('../plugins-bundled/workflows/routes.js');
+const { registerRoutes } = await import('../../../plugins/workflows/src/routes.js');
 
 const PILOT = 'expr-regex-pilot';
 mkdirSync(agentDir(PILOT), { recursive: true });
@@ -53,6 +53,9 @@ const admin: RequestAuth = { kind: 'daemon-token', user: null, isSuperadmin: tru
 const app = express();
 app.use(express.json());
 app.use((req, _res, next) => { req.auth = admin; next(); });
+const { useTimon } = await import('../../../plugins/workflows/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('workflows'));
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

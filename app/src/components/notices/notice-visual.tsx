@@ -7,7 +7,7 @@
  *
  * The logos are drawn from paths the app carries (simple-icons, CC0, in
  * `brand-icons.tsx`; the Timon mark from `brand-mark.ts`): a notice names one,
- * it never brings an image. A warning keeps the amber accent whatever its
+ * it never brings an image. A warning keeps the warning accent whatever its
  * logo, so urgency reads first.
  */
 
@@ -41,7 +41,7 @@ function TimonGlyph({ className }: { className?: string }) {
 
 const PRIMARY = 'hsl(var(--primary))';
 const FOREGROUND = 'hsl(var(--foreground))';
-const AMBER = '#f59e0b';
+const WARNING = 'hsl(var(--warning))';
 
 const ICONS: Record<NoticeIcon, Omit<NoticeVisual, 'key'>> = {
   github: { Glyph: GithubIcon, accent: '#8957e5', glyphColor: FOREGROUND, wide: false },
@@ -53,12 +53,12 @@ const ICONS: Record<NoticeIcon, Omit<NoticeVisual, 'key'>> = {
 
 const TONES: Record<NoticeTone, Omit<NoticeVisual, 'key'>> = {
   info: { Glyph: Info, accent: PRIMARY, glyphColor: PRIMARY, wide: false },
-  warning: { Glyph: AlertTriangle, accent: AMBER, glyphColor: AMBER, wide: false },
+  warning: { Glyph: AlertTriangle, accent: WARNING, glyphColor: WARNING, wide: false },
   success: { Glyph: CheckCircle2, accent: '#10b981', glyphColor: '#10b981', wide: false },
 };
 
 export function noticeVisual(notice: Pick<Notice, 'icon' | 'tone'>): NoticeVisual {
   if (!notice.icon) return { key: notice.tone, ...TONES[notice.tone] };
   const brand = ICONS[notice.icon];
-  return { key: notice.icon, ...brand, accent: notice.tone === 'warning' ? AMBER : brand.accent };
+  return { key: notice.icon, ...brand, accent: notice.tone === 'warning' ? WARNING : brand.accent };
 }

@@ -1,0 +1,76 @@
+{
+  "slug": "openpanel",
+  "name": "OpenPanel",
+  "publisher": "OpenPanel",
+  "category": "data",
+  "tagline": {
+    "en": "Web and product analytics",
+    "fr": "Statistiques web et produit"
+  },
+  "description": {
+    "en": "Lets your agents query your OpenPanel analytics: events, funnels, retention, profiles and saved reports; with a root client they can also manage dashboards. Connects with the MCP token of a read or root API client.",
+    "fr": "Vos agents interrogent vos analytics OpenPanel : événements, entonnoirs, rétention, profils et rapports ; avec un client root, ils gèrent aussi les tableaux de bord. La connexion se fait avec le jeton MCP d’un client d’API en lecture ou root."
+  },
+  "examples": {
+    "en": [
+      "Which pages had the most visitors this week?",
+      "Show the sign-up funnel for the last 30 days",
+      "Run the report on my main dashboard"
+    ],
+    "fr": [
+      "Quelles pages ont eu le plus de visiteurs cette semaine ?",
+      "Montre l’entonnoir d’inscription des 30 derniers jours",
+      "Exécute le rapport de mon tableau de bord principal"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.openpanel.dev/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "key",
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "help_url": "https://openpanel.dev/docs/mcp",
+    "label": {
+      "en": "OpenPanel MCP token",
+      "fr": "Jeton MCP OpenPanel"
+    }
+  },
+  "links": {
+    "website": "https://openpanel.dev",
+    "privacy": "https://openpanel.dev/privacy",
+    "terms": "https://openpanel.dev/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://openpanel.dev/docs/mcp"
+  },
+  "icon": {
+    "monogram": "Op",
+    "color": "#161616",
+    "logo": {
+      "viewBox": "0 -12.75 60.25 60.25",
+      "paths": [
+        {
+          "d": "M14.212 0C6.36293 0 0 6.36293 0 14.212V20.02C0 27.8691 6.36293 34.232 14.212 34.232C22.0611 34.232 28.424 27.8691 28.424 20.02V14.212C28.424 6.36293 22.0611 0 14.212 0ZM14.2379 8.35999C11.3805 8.35999 9.06419 10.6763 9.06419 13.5337V20.6971C9.06419 23.5545 11.3805 25.8708 14.2379 25.8708C17.0953 25.8708 19.4116 23.5545 19.4116 20.6971V13.5337C19.4116 10.6763 17.0953 8.35999 14.2379 8.35999Z"
+        },
+        {
+          "d": "M39.201 0.368h0a5.174 5.174 0 0 1 5.174 5.174v23.878a5.174 5.174 0 0 1 -5.174 5.174h-0a5.174 5.174 0 0 1 -5.174 -5.174v-23.878a5.174 5.174 0 0 1 5.174 -5.174z"
+        },
+        {
+          "d": "M55.12 0.368h0a5.174 5.174 0 0 1 5.174 5.174v7.163a5.174 5.174 0 0 1 -5.174 5.174h-0a5.174 5.174 0 0 1 -5.174 -5.174v-7.163a5.174 5.174 0 0 1 5.174 -5.174z"
+        }
+      ],
+      "source": "https://openpanel.dev/"
+    }
+  },
+  "palette": [
+    "#161616",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "key: anonymous initialize refused (401), a key is expected"
+  }
+}

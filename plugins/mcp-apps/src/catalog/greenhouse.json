@@ -1,0 +1,59 @@
+{
+  "slug": "greenhouse",
+  "name": "Greenhouse",
+  "publisher": "Greenhouse",
+  "category": "productivity",
+  "tagline": {
+    "en": "Recruiting: candidates, jobs, interviews",
+    "fr": "Recrutement : candidats, offres, entretiens"
+  },
+  "description": {
+    "en": "Lets your agents review candidates, applications, jobs and interviews, add candidate notes, draft scorecards and move candidates between stages, within the access a site admin grants. A site admin must first allow the connection in Greenhouse.",
+    "fr": "Vos agents consultent candidats, candidatures, offres et entretiens, ajoutent des notes, préparent des évaluations et font avancer les candidats d’une étape à l’autre, dans la limite des accès accordés. Un administrateur du site doit d’abord autoriser la connexion."
+  },
+  "examples": {
+    "en": [
+      "Which scorecards are still missing from last week’s interviews?",
+      "Summarise where each candidate stands on the designer role",
+      "Add a note to this candidate after our call"
+    ],
+    "fr": [
+      "Quelles évaluations manquent encore pour les entretiens de la semaine dernière ?",
+      "Résume où en est chaque candidat pour le poste de designer",
+      "Ajoute une note à ce candidat après notre appel"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.greenhouse.io/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.greenhouse.com",
+    "privacy": "https://www.greenhouse.com/privacy-policy",
+    "terms": "https://www.greenhouse.com/legal"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://support.greenhouse.io/hc/en-us/articles/52096319906971-Set-up-Greenhouse-MCP-with-supported-AI-tools"
+  },
+  "icon": {
+    "monogram": "Gr",
+    "color": "#24A47F",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M16.279 7.13C16.279 8.29 15.789 9.315 14.986 10.117C14.095 11.008 12.802 11.231 12.802 11.989C12.802 13.014 14.452 12.702 16.033 14.284C17.081 15.331 17.727 16.714 17.727 18.318C17.727 21.482 15.187 24 12 24C8.813 24 6.273 21.482 6.273 18.32C6.273 16.713 6.919 15.331 7.967 14.284C9.549 12.702 11.197 13.014 11.197 11.989C11.197 11.231 9.905 11.009 9.014 10.117C8.212 9.315 7.721 8.29 7.721 7.087C7.721 4.769 9.616 2.897 11.933 2.897C12.379 2.897 12.78 2.964 13.114 2.964C13.716 2.964 14.028 2.696 14.028 2.273C14.028 2.028 13.916 1.716 13.916 1.382C13.916 0.624 14.563 0 15.343 0S16.747 0.646 16.747 1.426C16.747 2.251 16.1 2.63 15.61 2.808C15.209 2.942 14.897 3.12 14.897 3.521C14.897 4.279 16.279 5.014 16.279 7.131ZM15.833 18.32C15.833 16.114 14.206 14.33 12 14.33C9.794 14.33 8.167 16.114 8.167 18.32C8.167 20.504 9.794 22.309 12 22.309C14.206 22.309 15.833 20.501 15.833 18.319ZM14.518 7.086C14.518 5.682 13.382 4.524 12 4.524S9.482 5.682 9.482 7.086S10.618 9.65 12 9.65S14.518 8.491 14.518 7.087Z"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=greenhouse"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

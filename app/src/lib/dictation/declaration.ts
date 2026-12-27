@@ -1,3 +1,5 @@
+import { ENGINE_ID_RE, MAX_ENGINES, readEgress } from '../audio/declaration';
+
 /**
  * `PluginPublic.dictation` as the daemon publishes it on `/api/plugins`, read
  * under the manifest's grammars. No i18n and no browser API: the app server
@@ -8,19 +10,6 @@
 export type DictationEgress = 'none' | 'daemon' | readonly string[];
 export type DictationEngineDecl = { id: string; runtime: 'page' | 'daemon'; egress: DictationEgress };
 export type DictationDecl = { engines: readonly DictationEngineDecl[]; models: string | null };
-
-/** Same grammars as the manifest (`orchestrator/src/plugins/manifest.ts`). */
-const ENGINE_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
-const HOST_RE = /^(\*\.)?(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
-const MAX_ENGINES = 8;
-const MAX_HOSTS = 8;
-
-function readEgress(value: unknown): DictationEgress | null {
-  if (value === 'none' || value === 'daemon') return value;
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_HOSTS) return null;
-  if (!value.every((host): host is string => typeof host === 'string' && HOST_RE.test(host))) return null;
-  return new Set(value).size === value.length ? [...value] : null;
-}
 
 /**
  * `PluginPublic.dictation` read under a guard: an engine whose entry is out of

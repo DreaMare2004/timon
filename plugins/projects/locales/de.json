@@ -1,0 +1,9 @@
+{
+  "loading": "Wird geladen...",
+  "failed": "Laden fehlgeschlagen.",
+  "empty": "Noch keine Projekte. Erstelle ein Projekt.",
+  "widget": {
+    "title": "Projektübersicht",
+    "description": "Deine Projekte; ein Klick öffnet das Projekt unter Agenten."
+  }
+}

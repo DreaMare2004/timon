@@ -1,0 +1,68 @@
+{
+  "slug": "transcriptapi",
+  "name": "TranscriptAPI",
+  "publisher": "TranscriptAPI",
+  "category": "research",
+  "tagline": {
+    "en": "YouTube transcripts and search",
+    "fr": "Transcriptions et recherche YouTube"
+  },
+  "description": {
+    "en": "Lets your agents fetch the transcript and details of a YouTube video, search YouTube and browse the videos, playlists and posts of a channel. It only reads; most calls cost one TranscriptAPI credit per request or page.",
+    "fr": "Vos agents récupèrent la transcription et les informations d’une vidéo YouTube, cherchent sur YouTube et parcourent les vidéos, playlists et publications d’une chaîne. Lecture seule ; la plupart des appels coûtent un crédit par requête ou par page."
+  },
+  "examples": {
+    "en": [
+      "Summarise this video with the timestamps of its main points",
+      "What has this channel published this month?",
+      "Find videos that explain Raft consensus"
+    ],
+    "fr": [
+      "Résume cette vidéo avec l’horodatage de ses points clés",
+      "Qu’a publié cette chaîne ce mois-ci ?",
+      "Trouve des vidéos qui expliquent le consensus Raft"
+    ]
+  },
+  "mcp": {
+    "url": "https://transcriptapi.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://transcriptapi.com",
+    "privacy": "https://transcriptapi.com/privacy",
+    "terms": "https://transcriptapi.com/terms"
+  },
+  "registry": {
+    "name": "com.transcriptapi/youtube-transcript-and-youtube-search",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "TA",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "125.6 127.5 1881.9 1881.9",
+      "paths": [
+        {
+          "d": "M698.7 401L1409.2 399.9 1450.8 402.6 1517.5 419 1569.5 443.9 1619.5 481.2 1666.2 534.3 1697.3 590.5 1714.1 642.6 1720.4 682.2 1722 769.7 1675.8 792.5 1638.3 816.9 1604.7 846.7 1568.9 890.5 1544.2 934.2 1525.4 986.3 1516.8 1032.1 1515.1 1084.2 1521 1132.1 1531.7 1171.7 1550.4 1215.4 1573.4 1252.9 1604.7 1290.4 1638.3 1320.2 1675.8 1344.6 1721 1365.4 1720.3 1457.1 1707.9 1517.5 1678.2 1584.1 1640.4 1635.2 1586.2 1682.6 1546.6 1705.7 1505 1722.5 1463.3 1732.8 1425.8 1737 705.1 1736.8 634.3 1724.4 573.9 1699.2 515.5 1657.9 466.8 1602.9 435.7 1546.6 418.9 1494.6 411.7 1440.4 411.2 1361.2 457.2 1339.1 494.7 1313.8 533.1 1277.9 562.2 1240.4 589.1 1190.4 603.4 1148.8 612.1 1103 613.8 1050.9 607.9 1003 595.6 959.2 578.1 919.6 553.6 880.1 525.2 846.7 492.6 817.5 457.2 793.9 411.2 771.8 411.7 696.8 417 650.9 431.5 600.9 454.7 553 479.3 517.6 515.5 479.2 559.3 446.5 605.1 423.1 648.9 408.8ZM961.3 706.1L960.1 840.5 953.2 871.7 940.2 886.3 913.4 894.8 803 895.7 802 1013.4 947.8 1017.5 948 1290.4 952.4 1321.7 962.5 1350.8 977.2 1375.8 998.8 1399.4 1023.8 1415.5 1053 1426.3 1103 1433 1309.2 1433.1 1309.2 1313.5 1102.8 1313.3 1101.9 1017.5 1309.4 1015.5 1311.3 896.7 1103 895.7 1101.9 707.2Z",
+          "fill": "#CC2F02"
+        },
+        {
+          "d": "M287.7 880.1L323.9 879.7 363.5 888 394.7 902.1 421.8 920.9 447.3 946.7 467.6 978 480.7 1009.2 488.7 1053 487.2 1094.6 480.7 1123.8 464.3 1161.3 447.3 1186.3 419.7 1213.8 394.7 1230.9 363.5 1244.9 323.9 1253.3 290.6 1253.3 257.3 1246.9 221.8 1232.2 194.8 1214.1 166.9 1186.3 146.3 1155 131.6 1117.5 125.6 1084.2 125.6 1048.8 131.6 1015.5 146.3 978 165.2 948.8 194.8 918.9 221.8 900.7 257.3 886ZM1804.5 880.1L1840.3 879.6 1879.9 887.8 1913.2 902.7 1942.4 923.4 1970 953 1986.9 980.1 2001.4 1017.5 2007.4 1050.9 2007.5 1084.2 2001.4 1119.6 1989 1152.9 1970 1184.2 1942.4 1213.8 1913.2 1234.5 1879.9 1249.4 1840.3 1257.5 1794.5 1255.8 1761.2 1247 1727.9 1230.4 1700.8 1209.7 1679.4 1186.3 1658.8 1152.9 1645.8 1117.5 1640 1080 1641.6 1040.5 1648.1 1011.3 1660.9 980.1 1679.4 950.9 1700.8 927.5 1738.3 900.6 1773.7 886.2Z",
+          "fill": "#FF6434"
+        }
+      ],
+      "source": "https://transcriptapi.com/brand/logo.svg"
+    }
+  },
+  "palette": [
+    "#CC2F02",
+    "#FF6434"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic client registration accepted (201) for the local redirect address"
+  }
+}

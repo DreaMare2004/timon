@@ -25,12 +25,17 @@ import {
   PRIVILEGED_CONFIG_PERMISSION, RESTRICTED, spawnOverrideRefusal, type OverrideAuthority,
 } from '../users/privileged-overrides.js';
 import { scopedDb } from '../users/scoped-db.js';
+import { agentProjectAccess } from '../users/agent-access.js';
+import { projectAllows } from '../users/project-access.js';
 import { buildTraceView } from '../trace-view.js';
 import { parseTimeBound } from '../mission-search.js';
 import { pluginCallerAllows } from './als.js';
+import { parseRemoteOrigin, REMOTE_MACHINE_MAX_CHARS, type RemoteOrigin } from '../remote-origin.js';
 import { assertSpawnAllowed } from './policy.js';
+import { sniffImageType } from './public-image.js';
 
 import type {
+  PluginMissionInput,
   PluginMissionErrorCode, PluginMissionSendResult, PluginMissionSummary, PluginMissionForkInput,
   PluginMissionFork, PluginMissionSearchFilter, PluginMissionSearchResult, PluginStopScope,
   PluginStopReport, PluginTraceOptions, PluginMissionSpawnOverrides,
@@ -40,6 +45,7 @@ export type {
   PluginMissionFork, PluginMissionSearchFilter, PluginMissionSearchResult, PluginStopScope,
   PluginStopReport, PluginTraceOptions, PluginMissionSpawnOverrides,
 } from './sdk-contract/missions.js';
+import type { PluginMissionLineage, PluginMissionLineageOptions } from './sdk-contract/lineage.js';
 
 export class PluginMissionError extends Error {
   constructor(readonly code: PluginMissionErrorCode, message: string = code) {
@@ -51,6 +57,34 @@ export class PluginMissionError extends Error {
 /** Longest follow-up a plugin may send in one call (same ceiling as `/steer`). */
 export const PLUGIN_SEND_MAX_CHARS = 20_000;
 const SEARCH_QUERY_MAX_CHARS = 500;
+const MAX_SPAWN_IMAGES = 6;
+const MAX_SPAWN_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_SPAWN_IMAGE_BASE64 = 4 * Math.ceil(MAX_SPAWN_IMAGE_BYTES / 3);
+
+/** Snapshot validated data before the facade awaits a permission check. */
+export function parseSpawnImages(input: unknown): PluginMissionInput['images'] {
+  if (input === undefined) return undefined;
+  if (!Array.isArray(input) || input.length > MAX_SPAWN_IMAGES) {
+    throw new PluginMissionError('invalid', '`images` must be an array of at most six images');
+  }
+  return Array.from(input, (raw: unknown) => {
+    const { media_type, data } = (raw ?? {}) as { media_type?: unknown; data?: unknown };
+    if (media_type !== 'image/png' && media_type !== 'image/jpeg' && media_type !== 'image/webp' && media_type !== 'image/gif') {
+      throw new PluginMissionError('invalid', 'expected a PNG, JPEG, WebP or GIF image');
+    }
+    if (typeof data !== 'string' || !data.length || data.length > MAX_SPAWN_IMAGE_BASE64 || data.length % 4 !== 0
+      || /[^A-Za-z0-9+/]/.test(data.replace(/={1,2}$/, ''))) {
+      throw new PluginMissionError('invalid', 'expected base64 image data of at most 8 MiB');
+    }
+    const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
+    // Only the signature needs decoding. Keep the bounded base64 for the provider.
+    if (data.length * 3 / 4 - padding > MAX_SPAWN_IMAGE_BYTES
+      || sniffImageType(Buffer.from(data.slice(0, 16), 'base64')) !== media_type) {
+      throw new PluginMissionError('invalid', 'image data must match its format and be at most 8 MiB');
+    }
+    return { media_type, data };
+  });
+}
 
 export type ScopedMissionControl = {
   send(missionId: string, text: string): Promise<PluginMissionSendResult>;
@@ -61,6 +95,8 @@ export type ScopedMissionControl = {
   stopScope(scope: PluginStopScope): Promise<PluginStopReport>;
   /** Renames a mission as a human would (`manual`, never overwritten); `null` clears it. */
   rename(missionId: string, title: string | null): Promise<{ title: string | null }>;
+  /** `undefined` for a mission the caller may not see (`lineage.ts`). */
+  lineage(missionId: string, opts?: PluginMissionLineageOptions): Promise<PluginMissionLineage | undefined>;
   traces: { get(id: string, opts?: PluginTraceOptions): Promise<unknown | undefined> };
 };
 
@@ -72,6 +108,8 @@ export type MissionControlCallerScope = {
   viewer: DbViewer | null;
   /** The manifest declares `missions:transcript`. */
   transcript: boolean;
+  /** Projects a job reads on the board beyond its own tasks (`grantedKanbanProjects`). */
+  projects?: readonly string[];
 };
 
 /**
@@ -107,6 +145,103 @@ export function assertSpawnOverrides(agent: string, o: PluginMissionSpawnOverrid
   if (refusal) throw new PluginMissionError('override_denied', refusal);
 }
 
+/**
+ * `readOnly` (API 31): never combined with what widens a mission
+ * (`extraMcp`, `allow`), on a backend that can keep it read-only. Checked before
+ * the spawn so the plugin hears why; `spawnTurn` checks the backend again at
+ * every turn, a quota fallback included. Returns the value as checked, a copy the
+ * plugin can no longer change before the launch reads it.
+ */
+export async function assertReadOnlySpawn(agent: string, o: PluginMissionSpawnOverrides): Promise<PluginMissionSpawnOverrides['readOnly']> {
+  const given = o.readOnly;
+  if (given === undefined || given === false) return given;
+  const { ReadOnlyOptions, readOnlyBackendRefusal } = await import('../read-only-mission.js');
+  const readOnly = given === true ? true : ReadOnlyOptions.safeParse(given).data;
+  if (!readOnly) {
+    throw new PluginMissionError('invalid', '`readOnly` must be a boolean or a valid set of exceptions (`githubIssues`, `agentMessages`)');
+  }
+  if (o.extraMcp?.length || o.allow?.length) {
+    throw new PluginMissionError('invalid', 'a read-only mission takes no `extraMcp` and no `allow`');
+  }
+  let backend: string | undefined = typeof o.backend === 'string' && o.backend.trim() ? o.backend : undefined;
+  if (!backend) {
+    try { backend = loadConfig(agent).backend; } catch { /* unknown agent: the spawn itself refuses it */ return readOnly; }
+  }
+  // On demand, like `daemonHost()`: loading a plugin must not pull the backends' graph.
+  const { defaultBackendName } = await import('../backends/index.js');
+  let resolved: string;
+  try { resolved = backend ?? defaultBackendName(); } catch { throw new PluginMissionError('override_denied', 'no backend is available to run a read-only mission'); }
+  const refusal = readOnlyBackendRefusal(resolved, readOnly !== true);
+  if (refusal) throw new PluginMissionError('override_denied', refusal);
+  return readOnly;
+}
+
+/**
+ * `remote` (API 32): the origin, checked, or null when the caller gave none.
+ * Refused before the spawn when this machine runs no remote mission at all, so
+ * the plugin hears why without a mission row; the launch decides again, with
+ * what depends on the agent (`fenceMissionCommand`).
+ */
+export async function assertRemoteSpawn(o: { remote?: unknown }): Promise<RemoteOrigin | null> {
+  if (o.remote === undefined) return null;
+  const origin = parseRemoteOrigin(o.remote);
+  if (!origin) {
+    throw new PluginMissionError('invalid', `\`remote\` must be { machine } with a printable machine name of at most ${REMOTE_MACHINE_MAX_CHARS} characters`);
+  }
+  // On demand, like `daemonHost()`: loading a plugin must not pull the launch graph.
+  const { remoteExecutionNow } = await import('../resources.js');
+  const capability = remoteExecutionNow();
+  if (capability.state === 'refused') {
+    throw new PluginMissionError('remote_execution_refused', `this machine runs no mission another machine causes (${capability.reason}): ${capability.detail}`);
+  }
+  return origin;
+}
+
+/**
+ * Project sharing on a plugin's spawn or fork, like the HTTP spawn: starting
+ * work on `agent` needs `launch` on its project, and one of a project the
+ * caller may not see answers like an unknown agent. A job acts as the plugin
+ * (`plugin:<id>`), which no membership names: the spawn policy bounds it.
+ */
+export function assertMayLaunchOn(agent: string, viewer: DbViewer | null): void {
+  if (!viewer || viewer.id.startsWith(PLUGIN_OWNER_PREFIX)) return;
+  const reach = agentProjectAccess(viewer, agent);
+  if (!reach) return;
+  if (reach.access.role === null) throw new PluginMissionError('not_found', 'agent not found');
+  if (!projectAllows(viewer, reach.project, 'launch')) {
+    throw new PluginMissionError('forbidden', 'the caller may not launch work on the agent\'s project');
+  }
+}
+
+/** The plugin's own job, or a mission a job of it started (`DbViewer.pluginOwner`). */
+function actsForPlugin(pluginId: string, viewer: DbViewer | null): boolean {
+  const owner = `${PLUGIN_OWNER_PREFIX}${pluginId}`;
+  return viewer !== null && (viewer.id === owner || viewer.pluginOwner === owner);
+}
+
+/** `newConversation` (API 36): checked, so a truthy string never decides which conversation a mission reads. */
+export function parseNewConversation(input: unknown): boolean {
+  if (input === undefined) return false;
+  if (typeof input !== 'boolean') throw new PluginMissionError('invalid', '`newConversation` must be a boolean');
+  return input;
+}
+
+/**
+ * In a request, `ctx.missions.spawn` needs `missions:spawn` on the caller's
+ * account, as `POST /api/missions` does: the manifest says the plugin MAY spawn,
+ * never that its caller may. A mission's token lacks it by design (its cap),
+ * and an anonymous request has no account to answer for. A job acts as the
+ * plugin (`plugin:<id>`) and stays bounded by the spawn policy, and so does a
+ * mission one of its jobs started when it calls the plugin back.
+ */
+export function assertMaySpawn(pluginId: string, viewer: DbViewer | null): void {
+  if (actsForPlugin(pluginId, viewer)) return;
+  if (!viewer) throw new PluginMissionError('forbidden', 'an authenticated caller is required');
+  if (!pluginCallerAllows(viewer, 'missions:spawn')) {
+    throw new PluginMissionError('forbidden', 'the caller lacks `missions:spawn`');
+  }
+}
+
 function asPositiveLimit(raw: number | undefined, fallback: number, max: number): number {
   if (raw === undefined) return fallback;
   if (!Number.isFinite(raw) || raw < 1) throw new PluginMissionError('invalid', '`limit` must be a positive number');
@@ -122,7 +257,7 @@ function timeBound(raw: string | number | undefined, key: string): number | unde
 
 export function missionControlFor(scope: MissionControlCallerScope): ScopedMissionControl {
   const { pluginId, viewer } = scope;
-  const job = viewer?.id === `${PLUGIN_OWNER_PREFIX}${pluginId}`;
+  const job = actsForPlugin(pluginId, viewer);
   const db = () => scopedDb(viewer);
 
   const visible = (missionId: unknown) => {
@@ -166,6 +301,12 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
           const resumed = await respawnWithResume(mission.id, text, undefined, origin);
           if (!resumed) throw new PluginMissionError('not_running', 'the mission has no live process and cannot be resumed');
           return { resumed: true };
+        }
+        if (outcome === 'cwd_unusable') {
+          // #567: a gone working directory (usually a disposed task worktree) is refused
+          // outright, not silently reported as delivered — the fall-through below would
+          // otherwise tell the plugin its turn ran when nothing happened.
+          throw new PluginMissionError('not_running', 'the mission\'s working directory is gone and cannot be recreated');
         }
         return { resumed: false };
       } catch (err) {
@@ -215,6 +356,7 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
       const mission = visible(missionId);
       if (typeof input?.to !== 'string' || !input.to.trim()) throw new PluginMissionError('invalid', '`to` (target agent) is required');
       if (input.message !== undefined && typeof input.message !== 'string') throw new PluginMissionError('invalid', '`message` must be a string');
+      assertMayLaunchOn(input.to, viewer);
       assertSpawnAllowed(pluginId);
       const { forkMission } = await import('../summary.js');
       try {
@@ -258,6 +400,18 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
       } catch (err) {
         if (err instanceof UnknownScopeError) throw new PluginMissionError('not_found', err.message);
         throw new PluginMissionError('failed', (err as Error).message);
+      }
+    },
+
+    async lineage(missionId, opts) {
+      const reader = actor();
+      if (typeof missionId !== 'string' || !missionId) throw new PluginMissionError('invalid', 'a mission id is required');
+      const { LineageInputError, missionLineage } = await import('./lineage.js');
+      try {
+        return missionLineage({ viewer: reader, projects: scope.projects ?? [], transcript: scope.transcript }, missionId, opts);
+      } catch (err) {
+        if (err instanceof LineageInputError) throw new PluginMissionError('invalid', err.message);
+        throw err;
       }
     },
 

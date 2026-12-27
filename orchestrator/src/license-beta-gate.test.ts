@@ -294,10 +294,12 @@ test('a locked beta build still shows the newer version: the update routes pass 
 
 test('a locked beta build keeps @timon/updates running and its routes unguarded by the module licence', () => {
   for (const reason of ['build_expired', 'beta_ended'] as const) {
-    const plan = planEntries(CATALOG, { config: { ...config(), modules: {} }, capabilities: [], license: betaLocked(reason) });
+    // No module of the catalogue is sold any more: a made-up entry stands for one.
+    const sold: (typeof CATALOG)[number] = { id: '@timon/sold-probe', name: './sold-probe.js', tier: 'opt', licensed: true };
+    const plan = planEntries([...CATALOG, sold], { config: { ...config(), modules: {} }, capabilities: [], license: betaLocked(reason) });
     const updates = plan.find((entry) => entry.id === '@timon/updates');
     assert.equal(updates?.disabled, false, reason);
     // A paid module next to it is still off: the exemption is this one module.
-    assert.equal(plan.find((entry) => entry.id === '@timon/machines')?.disabled, true, reason);
+    assert.equal(plan.find((entry) => entry.id === sold.id)?.disabled, true, reason);
   }
 });

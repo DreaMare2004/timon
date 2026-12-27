@@ -1,0 +1,64 @@
+{
+  "slug": "lovable",
+  "name": "Lovable",
+  "publisher": "Lovable",
+  "category": "code",
+  "tagline": {
+    "en": "Build and publish apps with Lovable",
+    "fr": "Créer et publier des applications avec Lovable"
+  },
+  "description": {
+    "en": "Lets your agents create projects, send messages to Lovable, read code and publish apps. They act across all your workspaces: they can use your credits, publish apps and change the data of published ones.",
+    "fr": "Vos agents créent des projets, écrivent à Lovable, lisent le code et publient des applications. Ils agissent dans tous vos espaces : ils peuvent consommer vos crédits, publier et changer les données des applications publiées."
+  },
+  "examples": {
+    "en": [
+      "Create a small app to track my invoices",
+      "Ask Lovable to add a dark theme to this project",
+      "How many credits did my workspace use this week?"
+    ],
+    "fr": [
+      "Crée une petite application pour suivre mes factures",
+      "Demande à Lovable d’ajouter un thème sombre à ce projet",
+      "Combien de crédits mon espace a-t-il consommés cette semaine ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.lovable.dev",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://lovable.dev",
+    "privacy": "https://lovable.dev/privacy",
+    "terms": "https://lovable.dev/terms"
+  },
+  "registry": {
+    "name": "dev.lovable/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Lo",
+    "color": "#FE512A",
+    "logo": {
+      "viewBox": "-0.877 0 121.964 121.964",
+      "paths": [
+        {
+          "d": "M36.069 0C55.989 0 72.137 16.155 72.137 36.084V49.797H84.141C104.061 49.797 120.21 65.953 120.21 85.881C120.21 105.809 104.061 121.964 84.141 121.964H0V36.084C0 16.155 16.148 0 36.069 0Z"
+        }
+      ],
+      "source": "https://lovable.dev/img/logo/lovable-logo-icon.svg"
+    }
+  },
+  "palette": [
+    "#FE512A",
+    "#DF5FCE",
+    "#926EF8"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; one dynamic client registration as TIMON accepted (201)"
+  }
+}

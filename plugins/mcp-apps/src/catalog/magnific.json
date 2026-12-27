@@ -1,0 +1,64 @@
+{
+  "slug": "magnific",
+  "name": "Magnific",
+  "publisher": "Magnific",
+  "category": "design",
+  "tagline": {
+    "en": "Image, video and audio creation",
+    "fr": "Création d’images, de vidéos et de sons"
+  },
+  "description": {
+    "en": "Lets your agents create with the models of Magnific, formerly Freepik: generate and upscale images, animate a still, produce video, voice-over, music and sound effects, and cut out backgrounds. Generations spend the credits of your Magnific account.",
+    "fr": "Vos agents créent avec les modèles de Magnific, ex-Freepik : générer et agrandir des images, animer une photo, produire vidéos, voix off, musique et bruitages, et détourer. Les générations consomment les crédits de votre compte Magnific."
+  },
+  "examples": {
+    "en": [
+      "Make four campaign shots from this product photo",
+      "Animate this frame into a 5-second shot",
+      "Cut out every person of this picture on a transparent background"
+    ],
+    "fr": [
+      "Fais quatre visuels de campagne à partir de cette photo de produit",
+      "Anime cette image en un plan de 5 secondes",
+      "Détoure chaque personne de cette photo sur fond transparent"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.magnific.com",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.magnific.com",
+    "privacy": "https://www.magnific.com/legal/privacy",
+    "terms": "https://www.magnific.com/legal/terms-of-use"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://www.magnific.com/mcp"
+  },
+  "icon": {
+    "monogram": "Mg",
+    "color": "#000000",
+    "logo": {
+      "viewBox": "6 6 36 36",
+      "paths": [
+        {
+          "d": "M27.6002 11L24 19.9654L20.4016 11H13.2012L6.00076 37C5.90425 37 15.0004 37 15.0004 37L24 25.3443L32.9996 37C32.9996 37 42.0958 37 41.9992 37L34.8006 11H27.6002Z"
+        }
+      ],
+      "source": "https://media.magnific.com/magnific-favicons/favicon.svg"
+    }
+  },
+  "palette": [
+    "#000000",
+    "#4F69F2",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

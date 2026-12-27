@@ -1,0 +1,65 @@
+{
+  "slug": "honcho",
+  "name": "Honcho",
+  "publisher": "Plastic Labs",
+  "category": "research",
+  "tagline": {
+    "en": "Memory about people, kept across conversations",
+    "fr": "Une mémoire des personnes, d’une conversation à l’autre"
+  },
+  "description": {
+    "en": "Lets your agents ask what Honcho knows about you or your users, search past messages and record conversations so that they are remembered. Recording writes to your Honcho workspace.",
+    "fr": "Vos agents demandent à Honcho ce qu’il sait de vous ou de vos utilisateurs, cherchent dans les messages passés et enregistrent des conversations pour qu’elles soient retenues. L’enregistrement écrit dans votre espace Honcho."
+  },
+  "examples": {
+    "en": [
+      "What does Honcho know about how I like to work?",
+      "Search past conversations for the release plan",
+      "Remember this conversation for next time"
+    ],
+    "fr": [
+      "Que sait Honcho de ma façon de travailler ?",
+      "Cherche le plan de livraison dans les conversations passées",
+      "Retiens cette conversation pour la prochaine fois"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.honcho.dev",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://honcho.dev",
+    "privacy": "https://app.honcho.dev/privacy",
+    "terms": "https://app.honcho.dev/tos"
+  },
+  "registry": {
+    "name": "io.github.plastic-labs/honcho",
+    "proof": "documented",
+    "evidence": "https://honcho.dev/docs/v3/guides/integrations/mcp.md"
+  },
+  "icon": {
+    "monogram": "Ho",
+    "color": "#B7D7F1",
+    "logo": {
+      "viewBox": "23 24.77 95.92 95.92",
+      "paths": [
+        {
+          "d": "M66.57 34.41L83.09 34.41L83.09 41.3L66.57 41.3ZM83.09 41.3L93.75 41.3L93.75 48.1L83.09 48.1ZM93.75 48.1L100.46 48.1L100.46 54.81L93.75 54.81ZM100.46 54.81L107.34 54.81L107.34 64.58L100.46 64.58ZM107.34 64.57L114.13 64.57L114.13 80.95L107.34 80.95ZM100.47 80.96L107.34 80.96L107.34 90.73L100.47 90.73ZM93.75 90.72L100.47 90.72L100.47 97.52L93.75 97.52ZM83.09 97.52L93.75 97.52L93.75 104.37L83.09 104.37ZM63.64 104.37L83.09 104.37L83.09 111.06L63.64 111.06ZM52.98 97.52L63.64 97.52L63.64 104.37L52.98 104.37ZM46.19 90.72L52.98 90.72L52.98 97.52L46.19 97.52ZM39.32 80.96L46.19 80.96L46.19 90.73L39.32 90.73ZM39.32 61.58L46.11 61.58L46.11 68.37L39.32 68.37ZM46.19 41.3L66.57 41.3L66.57 48.1L46.19 48.1ZM66.59 48.1L73.3 48.1L73.3 54.81L66.59 54.81ZM59.78 64.57L66.59 64.57L66.59 71.28L59.78 71.28ZM80.08 64.57L86.89 64.57L86.89 71.28L80.08 71.28ZM59.78 84.88L86.96 84.88L86.96 90.72L59.78 90.72ZM32.67 68.38L32.67 54.81L27.8 54.81L27.8 75.21L32.67 75.21L32.67 80.96L39.32 80.96L39.32 68.38L32.67 68.38ZM46.12 61.58L66.59 61.58L66.59 54.81L46.19 54.81L46.19 48.1L32.67 48.1L32.67 54.81L46.12 54.81L46.12 61.58Z",
+          "fill": "#000000"
+        }
+      ],
+      "source": "https://honcho.dev/Honcho_Pixel-05.svg"
+    }
+  },
+  "palette": [
+    "#B7D7F1",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

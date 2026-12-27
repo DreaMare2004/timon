@@ -2,7 +2,18 @@
   "chatSurface": {
     "permission": "Berechtigung",
     "permissionToUse": "Der Agent bittet um die Erlaubnis, {tool} zu verwenden",
+    "waitingCard": {
+      "answer": "{agent} wartet auf Ihre Antwort",
+      "decide": "{agent} braucht Ihre Entscheidung",
+      "left": "{count, plural, one {noch # Frage} other {noch # Fragen}}",
+      "fold": "Einklappen",
+      "unfold": "Ausklappen",
+      "asked": "{agent} hat Ihnen eine Frage gestellt. Antworten Sie über dem Nachrichtenfeld.",
+      "askedDecision": "{agent} braucht Ihre Entscheidung. Antworten Sie über dem Nachrichtenfeld.",
+      "setAside": "zurückgestellt: Sie haben stattdessen eine Nachricht gesendet"
+    },
     "permissionState": {
+      "set_aside": "zurückgestellt",
       "pending": "ausstehend",
       "allowed": "erlaubt",
       "denied": "abgelehnt",

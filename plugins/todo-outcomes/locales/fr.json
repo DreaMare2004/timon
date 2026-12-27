@@ -1,0 +1,22 @@
+{
+  "fieldResolution": "issue",
+  "resolutionHint": "Chaque changement est annoncé à l’auteur sur son canal, avec la note publique. Clique l’issue active pour l’effacer.",
+  "resolutionClosesHint": "Cette issue ferme aussi l’idée. Elle est annoncée à l’auteur sur son canal, avec la note publique.",
+  "fieldDuplicateOf": "doublon de",
+  "duplicateOfInvalid": "Attendu : TIM-0001 ou SUG-0001.",
+  "fieldPublicNote": "note publique",
+  "publicNotePlaceholder": "Un mot pour l’auteur : ce qui change, ce qui manque…",
+  "publicNoteWarning": "Visible de l’auteur, là d’où vient l’idée. Garde le privé dans la description.",
+  "noteOnlyWarning": "La note sera enregistrée mais pas annoncée à l’auteur — pour le notifier, change l’issue en même temps.",
+  "resolution": {
+    "fixed": "Corrigée",
+    "declined": "Refusée",
+    "duplicate": "Doublon",
+    "needs_info": "Besoin d’infos",
+    "in_progress": "Prise en charge",
+    "planned": "Planifiée"
+  },
+  "save": "Enregistrer l’issue",
+  "saved": "Issue enregistrée",
+  "saveError": "Impossible d’enregistrer l’issue"
+}

@@ -75,7 +75,7 @@ test('the page reaches the daemon through the app relays, and hands the extensio
   Object.defineProperty(g, 'chrome', { value: chrome, configurable: true, writable: true });
   Object.defineProperty(g, 'location', { value: { origin: 'http://localhost:3300' }, configurable: true, writable: true });
   try {
-    const { authorizeExtension, createPairingCode, listExtensionTokens, revokeExtensionToken } = await import('@/lib/chrome-extension/pairing');
+    const { authorizeExtension, createPairingCode, listExtensionTokens, revokeExtensionToken } = await import('../../../../../../plugins/chrome-extension/src/pairing');
     assert.deepEqual(await authorizeExtension({ extensionId: ID, name: '' }), { ok: true });
     // The daemon's address, never the app's origin (3300).
     assert.deepEqual(sent, [{ type: 'timon-pair', token: 'tcx_secret', base_url: DAEMON_URL }]);

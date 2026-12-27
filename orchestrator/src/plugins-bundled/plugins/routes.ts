@@ -9,6 +9,10 @@
  *   secret generation (shown once), end of a rotation.
  * `/api/plugins/-/install/…` — install from the gallery (`install-routes.ts`).
  * `/api/plugins/-/developer` — the developer-mode switch (`developer-routes.ts`).
+ * `/api/plugins/-/uninstall…` — uninstall from the app (`uninstall-routes.ts`).
+ * `/api/plugins/-/policy/:id`, `/api/plugins/-/rights/:id…`, `/api/plugins/-/permission-requests…` —
+ *   a plugin's operator grants (missions, HTTP hosts, MCP servers): read, allowed,
+ *   withdrawn, requests decided (`permission-routes.ts`).
  *
  * This is not a boundary: anyone who reaches the daemon reads these
  * routes, like the rest of `/api`. They expose what the loader
@@ -21,8 +25,11 @@ import { z } from 'zod';
 import { bundleRouter } from '../../plugins/bundles.js';
 import { registerInstallRoutes } from './install-routes.js';
 import { registerDeveloperModeRoutes } from './developer-routes.js';
+import { registerUninstallRoutes, reinstallable } from './uninstall-routes.js';
 import { registerProviderRoutes } from './provider-routes.js';
 import { registerAcpRegistryRoutes } from './acp-registry-routes.js';
+import { registerPluginPermissionRoutes } from './permission-routes.js';
+import { registerAccountLinkRoutes } from './account-links-routes.js';
 import { coverRouter } from '../../plugins/covers.js';
 import { readDictationPack } from '../../plugins/dictation-packs.js';
 import { readTeamDocument } from '../../plugins/loader.js';
@@ -33,8 +40,8 @@ import { dbApi } from '../../db.js';
 import { isSealed } from '../../secrets/box.js';
 import { sealPluginKvValue } from '../../secrets/plugins.js';
 import { forbidden, rejectIfDenied, rejectIfNotSuperadmin, viewerFromRequest, isPersonAuth } from '../../users/identity.js';
-import { filterGallery, pluginVisible, thirdPartyPluginVisible } from '../../users/surfaces.js';
-import { LicenseCapabilityError } from '../../license/capabilities.js';
+import { AGENTS_VIEW, filterGallery, paintsOnlyProjectLines, pluginVisible, PROJECT_LINE, thirdPartyPluginVisible } from '../../users/surfaces.js';
+import { LicenseCapabilityError } from '../../license/index.js';
 import { collectUsage } from '../../usage.js';
 import {
   PluginWebhookSecretError, pluginWebhookStatus, revokePreviousPluginWebhookSecret, rotatePluginWebhookSecret,
@@ -61,7 +68,13 @@ function pluginKindsOf(req: { app: { get(key: string): unknown; set(key: string,
   // `list()`, not `publicPlugins()`: this runs on every asset request (a
   // gallery page fires one per card), and building the public shape of every
   // installed plugin to read one `kind` would pay N times for one lookup.
-  return loader.list().find((s) => s.id === id)?.manifest?.kind ?? [];
+  const manifest = loader.list().find((s) => s.id === id)?.manifest;
+  return manifest ? [
+    ...manifest.kind,
+    ...(manifest.route ? [`page:${manifest.route}`] : []),
+    ...(paintsOnlyProjectLines(manifest.client?.slots ?? []) ? [PROJECT_LINE] : []),
+    ...(manifest.client?.slots.includes(AGENTS_VIEW) ? [AGENTS_VIEW] : []),
+  ] : [];
 }
 
 function settingKvKey(key: string): string {
@@ -92,13 +105,17 @@ function visiblePlugin(req: Request, id: string) {
 export function registerRoutes(router: Router): void {
   // First: `/api/plugins/-/...` must never reach a `:id` route.
   registerInstallRoutes(router);
+  registerUninstallRoutes(router);
   registerDeveloperModeRoutes(router);
   registerProviderRoutes(router);
   registerAcpRegistryRoutes(router);
+  registerPluginPermissionRoutes(router);
+  registerAccountLinkRoutes(router);
 
   router.get('/api/plugins', (req, res) => {
     const viewer = viewerFromRequest(req);
-    res.json({ plugins: filterGallery(galleryPlugins(loaderFromApp(req.app)), viewer) });
+    // `removed`: apart from the list, since a removed plugin is not a switched-off one.
+    res.json({ plugins: filterGallery(galleryPlugins(loaderFromApp(req.app)), viewer), removed: reinstallable(req) });
   });
 
   router.get('/api/plugins/:id', (req, res) => {

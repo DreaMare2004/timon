@@ -3,7 +3,7 @@
  * piper service the web app uses (`TIMON_TTS_URL` or the compose `tts` container).
  * Nothing leaves the machine: the daemon relays one sentence and returns the WAV.
  */
-import { resolveTts, composeStackAvailable } from '../plugins-bundled/tts/index.js';
+import { resolveTts, composeStackAvailable } from '../speech-service.js';
 import type { Host } from '../host/index.js';
 import type { TimonConfig } from '../config/schema.js';
 

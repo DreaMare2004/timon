@@ -1,0 +1,139 @@
+{
+  "description": "在 Chrome 侧边栏中与你的智能体对话。只需授权扩展程序一次：此页面会为它提供专用令牌，你可以随时撤销。",
+  "authorize": {
+    "title": "授权 Chrome 扩展程序",
+    "notChrome": "此浏览器无法访问该扩展程序。请在 Chrome 中打开此页面，或使用下方的一次性代码。",
+    "idLabel": "扩展程序 ID（32 个字母，a 到 p）",
+    "nameLabel": "名称（可选）",
+    "namePlaceholder": "我笔记本电脑上的 Chrome",
+    "submit": "授权",
+    "working": "正在授权…",
+    "success": "扩展程序已授权。",
+    "errors": {
+      "invalid_id": "扩展程序 ID 由 a 到 p 之间的 32 个字母组成。",
+      "unavailable": "此浏览器无法向扩展程序发送消息。请在 Chrome 中打开此页面，或使用一次性代码。",
+      "no_extension": "扩展程序没有响应。请检查其 ID，并确认它已安装且已启用，然后重试。",
+      "rejected": "扩展程序拒绝了配对。请确认它来自此 Timon。",
+      "rejected_origin": "扩展程序拒绝了配对：此页面不是本地 Timon 页面。",
+      "rejected_verify": "扩展程序无法向 Timon 守护进程确认令牌。请重试，或使用一次性代码。",
+      "rejected_unreachable": "扩展程序无法连接到 Timon 守护进程。请确认它正在运行，然后重试。",
+      "rejected_existing": "扩展程序已连接到另一个 Timon。请先在扩展程序中断开连接，然后重新授权。",
+      "request": "Timon 无法授权该扩展程序。请重试。"
+    }
+  },
+  "code": {
+    "title": "一次性代码",
+    "hint": "如果上方按钮无效，请生成代码并在扩展程序中输入。代码有效期为 5 分钟，只能使用一次。",
+    "generate": "生成代码",
+    "error": "无法生成代码。最多只能同时有 5 个代码等待使用。",
+    "address": "在扩展程序中输入的地址：",
+    "expires": "过期时间：{date}",
+    "remoteAddress": "另一台计算机上的 Chrome 请改用此地址：",
+    "remoteHint": "在那个 Chrome 中，打开 Timon 扩展程序，选择“另一台计算机上的 Timon”，输入此 HTTPS 地址和代码。之后，此计算机上的 Timon 将能够根据你的设置在那个 Chrome 中读取内容和执行操作：请仅为你信任的 Chrome 开启自主操作。"
+  },
+  "list": {
+    "title": "已配对的扩展程序",
+    "empty": "没有已配对的扩展程序。",
+    "loadError": "无法加载已配对的扩展程序。",
+    "extensionId": "ID {id}",
+    "lastSeen": "上次活动 {date}",
+    "neverSeen": "尚无活动",
+    "revoke": "撤销",
+    "revoked": "已撤销扩展程序的授权。",
+    "revokeError": "无法撤销扩展程序的授权。",
+    "remote": "另一台计算机上的 Chrome · {origin}"
+  },
+  "all": {
+    "requestsTitle": "有 Chrome 配置文件请求连接",
+    "requestText": "Chrome 配置文件“{label}”请求连接到此计算机上的 Timon。",
+    "allow": "允许",
+    "deny": "拒绝",
+    "requestGone": "此请求已处理或已过期。"
+  },
+  "connect": {
+    "title": "连接 Chrome",
+    "intro": "Timon 通过一个小型扩展程序在你的 Chrome 中工作。请将它添加到你使用的每个配置文件：每个配置文件只需点击一次，无需输入任何内容。",
+    "none": "在此计算机上未找到 Chrome 配置文件。请安装 Chrome 并打开一次，然后返回此处。",
+    "loadError": "Timon 无法读取你的 Chrome 配置文件。",
+    "refresh": "刷新",
+    "state": {
+      "connected": "已连接",
+      "paired": "已连接（窗口已关闭）",
+      "installed": "扩展程序已安装，未连接",
+      "not_installed": "未添加扩展程序",
+      "removed": "扩展程序已从此配置文件中移除"
+    },
+    "action": {
+      "add": "添加到此配置文件",
+      "pair": "连接此配置文件",
+      "waiting": "正在等待扩展程序…",
+      "retry": "重试"
+    },
+    "waitingHint": "在该配置文件中添加扩展程序（Chrome 会请你启用它）：此行会自动变为“已连接”。",
+    "failedHint": "扩展程序未及时出现。",
+    "browserProfile": "{name}（{browser}）",
+    "store": {
+      "title": "来自 Chrome 应用商店",
+      "body": "“添加到此配置文件”会在该配置文件中打开 Timon 扩展程序页面。"
+    },
+    "provisional": {
+      "title": "临时方案：尚未在 Chrome 应用商店上架",
+      "body": "在扩展程序发布之前，“添加到此配置文件”会打开面向贡献者的帮助页面（开发者模式、加载已解压的扩展程序）。目前尚不适合所有人使用。"
+    },
+    "autonomy": {
+      "title": "允许我的智能体自主浏览",
+      "intro": "一个开关控制所有已连接的配置文件。默认开启，可随时关闭。",
+      "on": "智能体可以在每个已连接的配置文件中自主浏览。",
+      "off": "智能体无法自主浏览。",
+      "applied": "{total} 个已连接的配置文件中有 {count} 个已应用。",
+      "enable": "开启…",
+      "disable": "关闭",
+      "consentTitle": "智能体将能够做什么",
+      "consentBody": "由 Timon 启动的智能体（例行任务、任务、其他智能体）将在你已连接的 Chrome 配置文件中用自己的窗口打开网站，使用你在其中登录的账户，并在你不在屏幕前时点击和输入。它们绝不会在密码字段中输入内容，也绝不会看到你的其他标签页。",
+      "guardrails": "你的限制：屏蔽网站、在访问每个新网站前询问、关闭 JavaScript、通过扩展程序暂停或停止一切。智能体绝不能自行开启此功能：只有你可以，在此处或在扩展程序中开启。",
+      "agree": "我已了解并同意",
+      "confirm": "开启",
+      "cancel": "取消",
+      "error": "无法更改此设置。"
+    },
+    "advanced": {
+      "title": "高级",
+      "hint": "通过扩展程序 ID 授权，以及可撤销的已配对扩展程序。大多数人永远不需要这些。"
+    },
+    "card": {
+      "title": "连接 Chrome",
+      "body": "让你的智能体在你的浏览器中工作。只需一分钟，无需输入任何内容。",
+      "action": "连接 Chrome",
+      "pending": "有 Chrome 配置文件请求连接。请在下方允许。"
+    },
+    "everywhere": {
+      "title": "一次处理我的所有配置文件",
+      "intro": "点击一次，即可向此计算机上所有基于 Chrome 的浏览器的每个配置文件提供该扩展程序。Chrome 会请你在每个配置文件中启用它；启用后，下方对应的行会变为“已连接”。",
+      "unavailable": "扩展程序在 Chrome 应用商店发布后即可使用。",
+      "add": "添加到我的所有配置文件",
+      "placed": "完成：你的浏览器现在会在每个配置文件中提供该扩展程序。",
+      "waiting": "正在等待你在 {count} 个配置文件中启用它。",
+      "remove": "从我的所有配置文件中移除",
+      "removeHint": "这会停止提供该扩展程序。已安装的扩展程序会保留，直到你从 Chrome 中将其移除（chrome://extensions）。",
+      "error": "无法更新浏览器。"
+    },
+    "remote": {
+      "label": "{name} · 在另一台计算机上（{origin}）",
+      "note": "此 Chrome 位于另一台计算机上：只能控制其已连接的配置文件。Timon 无法在那里打开或添加配置文件。"
+    }
+  },
+  "pair": {
+    "title": "连接浏览器",
+    "connected": "已连接一个浏览器。",
+    "another": "连接另一个浏览器",
+    "step1": "1. 生成代码。",
+    "step2": "2. 在 Timon 扩展程序中，输入此地址和此代码。",
+    "step2Wait": "地址和代码将显示在此处。",
+    "regenerate": "新代码",
+    "addressLabel": "地址：",
+    "codeLabel": "代码：",
+    "copy": "复制",
+    "copied": "已复制。",
+    "copyError": "无法复制。"
+  }
+}

@@ -4,6 +4,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { Slot, SlotKeyed } from './render';
 import { UI_KIT } from './ui-kit';
+import * as SYSTEM_KIT from './system-kit';
 
 declare global {
   var __TIMON_PLATFORM__: {
@@ -12,6 +13,7 @@ declare global {
     Slot: typeof Slot;
     SlotKeyed: typeof SlotKeyed;
     ui: typeof UI_KIT;
+    system: typeof SYSTEM_KIT;
     api: typeof fetch;
     theme: { current(): 'light' | 'dark' };
     navigate(href: string): void;
@@ -20,7 +22,7 @@ declare global {
 
 if (typeof window !== 'undefined') {
   globalThis.__TIMON_PLATFORM__ = {
-    react: React, reactDom: ReactDOM, Slot, SlotKeyed, ui: UI_KIT, api: fetch.bind(globalThis),
+    react: React, reactDom: ReactDOM, Slot, SlotKeyed, ui: UI_KIT, system: SYSTEM_KIT, api: fetch.bind(globalThis),
     theme: { current: () => document.documentElement.classList.contains('dark') ? 'dark' : 'light' },
     navigate: (href) => window.location.assign(href),
   };

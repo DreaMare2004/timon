@@ -50,7 +50,7 @@ function project(row: NotificationRow, agents: Map<string, string>): PluginNotif
 export function notificationsFor(scope: NotificationCallerScope): ScopedNotifications {
   const { viewer } = scope;
   const active = (): void => {
-    if (!notificationsEnabled()) throw new PluginNotificationError('module_disabled', 'module @timon/notifications is disabled');
+    if (!notificationsEnabled()) throw new PluginNotificationError('module_disabled', 'the notification centre is not installed or is turned off');
   };
   return {
     list(filter = {}) {

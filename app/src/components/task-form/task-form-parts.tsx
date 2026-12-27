@@ -9,25 +9,32 @@
  */
 
 import { useAgentLabels } from '@/lib/agent-label';
-import { useEffect, useId, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
-import { Check, ChevronDown, Eye, Pencil, Search } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type ComponentType, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { Check, ChevronDown, Copy, Eye, Pencil, Search } from 'lucide-react';
+import { toast } from 'sonner';
 import { AnchoredPopover } from '@/components/anchored-popover';
+import { ClampedText } from '@/components/clamped-text';
+import { daemonMessageText } from '@/lib/api-error';
+import { copyToClipboard } from '@/lib/clipboard';
+import { interruptionLabel } from '@/lib/interruption-labels';
 import { cn } from '@/lib/utils';
+import { toggleTaskItem } from '@/lib/markdown-task-list';
 import { t } from '@/lib/i18n';
 import { mdToSafeHtml } from '@/lib/markdown';
 import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
 import { useProjectMeta } from '@/hooks/use-project-meta';
 import { resolveRole, agentRoleKey } from '@/lib/roles';
 import { Field, PAPER_CLASS } from '@/components/form-field';
+import { StatusLabel } from './status-label';
 import type { TaskFormAgent } from './task-form-context';
-import { matchesFilter, type TaskStatus } from './task-form-model';
+import { isLongBlockedReason, matchesFilter, type TaskStatus } from './task-form-model';
 
 // Moved out so the TO DO idea's popup paints the same field; the task form keeps its imports.
 export { Field, PAPER_CLASS } from '@/components/form-field';
 export { AttachmentsField, type AttachmentItem } from '@/components/attachments-field';
 
 export const INPUT_CLASS =
-  'w-full rounded-lg bg-muted/50 px-3 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground/70 outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 [@media_(pointer:coarse)]:text-[16px]';
+  'w-full rounded-lg bg-field/50 px-3 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground/70 outline-none transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 [@media_(pointer:coarse)]:text-[16px]';
 
 /** A control of the right column: white on the block's tint in the light theme, a shade darker on hover. */
 export const FIELD_PAPER_CLASS = 'bg-white hover:bg-white/60 dark:bg-muted/50 dark:hover:bg-muted/80';
@@ -60,11 +67,38 @@ export function ChoiceButton({ pressed, onClick, children, className, style }: {
 // ─── Description ────────────────────────────────────────────────────────────
 
 /** The description, written in Markdown and previewed through the chat's sanitised renderer. */
-export function DescriptionField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+export function DescriptionField({ id, value, onChange, onToggleTask, taskBoxesDisabled = false }: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  /** Called with the new source when a person ticks a `- [ ]` box of the preview. */
+  onToggleTask?: (next: string) => void;
+  /** Keeps the preview's boxes inert (a save in flight). */
+  taskBoxesDisabled?: boolean;
+}) {
+  const previewRef = useRef<HTMLDivElement>(null);
   // A stored description opens as it reads; an empty one opens ready to write.
   const [preview, setPreview] = useState(() => value.trim() !== '');
   // The same pipe as the chat bubbles: marked, then DOMPurify — never raw HTML.
   const html = useMemo(() => (preview && value.trim() ? mdToSafeHtml(value) : ''), [preview, value]);
+  // The renderer draws its boxes disabled (a chat message must not be edited
+  // by a click); here the source is the person's own, so they come alive.
+  useEffect(() => {
+    const boxes = previewRef.current?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    boxes?.forEach((box) => {
+      box.disabled = !onToggleTask || taskBoxesDisabled;
+      box.style.cursor = box.disabled ? '' : 'pointer';
+    });
+  }, [html, onToggleTask, taskBoxesDisabled]);
+  const onPreviewChange = (e: ChangeEvent<HTMLDivElement>) => {
+    const box = e.target;
+    if (!onToggleTask || !(box instanceof HTMLInputElement) || box.type !== 'checkbox' || !previewRef.current) return;
+    const index = Array.from(previewRef.current.querySelectorAll('input[type="checkbox"]')).indexOf(box);
+    const next = index < 0 ? null : toggleTaskItem(value, index);
+    // Not found in the source (raw HTML, say): put the box back as it was.
+    if (next === null) { box.checked = !box.checked; return; }
+    onToggleTask(next);
+  };
   return (
     <Field
       label={t('taskForm.description')}
@@ -94,7 +128,7 @@ export function DescriptionField({ id, value, onChange }: { id: string; value: s
       {preview ? (
         html ? (
           // `chat-bubble` carries the rendered Markdown's typography (globals.css).
-          <div data-task-description-preview="" className={cn('chat-bubble min-h-[12rem] rounded-lg px-3.5 py-2.5 text-[13px] [&_h1]:text-[15px] [&_h2]:text-[14px] [&_h3]:text-[13px]', PAPER_CLASS)} dangerouslySetInnerHTML={{ __html: html }} />
+          <div ref={previewRef} onChange={onPreviewChange} data-task-description-preview="" className={cn('chat-bubble min-h-[12rem] rounded-lg px-3.5 py-2.5 text-[13px] [&_h1]:text-[15px] [&_h2]:text-[14px] [&_h3]:text-[13px]', PAPER_CLASS)} dangerouslySetInnerHTML={{ __html: html }} />
         ) : (
           <p className={cn('min-h-[12rem] rounded-lg px-3.5 py-2.5 text-[13px] text-muted-foreground', PAPER_CLASS)}>{t('taskForm.previewEmpty')}</p>
         )
@@ -138,6 +172,9 @@ export type ChoiceOption<V extends string | number> = {
   textClass?: string;
   /** One line under the label in the list, for a choice whose name is not enough. */
   hint?: string;
+  /** Offered but not pickable, with why (a pipeline that cannot run in the
+   *  task's project): said under its label, in place of the hint. */
+  disabledReason?: string;
 };
 
 /**
@@ -196,7 +233,7 @@ export function ChoiceSelect<V extends string | number>({ id, label, value, opti
         aria-label={`${label}: ${current?.label ?? ''}`}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          'inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-md bg-muted/50 px-2 text-[13px] text-foreground transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-md bg-field/50 px-2 text-[13px] text-foreground transition-colors hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           className,
         )}
       >
@@ -224,15 +261,23 @@ export function ChoiceSelect<V extends string | number>({ id, label, value, opti
                 type="button"
                 role="option"
                 aria-selected={selected}
+                aria-disabled={o.disabledReason ? true : undefined}
+                disabled={!!o.disabledReason}
                 data-choice={String(o.value)}
                 onClick={() => pick(o.value)}
                 className={cn(
                   'flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   selected ? 'bg-primary/10' : 'hover:bg-muted/60',
+                  o.disabledReason && 'cursor-default opacity-70 hover:bg-transparent',
                 )}
               >
                 {OptionIcon && <OptionIcon className="size-3.5 flex-none" style={{ color: o.color }} />}
-                {o.hint ? (
+                {o.disabledReason ? (
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className={cn('truncate', o.textClass ?? 'text-foreground')}>{o.label}</span>
+                    <span data-choice-reason className="text-[11.5px] text-muted-foreground">{o.disabledReason}</span>
+                  </span>
+                ) : o.hint ? (
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className={cn('truncate', o.textClass ?? 'text-foreground')}>{o.label}</span>
                     <span data-choice-hint="" className="text-[11.5px] leading-snug text-muted-foreground">{o.hint}</span>
@@ -360,22 +405,6 @@ export function AgentPicker({ agents, value, onChange, invalid }: {
 
 // ─── Lists ──────────────────────────────────────────────────────────────────
 
-export const STATUS_DOT: Record<TaskStatus, string> = {
-  PENDING: 'bg-muted-foreground/60',
-  IN_PROGRESS: 'bg-primary',
-  DONE: 'bg-[hsl(var(--success))]',
-  BLOCKED: 'bg-destructive/80',
-};
-
-export function StatusLabel({ status }: { status: TaskStatus | null }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <i className={cn('size-1.5 flex-none rounded-full', status ? STATUS_DOT[status] : 'bg-muted-foreground/40')} aria-hidden />
-      {status ? t(`taskForm.status.${status}`) : t('taskForm.status.new')}
-    </span>
-  );
-}
-
 export type DepCandidate = { id: string; title: string; status: TaskStatus };
 
 /** The tasks this one may wait for, each a checkbox row with its status. */
@@ -416,25 +445,91 @@ export function DepsList({ candidates, selected, onToggle, filter }: {
 /** Toggle chips over a filtered list (skills, MCP servers). */
 export function ChipToggles({ label, options, values, onToggle, empty, noMatch, filter }: {
   label: string;
-  options: readonly string[];
+  options: readonly (string | { id: string; name?: string })[];
   values: readonly string[];
   onToggle: (value: string) => void;
   empty: string;
   noMatch: string;
   filter: string;
 }) {
-  // A value the catalogue no longer lists stays visible, so it can be removed.
-  const all = [...values.filter((v) => !options.includes(v)), ...options];
-  const shown = all.filter((o) => values.includes(o) || matchesFilter(filter, o));
+  // Only ids identify grants. Keep unlisted values removable without resolving old names to new grants.
+  const labels = new Map<string, string>();
+  const used = new Set([...values, ...options.map((o) => typeof o === 'string' ? o : o.id)]);
+  for (const option of options) {
+    const { id, name } = typeof option === 'string' ? { id: option } : option;
+    labels.set(id, name && !used.has(name) ? name : id);
+    if (name) used.add(name);
+  }
+  const all = [...values.filter((v) => !labels.has(v)), ...labels.keys()];
+  const shown = all.filter((id) => values.includes(id) || matchesFilter(filter, labels.get(id) ?? id));
   if (all.length === 0) return <p className="text-[13px] text-muted-foreground">{empty}</p>;
   if (shown.length === 0) return <p className="text-[13px] text-muted-foreground">{noMatch}</p>;
   return (
     <div role="group" aria-label={label} className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
       {shown.map((opt) => (
         <ChoiceButton key={opt} pressed={values.includes(opt)} onClick={() => onToggle(opt)} className="h-8 px-2.5 text-xs">
-          {opt}
+          {labels.get(opt) ?? opt}
         </ChoiceButton>
       ))}
     </div>
+  );
+}
+
+/**
+ * Blocked / interrupted diagnostic block inside the task dialog's General tab:
+ * selectable, clamped to 5 lines by default, with a Copy action that always
+ * writes the full untruncated localized text to the clipboard.
+ */
+export function BlockedReasonField({ reason, reasonCode, interruptedReason }: {
+  reason?: string | null;
+  reasonCode?: string | null;
+  interruptedReason?: string | null;
+}) {
+  const text = reason ? daemonMessageText(reasonCode, reason) : '';
+
+  if (!text && !interruptedReason) return null;
+
+  const handleCopy = async (e: MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const ok = await copyToClipboard(text);
+    if (ok) toast.success(t('taskForm.copied'));
+    else toast.error(t('taskForm.copyFailed'));
+  };
+
+  return (
+    <Field
+      label={t('taskForm.blockedReason')}
+      aside={text ? (
+        <button
+          type="button"
+          data-copy-blocked-reason=""
+          aria-label={t('taskForm.copyBlockedReason')}
+          onClick={handleCopy}
+          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Copy className="size-3.5" aria-hidden="true" />
+          {t('taskForm.copy')}
+        </button>
+      ) : undefined}
+    >
+      <div className="flex flex-col gap-1.5">
+        {interruptedReason && (
+          <div data-task-interrupted={interruptedReason} className="flex flex-wrap items-center gap-1.5 rounded-md bg-warning/10 px-2.5 py-1 text-xs text-warning">
+            <span className="font-medium uppercase tabular-nums">{interruptedReason}</span>
+            <span className="text-muted-foreground">· {interruptionLabel(interruptedReason)}</span>
+          </div>
+        )}
+        <ClampedText
+          text={text}
+          clampClass="line-clamp-5"
+          likelyOverflows={isLongBlockedReason(text)}
+          className="whitespace-pre-wrap select-text break-words text-[13px] leading-relaxed text-destructive"
+          boxClassName="rounded-lg bg-destructive/10 px-3.5 py-2.5"
+          textProps={{ 'data-task-blocked-reason': '' }}
+          toggleProps={{ 'data-blocked-reason-toggle': '' }}
+        />
+      </div>
+    </Field>
   );
 }

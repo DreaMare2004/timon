@@ -1,0 +1,60 @@
+{
+  "slug": "artie",
+  "name": "Artie",
+  "publisher": "Artie",
+  "category": "data",
+  "tagline": {
+    "en": "Database replication pipelines",
+    "fr": "Pipelines de réplication de bases de données"
+  },
+  "description": {
+    "en": "Lets your agents follow your Artie pipelines (lag, errors, usage) and create, pause, backfill, change or delete pipelines, connectors and Kafka topics. You choose the environment and scopes on approval. Workspaces that require SSO are not supported.",
+    "fr": "Vos agents suivent vos pipelines Artie (retard, erreurs, volumes) et créent, suspendent, rechargent, modifient ou suppriment pipelines, connecteurs et topics Kafka. Vous choisissez l’environnement et les droits à l’approbation. Les espaces imposant le SSO sont exclus."
+  },
+  "examples": {
+    "en": [
+      "List my pipelines and flag those that are lagging",
+      "Show the recent error logs of the orders pipeline",
+      "Which columns in the data catalog may hold personal data?"
+    ],
+    "fr": [
+      "Liste mes pipelines et signale ceux qui prennent du retard",
+      "Montre les dernières erreurs du pipeline des commandes",
+      "Quelles colonnes du catalogue peuvent contenir des données personnelles ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.artie.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.artie.com",
+    "privacy": "https://www.artie.com/privacy",
+    "terms": "https://www.artie.com/docs/legal/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://www.artie.com/docs/api/mcp.md"
+  },
+  "icon": {
+    "monogram": "Ar",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 0 594 594",
+      "paths": [
+        {
+          "d": "M594 594.001H502.615L456.923 411.231H411.23V594.001H228.462V502.616H182.77V594.001H0V0H594V594.001ZM342.688 0.00195312C255.375 0.00212001 184.594 71.6028 184.594 159.926C184.594 248.249 255.375 319.848 342.688 319.849V0.00195312ZM479.788 251.255C467.171 251.255 456.942 261.483 456.941 274.101C456.941 286.718 467.171 296.947 479.788 296.947C492.405 296.947 502.634 286.718 502.634 274.101C502.634 261.483 492.405 251.255 479.788 251.255Z",
+          "fill": "#047454"
+        }
+      ],
+      "source": "https://www.artie.com/home-v2/artie-mark-green.svg"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

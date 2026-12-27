@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Package, TriangleAlert, X } from 'lucide-react';
 import { ProjectBadge } from '@/components/project-badge';
+import { mcpGiven, toggledMcp } from '@/lib/mcp-grant';
 import { agentToOpen } from '@/lib/main-agent';
 import { RoleManager } from '@/components/role-manager';
 import { Button } from '@/components/ui/button';
@@ -29,12 +30,13 @@ import { agentPermissionMode, PermissionModeField } from './permission-mode-fiel
 import { AgentApprovals } from '@/components/agent-editor/agent-approvals';
 import { BackendLimitsBadge } from '@/components/backend-limits-badge';
 import { t } from '@/lib/i18n';
+import { accountConnectorsBlocked, type AccountConnectorsState } from '@/lib/account-connectors';
 import { ComputerJournal } from './computer-use-setup';
 import { ComputerUseTarget } from './computer-use-target';
 import { ComputerUseApps } from './computer-use-apps';
 import { ComputerUseAllApps } from './computer-use-all-apps';
 import { ComputerUseMode } from './computer-use-mode';
-import { excludedAppsToSave, normalizeAllowedApps, normalizeExcludedApps, type AllowedApp } from '@/lib/computer-use';
+import { computerAppMode, excludedAppsToSave, normalizeAllowedApps, normalizeExcludedApps, type AllowedApp, type ComputerAppMode } from '@/lib/computer-use';
 import { isValidAgentName, normalizeAgentName } from '@/lib/agent-name-rule';
 import { formatDate } from '@/lib/intl';
 import { packOrigin, provenanceByAgent, usePackInstallations } from '@/lib/team-packs';
@@ -45,9 +47,11 @@ import { agentLabel } from '@/lib/agent-label';
 import { agentSaveWarnings } from '@/lib/agent-save-warnings';
 import { BRAND } from '@/lib/brand';
 import { IdentityDocs } from '@/components/agent-editor/identity-docs';
+import { localLlmAfterPick } from '@/components/agent-editor/local-llm-default';
 import { ThinkingSlider, keepEffort } from '@/components/agent-editor/thinking-slider';
 import { thinkingBarFor, thinkingValues } from '@/lib/thinking-bar';
 import { AgentInjectionsTab } from '@/plugins-client/agent-injections/injections-tab';
+import { AgentSecretsTab } from '@/plugins-client/secrets-vault/sheets/agent-secrets-tab';
 import { announceAgentsChanged } from '@/lib/agents-changed';
 import { openSkillIsland } from '@/lib/skill-island-content';
 import { useAccess } from '@/hooks/use-me';
@@ -82,8 +86,11 @@ import { deleteAgentAfterConfirm } from '@/components/agent-editor/delete-agent'
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { RoleSvg } from '@/components/role-svg';
 import { useCapabilities } from '@/lib/capabilities';
+import { useBuiltInBrowser } from '@/lib/native-browser';
 import { builtinMcpServers } from './builtin-mcp';
 import { sharedGet } from '@/lib/shared-read';
+import { installedHref } from '@/lib/plugins-routes';
+import { latestAnswers } from '@/lib/latest-answers';
 
 type AgentSummary = {
   name: string;
@@ -97,7 +104,7 @@ type AgentSummary = {
   system_prompt?: string;
   permission_mode?: string;
   allowed_tools?: string[];
-  denied_tools?: string[];
+  disallowed_tools?: string[];
   skills?: string[];
   mcp_servers?: string[];
   excluded_mcp_servers?: string[];
@@ -117,11 +124,13 @@ type AgentSummary = {
   directives?: string | null;
   /** Injects the cross-project digest (hot projects + goals) at spawn. */
   global_context?: boolean;
+  /** 'bare' = local-LLM mode: lean prompt and toolset (absent = 'full'). */
+  prompt_mode?: 'full' | 'bare';
   /** Lets the agent drive the desktop's mouse and keyboard (absent = off). */
   computer_use?: boolean;
   /** The applications the agent may click and type in (absent or empty = none). */
-  computer_use_apps?: (string | { app: string; mode: 'foreground' | 'background' })[];
-  computer_use_mode?: 'foreground' | 'background';
+  computer_use_apps?: (string | { app: string; mode: ComputerAppMode })[];
+  computer_use_mode?: ComputerAppMode;
   /** Device id of the computer it controls; absent: the one the daemon runs on. */
   computer_use_machine?: string | null;
   /** Every application but the excluded ones (absent = off); only a person turns it on. */
@@ -194,6 +203,8 @@ type McpSummary = {
    *  Other/undefined = TIMON-managed (stdio/http defined in /mcp), opt-in
    *   via mcp_servers. */
   source?: string;
+  /** 'all' = given to all of Timon: on unless excluded, like the externals. */
+  scope?: 'all' | 'agents';
 };
 
 type Draft = {
@@ -228,9 +239,11 @@ type Draft = {
   role: string;
   /** Injects the cross-project digest at spawn (business agents / _main). */
   globalContext: boolean;
+  /** Local-LLM mode: the agent launches with the lean `bare` prompt. */
+  localLlm: boolean;
   computerUse: boolean;
   computerUseApps: AllowedApp[];
-  computerUseMode: 'foreground' | 'background';
+  computerUseMode: ComputerAppMode;
   /** '' = this computer. */
   computerUseMachine: string;
   computerUseAllApps: boolean;
@@ -342,7 +355,7 @@ function toDraft(a: AgentSummary): Draft {
     reasoningEffort: a.reasoning_effort ?? '',
     mode: agentPermissionMode(a.permission_mode),
     allowed: [...(a.allowed_tools || [])],
-    denied: [...(a.denied_tools || [])],
+    denied: [...(a.disallowed_tools || [])],
     skills: [...(a.skills || [])],
     mcpServers: [...(a.mcp_servers || [])],
     excludedMcp: [...(a.excluded_mcp_servers || [])],
@@ -353,9 +366,10 @@ function toDraft(a: AgentSummary): Draft {
     look: lookOfAgent({ look: a.look, role: a.role }),
     role: a.role || '',
     globalContext: a.global_context ?? false,
+    localLlm: a.prompt_mode === 'bare',
     computerUse: a.computer_use ?? false,
-    computerUseApps: normalizeAllowedApps(a.computer_use_apps, a.computer_use_mode === 'background' ? 'background' : 'foreground'),
-    computerUseMode: a.computer_use_mode === 'background' ? 'background' : 'foreground',
+    computerUseApps: normalizeAllowedApps(a.computer_use_apps, computerAppMode(a.computer_use_mode)),
+    computerUseMode: computerAppMode(a.computer_use_mode),
     computerUseMachine: a.computer_use_machine ?? '',
     computerUseAllApps: a.computer_use_all_apps === true,
     computerUseExcludedApps: normalizeExcludedApps(a.computer_use_excluded_apps),
@@ -374,7 +388,7 @@ const BLANK_AGENT: AgentSummary = {
   role: 'coder',
   permission_mode: 'auto',
   allowed_tools: [],
-  denied_tools: [],
+  disallowed_tools: [],
   skills: [],
   mcp_servers: [],
   // Note: the actual list of externals to exclude is computed dynamically
@@ -385,7 +399,7 @@ const BLANK_AGENT: AgentSummary = {
 };
 
 /** The steps of the form, in the order the tab bar shows them (labels: `editPage.tabs.<key>`). */
-export const AGENT_EDITOR_TABS = ['avatar', 'identity', 'orchestration', 'llm', 'workspace', 'permissions', 'skills', 'mcp', 'injections'] as const;
+export const AGENT_EDITOR_TABS = ['avatar', 'identity', 'orchestration', 'llm', 'workspace', 'permissions', 'skills', 'mcp', 'injections', 'secrets'] as const;
 export type AgentEditorTab = (typeof AGENT_EDITOR_TABS)[number];
 type TabKey = AgentEditorTab;
 
@@ -409,11 +423,14 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const catalog = useBackendCatalog();
   // The built-in MCP servers a module brings only show while it runs.
   const caps = useCapabilities();
+  const builtInBrowser = useBuiltInBrowser();
   // The cwd is read by the active machine's daemon (TIM-0136).
   const directoryPicker = useDirectoryPicker();
   const [agents, setAgents] = useState<AgentSummary[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [mcpServers, setMcpServers] = useState<McpSummary[]>([]);
+  // The global switch over the claude.ai account connectors: it holds over each agent's picks.
+  const [connectorsBlocked, setConnectorsBlocked] = useState(false);
   const [roles, setRoles] = useState<RoleSpec[]>([]);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [teams, setTeams] = useState<{ id: string; name: string; color: string | null }[]>([]);
@@ -480,54 +497,59 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     if (draftReady && editorRoot.current) return startAgentEditorDiagnostic(editorRoot.current);
   }, [draftReady]);
 
-  const fetchAll = useCallback(async () => {
+  // Each reload is numbered: a slow answer from an older one must not
+  // overwrite a list a newer one already brought, and a newer one that fails
+  // must not throw away the older answer still on its way.
+  const [answers] = useState(latestAnswers);
+  /**
+   * Reads the agents and the catalogs the tabs pick from. Resolves with
+   * the agents as soon as they arrive: opening an agent waits for nothing
+   * else, and each catalog fills its own list when it lands. An HTTP error
+   * empties that list only; a network error keeps what it showed.
+   */
+  const fetchAll = useCallback(async (): Promise<AgentSummary[]> => {
+    const seq = answers.next();
+    const catalog = <T,>(url: string, pick: (j: Record<string, unknown>) => unknown, set: (v: T[]) => void) => {
+      fetch(url, { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : {}))
+        .then((j: Record<string, unknown>) => { if (answers.take(url, seq)) set((pick(j) || []) as T[]); })
+        .catch(() => { /* keep the list shown */ });
+    };
+    // Skills are not read here: the effect on the draft's folder owns that
+    // list (it adds the project's own), and an answer without the folder
+    // landing after it would take them away.
+    catalog<McpSummary>('/api/ui/mcp', (j) => {
+      setConnectorsBlocked(accountConnectorsBlocked(j.account_connectors as AccountConnectorsState | undefined));
+      return j.servers;
+    }, setMcpServers);
+    catalog<RoleSpec>('/api/ui/agent-roles', (j) => j.roles, setRoles);
+    catalog<ProjectSummary>('/api/ui/projects', (j) => j.projects, setProjects);
+    catalog<{ id: string; name: string; color: string | null }>('/api/ui/teams', (j) => j.teams, setTeams);
+    catalog<HierarchyWorkspace>('/api/ui/workspaces', (j) => j.workspaces, setPoles);
     try {
-      const [ar, sr, mr, rr, pr, tr, wr] = await Promise.all([
-        sharedGet('/api/ui/agents').then((r) =>
-          r.ok ? r.json() : { agents: [] },
-        ),
-        fetch('/api/ui/skills', { cache: 'no-store' }).then((r) =>
-          r.ok ? r.json() : { skills: [] },
-        ),
-        fetch('/api/ui/mcp', { cache: 'no-store' }).then((r) =>
-          r.ok ? r.json() : { servers: [] },
-        ),
-        fetch('/api/ui/agent-roles', { cache: 'no-store' }).then((r) =>
-          r.ok ? r.json() : { roles: [] },
-        ),
-        fetch('/api/ui/projects', { cache: 'no-store' }).then((r) =>
-          r.ok ? r.json() : { projects: [] },
-        ),
-        fetch('/api/ui/teams', { cache: 'no-store' }).then((r) =>
-          r.ok ? r.json() : { teams: [] },
-        ),
-        fetch('/api/ui/workspaces', { cache: 'no-store' }).then((r) =>
-          r.ok ? r.json() : { workspaces: [] },
-        ),
-      ]);
-      const list: AgentSummary[] = ar.agents || [];
-      setAgents(list);
-      setSkills(sr.skills || []);
-      setMcpServers(mr.servers || []);
-      setRoles(rr.roles || []);
-      setProjects((pr.projects || []) as ProjectSummary[]);
-      setTeams(tr.teams || []);
-      setPoles((wr.workspaces || []) as HierarchyWorkspace[]);
+      const r = await sharedGet('/api/ui/agents');
+      const j = (r.ok ? await r.json() : {}) as { agents?: AgentSummary[] };
+      const list: AgentSummary[] = j.agents || [];
+      if (answers.take('/api/ui/agents', seq)) setAgents(list);
       return list;
     } catch {
       return [];
     }
-  }, []);
+  }, [answers]);
 
   // Re-fetch roles only — after a custom role is created/edited/deleted.
+  // Numbered with the reloads: the opening read of the roles, slower, must
+  // not put back the list from before the change.
   const refetchRoles = useCallback(async () => {
+    const seq = answers.next();
     try {
       const r = await fetch('/api/ui/agent-roles', { cache: 'no-store' });
-      setRoles(r.ok ? (await r.json()).roles || [] : []);
+      const roles = r.ok ? (await r.json()).roles || [] : [];
+      if (answers.take('/api/ui/agent-roles', seq)) setRoles(roles);
     } catch {
       /* keep current */
     }
-  }, []);
+  }, [answers]);
 
   /** Who runs each kind of task on this project. Read from the daemon rather
    *  than recomputed here: the arbitration (pin → role → naming default) has
@@ -547,17 +569,19 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   }, [draft?.project, refetchProjectRoles]);
 
   // Re-fetch skills when the cwd changes: adds/removes skills of the
-  // selected project (the API resolves them via `?cwd=`).
+  // selected project (the API resolves them via `?cwd=`). Read once the
+  // draft is there: before it, the folder is not known yet.
+  const skillsCwd = draft ? draft.cwd : null;
   useEffect(() => {
-    const cwd = draft?.cwd;
-    const qs = cwd ? `?cwd=${encodeURIComponent(cwd)}` : '';
+    if (skillsCwd === null) return;
+    const qs = skillsCwd ? `?cwd=${encodeURIComponent(skillsCwd)}` : '';
     let cancelled = false;
     fetch(`/api/ui/skills${qs}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : { skills: [] }))
       .then((j) => { if (!cancelled) setSkills(j.skills || []); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [draft?.cwd]);
+  }, [skillsCwd]);
 
   useEffect(() => {
     let cancelled = false;
@@ -895,25 +919,12 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
     updateDraft(list, next);
   }
 
-  /** Generic toggle for an MCP server. Externals (claude.ai) are enabled
-   *  by default → flipped in excludedMcp (opt-out). Internals
-   *  (TIMON-managed) are disabled by default → flipped in mcpServers
-   *  (opt-in). Mirrors the same logic in chat-client.tsx toggleMcp(). */
   function toggleMcp(id: string) {
-    if (!draft) return;
     const m = mcpServers.find((x) => x.id === id);
-    const external = m?.source === 'claude_ai' || m?.transport_type === 'external';
-    if (external) {
-      const ex = draft.excludedMcp.includes(id)
-        ? draft.excludedMcp.filter((x) => x !== id)
-        : [...draft.excludedMcp, id];
-      updateDraft('excludedMcp', ex);
-    } else {
-      const cur = draft.mcpServers.includes(id)
-        ? draft.mcpServers.filter((x) => x !== id)
-        : [...draft.mcpServers, id];
-      updateDraft('mcpServers', cur);
-    }
+    if (!draft || !m) return;
+    const next = toggledMcp(m, { mcp_servers: draft.mcpServers, excluded_mcp_servers: draft.excludedMcp });
+    if (next.mcp_servers) updateDraft('mcpServers', next.mcp_servers);
+    if (next.excluded_mcp_servers) updateDraft('excludedMcp', next.excluded_mcp_servers);
   }
 
   async function save() {
@@ -969,7 +980,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
             ? draft.mode
             : effectivePermissionMode(supportedPermissionModesFor(catalog, draftBackend), draft.mode)) || undefined,
           allowed_tools: draft.allowed.length ? draft.allowed : undefined,
-          denied_tools: draft.denied.length ? draft.denied : undefined,
+          // Omission preserves stored denials. Removing the last one needs an explicit [].
+          disallowed_tools: draft.denied.length || selected?.disallowed_tools?.length ? draft.denied : undefined,
           // Checked skills are attachments (`syncSkillAttachments` below), never
           // `config.skills`: the daemon keeps the ones a save does not mention.
           mcp_servers: draft.mcpServers.length ? draft.mcpServers : undefined,
@@ -989,6 +1001,8 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
           role: draft.role || 'coder',
           reasoningEffort: draft.reasoningEffort || undefined,
           global_context: draft.globalContext || undefined,
+          // Always sent so that switching the mode off reaches the daemon.
+          prompt_mode: draft.localLlm ? 'bare' : 'full',
           // Always sent: an absent key keeps the stored value, so switching it off must say `false`.
           computer_use: draft.computerUse,
           // Always sent too: an empty list must say so, or the stored one is kept.
@@ -1145,7 +1159,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
             {fromPack && (
               <p className="m-0 mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                 <Link
-                  href={`/plugins?t=team&q=${encodeURIComponent(fromPack.id)}`}
+                  href={installedHref({ q: fromPack.id, t: 'team' })}
                   className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-medium text-primary hover:bg-primary/15"
                 >
                   <Package className="size-3" aria-hidden />
@@ -1193,11 +1207,11 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                 className={cn(
                   'shrink-0 whitespace-nowrap rounded-md px-3.5 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.1em] transition-all',
                   tab === step
-                    ? 'bg-background text-foreground shadow'
+                    ? 'bg-field-page text-foreground shadow'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                {t(`editPage.tabs.${step}`)}
+                {step === 'secrets' ? t('secretsViews.sheet.tab') : t(`editPage.tabs.${step}`)}
               </button>
             ))}
           </div>
@@ -1385,7 +1399,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   onChange={(picked) => {
                     if (!picked) return;
                     const values = thinkingValues(thinkingBarFor(catalog, picked.backend, picked.model));
-                    setDraft((d) => (d ? { ...d, backend: picked.backend, model: picked.model, reasoningEffort: keepEffort(d.reasoningEffort, values) } : d));
+                    setDraft((d) => (d ? { ...d, backend: picked.backend, model: picked.model, reasoningEffort: keepEffort(d.reasoningEffort, values), localLlm: localLlmAfterPick(d.localLlm, wantsNew, d.backend, picked.backend) } : d));
                     setDirty(true);
                   }}
                 />
@@ -1468,9 +1482,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   )}
                 </div>
               </FormRow>
-              <FormRow label={t('browserPanel.native.profile')} hint={t('browserPanel.native.profileHint')}>
+              {builtInBrowser && <FormRow label={t('browserPanel.native.profile')} hint={t('browserPanel.native.profileHint')}>
                 <BrowserProfileSelect value={draft.browserProfileId} onChange={(value) => updateDraft('browserProfileId', value)} />
-              </FormRow>
+              </FormRow>}
               {/* Saved on their own, not with the draft: the daemon keeps them
                   behind a door of their own, which a person opens. */}
               {!wantsNew && selected?.name ? <AgentFoldersSection agents={[selected.name]} /> : null}
@@ -1546,6 +1560,20 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   </div>
                 )}
               </FormRow>
+              <FormRow label={t('editPage.localLlm')}>
+                <label className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 px-3.5 py-3">
+                  <Switch
+                    checked={draft.localLlm}
+                    onCheckedChange={(v) => updateDraft('localLlm', v)}
+                  />
+                  <div className="leading-tight">
+                    <div className="text-[13px] font-medium">{t('editPage.localLlmToggle')}</div>
+                    <div className="mt-0.5 text-[11.5px] text-muted-foreground">
+                      {t('editPage.localLlmHint')}
+                    </div>
+                  </div>
+                </label>
+              </FormRow>
               <FormRow label={t('editPage.globalContext')}>
                 <label className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 px-3.5 py-3">
                   <Switch
@@ -1582,7 +1610,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   {saveWarnings.map((warning) => (
                     <p
                       key={warning}
-                      className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+                      className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning"
                     >
                       <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                       <span>{warning}</span>
@@ -1649,7 +1677,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   <p
                     role="note"
                     data-computer-use-warning
-                    className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+                    className="mt-2 flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning"
                   >
                     <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                     <span>{t('editPage.computerUseWarning')}</span>
@@ -1674,9 +1702,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               {skills.length === 0 ? (
                 <p className="text-[11.5px] text-muted-foreground/70">
                   {t('editPage.skillsEmpty')}{' '}
-                  <Link href="/skills" className="text-primary">
+                  <Link href="/plugins/skills" className="text-primary">
                     {/* i18n-exempt: route path */}
-                    /skills
+                    /plugins/skills
                   </Link>
                   .
                 </p>
@@ -1803,43 +1831,47 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               </div>
               <p className="text-[12px] text-muted-foreground">
                 {t('editPage.mcpIntro')}{' '}
-                <Link href="/mcp" className="text-primary">
+                <Link href="/plugins/connectors" className="text-primary">
                   {/* i18n-exempt: route path */}
-                  /mcp
+                  /plugins/connectors
                 </Link>
                 .
               </p>
               {mcpServers.length === 0 ? (
                 <p className="text-[11.5px] text-muted-foreground/70">
                   {t('editPage.mcpEmpty')}{' '}
-                  <Link href="/mcp" className="text-primary">
+                  <Link href="/plugins/connectors" className="text-primary">
                     {/* i18n-exempt: route path */}
-                    /mcp
+                    /plugins/connectors
                   </Link>
                   .
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
+                  {connectorsBlocked && mcpServers.some((s) => s.source === 'claude_ai') && (
+                    <p className="basis-full text-[11.5px] text-muted-foreground">{t('editPage.mcpAccountConnectorsBlocked')}</p>
+                  )}
                   {mcpServers.map((s) => {
-                    const external = s.source === 'claude_ai' || s.transport_type === 'external';
-                    // Externals: ON = not in excludedMcp. Internals: ON = in mcpServers.
-                    const on = external
-                      ? !draft.excludedMcp.includes(s.id)
-                      : draft.mcpServers.includes(s.id);
+                    const sealedOff = connectorsBlocked && s.source === 'claude_ai';
+                    const on = !sealedOff && mcpGiven(s, { mcp_servers: draft.mcpServers, excluded_mcp_servers: draft.excludedMcp });
                     return (
                       <button
                         key={s.id}
                         type="button"
                         onClick={() => toggleMcp(s.id)}
+                        disabled={sealedOff}
                         title={`${s.transport_type} · ${t('mcpPage.toolCount', { count: s.tools_count })}`}
                         className={cn(
-                          'rounded-md border px-2.5 py-1 text-[11.5px] transition-colors',
+                          'rounded-md border px-2.5 py-1 text-[11.5px] transition-colors disabled:cursor-not-allowed disabled:opacity-60',
                           on
                             ? 'border-primary bg-primary/15 text-primary'
                             : 'border-border bg-muted/40 text-muted-foreground hover:text-foreground',
                         )}
                       >
                         {s.name || s.id}
+                        {s.scope === 'all' && (
+                          <span className="ml-1.5 text-[10px] opacity-70">{t('connectorsSpace.access.all')}</span>
+                        )}
                         <span className="ml-1.5 text-[10px] opacity-70">
                           ({s.tools_count})
                         </span>
@@ -1854,6 +1886,12 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
               {wantsNew || !selected?.name
                 ? <p className="text-sm text-muted-foreground">{t('agentInjections.notCreated')}</p>
                 : <AgentInjectionsTab agent={selected.name} />}
+            </TabPanel>
+
+            <TabPanel active={tab === 'secrets'}>
+              {wantsNew || !selected?.name
+                ? <p className="text-sm text-muted-foreground">{t('secretsViews.sheet.agent.notCreated')}</p>
+                : <AgentSecretsTab agent={selected.name} project={selected.project ?? null} backend={selected.backend ?? null} />}
             </TabPanel>
           </div>
         </ScrollArea>
@@ -1894,12 +1932,15 @@ function FormRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-2 md:grid-cols-[180px_1fr]">
+    // minmax(0, 1fr) and min-w-0: a plain `1fr` cannot shrink below its
+    // content, so a long unbroken entry (an "Always allowed" shell command)
+    // widened the column and pushed its revoke button out of view.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-[180px_minmax(0,1fr)]">
       <div className="leading-tight">
         <div className="text-[12.5px] font-semibold">{label}</div>
         {hint && <div className="mt-0.5 text-[11px] text-muted-foreground/80">{hint}</div>}
       </div>
-      <div>{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -2043,7 +2084,7 @@ function SkillModeList({ checked, modes, weights, readsOnDemand, excluded, onCha
                     onClick={() => onChange(id, m)}
                     className={cn(
                       'rounded-full px-2.5 py-0.5 text-[11px] transition-colors disabled:cursor-default',
-                      mode === m ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground disabled:opacity-60 disabled:hover:text-muted-foreground',
+                      mode === m ? 'bg-field-page text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground disabled:opacity-60 disabled:hover:text-muted-foreground',
                     )}
                   >
                     {t(m === 'include' ? 'editPage.skillModeInclude' : 'editPage.skillModeImport')}
@@ -2052,7 +2093,7 @@ function SkillModeList({ checked, modes, weights, readsOnDemand, excluded, onCha
                 </div>
               </div>
               {leftOut.length > 0 && (
-                <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400" data-testid={`skill-left-out-${id}`}>
+                <p className="mt-1 text-[11px] text-warning" data-testid={`skill-left-out-${id}`}>
                   {t('editPage.skillFilesLeftOut', { n: leftOut.length, files: leftOut.join(', ') })}
                 </p>
               )}
@@ -2116,7 +2157,7 @@ function InheritedSkills({ skills, weights, readsOnDemand, saved, busy, excludin
                 {t(excluding === s.id ? 'editPage.skillExcluding' : 'editPage.skillExclude')}
               </Button>
               {leftOut.length > 0 && (
-                <p className="w-full text-[11px] text-amber-600 dark:text-amber-400" data-testid={`skill-left-out-${s.id}`}>
+                <p className="w-full text-[11px] text-warning" data-testid={`skill-left-out-${s.id}`}>
                   {t('editPage.skillFilesLeftOut', { n: leftOut.length, files: leftOut.join(', ') })}
                 </p>
               )}

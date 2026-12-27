@@ -1,0 +1,61 @@
+{
+  "slug": "syncro",
+  "name": "Syncro",
+  "publisher": "Syncro",
+  "category": "productivity",
+  "tagline": {
+    "en": "IT provider tools: tickets, customers, assets and billing",
+    "fr": "Infogérance : tickets, clients, parc et facturation"
+  },
+  "description": {
+    "en": "Lets your agents read, create and update Syncro tickets, customers, contacts, appointments, assets, estimates and invoices. They can email invoices and estimates to your customers. No tool deletes a ticket, a customer or an invoice; a purchase order line can be removed.",
+    "fr": "Vos agents consultent, créent et mettent à jour tickets, clients, contacts, rendez-vous, équipements, devis et factures Syncro. Ils peuvent envoyer factures et devis à vos clients par e-mail. Aucun outil ne supprime un ticket, un client ou une facture ; une ligne de commande fournisseur peut l’être."
+  },
+  "examples": {
+    "en": [
+      "What is open or overdue for this customer?",
+      "Which closed tickets have time that was not invoiced?",
+      "Create a ticket for this outage and book a visit"
+    ],
+    "fr": [
+      "Qu’y a-t-il d’ouvert ou en retard chez ce client ?",
+      "Quels tickets clos ont du temps non facturé ?",
+      "Crée un ticket pour cette panne et planifie une visite"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.services.syncromsp.com/mcp/stream",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://syncrosecure.com",
+    "privacy": "https://syncrosecure.com/privacy-policy/",
+    "terms": "https://syncrosecure.com/terms-of-service/"
+  },
+  "registry": {
+    "name": "com.syncrosecure/mcp-server",
+    "proof": "documented",
+    "evidence": "https://docs.syncrosecure.com/model-context-protocol/connect-syncro-mcp"
+  },
+  "icon": {
+    "monogram": "Sy",
+    "color": "#BD4A16",
+    "logo": {
+      "viewBox": "-4.4 0.4 23.6 23.6",
+      "paths": [
+        {
+          "d": "M8.80902 10.9584C6.397 9.77581 3.63554 8.45804 3.63554 5.75538C3.63554 3.63587 5.78476 2.20541 8.04578 2.24174C8.99218 2.25714 9.72228 2.28577 10.482 2.39046L9.29352 0.519102C8.88993 0.455369 8.48028 0.420269 8.07477 0.417498V0.416883H8.01648V0.417498C4.64724 0.441206 1.46817 2.53055 1.46817 5.78894C1.46817 9.57321 4.85875 11.1949 7.83013 12.6478C10.2421 13.8304 12.6191 15.1817 12.6191 17.7495C12.6191 20.3173 10.3119 22.108 7.65525 22.108C5.31331 22.108 3.18098 20.9254 2.27217 18.8644H0C1.04865 22.0742 4.12483 24 7.65525 24C11.4654 24 14.7862 21.3309 14.7862 17.7495C14.7862 14.1682 11.7804 12.4449 8.80902 10.9584Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://syncrosecure.com"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

@@ -7,7 +7,7 @@ import { apiErrorMessage } from './api-error';
 import { BRAND } from './brand';
 import { t } from './i18n';
 
-export const TELEMETRY_MODULE = '@timon/telemetry';
+export const TELEMETRY_MODULE = 'telemetry';
 export const TELEMETRY_PREFERENCE_URL = '/api/ui/telemetry/preference';
 export const PRIVACY_DOCS_URL = `https://docs.${BRAND.domain}/usage/privacy`;
 
@@ -56,8 +56,13 @@ export function telemetryStatusKeys(pref: TelemetryPreferenceView): string[] {
   return keys;
 }
 
+/** The row's status line, in words. */
+export function telemetryStatusText(pref: TelemetryPreferenceView): string {
+  return telemetryStatusKeys(pref).map((key) => t(key)).join(' · ');
+}
+
 /**
- * The status line of the stand-in row Privacy paints when `@timon/telemetry`
+ * The status line of the stand-in row Privacy paints when the `telemetry` package
  * is not running (`state` from the plugin catalogue): nothing can be sent,
  * then why. Only `disabled` is the user's own switch; `skipped` and `failed`
  * are the daemon refusing or failing to start it.

@@ -13,7 +13,9 @@ import express from 'express';
 import { dbApi } from '../db.js';
 import { executeHostCommand } from './computer-host.js';
 import { CONSENT_REFUSED_MS, listConsentRequests, pendingConsentAgents, recordConsentRequest, resetConsentForTests, resolveConsentRequest } from './computer-consent.js';
-import { registerMachineRoutes } from './http.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { registerRoutes } from '../../../plugins/machines/src/routes.js';
+import { useTimon } from '../../../plugins/machines/src/timon.js';
 import { getMachineById, machineComputerPolicy, savePairedMachine, setMachineComputerPolicy } from './store.js';
 
 const alice = createTestAccount(dbApi, { email: 'consent-alice@example.com', name: 'Alice', passwordHash: 'x' });
@@ -80,7 +82,8 @@ test('the request routes are for people only', async () => {
     else if (who === 'agent') req.auth = { kind: 'api-token', missionId: 'm1' } as typeof req.auth;
     next();
   });
-  registerMachineRoutes(app);
+  useTimon(await systemApi('machines'));
+  registerRoutes(app);
   const s = app.listen(0, '127.0.0.1');
   await once(s, 'listening');
   const base = `http://127.0.0.1:${(s.address() as AddressInfo).port}/api/machines/${row.id}/computer-requests`;

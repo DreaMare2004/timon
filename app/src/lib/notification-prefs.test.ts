@@ -12,7 +12,7 @@ import {
   visibleNotificationTotal,
   visibleNotificationTypes,
   writeNotificationPrefs,
-} from './notification-prefs';
+} from '../../../plugins/notifications/src/notification-prefs';
 
 /**
  * The maintainer's request: the bell's dropdown (and its widget) listed every kind of notification,

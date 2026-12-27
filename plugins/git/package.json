@@ -1,0 +1,36 @@
+{
+  "name": "@timon-ai/plugin-git",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "git",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["widget"],
+    "label": "Git",
+    "description": "Your project's Git branches and GitHub repository, next to the chat.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "hostCapabilities": ["git"],
+    "system": ["agents", "git", "http", "identity", "kit"],
+    "client": {
+      "slots": ["chat.left.widget", "chat.right.widget", "project.signal"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": { "required": false }
+  }
+}

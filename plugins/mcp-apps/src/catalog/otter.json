@@ -1,0 +1,62 @@
+{
+  "slug": "otter",
+  "name": "Otter.ai",
+  "publisher": "Otter.ai",
+  "category": "productivity",
+  "tagline": {
+    "en": "Search and read your meeting transcripts",
+    "fr": "Cherchez et lisez vos transcriptions de réunion"
+  },
+  "description": {
+    "en": "Lets your agents search your Otter meetings and read their full transcripts and summaries. The tools only read: they create, change and delete nothing.",
+    "fr": "Vos agents cherchent dans vos réunions Otter et lisent les transcriptions complètes et les résumés. Les outils ne font que lire : ils ne créent, ne modifient et ne suppriment rien."
+  },
+  "examples": {
+    "en": [
+      "Which meetings mentioned the budget this month?",
+      "Give me the action points from Monday’s call"
+    ],
+    "fr": [
+      "Quelles réunions ont parlé du budget ce mois-ci ?",
+      "Donne-moi les points d’action de l’appel de lundi"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.otter.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://otter.ai",
+    "privacy": "https://otter.ai/privacy-policy",
+    "terms": "https://otter.ai/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://help.otter.ai/api/v2/help_center/en-us/articles/35287607569687.json"
+  },
+  "icon": {
+    "monogram": "Ot",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 -17.15 56.11 56.11",
+      "paths": [
+        {
+          "d": "M36.171 0.305C34.636 0.305 33.387 1.553 33.387 3.088L33.387 18.711C33.387 20.246 34.636 21.495 36.171 21.495C37.706 21.495 38.955 20.246 38.955 18.711L38.955 3.088C38.955 1.553 37.706 0.305 36.171 0.305ZM30.372 3.089C30.372 1.553 29.124 0.305 27.589 0.305C26.053 0.305 24.805 1.553 24.805 3.089L24.805 18.711C24.805 20.246 26.053 21.495 27.589 21.495C29.124 21.495 30.372 20.246 30.372 18.711L30.372 3.089ZM44.747 7.352C43.212 7.352 41.963 8.6 41.963 10.135L41.963 11.975C41.963 13.51 43.212 14.759 44.747 14.759C46.282 14.759 47.531 13.51 47.531 11.975L47.531 10.135C47.531 8.6 46.282 7.352 44.747 7.352ZM53.323 4.289C51.788 4.289 50.539 5.538 50.539 7.073L50.539 14.73C50.539 16.265 51.788 17.514 53.323 17.514C54.858 17.514 56.107 16.265 56.107 14.73L56.107 7.073C56.107 5.538 54.858 4.289 53.323 4.289ZM10.9 0C4.888 0 0 4.891 0 10.899C0 16.907 4.892 21.799 10.9 21.799C16.907 21.799 21.799 16.907 21.799 10.899C21.799 4.891 16.907 0 10.9 0ZM10.91 16.489C7.79 16.489 5.249 13.948 5.249 10.828C5.249 7.708 7.79 5.167 10.91 5.167C14.031 5.167 16.571 7.708 16.571 10.828C16.571 13.948 14.031 16.489 10.91 16.489Z",
+          "fill": "#007AFF"
+        }
+      ],
+      "source": "https://otter.ai"
+    }
+  },
+  "palette": [
+    "#007AFF",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

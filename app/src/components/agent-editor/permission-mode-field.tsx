@@ -93,7 +93,7 @@ export function PermissionModeField({
         <p
           role="note"
           data-permission-mode-ignored
-          className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+          className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning"
         >
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>{t('editPage.permissionModeIgnored')}</span>
@@ -104,7 +104,7 @@ export function PermissionModeField({
           role="note"
           data-permission-mode-runs-as={runsAs}
           data-permission-mode-unavailable={fenced ? 'fenced' : undefined}
-          className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+          className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning"
         >
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>

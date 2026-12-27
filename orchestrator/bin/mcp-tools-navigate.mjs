@@ -4,9 +4,10 @@
  *
  * By default the screen is not changed from here: `ui_navigate` raises a card
  * in the mission's conversation; the user follows it or ignores it, and the
- * answer comes back as a message. The one exception is a guided tour the user
- * started for THIS mission from their browser: the page then opens at once
- * (`status: "navigated"`). The agent cannot ask for it. The target is a path
+ * answer comes back as a message. Two exceptions, where the page opens at once
+ * (`status: "navigated"`): a guided tour the user started for THIS mission from
+ * their browser, and a page they asked for during their voice call with it. The
+ * agent can start neither. The target is a path
  * of the app plus a few typed parameters, never a URL.
  *
  * `title` is the MCP display name of a tool (docs/MCP-TOOL-CONVENTIONS.md).
@@ -29,7 +30,8 @@ export const tools = [
       'Takes the user to a page of the app (CLI `timon navigate go`). Normally nothing changes on screen until they click on '
       + 'the card shown in THIS conversation; their decision comes back to you as a message, and the status is "pending": never '
       + 'propose the same page twice. While the user runs a guided tour for this mission the page opens at once and the status '
-      + 'is "navigated". You cannot start a tour yourself. `path` from ui_routes (a product page the user cannot open is refused), '
+      + 'is "navigated". You cannot start a tour yourself. The same goes for a page the user asks for while they talk to you in a '
+      + 'voice call; when going there is your own idea, set `suggest`: the voice asks them first. `path` from ui_routes (a product page the user cannot open is refused), '
       + '`params` only the ones that page declares (e.g. /settings '
       + '{section}, /chat {mission}).',
     inputSchema: {
@@ -38,6 +40,7 @@ export const tools = [
         path: { type: 'string', description: 'App path, e.g. "/kanban", "/settings".' },
         params: { type: 'object', additionalProperties: { type: 'string' }, description: 'Typed parameters of that page.' },
         note: { type: 'string', description: 'Plain text shown on the card: why go there (max 300 characters).' },
+        suggest: { type: 'boolean', description: 'true when the user did not ask for this page: in a voice call, they are asked aloud before it opens.' },
       },
       required: ['path'],
       additionalProperties: false,
@@ -82,7 +85,7 @@ export const handlers = {
   async ui_navigate(args, { call, env }) {
     if (!env.missionId) throw new Error('ui_navigate only works inside a mission (TIMON_MISSION_ID is not set)');
     const body = {};
-    for (const key of ['path', 'params', 'note']) {
+    for (const key of ['path', 'params', 'note', 'suggest']) {
       if (args[key] !== undefined) body[key] = args[key];
     }
     const r = await call('POST', '/api/navigate/proposals', body);

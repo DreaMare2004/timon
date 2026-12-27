@@ -1,0 +1,64 @@
+{
+  "slug": "intercom",
+  "name": "Intercom",
+  "publisher": "Intercom",
+  "category": "marketing",
+  "tagline": {
+    "en": "Support conversations, contacts and help articles",
+    "fr": "Conversations, contacts et articles d’aide"
+  },
+  "description": {
+    "en": "Lets your agents search conversations, contacts and companies, create and update Help Center articles, add internal notes and update conversations. This connector serves US-hosted workspaces only.",
+    "fr": "Vos agents cherchent les conversations, contacts et entreprises, créent et modifient des articles du centre d’aide, ajoutent des notes internes et mettent à jour les conversations. Ce connecteur ne sert que les espaces hébergés aux États-Unis."
+  },
+  "examples": {
+    "en": [
+      "Which open conversations mention billing?",
+      "Write a help article from this support answer",
+      "Add an internal note on the conversation with this contact"
+    ],
+    "fr": [
+      "Quelles conversations ouvertes parlent de facturation ?",
+      "Rédige un article d’aide à partir de cette réponse",
+      "Ajoute une note interne sur la conversation avec ce contact"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.intercom.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.intercom.com",
+    "privacy": "https://www.intercom.com/legal/privacy",
+    "terms": "https://www.intercom.com/legal/terms-and-policies"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developers.intercom.com/docs/guides/mcp.md"
+  },
+  "icon": {
+    "monogram": "In",
+    "color": "#000000",
+    "logo": {
+      "viewBox": "0.88 0.88 22.24 22.24",
+      "paths": [
+        {
+          "d": "M15.199 4.399C15.199 3.959 15.559 3.599 16.001 3.599C16.441 3.599 16.801 3.959 16.801 4.399L16.801 15.087C16.801 15.529 16.441 15.888 16.001 15.888C15.558 15.888 15.199 15.529 15.199 15.087L15.199 4.399ZM11.2 3.994C11.2 3.554 11.557 3.195 12 3.195S12.8 3.554 12.8 3.994L12.8 15.596C12.8 16.036 12.443 16.396 12 16.396S11.2 16.036 11.2 15.596L11.2 3.994ZM7.2 4.399C7.2 3.959 7.559 3.599 7.999 3.599C8.442 3.599 8.801 3.959 8.801 4.399L8.801 15.087C8.801 15.529 8.441 15.888 7.999 15.888C7.559 15.888 7.2 15.529 7.2 15.087L7.2 4.399ZM3.199 6C3.199 5.558 3.559 5.2 4.001 5.2C4.441 5.2 4.8 5.558 4.8 6L4.8 13.195C4.8 13.636 4.441 13.995 4.001 13.995C3.558 13.995 3.199 13.635 3.199 13.195L3.199 6ZM20.52 18.202C20.397 18.307 17.434 20.795 12 20.795C6.567 20.795 3.603 18.309 3.479 18.202C3.144 17.914 3.104 17.41 3.393 17.074C3.678 16.74 4.183 16.699 4.518 16.984C4.565 17.025 7.211 19.195 11.999 19.195C16.847 19.195 19.455 17.009 19.478 16.988C19.812 16.699 20.317 16.738 20.606 17.074C20.895 17.41 20.856 17.914 20.52 18.202ZM20.801 13.195C20.801 13.636 20.441 13.995 20 13.995C19.559 13.995 19.199 13.635 19.199 13.195L19.199 6C19.199 5.558 19.56 5.2 20 5.2C20.441 5.2 20.801 5.557 20.801 6L20.801 13.195Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=intercom"
+    }
+  },
+  "palette": [
+    "#000000",
+    "#6AFDEF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

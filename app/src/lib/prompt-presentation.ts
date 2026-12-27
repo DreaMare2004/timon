@@ -25,6 +25,8 @@ export type ReturnCard = {
   type: string | null;
   status: string | null;
   mission_status?: string;
+  /** How the job of a mission without a task stands. */
+  outcome?: keyof typeof OUTCOMES;
   verdict?: 'pass' | 'changes_requested' | 'unknown';
   merged_sha?: string;
   todo_closed?: number[];
@@ -183,6 +185,7 @@ function readCard(raw: unknown): ReturnCard | undefined {
   };
   const missionStatus = optStr(c.mission_status);
   if (missionStatus) card.mission_status = missionStatus;
+  if (isStr(c.outcome) && Object.hasOwn(OUTCOMES, c.outcome)) card.outcome = c.outcome as keyof typeof OUTCOMES;
   if (c.verdict === 'pass' || c.verdict === 'changes_requested' || c.verdict === 'unknown') card.verdict = c.verdict;
   const sha = optStr(c.merged_sha);
   if (sha) card.merged_sha = sha;
@@ -216,12 +219,27 @@ function badge(tone: string, label: string, title?: string): string {
   return `<span class="return-card-badge is-${tone}"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(label)}</span>`;
 }
 
+/** The badge of each outcome: its tone, then its label. */
+const OUTCOMES = {
+  done: ['success', 'chatPage.returnCard.done'],
+  blocked: ['danger', 'chatPage.returnCard.blocked'],
+  needs_decision: ['warning', 'chatPage.returnCard.needsDecision'],
+  no_conclusion: ['warning', 'chatPage.returnCard.noConclusion'],
+} as const;
+
+function outcomeBadge(card: ReturnCard): string {
+  if (!card.outcome) return '';
+  const [tone, label] = OUTCOMES[card.outcome];
+  return badge(tone, t(label));
+}
+
 function statusBadge(card: ReturnCard): string {
   if (card.status === 'DONE') return badge('success', t('chatPage.returnCard.done'));
   if (card.status === 'BLOCKED') return badge('danger', t('chatPage.returnCard.blocked'));
   if (card.status) return badge('muted', t('chatPage.returnCard.inProgress'), card.status);
   if (card.mission_status === 'failed') return badge('danger', t('chatPage.returnCard.missionFailed'));
-  if (card.mission_status) return badge('success', t('chatPage.returnCard.missionEnded'), card.mission_status);
+  // The outcome says more than the end of the process, unless it broke down.
+  if (card.mission_status && !card.outcome) return badge('success', t('chatPage.returnCard.missionEnded'), card.mission_status);
   return '';
 }
 
@@ -256,7 +274,7 @@ function renderCard(card: ReturnCard, detailsHtml: string): string {
     + '<div class="return-card-head">'
     + (card.type ? `<span class="return-card-type">${escapeHtml(card.type)}</span>` : '')
     + `<span class="return-card-title">${escapeHtml(title)}</span>`
-    + statusBadge(card) + verdictBadge(card)
+    + statusBadge(card) + outcomeBadge(card) + verdictBadge(card)
     + '</div>'
     + (chips.length ? `<div class="return-card-chips">${chips.join('')}</div>` : '')
     + (card.summary ? block('summary', null, card.summary) : '')

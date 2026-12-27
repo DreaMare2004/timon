@@ -8,12 +8,12 @@
  */
 import { reconcilerFromApp } from '../kernel/bundled-reconciler.js';
 import { CATALOG } from '../kernel/catalog.js';
-import { canonicalModuleId } from '../kernel/legacy-ids.js';
+import { canonicalModuleId, PACKAGED_MODULES } from '../kernel/legacy-ids.js';
 import { setModuleEnabled } from '../kernel/module-config.js';
-import { assertCompositionMutable } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
-import { resolveBuiltins } from './builtin.js';
-import { builtinNamed, setPluginEnabled } from './install.js';
+import { assertCompositionMutable, licenseState } from '../license/index.js';
+import { builtinNamed } from './builtin-names.js';
+import { setPluginEnabled } from './install.js';
+import { presentBuiltins } from './removed-builtins.js';
 import { loaderFromApp } from './runtime.js';
 
 type AppStore = { get(key: string): unknown; set(key: string, value: unknown): unknown };
@@ -27,12 +27,13 @@ export type ToggleTarget = {
 /**
  * Id as requested, otherwise its current id if it names a module of the
  * catalogue. The raw id comes first: a third-party package that would be called
- * `telegram` must not be diverted to `@timon/telegram`.
+ * `telegram` must not be diverted to `@timon/telegram`. A module that became a
+ * package answers under its plugin id.
  */
 export function resolveId(raw: string): string {
   if (CATALOG.some((m) => m.id === raw)) return raw;
   const canonical = canonicalModuleId(raw);
-  return CATALOG.some((m) => m.id === canonical) ? canonical : raw;
+  return CATALOG.some((m) => m.id === canonical) ? canonical : PACKAGED_MODULES[canonical] ?? raw;
 }
 
 export function resolveToggleTarget(raw: string): ToggleTarget {
@@ -45,7 +46,7 @@ export function resolveToggleTarget(raw: string): ToggleTarget {
  * a bundled module or an installed plugin does not. Throws `LicenseCapabilityError`.
  */
 export function assertToggleMutable(target: ToggleTarget): void {
-  const builtin = !target.module && builtinNamed(target.id, resolveBuiltins()) !== null;
+  const builtin = !target.module && builtinNamed(target.id, presentBuiltins()) !== null;
   if (!builtin) assertCompositionMutable(licenseState());
 }
 

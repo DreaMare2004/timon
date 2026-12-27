@@ -1,0 +1,22 @@
+{
+  "fieldResolution": "uitkomst",
+  "resolutionHint": "Elke wijziging wordt de auteur in zijn kanaal gemeld, met de openbare notitie. Klik op de actieve uitkomst om haar te wissen.",
+  "resolutionClosesHint": "Deze uitkomst sluit ook het idee. Ze wordt de auteur in zijn kanaal gemeld, met de openbare notitie.",
+  "fieldDuplicateOf": "duplicaat van",
+  "duplicateOfInvalid": "Verwacht: TIM-0001 of SUG-0001.",
+  "fieldPublicNote": "openbare notitie",
+  "publicNotePlaceholder": "Een kort woord voor de auteur: wat er is veranderd, wat ontbreekt…",
+  "publicNoteWarning": "Zichtbaar voor de auteur, waar het idee ook vandaan kwam. Houd privédetails in de beschrijving.",
+  "noteOnlyWarning": "De notitie wordt opgeslagen maar niet aan de auteur gemeld — stel tegelijk de uitkomst in om hem te verwittigen.",
+  "resolution": {
+    "fixed": "Opgelost",
+    "declined": "Afgewezen",
+    "duplicate": "Duplicaat",
+    "needs_info": "Info nodig",
+    "in_progress": "Bezig",
+    "planned": "Gepland"
+  },
+  "save": "Uitkomst opslaan",
+  "saved": "Uitkomst opgeslagen",
+  "saveError": "De uitkomst kon niet worden opgeslagen"
+}

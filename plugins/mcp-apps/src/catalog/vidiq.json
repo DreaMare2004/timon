@@ -1,0 +1,64 @@
+{
+  "slug": "vidiq",
+  "name": "vidIQ",
+  "publisher": "vidIQ",
+  "category": "marketing",
+  "tagline": {
+    "en": "YouTube research, analytics and publishing",
+    "fr": "Recherche, statistiques et publication YouTube"
+  },
+  "description": {
+    "en": "Lets your agents research YouTube keywords, competitors and transcripts and read your channel’s analytics through vidIQ. Signed in, they can also change the titles, thumbnails or visibility of your videos, reply to comments and publish posts to your social accounts. Tool calls use your vidIQ credits.",
+    "fr": "Vos agents étudient mots-clés, concurrents et transcriptions YouTube et lisent les statistiques de votre chaîne via vidIQ. Une fois connectés, ils peuvent aussi changer titres, miniatures ou visibilité de vos vidéos, répondre aux commentaires et publier sur vos réseaux. Les appels consomment vos crédits vidIQ."
+  },
+  "examples": {
+    "en": [
+      "Find low-competition keywords for a cooking video",
+      "Compare my channel with this competitor over 30 days",
+      "Which of my last five videos underperformed?"
+    ],
+    "fr": [
+      "Trouve des mots-clés peu disputés pour une vidéo de cuisine",
+      "Compare ma chaîne à ce concurrent sur 30 jours",
+      "Laquelle de mes cinq dernières vidéos a le moins marché ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.vidiq.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://vidiq.com",
+    "privacy": "https://vidiq.com/privacy/",
+    "terms": "https://vidiq.com/terms/"
+  },
+  "registry": {
+    "name": "com.vidiq/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "vQ",
+    "color": "#2574F5",
+    "logo": {
+      "viewBox": "27.25 -16.15 52.4 52.4",
+      "paths": [
+        {
+          "d": "M33.78 -6.25L73.03 9.95L33.78 26.34Z",
+          "fill": "#0B0D17"
+        },
+        {
+          "d": "M54.5693 0C60.7233 0.000157628 64.3366 3.12444 64.3418 9.6377C64.3418 12.0017 64.0054 13.9548 63.1934 15.4648L66.917 19.0986L64.0742 22L60.2314 18.25C58.8052 18.9278 56.9486 19.2753 54.5693 19.2754C47.8989 19.2754 44.8174 16.349 44.8174 9.6377C44.8174 3.12427 48.1639 0 54.5693 0ZM43.4746 18.9502H38.1016V0.231445H43.4746V18.9502ZM54.5693 4.98633C51.7236 4.98633 49.9375 6.67125 49.9375 9.6377C49.9375 12.6041 51.7047 14.327 54.5693 14.29C57.3735 14.2614 59.1743 12.8388 59.2002 9.6377C59.2294 6.6647 57.4148 4.98651 54.5693 4.98633Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://vidiq.com/favicons/android-icon-192x192.png"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic registration 201 with the localhost callback"
+  }
+}

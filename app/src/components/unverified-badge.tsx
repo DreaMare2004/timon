@@ -52,7 +52,7 @@ export function UnverifiedBadge({
       title={hint}
       data-unverified={(entry.unverified ?? []).map((c) => c.subject).join(' ')}
       className={cn(
-        'gap-1 border border-amber-500/40 bg-amber-500/10 font-medium text-amber-800 shadow-none dark:text-amber-300',
+        'gap-1 border border-warning/40 bg-warning/10 font-medium text-warning shadow-none',
         className,
       )}
     >

@@ -39,9 +39,14 @@ declare module '@deepseek-ai/cordis' {
     'timon/compact_progress'(ev: Extract<BusEvent, { kind: 'compact_progress' }>): void;
     'timon/mission_started'(ev: Extract<BusEvent, { kind: 'mission_started' }>): void;
     'timon/mission_child_started'(ev: Extract<BusEvent, { kind: 'mission_child_started' }>): void;
+    'timon/mission_outcome'(ev: Extract<BusEvent, { kind: 'mission_outcome' }>): void;
+    'timon/mission_quiet'(ev: Extract<BusEvent, { kind: 'mission_quiet' }>): void;
+    'timon/job_settled'(ev: Extract<BusEvent, { kind: 'job_settled' }>): void;
     'timon/mission_title_changed'(ev: Extract<BusEvent, { kind: 'mission_title_changed' }>): void;
     'timon/task_blocked'(ev: Extract<BusEvent, { kind: 'task_blocked' }>): void;
     'timon/task_done'(ev: Extract<BusEvent, { kind: 'task_done' }>): void;
+    'timon/approval_pending'(ev: Extract<BusEvent, { kind: 'approval_pending' }>): void;
+    'timon/approval_resolved'(ev: Extract<BusEvent, { kind: 'approval_resolved' }>): void;
     'timon/task_started'(ev: Extract<BusEvent, { kind: 'task_started' }>): void;
     'timon/task_unblocked'(ev: Extract<BusEvent, { kind: 'task_unblocked' }>): void;
     'timon/integration_changed'(ev: Extract<BusEvent, { kind: 'integration_changed' }>): void;
@@ -64,10 +69,12 @@ declare module '@deepseek-ai/cordis' {
     'timon/plugins_changed'(ev: Extract<BusEvent, { kind: 'plugins_changed' }>): void;
     'timon/browser_recording'(ev: Extract<BusEvent, { kind: 'browser_recording' }>): void;
     'timon/browser_annotation'(ev: Extract<BusEvent, { kind: 'browser_annotation' }>): void;
+    'timon/plugin_connection'(ev: Extract<BusEvent, { kind: 'plugin_connection' }>): void;
     'timon/backends_changed'(ev: Extract<BusEvent, { kind: 'backends_changed' }>): void;
     'timon/backend_fallback'(ev: Extract<BusEvent, { kind: 'backend_fallback' }>): void;
     'timon/license_changed'(ev: Extract<BusEvent, { kind: 'license_changed' }>): void;
     'timon/update_available'(ev: Extract<BusEvent, { kind: 'update_available' }>): void;
+    'timon/marketplace_changed'(ev: Extract<BusEvent, { kind: 'marketplace_changed' }>): void;
   }
 }
 

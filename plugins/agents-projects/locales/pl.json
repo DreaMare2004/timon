@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "zarchiwizowane · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, one {# projekt gotowy} few {# projekty gotowe} many {# projektów gotowych} other {# projektu gotowego}}",
+        "doneWithFailures": "{done} gotowe · {failed} nieudane",
+        "oneByOne": "Do potwierdzenia w każdym projekcie",
+        "running": "{done}/{total}…"
+      },
+      "filter": "Pokaż tylko: {label}",
+      "filterBar": "Aktywny filtr",
+      "layout": {
+        "cards": "Karty",
+        "label": "Widok",
+        "list": "Lista"
+      },
+      "showAll": "Pokaż wszystko",
+      "showing": "{count, plural, one {Widoczny # projekt} few {Widoczne # projekty} many {Widocznych # projektów} other {Widoczne # projektu}}",
+      "signals": {
+        "hide": "Ukryj wskazówki (git, kontenery…)",
+        "label": "Wskazówki",
+        "show": "Pokaż wskazówki (git, kontenery…)"
+      },
+      "sort": {
+        "activity": "Aktywność",
+        "current": "Sortowanie: {mode}",
+        "label": "Sortowanie",
+        "name": "Nazwa",
+        "urgency": "Pilność"
+      },
+      "title": "Do zrobienia"
+    },
+    "card": {
+      "actions": "Działania dla {name}",
+      "agentTip": "{name} · {role}",
+      "archived": "Zarchiwizowany",
+      "atWork": "{count, plural, one {# agent pracuje} few {# agenty pracują} many {# agentów pracuje} other {# agenta pracuje}}",
+      "decideCommands": "Zdecyduj o oczekujących poleceniach z {name}",
+      "decideCommandsHere": "Otwórz projekt, aby zobaczyć oczekujące polecenia",
+      "edit": "Edytuj projekt",
+      "hidden": "Ukryty w siatce",
+      "moreAgents": "{count, plural, one {jeszcze # agent} few {jeszcze # agenty} many {jeszcze # agentów} other {jeszcze # agenta}}",
+      "open": "Otwórz {name}",
+      "openTerminal": "Otwórz terminal w jego folderze",
+      "terminalRefused": "Na tej stronie nie można otworzyć terminala."
+    },
+    "filterProject": "Filtruj projekty…",
+    "hiddenProjects": "ukryte · {count}",
+    "hideArchivedProjects": "Ponownie ukryj zarchiwizowane projekty",
+    "hideHiddenProjects": "Ponownie ukryj odłożone projekty",
+    "hideProject": "Ukryj ten projekt w siatce",
+    "loading": "Wczytywanie…",
+    "noMatchingProject": "Żaden projekt nie pasuje do filtra.",
+    "openAgent": "Otwórz {name}",
+    "showArchivedProjects": "Pokaż zarchiwizowane projekty",
+    "showHiddenProjects": "Pokaż ukryte projekty",
+    "showProject": "Pokaż ten projekt",
+    "workspaceBar": {
+      "all": "Wszystkie",
+      "label": "Obszary robocze"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "Nie udało się zastosować zmiany: {error}",
+    "confirmApply": "Potwierdź",
+    "confirmNoPole": "bez obszaru roboczego",
+    "removedProject": "Projekt {project} nie należy już do żadnego obszaru roboczego",
+    "undo": "Cofnij",
+    "undone": "Zmianę cofnięto"
+  },
+  "agentsViews": {
+    "projects": "Projekty",
+    "workspaceActions": "Działania dla {name}"
+  },
+  "confirmDialog": {
+    "delete": "Usuń"
+  },
+  "nav": {
+    "projects": "Projekty"
+  },
+  "projectSections": {
+    "asleepSince": "Brak aktywności od ponad 30 dni",
+    "collapse": "Zwiń",
+    "counts": "{projects, plural, one {# projekt} few {# projekty} many {# projektów} other {# projektu}} · {agents, plural, one {# agent} few {# agenty} many {# agentów} other {# agenta}}",
+    "curve": "{count, plural, one {# misja} few {# misje} many {# misji} other {# misji}} w ciągu ostatnich 7 dni",
+    "edit": "Edytuj",
+    "empty": "Brak projektów.",
+    "emptyDrop": "Brak projektów. Upuść tu kartę projektu, aby przenieść go do tego obszaru roboczego.",
+    "expand": "Rozwiń",
+    "fold": "Zwiń {count, plural, one {# uśpiony projekt} few {# uśpione projekty} many {# uśpionych projektów} other {# uśpionego projektu}}",
+    "lead": "Prowadzący: {name}",
+    "show": "Pokaż {count, plural, one {# uśpiony projekt} few {# uśpione projekty} many {# uśpionych projektów} other {# uśpionego projektu}}",
+    "unsorted": "Do uporządkowania",
+    "working": "Przy pracy: {count, number}"
+  }
+}

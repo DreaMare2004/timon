@@ -21,6 +21,14 @@ test('Telegram rejects spoofed chats and stale worker signatures, accepts signed
   assert.throws(() => normalizeInbound('tg', telegram, denied, new Headers(telegramHeaders(denied, 'test-secret'))), rejects(403));
 });
 
+test('Telegram /start is flagged as a command, other messages are not, and the chat allowlist still applies', () => {
+  const sign = (text: string, chat = 42) => { const raw = JSON.stringify({ message: { message_id: 1, chat: { id: chat }, text } }); return normalizeInbound('tg', telegram, raw, new Headers(telegramHeaders(raw, 'test-secret'))); };
+  for (const text of ['/start', '/start@TimonBot', '/start abc123', '/START@TimonBot  x']) assert.equal(sign(text).command, 'start', text);
+  for (const text of ['hello', '/starting', '/startup now', 'please /start']) assert.equal(sign(text).command, undefined, text);
+  const denied = JSON.stringify({ message: { message_id: 1, chat: { id: 43 }, text: '/start' } });
+  assert.throws(() => normalizeInbound('tg', telegram, denied, new Headers(telegramHeaders(denied, 'test-secret'))), rejects(403));
+});
+
 test('signed invalid JSON and malformed envelopes return a client error', () => {
   for (const raw of ['{', 'null', '{"message":{}}']) assert.throws(() => normalizeInbound('tg', telegram, raw, new Headers(telegramHeaders(raw, 'test-secret'))), rejects(400));
 });
@@ -36,6 +44,7 @@ test('inbound body is bounded while reading and configuration is validated', asy
   await assert.rejects(readInboundBody(new Request('http://test', { method: 'POST', body: 'x'.repeat(256 * 1024 + 1) })), rejects(413));
   assert.throws(() => validateChannelConfig({ ...telegram, allowed_chat_ids: ['42'] }));
   assert.throws(() => validateChannelConfig({ type: 'surprise', default_agent: 'a' }));
+  assert.throws(() => validateChannelConfig({ ...telegram, type: 'discord' }), /invalid channel type/);
 });
 
 test('webhook senders cannot choose the callback destination or receive its token', async () => {

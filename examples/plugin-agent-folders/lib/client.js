@@ -96,7 +96,7 @@ function FoldersByOwner() {
         className: 'h-7 rounded-md bg-muted px-2 text-xs',
       }, host.owners.map((o) => React.createElement('option', { key: ownerKey(o), value: ownerKey(o) }, ownerLabel(o)))) : null,
       host.owners.length > 0 ? React.createElement(Button, { type: 'button', size: 'sm', variant: 'ghost', disabled: host.busy, onClick: () => void add() }, t('add')) : null),
-    refusal ? React.createElement('p', { role: 'alert', lang: 'en', className: 'text-xs text-amber-700 dark:text-amber-400' }, refusal) : null,
+    refusal ? React.createElement('p', { role: 'alert', lang: 'en', className: 'text-xs text-warning' }, refusal) : null,
     groups.length === 0
       ? React.createElement('p', { className: 'rounded-xl bg-card px-3 py-2 text-sm text-muted-foreground' }, host.emptyStatus ?? t('empty'))
       : groups.map((group) => React.createElement('div', { key: group.key, className: 'rounded-xl bg-card p-1' },

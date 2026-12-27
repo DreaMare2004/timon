@@ -9,7 +9,7 @@
  * in `resources/app/node_modules` (Windows Defender scans each of them at
  * install time). Compiled once here, the entry points need nothing but the
  * runtime dependencies, and the daemon launches them with plain Node
- * (`orchestrator/src/plugins-bundled/web-app/index.ts`, `appEntry`).
+ * (`orchestrator/src/web-app/launch.ts`, `appEntry`).
  *
  * Output: `<distDir>/timon/{server,workers/<name>}.cjs`. Inside the Next build
  * on purpose: `next build` wipes that directory, so a compiled server can
@@ -31,10 +31,9 @@ import { fileURLToPath } from 'node:url';
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Entry points, relative to the app, and their output name. Mirrored by
- *  `APP_ENTRIES` in `orchestrator/src/plugins-bundled/web-app/index.ts`. */
+ *  `APP_ENTRIES` in `orchestrator/src/web-app/launch.ts`. */
 const ENTRIES = [
   { source: join('src', 'server.ts'), out: 'server.cjs' },
-  { source: join('src', 'workers', 'telegram-poll.ts'), out: join('workers', 'telegram-poll.cjs') },
   { source: join('src', 'workers', 'mission-watcher.ts'), out: join('workers', 'mission-watcher.cjs') },
 ];
 

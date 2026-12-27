@@ -1,4 +1,156 @@
 {
+  "accountLinks": {
+    "review": "Review",
+    "revoke": "Revoke",
+    "revoking": "Revoking…",
+    "withdrawRequest": "Withdraw the request",
+    "revokeOf": "Revoke {name}",
+    "withdrawOf": "Withdraw the request of {name}",
+    "reviewOf": "Review the request of {name}",
+    "actions": {
+      "questionsResolve": "Answer your missions’ questions",
+      "missionsSend": "Send messages to your missions",
+      "missionsKill": "Stop your missions",
+      "missionsSpawn": "Start missions in your name",
+      "kanbanAdd": "Create tasks in your name",
+      "messagesSend": "Leave messages for your agents"
+    },
+    "status": {
+      "pending": "Waiting for an answer until {date}",
+      "active": "Active until {date}",
+      "suspended": "Suspended: {reason}",
+      "expired": "Expired on {date}",
+      "revoked": "Ended on {date}: {reason}"
+    },
+    "reasons": {
+      "declined": "refused",
+      "holder": "revoked by its holder",
+      "superadmin": "revoked by an administrator",
+      "plugin": "withdrawn by the plugin",
+      "replaced": "replaced by a newer link",
+      "pluginRemoved": "the plugin was removed",
+      "pluginInactive": "the plugin is turned off",
+      "accountInactive": "the account cannot act here now",
+      "pluginAccessWithdrawn": "the account may no longer use the plugin"
+    },
+    "dialog": {
+      "requestTitle": "A plugin asks to act for you",
+      "requestDescription": "Review what it would do and for how long. You can revoke it at any time in your settings.",
+      "detailTitle": "Plugin acting for an account",
+      "detailDescription": "What this link lets the plugin do, and until when.",
+      "loading": "Loading…",
+      "unavailable": "This request is no longer waiting for your answer.",
+      "close": "Close",
+      "allow": "Allow",
+      "allowing": "Allowing…",
+      "refuse": "Refuse",
+      "refusing": "Refusing…"
+    },
+    "facts": {
+      "account": "Account",
+      "subject": "For",
+      "remote": "From another machine: {machine}",
+      "status": "Status",
+      "actions": "It could",
+      "agents": "Agents",
+      "duration": "Duration",
+      "days": "{days, plural, one {# day} other {# days}} from your answer",
+      "daysUntil": "{days, plural, one {# day} other {# days}}, until {date}",
+      "limits": "Limits",
+      "limitsValue": "{spawns} starts and {sends} messages per hour, {running} missions at once"
+    },
+    "settings": {
+      "title": "Authorizations",
+      "empty": "No plugin acts for you."
+    },
+    "rights": {
+      "title": "Acts for accounts",
+      "active": "{count} active",
+      "pending": "{count} waiting",
+      "suspended": "{count} suspended",
+      "none": "No link in force",
+      "show": "Show",
+      "dialogTitle": "{plugin} acts for these accounts",
+      "dialogDescription": "Each account answers its own requests. Revoking ends a link at once.",
+      "revokeAll": "Revoke all"
+    },
+    "errors": {
+      "signIn": "Your session has expired. Sign in again.",
+      "load": "The plugin links could not be loaded. Try again.",
+      "answer": "Timon could not confirm the answer. Reopen the link to check its status."
+    }
+  },
+  "pluginPermissions": {
+    "section": "Rights",
+    "granted": "Granted",
+    "grantedBySignature": "Granted by signature",
+    "grantedBySharedPolicy": "Granted by the shared host list",
+    "grantedByHostPattern": "Granted by a broader host pattern",
+    "deniedByPolicy": "Denied by policy",
+    "refuseStatus": "Refused",
+    "notGranted": "Not granted",
+    "statusForAgent": "{status} · {agent}",
+    "withdraw": "Withdraw",
+    "withdrawScope": "Withdraw access for {scope}",
+    "withdrawing": "Withdrawing…",
+    "spawnPayer": "Its missions use {email}’s subscription",
+    "spawnPayerYou": "Its missions use your subscription",
+    "spawnPayerNobody": "Nobody is named to pay for its missions: they are refused",
+    "spawnTakeOver": "Use my subscription",
+    "spawnTakingOver": "Saving…",
+    "rightsLoadError": "Plugin rights could not be loaded. Try again.",
+    "mcpDetachFailed": "Timon could not detach the MCP server from the agent.",
+    "grantTitle": "Allow plugin access",
+    "grantDescription": "Review the scope. Allowing saves the permission on this machine.",
+    "pending": "Awaiting approval",
+    "title": "Plugin permission request",
+    "description": "Review what this plugin is asking for. Allowing saves the permission on this machine.",
+    "plugin": "Plugin",
+    "signature": "Signature",
+    "signed": "Signed",
+    "unsigned": "Unsigned",
+    "unknownSignature": "Unknown",
+    "scope": "Scope",
+    "reason": "Reason",
+    "spawn": "Start missions",
+    "http": "Outbound HTTP",
+    "kanban": "Read a project's Kanban",
+    "kanbanProject": "Kanban of {project}",
+    "kanbanGranted": "Its background jobs can read this project's tasks",
+    "kanbanAdd": "Choose the projects its background jobs may read",
+    "kanbanProjectField": "Project",
+    "kanbanPick": "Choose a project",
+    "kanbanNoProject": "There is no project to allow.",
+    "kanbanEffect": "Its background jobs can read every task of this project, not only the ones the plugin created. Reading only: it cannot change them.",
+    "projectsLoadError": "Projects could not be loaded. Try again.",
+    "unknownProject": "This project no longer exists.",
+    "mcpAttach": "Attach an MCP server",
+    "mcpAgent": "Agent",
+    "mcpServer": "MCP server",
+    "mcpTarget": "{server} for {agent}",
+    "mcpEffect": "The agent can use tools from this server in new missions.",
+    "mcpUrlRefused": "Timon could not verify that this MCP server is reachable at a public address.",
+    "spawnReason": "The plugin tried to start a mission or schedule work that starts one.",
+    "httpReason": "The plugin tried to send an HTTP request to a host it declared.",
+    "reasonByPlugin": "Written by the plugin. Timon does not check it.",
+    "wildcard": "This permission covers all subdomains matched by the wildcard.",
+    "allow": "Allow",
+    "allowScope": "Allow {scope}",
+    "allowing": "Allowing…",
+    "refuse": "Refuse",
+    "refusing": "Refusing…",
+    "loading": "Loading request…",
+    "loadError": "Permission requests could not be loaded. Try again.",
+    "unavailable": "This permission request is no longer pending.",
+    "signIn": "Your session has expired. Sign in again.",
+    "forbidden": "Only a signed-in superadmin can manage plugin rights.",
+    "spawnDenied": "This plugin is explicitly denied mission spawning in timon.config.json.",
+    "spawnNotAllowed": "This plugin may not start missions: allow it first.",
+    "configChanged": "The configuration changed while saving. Try again.",
+    "configWriteFailed": "Timon could not save the permission to timon.config.json.",
+    "responseError": "Timon could not process the request (HTTP {status}).",
+    "decisionError": "Timon could not confirm the decision. Reopen the request to check its status."
+  },
   "developerMode": {
     "label": "Developer mode — load unsigned plugins",
     "description": "Lets plugins without a Timon signature load, such as one you are writing yourself. Signed plugins load either way.",
@@ -18,6 +170,15 @@
     }
   },
   "pluginsPage": {
+    "calls": {
+      "audio": "call audio and replies",
+      "history": "call audio, replies and recent messages",
+      "text": "reply text",
+      "window": "this window only",
+      "machine": "active machine",
+      "route": "{engine} · {data} → {destination}",
+      "rtc": "{line} · WebRTC ({service})"
+    },
     "kind": {
       "widget": "Widget",
       "page": "Page",
@@ -29,6 +190,8 @@
       "behavior": "Backend",
       "provider": "Provider",
       "dictation": "Dictation",
+      "voice": "Voice calls",
+      "speech": "Text to speech",
       "bundle": "Bundle",
       "team": "Team"
     },
@@ -49,7 +212,6 @@
     "containedMissing": "Not installed on this machine",
     "searchPlaceholder": "Search plugins…",
     "typesLabel": "Type",
-    "typesAll": "All",
     "gallery": "Screenshots",
     "prevSlide": "Previous image",
     "nextSlide": "Next image",
@@ -70,229 +232,260 @@
       "agent-import": {
         "label": "Agent import",
         "description": "Bring your agents from Hermes, Grok Bot, another agent tool or another Timon: preview what will be created, then import."
+      },
+      "browser-annotations": {
+        "label": "Browser annotations",
+        "description": "Point at an element of the built-in browser, say what to change, and send it to an agent."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "Per-project container status and start/stop. Needs a container engine."
+      },
+      "discord": {
+        "label": "Discord",
+        "description": "Talk to an agent in Discord direct messages, channels and threads, with your own bot or the Timon app."
+      },
+      "video-factory": {
+        "label": "Video factory",
+        "description": "Renders videos from a still and a prompt."
+      },
+      "orchestrator-self": {
+        "label": "Daemon",
+        "description": "Restart and rebuild Timon from the interface."
+      },
+      "terminal-web": {
+        "label": "Built-in terminal",
+        "description": "A terminal inside Timon, for the accounts allowed to open one."
+      },
+      "tts": {
+        "label": "Speech",
+        "description": "Reads answers aloud."
+      },
+      "ui-documents": {
+        "label": "Documents in the chat",
+        "description": "Shows interactive documents in a conversation, kept apart from the rest of Timon."
+      },
+      "computer-use": {
+        "label": "Computer use",
+        "description": "Lets an agent that has the right drive this machine's mouse and keyboard through the desktop app. Off for every agent until a person turns it on."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Lets your agents search a project by meaning."
+      },
+      "terminal-native": {
+        "label": "Host terminal",
+        "description": "Opens a terminal or the file manager on this machine."
+      },
+      "slack": {
+        "label": "Slack",
+        "description": "Talk to an agent in direct messages and channel threads with your own Slack app or the Timon app."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Talk to an agent in private chats, groups and topics, with your own bot or the Timon app."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Talk to an agent from WhatsApp, through Timon's relay."
+      },
+      "resources-guard": {
+        "label": "Resource guard",
+        "description": "Stops missions from overloading the machine."
+      },
+      "browser-recording": {
+        "label": "Browser recording",
+        "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
+      },
+      "todo-outcomes": {
+        "label": "TODO outcomes",
+        "description": "Records how an idea ended and tells the person who asked for it."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Sends your notifications to your phone."
+      },
+      "mcp-apps": {
+        "label": "Official connectors",
+        "description": "Connect GitHub, Linear, Notion and other services to your agents in one click."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Starts work at set times."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Shows your Obsidian notes as a graph."
+      },
+      "call": {
+        "label": "Voice calls",
+        "description": "Keeps a spoken conversation with an agent, whichever voice engine carries it. GPT-Live needs it."
+      },
+      "gpt-live": {
+        "label": "GPT-Live voice",
+        "description": "Talk out loud with a mission, through OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Dreams",
+        "description": "Overnight, suggests what to improve in your projects."
+      },
+      "memory": {
+        "label": "Memory",
+        "description": "What your agents remember from one conversation to the next."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "The chat's MCP card: switch the agent's MCP servers on and off."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "The chat's Skills card: switch the agent's skills on and off."
+      },
+      "files-widget": {
+        "label": "Files",
+        "description": "The chat's Files card: browse and edit the files of the agent's working folder."
+      },
+      "agent-chat": {
+        "label": "Agent chat",
+        "description": "A card with one agent's conversation."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Organize your agents in an editable organization chart."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Your agents' task board, with a TO DO column for your ideas."
+      },
+      "kanban-code": {
+        "label": "Code pipeline",
+        "description": "Each code task works on its own copy of the project, then is reviewed and merged."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
+      },
+      "agents-projects": {
+        "label": "Agents · Projects",
+        "description": "Your agents grouped by project."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Your project's Git branches and GitHub repository, next to the chat."
+      },
+      "google-connector": {
+        "label": "Google for agents",
+        "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
+      },
+      "notifications": {
+        "label": "Notifications",
+        "description": "Where your agents alert you inside Timon."
+      },
+      "telemetry": {
+        "label": "Usage statistics",
+        "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Draw a chain of steps and follow each run."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Starts work on a schedule or when something happens."
+      },
+      "browser-embedded": {
+        "label": "Embedded browser",
+        "description": "A browser of its own for each project, inside Timon."
+      },
+      "machines": {
+        "label": "Machines",
+        "description": "Switch the interface between your Timon machines."
+      },
+      "projects": {
+        "label": "Projects",
+        "description": "Your projects at a glance, their activity and what they consumed."
+      },
+      "chrome-extension": {
+        "label": "Chrome extension",
+        "description": "Talk to your agents from Chrome and lend them your tabs."
       }
     },
     "modules": {
       "@timon/db": {
         "label": "Database",
-        "description": "SQLite store and its cold archive. Everything else injects it so the schema is up to date before the first read."
+        "description": "Keeps your data on this machine."
       },
       "@timon/settings": {
         "label": "Settings",
-        "description": "Product settings page and the table other modules read from."
+        "description": "The settings page of Timon."
       },
       "@timon/http": {
         "label": "HTTP & stats",
-        "description": "Shared Express app, authentication of the UI proxy, and the stats dashboard."
+        "description": "Serves the interface and shows the activity figures."
       },
       "@timon/users": {
         "label": "Account",
         "description": "Your account, its sessions and the login screen."
       },
       "@timon/plugins": {
-        "label": "Plugin gallery",
-        "description": "Lists bundled modules and third-party packages, and writes their on/off state."
+        "label": "Marketplace",
+        "description": "Lets you see your plugins and modules, and turn them on or off."
       },
       "@timon/secrets-vault": {
         "label": "Secrets",
-        "description": "Sealed secrets vault. Values never leave the daemon in the clear."
+        "description": "Keeps your passwords and keys encrypted."
       },
       "@timon/ui-layout": {
         "label": "Layout",
-        "description": "The chrome of the app: nav, top bar, cockpit rails, overlay layer. Replaceable — it occupies the root slot."
+        "description": "Arranges the screens: menu, top bar and columns."
       },
       "@timon/ui-theme": {
         "label": "Theme",
-        "description": "Product colour tokens. Occupies the theme slot; switching it off leaves the chrome unpainted."
+        "description": "The colours of Timon."
       },
       "@timon/backends": {
         "label": "LLM providers",
-        "description": "Catalogue of language-model providers and their credentials."
+        "description": "Connects the AI providers your agents run on."
       },
       "@timon/agents": {
         "label": "Agents",
-        "description": "Agent roster, skills and MCP servers. Pages: /agents, /skills, /mcp."
+        "description": "Your agents, their skills and their connections."
       },
       "@timon/missions": {
         "label": "Missions",
-        "description": "Spawns, follows and records missions. Pages: /missions, /multichat, /messages."
-      },
-      "@timon/projects": {
-        "label": "Projects",
-        "description": "Project registry: cwd, roles, and the mapping from a folder to an agent."
-      },
-      "@timon/notifications": {
-        "label": "Notifications",
-        "description": "In-app notification centre. The channel agents use to alert you."
-      },
-      "@timon/chrome-extension": {
-        "label": "Chrome extension",
-        "description": "Pairs the Timon extension for Chrome: a side panel to talk to your agents, pages you attach, and tabs you lend to an agent."
-      },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "System notifications on your phone, over Web Push. Needs the notification centre and VAPID keys."
-      },
-      "@timon/memory": {
-        "label": "Memory",
-        "description": "Long-term memory rules and the audit of what gets injected into missions."
-      },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Task board: code, review, merge, and the rest of the pipeline. Its « TO DO » column holds the ideas you park — the orchestrator never picks work up there."
-      },
-      "@timon/kanban-code": {
-        "label": "Code pipeline",
-        "description": "Gives each code task its own git worktree and branch, then reviews and merges it. Needs the Git plugin."
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Your project's branches, checkout and GitHub remote, in the Git cards of the chat. Works with or without the Kanban; needs git on this machine."
-      },
-      "@timon/todo-outcomes": {
-        "label": "TODO outcomes",
-        "description": "Gives a TO DO idea an outcome and a public note for its author, announced through the todo_resolved event to the channel the idea came from. Turn on Idea outcomes in Settings to use it."
-      },
-      "@timon/routines": {
-        "label": "Routines",
-        "description": "Scheduled jobs: cron-like routines that spawn missions on their own."
-      },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Native triggers: a schedule, a webhook or an internal event runs a TO DO idea, an agent task or a notification."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Visual automation flows, runs and their full execution trace."
-      },
-      "@timon/dreams": {
-        "label": "Dreams",
-        "description": "The overnight pass: improvement leads and opportunities the orchestrator proposes, and the project scoring that ranks them."
-      },
-      "@timon/agent-chat": {
-        "label": "Agent chat",
-        "description": "One card, one agent's thread. Each instance picks its agent and the sub-agents listed under the avatar."
-      },
-      "@timon/resources-guard": {
-        "label": "Resource guard",
-        "description": "Keeps mission cgroups from stacking. Requires systemd; without it, two daemons on the same machine kill each other."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Obsidian vault: the graph tile on the cockpit and the /brain disc."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Semantic index of a project. Needs the grepai binary and systemd to keep the watcher alive."
-      },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "Per-project container status and start/stop. Needs a container engine."
-      },
-      "@timon/browser-embedded": {
-        "label": "Embedded browser",
-        "description": "Per-project Chromium with a persistent profile, published through Traefik."
-      },
-      "@timon/browser-recording": {
-        "label": "Browser recording",
-        "description": "Record a flow in the built-in browser, review it, and let an agent turn it into a skill."
-      },
-      "@timon/browser-annotations": {
-        "label": "Browser annotations",
-        "description": "Point at an element of the built-in browser, say what to change, and send it to an agent."
-      },
-      "@timon/computer-use": {
-        "label": "Computer use",
-        "description": "Lets an agent that has the right drive this machine's mouse and keyboard through the desktop app. Off for every agent until a person turns it on."
-      },
-      "@timon/terminal-native": {
-        "label": "Host terminal",
-        "description": "Opens the machine's terminal or file manager in a desktop window. Needs a graphical session."
-      },
-      "@timon/terminal-web": {
-        "label": "Built-in terminal",
-        "description": "A terminal inside Timon — desktop, browser or phone — running a shell on this machine. Reserved to accounts allowed to open one."
-      },
-      "@timon/ui-documents": {
-        "label": "Documents in the chat",
-        "description": "Interactive HTML documents an agent, you or a plugin shows in a conversation, isolated from Timon in a sandboxed frame."
-      },
-      "@timon/orchestrator-self": {
-        "label": "Daemon",
-        "description": "Restart and rebuild the orchestrator from the UI. Needs systemd."
+        "description": "Starts, follows and keeps your agents' conversations."
       },
       "@timon/web-app": {
         "label": "Web app",
-        "description": "Spawns the Next.js UI as a child of the daemon, instead of Compose."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Inbound Telegram channel: talk to an agent from a chat."
-      },
-      "@timon/tts": {
-        "label": "Speech",
-        "description": "Text-to-speech for mission output."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live voice",
-        "description": "Live voice conversation with a mission, powered by OpenAI GPT-Live."
-      },
-      "@timon/video-factory": {
-        "label": "Video factory",
-        "description": "Renders videos from a still and a prompt."
+        "description": "Runs the web interface of Timon."
       },
       "@timon/updates": {
         "label": "Timon updates",
-        "description": "Shows a banner when a newer Timon is published for your channel, with its notes and the installer for your system. It reads a signed list on timon-ai.com and sends nothing about you; it can be turned off in the settings."
+        "description": "Tells you when a new version of Timon is out, without sending anything about you."
       },
-      "@timon/telemetry": {
-        "label": "Usage statistics",
-        "description": "Sends anonymous usage statistics to the Timon team: which features are used, how turns go, where setup stops. Never your content, names or paths. It can be turned off in the Privacy settings."
-      },
-      "@timon/machines": {
-        "label": "Machines",
-        "description": "Pair other Timon machines with this one and keep their access in the vault, to switch the interface from one machine to another. Off until you turn it on."
-      },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Organize your agents in an editable organization chart."
-      },
-      "@timon/agents-projects": {
-        "label": "Agents · Projects",
-        "description": "Agents grouped by project. Can be disabled independently of the canvas."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Your TIMs and your project agents, grouped by team and by project, with the chat of the one you pick."
-      },
-      "@timon/files-widget": {
-        "label": "Files",
-        "description": "The chat's Files card: browse and edit the files of the agent's working folder."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "The chat's Skills card: switch the agent's skills on and off."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "The chat's MCP card: switch the agent's MCP servers on and off."
-      },
-      "@timon/mcp-apps": {
-        "label": "Official connectors",
-        "description": "The official connectors of the MCP tab: connect the remote MCP servers of GitHub, Linear, Notion and other publishers in one click."
-      },
-      "@timon/google-connector": {
-        "label": "Google for agents",
-        "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service."
+      "@timon/marketplace": {
+        "label": "Plugin catalog",
+        "description": "The online plugin catalog. Turned off, Timon never contacts it."
       }
     },
     "install": {
       "sectionLabel": "Install a plugin",
-      "button": "Install a plugin",
       "reading": "Reading…",
+      "drop": {
+        "title": "Drop a plugin here",
+        "formats": "Folder, .tgz or .zip",
+        "chooseFolder": "Choose a folder",
+        "chooseArchive": "Choose an archive",
+        "sendArchive": "Send from this computer",
+        "reminder": "You will see its details before anything is installed",
+        "veil": "Drop to install this plugin",
+        "many": "Drop a single file.",
+        "format": "A plugin archive ends in .tgz or .zip.",
+        "folder": "A folder cannot be dropped: drop the plugin’s .tgz or .zip archive, or choose the folder.",
+        "unreadable": "The dropped file could not be read. Choose it with “Install a file” instead."
+      },
       "pickFolder": "Choose a plugin folder…",
       "pickArchive": "Choose a plugin archive (.tgz or .zip)…",
-      "hintDesktop": "A plugin folder, or its .tgz or .zip archive. You will see its details before anything is installed.",
       "available": "Found in the plugins folder, not installed ({count})",
       "previewFailed": "Could not read this plugin",
       "pickerFailed": "The file picker could not open.",
@@ -325,11 +518,42 @@
       "origin": {
         "upload": "an archive sent from this browser",
         "path": "a file on this computer",
-        "detected": "the plugins folder"
+        "detected": "the plugins folder",
+        "catalog": "the Timon plugin catalog"
       },
       "alreadyInstalled": "Version {version} is already installed. Installing replaces it.",
       "replacesPackage": "This id belonged to {pkg}, a different package that is no longer installed. Installing this one withdraws what {pkg} was granted: vault secrets, opened hosts, approvals. Its settings and stored data are deleted (secret settings must be typed again) and its data folder is moved to the trash. User connections go back to approval and their keys are deleted.",
-      "updatesUnsigned": "Update from an unsigned copy of this package: its data, settings and grants are kept.",
+      "replaced": {
+        "signedOverCopy": "This file is signed. It replaces the unsigned development copy installed here (version {version}); its data, settings and grants are kept.",
+        "signedOverFolder": "This file is signed. It replaces the unsigned development copy that runs here from a folder on this machine (version {version}): Timon stops using that folder, and its files stay as they are. The plugin's data, settings and grants are kept.",
+        "signedAfterUnsigned": "This file is signed. An unsigned development copy was installed here before: its data, settings and grants are kept.",
+        "overFolder": "Version {version} runs here from a folder on this machine. Once this file is installed, Timon stops using that folder; its files stay as they are."
+      },
+      "signedBy": {
+        "timon": {
+          "title": "Signed by Timon",
+          "body": "This file was signed with Timon's key and its content has not changed since. Once installed, the plugin runs inside Timon with the rights of your account."
+        },
+        "catalog": {
+          "title": "Signed by the Timon catalog",
+          "body": "This file was signed with the catalog's key and its content has not changed since. The signature does not say that a person reviewed its code. Once installed, the plugin runs inside Timon with the rights of your account. Only install plugins from authors you trust."
+        }
+      },
+      "asks": "What this plugin asks for",
+      "backTo": "Install a file",
+      "sameAgain": "Reinstall",
+      "update": "Update",
+      "blocked": "This file cannot be installed. See why",
+      "toAccept": "Accept the sensitive permissions first",
+      "running": "Another plugin is being installed. Try again once it is done.",
+      "textCut": "Only the beginning of this text is shown.",
+      "facts": {
+        "package": "Package",
+        "signature": "Signature",
+        "api": "Plugin interface",
+        "apiValue": "{needed} (this Timon has {current})",
+        "node": "Node"
+      },
       "childReplacesPackage": "{id}, brought by this bundle, takes an id that belonged to {pkg}, a different package that is no longer installed. Installing it withdraws what {pkg} was granted: vault secrets, opened hosts, approvals. Its settings and stored data are deleted (secret settings must be typed again) and its data folder is moved to the trash. User connections go back to approval and their keys are deleted.",
       "childrenAccess": {
         "title": "The plugins this bundle brings",
@@ -419,12 +643,224 @@
         "refused": "This program can never be run by a plugin.",
         "not-provider": "This plugin is not a provider.",
         "not-grantable": "A ticked secret cannot be granted from this sheet.",
-        "conflict": "The vault refused the grant: a secret of this name is already granted there. Resolve it on the Secrets page."
+        "conflict": "The vault refused the grant: a secret of this name is already granted there. Resolve it on the Secrets page.",
+        "unreviewed-acknowledgement-required": "This plugin was not reviewed by a person and asks for sensitive permissions: accept them on the install sheet first."
       },
       "pickFolderRemote": "Choose a plugin folder on the connected machine…",
       "pickArchiveRemote": "Choose a plugin archive on the connected machine…",
-      "uploadArchive": "Send an archive from this computer…",
-      "hintRemote": "A plugin folder or its .tgz or .zip archive on the machine this window is connected to, or an archive sent from this computer. You will see its details before anything is installed."
+      "uploadArchive": "Send an archive from this computer…"
+    },
+    "uninstall": {
+      "action": "Uninstall",
+      "title": "Uninstall {name}?",
+      "kept": "Its data and settings are kept: you get them back if you install this plugin again.",
+      "withdrawn": "It loses its access to your secrets, sites, accounts and missions, and its webhook secrets and connection keys are deleted.",
+      "left": "The agents it created stay. Its routines and triggers are switched off.",
+      "children": "{count, plural, one {This plugin is uninstalled with it: {names}.} other {These plugins are uninstalled with it: {names}.}}",
+      "done": "{name} was uninstalled.",
+      "stillAllowed": "Some access could not be removed and may still be in place for {names}. Check its connections and account links before you install it again.",
+      "unauthenticated": "Your session has expired. Sign in again.",
+      "forbidden": "Only the superadmin, signed in to the app, can uninstall a plugin."
+    },
+    "spawn": {
+      "title": "Start missions",
+      "lead": "Each mission it starts uses this machine’s AI subscriptions.",
+      "quota": "At most {max, plural, one {# mission} other {# missions}} per {minutes} min, the limit every plugin shares.",
+      "allow": "Allow it to start missions",
+      "allowHint": "Left unticked, its first mission is refused and a card asks you. You can allow it later from its sheet.",
+      "state": {
+        "approved": "Allowed to start missions",
+        "signed": "Allowed by its publisher’s signature",
+        "denied": "Refused in timon.config.json (pluginPolicy.spawn.denied)",
+        "none": "Not allowed: its missions are refused"
+      }
+    },
+    "catalog": {
+      "publisher": "Published by {publisher}",
+      "beta": "Beta",
+      "trust": {
+        "official": "Official",
+        "verified": "Verified",
+        "community": "Community"
+      },
+      "trustHint": {
+        "official": "Made by the Timon team.",
+        "verified": "A person read its code, and the publisher's identity was checked.",
+        "community": "Automated checks only: no person has read its code yet."
+      },
+      "disclaimerTitle": {
+        "official": "Plugin by Timon",
+        "verified": "Third-party plugin, reviewed",
+        "community": "Unverified"
+      },
+      "disclaimer": {
+        "official": "Made by the Timon team. Once installed it runs inside Timon with the rights of your account.",
+        "verified": "A person reviewed this plugin before it entered the catalog, but Timon does not guarantee what it does. Once installed it runs inside Timon with the rights of your account.",
+        "community": "Timon checked this plugin automatically and signed it, but no person at Timon reviewed its code. Once installed it runs inside Timon with the rights of your account. Only install plugins from authors you trust."
+      },
+      "checksTitle": "Checked on this computer",
+      "checks": {
+        "indexSigned": "The catalog listing is signed by Timon and up to date",
+        "archiveDigest": "The download is identical to the one the catalog signed",
+        "packageSignature": "The files carry the catalog's signature ({keyId})",
+        "publisherSignature": "The publisher signed what they sent",
+        "notRevoked": "Not revoked",
+        "compatible": "Works with this Timon (Node {node})",
+        "reviewed": "Its code was reviewed by a person",
+        "automated": "Not reviewed by a person: automated checks only"
+      },
+      "permissionsTitle": "What it may do",
+      "permissionsNone": "Nothing beyond its own surface.",
+      "sensitive": "(sensitive)",
+      "permission": {
+        "httpOutbound": "Reach the internet",
+        "httpPublic": "Open pages anyone can reach, without signing in",
+        "httpPublicImages": "Show images from public addresses",
+        "hostExec": "Run programs on this computer",
+        "mcpIssue": "Give agents access to Timon's tools",
+        "mcpAttach": "Ask to connect its MCP servers to your agents",
+        "accountsActFor": "Act for an account that accepts it, even with nobody signed in",
+        "membershipSource": "Decide who can reach each project",
+        "missions": "Start, read or steer agent missions",
+        "kanban": "Read or change Kanban tasks",
+        "todos": "Read or change the TO DO notebook",
+        "triggers": "Read, change or fire triggers",
+        "routines": "Read or change routines",
+        "kanbanPipelines": "Read or change Kanban pipelines, or add steps to them",
+        "approvals": "See the approvals waiting on its own tasks",
+        "pipelines": "Read, change or run pipelines",
+        "notify": "Send you notifications",
+        "storage": "Keep its own data on this computer",
+        "settings": "Have settings of its own",
+        "secrets": "Use secrets from the vault",
+        "accounts": "Read or manage accounts",
+        "plugins": "Read or manage other plugins",
+        "system": "Read the state and logs of Timon",
+        "backup": "Read or manage backups",
+        "browser": "Use the built-in browser",
+        "docs": "Read Timon's documentation",
+        "license": "Read the licence",
+        "users": "Read the list of users",
+        "events": "Listen to or publish Timon's events",
+        "realtime": "Push live updates to the interface",
+        "usage": "Read or record usage",
+        "backends": "Read or add AI providers",
+        "workflows": "Read or run workflows",
+        "transports": "Add a way to carry messages",
+        "contracts": "Work with other plugins through a shared contract",
+        "connections": "Read or manage connections to outside services",
+        "webhooks": "Receive calls from outside services",
+        "agents": "Read or manage agents",
+        "messages": "Read or send messages between agents",
+        "skills": "Read or change skills",
+        "mcpServers": "Read or change MCP servers",
+        "uiDocuments": "Read or show documents in the chat",
+        "questions": "Read or answer questions",
+        "notifications": "Read or change notifications",
+        "memory": "Read or change the agents' memory",
+        "projects": "Read or manage projects",
+        "series": "Read or manage task series",
+        "worktrees": "Read or manage worktrees",
+        "layout": "Read or propose interface layouts",
+        "chat": "Add media or commands to the chat",
+        "onboarding": "Read your onboarding answers",
+        "dictation": "Provide a dictation engine",
+        "voiceEngine": "Hear your voice and speak during calls",
+        "speechEngine": "Read replies aloud",
+        "callBubble": "Show the call bubble and read recent turns",
+        "forge": "Read or propose changes on code forges",
+        "google": "Use your Google connection"
+      },
+      "childrenTitle": "Also installed from the catalog",
+      "childGrantsLater": "Nothing is granted to it on this click: what it needs is asked for on its own page.",
+      "childAbsent": "Not in the catalog: the bundle installs without it.",
+      "childRefused": {
+        "revoked": "Revoked by the catalog: not installed.",
+        "other": "Not offered on this computer: not installed."
+      },
+      "requires": {
+        "api": "Requires a Timon newer than {version}.",
+        "node": "Requires Node {range}; this Timon runs plugins on Node {node}."
+      },
+      "errors": {
+        "catalog-off": "The plugin catalog is off on this Timon.",
+        "catalog-empty": "The plugin catalog has not been read yet. Try again in a moment.",
+        "not-in-catalog": "This plugin is not in the catalog.",
+        "version-not-found": "The catalog does not offer this version.",
+        "yanked": "Its publisher withdrew this version.",
+        "revoked": "The catalog revoked this plugin: it is not installed.",
+        "incompatible": "This version does not work with this Timon.",
+        "download-failed": "The plugin could not be downloaded. Check the connection and try again.",
+        "size-mismatch": "The download is not the size the catalog announced: it was discarded.",
+        "sha256-mismatch": "The download is not the one the catalog signed: it was discarded.",
+        "catalog-mismatch": "The package is not the one the catalog signed: it was discarded."
+      },
+      "unverifiedChild": "A plugin this bundle brings is unverified: checked automatically and signed by Timon, but not reviewed by a person.",
+      "unreviewedRisk": {
+        "title": "Sensitive permissions nobody reviewed",
+        "body": "No person at Timon reviewed this code, yet it asks for permissions that act on your work, not just read it:",
+        "accept": "I have read these permissions and accept them for a plugin nobody reviewed"
+      }
+    },
+    "discover": {
+      "tab": "Discover",
+      "installedTab": "Installed",
+      "updatesCount": "{count, plural, one {# update available} other {# updates available}}",
+      "off": "The plugin catalog is off on this Timon.",
+      "openPage": "Open the page of {name}",
+      "updateBadge": "Update {version}",
+      "installed": "Installed",
+      "installNamed": "Install {name}",
+      "trustLabel": "Trust",
+      "stateLabel": "On this computer",
+      "state": {
+        "available": "Not installed",
+        "installed": "Installed",
+        "update": "Updates"
+      },
+      "searchPlaceholder": "Search the catalog…",
+      "offline": "Offline: this is the catalog this computer kept.",
+      "stale": "The catalog could not be refreshed: this is the copy this computer kept.",
+      "retry": "Try again",
+      "notReadYet": "The catalog has not been read yet. It will show in a moment.",
+      "notReadOffline": "The catalog has never been read on this computer, and it is offline.",
+      "notReadFailed": "The catalog could not be read. Timon tries again by itself.",
+      "empty": "No plugin in the catalog yet.",
+      "refusal": {
+        "revoked": "Revoked by Timon: it cannot be installed.",
+        "yanked": "Withdrawn by its publisher.",
+        "incompatible": "Does not work with this Timon."
+      },
+      "updateAdds": "Update from {from} to {to}. This version asks for more than what was granted: {list}.",
+      "updateAddsNothing": "Update from {from} to {to}. It asks for nothing more than what was granted.",
+      "reverted": "Version {version} is back.",
+      "revertFailed": "The previous version could not be put back",
+      "install": "Install",
+      "updateTo": "Update to {version}",
+      "updateAsksMore": "Asks for new permissions",
+      "back": "Discover",
+      "pageStale": "The catalog could not be reached: this page is the copy kept on {date}.",
+      "previousKept": "Version {version} is kept on this computer.",
+      "revert": "Revert to {version}",
+      "noReadme": "This plugin has no README.",
+      "details": "Details",
+      "version": "Version",
+      "installedLabel": "Installed",
+      "published": "Published",
+      "size": "Size",
+      "license": "Licence",
+      "installs": "Installs",
+      "homepage": "Website",
+      "repository": "Source code",
+      "support": "Support",
+      "versions": "Versions",
+      "withdrawn": "Withdrawn",
+      "publisherVerified": "Identity verified by Timon",
+      "publisherInstalls": "{count, plural, one {# install} other {# installs}}",
+      "website": "Website",
+      "onCatalogSite": "Page on timon-ai.com",
+      "publisherPlugins": "{count, plural, =0 {Plugins} one {# plugin} other {# plugins}}",
+      "publisherNone": "No plugin of this publisher is in the catalog right now."
     },
     "team": {
       "unsigned": "Unsigned",
@@ -455,7 +891,6 @@
       "removeFailed": "The installation could not be removed: {reason}",
       "trashFailed": "{count, plural, one {This agent} other {These agents}} could not go to the trash: {names}",
       "members": "Team",
-      "insertsNone": "nothing: a team pack only creates agents",
       "cardLine": "{names} · {count, plural, =0 {not set up yet} one {in # project} other {in # projects}}",
       "from": "From {name} {version}",
       "fromDetail": "by {name} · installed {date}",
@@ -463,7 +898,7 @@
       "pickTitle": "Teams already installed",
       "pickDescription": "Pick an enabled team pack. Nothing is installed before the assistant's last step.",
       "pickEmpty": "No team pack is enabled.",
-      "pickBrowse": "Find one in Plugins",
+      "pickBrowse": "Find one in Marketplace",
       "pickLine": "{count, plural, one {# agent} other {# agents}} · {installed, plural, =0 {not set up yet} one {in # project} other {in # projects}}",
       "roles": "Roles",
       "rolesHint": "set on a new project the team creates",
@@ -618,6 +1053,18 @@
     "disabled": "Turned off"
   },
   "providerPage": {
+    "accountConnectors": {
+      "section": "claude.ai account connectors",
+      "title": "Connectors of my claude.ai account",
+      "remove": "Remove from Timon",
+      "restore": "Bring them back",
+      "status": {
+        "allowed": "Your Claude agents can use them.",
+        "blocked": "Blocked: no agent can use them.",
+        "removed": "Removed from Timon: they show nowhere.",
+        "locked": "Set by the environment or the configuration file."
+      }
+    },
     "models": {
       "title": "Models",
       "search": "Search models",
@@ -625,6 +1072,7 @@
       "saved": "Models saved.",
       "hideAll": "Hide all",
       "showAll": "Show all",
+      "defaultKept": "{name} stays visible: it is this provider's default model, and the selector always offers it. Make another model the default to hide it.",
       "more": "More actions on the models",
       "editList": "Edit or reorder the list",
       "empty": "No model yet. Add the ones this provider serves.",
@@ -775,6 +1223,13 @@
       "off": "Off. Turned on, Antigravity missions can read the system keychain, and the other secrets in it.",
       "turnedOn": "Antigravity can use the system keychain.",
       "turnedOff": "Antigravity no longer uses the system keychain."
+    },
+    "antigravitySkip": {
+      "title": "Let Bypass permissions approve everything inside Antigravity (at your own risk)",
+      "on": "On: an Antigravity agent in Bypass permissions runs with agy's own approve-everything flag. Timon no longer sees its commands, so the agent's denied tools stop applying. Everything it does happens on your Google account, at your own risk: Timon is not liable for any restriction or ban.",
+      "off": "Off. Turned on, an Antigravity agent in Bypass permissions runs without any approval, on your Google account, at your own risk. Timon is not liable for any restriction or ban of that account.",
+      "turnedOn": "Bypass permissions now approves everything inside Antigravity.",
+      "turnedOff": "Antigravity asks Timon again in Bypass permissions."
     }
   },
   "providerList": {

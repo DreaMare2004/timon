@@ -25,7 +25,7 @@ import {
 import type { BrowserRecordingMetadata } from './plugins/sdk-contract/browser-recordings.js';
 export type { BrowserRecordingExternalRef, BrowserRecordingMetadata, BrowserRecordingStatus } from './plugins/sdk-contract/browser-recordings.js';
 
-// The store of the browser module, not of `@timon/browser-recording`: a `@settings/` row of any
+// The store of the browser module, not of the `browser-recording` package: a `@settings/` row of any
 // other plugin is opened by the redaction pass and its whole value would become a redaction term.
 const STORE = '@timon/browser-embedded';
 const META_PREFIX = 'browser-recordings/';

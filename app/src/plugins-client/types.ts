@@ -46,15 +46,6 @@ export type BundledClientPlugin = {
   /** Bundled module this half belongs to. Off → nothing registered. */
   module: string;
   /**
-   * The half drives the LOCAL daemon whatever machine is active (Machines,
-   * TODO #329): on a remote machine, the capabilities at hand are that
-   * machine's, so they cannot say whether it runs here. A remote machine is
-   * only ever active through the local module (it hands out the access), so
-   * there the half is mounted; on this computer, only capabilities that name
-   * the module as active mount it (off by default: never on a guess).
-   */
-  anchoredLocally?: boolean;
-  /**
    * Manifest permissions the browser checks itself, which a bundled half must
    * declare like a third-party one (`browser:control` for the `command()` of
    * `useBrowserChrome()`). Absent: none. Daemon-side permissions do not go here:

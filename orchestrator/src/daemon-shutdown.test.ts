@@ -165,12 +165,13 @@ test('each system listens for what it actually delivers, never SIGHUP where nohu
   assert.deepEqual(stopSignalsFor('win32'), ['SIGINT', 'SIGBREAK', 'SIGHUP']);
 });
 
-test('the daemon installs its stop before the boot, and resources-guard no longer exits on its own', () => {
+test('the daemon installs its stop before the boot, and the scope sweep is one of its steps', () => {
   const boot = readFileSync(new URL('./kernel-boot.ts', import.meta.url), 'utf8');
   const install = boot.indexOf('installDaemonShutdown({');
   assert.ok(install > 0 && install < boot.indexOf('root = await boot()'));
   assert.match(boot, /signals: stopSignalsFor\(process\.platform\)/);
-  const guard = readFileSync(new URL('./plugins-bundled/resources-guard/index.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(guard, /process\.(on|exit)\(/);
-  assert.match(guard, /onDaemonShutdown\(/);
+  // Registered by the boot, whatever plugin is installed: no agent outlives the daemon that read it.
+  assert.match(boot, /onDaemonShutdown\(\(\) => sweepMissionScopes\('shutdown'\)\)/);
+  const guard = readFileSync(new URL('../../plugins/resources-guard/src/index.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(guard, /process\.(on|exit)\(|stopMissionScopes/);
 });

@@ -1,0 +1,42 @@
+{
+  "panel": {
+    "unreachable": "Daemon Docker irraggiungibile — impossibile leggere lo stato dei container.",
+    "stack": "stack",
+    "state": "stato",
+    "upCount": "{up}/{total} attivi",
+    "url": "url",
+    "building": "build…",
+    "rebuildContainer": "Ricostruisci {name}",
+    "rebuildFailed": "Ricostruzione: {error}",
+    "restartContainer": "Riavvia {name}",
+    "startContainer": "Avvia {name}",
+    "start": "Avvia",
+    "starting": "Avvio…",
+    "stop": "Ferma",
+    "stopping": "Arresto…",
+    "restart": "Riavvia",
+    "rebuilding": "Ricostruzione…",
+    "rebuildStack": "Ricostruisci (docker compose up -d --build, intero stack)"
+  },
+  "widget": {
+    "title": "Container Docker",
+    "description": "Se lo stack del progetto è in esecuzione, su quale URL locale, e quale servizio è fermo; avvialo, riavvialo o fermalo."
+  },
+  "signal": {
+    "daemonUnreachable": "daemon non raggiungibile",
+    "containerCount": "{count} container",
+    "dockerRunning": "{host} · in esecuzione",
+    "dockerPartial": "{up}/{total} in esecuzione",
+    "dockerStopped": "fermo · {count} container",
+    "startProjectContainers": "Avvia i container del progetto",
+    "restartContainers": "Riavvia i container",
+    "stopContainers": "Ferma i container",
+    "openUrl": "Apri {url}",
+    "problem": {
+      "dockerStopped": "{count, plural, one {# container fermo} other {# container fermi}}"
+    },
+    "startAll": "Avvia tutti ({count})",
+    "dockerProjects": "{count, plural, one {progetto con container fermi} other {progetti con container fermi}}",
+    "containers": "Container"
+  }
+}

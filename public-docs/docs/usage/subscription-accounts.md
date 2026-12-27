@@ -57,13 +57,13 @@ On macOS, Claude Code first saves an account's sign-in in your login keychain. A
 
 What a mission runs on is decided by the daemon when the mission starts:
 
-| The agent, task or selector says | Mission of an administrator | Mission of another user | Mission with no owner (routine, system or plugin job) |
+| The agent, task or selector says | Mission of an administrator | Mission of another user | Mission with no owner (system job, routine created by Timon itself) |
 |---|---|---|---|
 | A specific account (`Claude · Perso`) | That account. | That account, if it is theirs or assigned to them; otherwise refused. | Only an [instance account](#instance-accounts); otherwise refused. |
-| The plain provider (`Claude`) | The provider's sign-in on the Timon machine. | Their own account, else the oldest one assigned to them, else the machine's sign-in (see the note below). | The first instance account of that provider, else the machine's sign-in. |
+| The plain provider (`Claude`) | The provider's sign-in on the Timon machine. | Their own account, else the oldest one assigned to them, else refused (see the note below). | The first instance account of that provider, else the machine's sign-in. |
 
-:::caution A user with no account can be refused
-As soon as an **administrator** has created an account for a provider (for anyone, or for the instance), a user who has no account of their own on it is **refused** instead of running on the machine's sign-in: the mission fails with *No account is assigned to the owner of this mission; ask an administrator to assign one*. A user adding their own account does not trigger this for the others.
+:::caution A user with no account is refused
+The machine's sign-in is the subscription of whoever signed it in, so a user who has no account of their own and none assigned is **refused** instead of being billed to it: the mission fails with a message that says to add an account or ask an administrator. An administrator who wants members to use the machine's sign-in turns on **Members can use this computer's AI sign-in** (**Settings → Missions → Permissions**, `TIMON_MEMBERS_USE_HOST_SIGNIN`). Even then, as soon as an **administrator** has created an account for a provider (for anyone, or for the instance), a user with no account on it is refused again (*No account is assigned to the owner of this mission; ask an administrator to assign one*); a user adding their own account does not do this for the others. The setting is read at every turn: turning it off stops a member's conversation on the machine's sign-in at its next message. An installation updated from a version where members already ran missions on the machine's sign-in has the setting turned on once. The setting only applies to members whose missions are trusted (`host.isolation.accounts: trusted`): a [confined](mission-isolation.md#missions-of-other-accounts) mission never runs on the machine's sign-in, so with the default configuration every member needs an account of their own or an assigned one.
 :::
 
 Other rules:
@@ -71,11 +71,12 @@ Other rules:
 - **A mission keeps its account.** The first turn decides and the choice is frozen: an account created or assigned later does not move a conversation in progress, because its session lives in that account's folder. Choosing another account or provider explicitly for the next turn resolves again. Every later turn still checks that the account exists, is allowed and is signed in.
 - **Codex on Windows:** choosing another account explicitly also replaces the conversation’s sign-in when symbolic links are unavailable; no administrator rights are needed.
 - **Using someone else's account is recorded.** The first time a mission runs on an account its owner does not own, the audit log gets a `backend_account.use` line.
+- **Tasks and routines run as the person they belong to.** A Kanban task, a scheduled one included, and the task a routine opens belong to whoever created them, and their mission is held to that person's accounts when it starts: an account taken away in the meantime refuses the task, it never falls back to the machine's sign-in. A plugin's job runs on the accounts of the person who allowed the plugin to start missions.
 - **Agents do not choose who pays.** A mission token cannot create, rename, delete, assign or sign in accounts; this is done from a signed-in browser session, or by an administrator with `timon backend-account`.
 
 ## Instance accounts
 
-An instance account has **no owner**: it is for the missions nobody launched from an account, such as routines, system jobs and plugin jobs. An administrator creates one with **For → The instance**.
+An instance account has **no owner**: it is for the missions nobody launched from an account, such as system jobs, the routines Timon created itself, and the jobs of a plugin no person allowed. An administrator creates one with **For → The instance**.
 
 - A mission with no owner can only run on an instance account, or on the machine's sign-in when the provider has none.
 - When several exist for a provider, the oldest one is used for those missions.
@@ -124,6 +125,7 @@ Wherever Timon stores a backend, an account is written `claude@<account id>` (fo
 - **Automatic fallback never moves an account.** The [Auto switch](settings.md#providers-and-fallback-choices) levels, the model-equivalence step and the last-resort model apply to the plain provider only. A mission set on an account, or whose plain `Claude` resolves to one, does not slide to another subscription when its quota runs out.
 - **Except the orchestrator of a series.** It holds the plan of the whole job and receives every task's return, so leaving it stopped stops the job. When its account runs dry and the fallback set for it cannot be used, it moves, keeping its conversation, to the first of these that works: another connection of the same provider that belongs to the mission's owner (the computer's own sign-in, one of their accounts, an account shared with them), on the same model; then the model-equivalence step and the last-resort model. Another user's account is never used, even for an administrator. A series fallback set to `none` for the orchestrator still stops it there. When nothing works, the orchestrator stays stopped and its owner gets one urgent notification listing what to do.
 - **A fallback you declare is honoured.** A fallback set on a series or on a task is a decision of yours, so it may name another account or provider; that is the only way a mission leaves an account.
+- **The model pool is your consent.** An account listed in the [model pool](settings.md#model-pool) may take over work planned elsewhere, and work planned on an account may move to the pool. The rules above apply only while the pool is empty.
 - **Sign-in failures are per account.** The circuit breaker marks the account that failed as **Sign in again**; the provider's other accounts keep running.
 
 ## Known limits

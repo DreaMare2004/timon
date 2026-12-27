@@ -1,0 +1,64 @@
+{
+  "slug": "ando",
+  "name": "Ando",
+  "publisher": "Ando",
+  "category": "productivity",
+  "tagline": {
+    "en": "Team channels, messages and threads",
+    "fr": "Canaux, messages et fils d’équipe"
+  },
+  "description": {
+    "en": "Lets your agents read and search your Ando channels and threads, create channels and tasks, and publish pages. They can send and delete messages on your behalf.",
+    "fr": "Vos agents lisent et parcourent vos canaux et fils Ando, créent des canaux et des tâches, et publient des pages. Ils peuvent envoyer et supprimer des messages en votre nom."
+  },
+  "examples": {
+    "en": [
+      "Summarise what happened in the releases channel today",
+      "Find the message where we chose the launch date",
+      "Reply in that thread that the review is ready"
+    ],
+    "fr": [
+      "Résume ce qui s’est passé aujourd’hui dans le canal des livraisons",
+      "Retrouve le message où nous avons choisi la date du lancement",
+      "Réponds dans ce fil que la relecture est prête"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.ando.so/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.ando.so",
+    "privacy": "https://www.ando.so/security/privacy-policy",
+    "terms": "https://www.ando.so/security/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.ando.so/docs/ando-mcp.md"
+  },
+  "icon": {
+    "monogram": "An",
+    "color": "#F0F0F0",
+    "logo": {
+      "viewBox": "-3.17 0 129.33 129.33",
+      "paths": [
+        {
+          "d": "M109.528 0C116.968 0 123 6.031 123 13.471V80.828C123 88.268 116.968 94.3 109.528 94.3H87.371C86.745 94.3 86.145 94.551 85.705 94.996L52.503 128.586C51.767 129.33 50.498 128.809 50.498 127.763V77.285C50.498 76.078 51.031 74.932 51.952 74.153L82.641 48.213L86.16 45.097C87.724 43.712 86.824 41.165 84.806 41.008L84.607 41H37.506C35.889 41 34.577 42.311 34.577 43.929V91.957C34.577 93.251 33.528 94.3 32.234 94.3H13.472C6.032 94.3 0 88.268 0 80.828V13.471C0 6.031 6.032 0 13.472 0H109.528Z"
+        }
+      ],
+      "source": "https://www.ando.so/brand"
+    }
+  },
+  "palette": [
+    "#161514",
+    "#5C5A58",
+    "#F0F0F0"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

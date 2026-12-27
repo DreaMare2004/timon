@@ -1,0 +1,60 @@
+{
+  "slug": "hostinger",
+  "name": "Hostinger",
+  "publisher": "Hostinger",
+  "category": "code",
+  "tagline": {
+    "en": "Websites, VPS, domains and DNS",
+    "fr": "Sites web, VPS, domaines et DNS"
+  },
+  "description": {
+    "en": "Lets your agents manage your Hostinger account: websites, VPS, domains and DNS, email marketing and subscriptions. They can change or delete sites and records, send campaigns and prepare orders that you then pay.",
+    "fr": "Vos agents gèrent votre compte Hostinger : sites web, VPS, domaines et DNS, e-mail marketing et abonnements. Ils peuvent modifier ou supprimer sites et enregistrements, envoyer des campagnes et préparer des commandes que vous réglez."
+  },
+  "examples": {
+    "en": [
+      "What is the status of my VPS?",
+      "Show the DNS records of my domain",
+      "Is this domain name available?"
+    ],
+    "fr": [
+      "Quel est l’état de mon VPS ?",
+      "Montre les enregistrements DNS de mon domaine",
+      "Ce nom de domaine est-il disponible ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.hostinger.com",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.hostinger.com",
+    "privacy": "https://www.hostinger.com/legal/privacy-policy",
+    "terms": "https://www.hostinger.com/legal/universal-terms-of-service-agreement"
+  },
+  "registry": {
+    "name": "io.github.hostinger/hostinger-api-mcp",
+    "proof": "documented",
+    "evidence": "https://www.hostinger.com/support/11079316-hostinger-api-mcp-server/"
+  },
+  "icon": {
+    "monogram": "Ho",
+    "color": "#673DE6",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M16.415 0v7.16l5.785 3.384V2.949L16.415 0ZM1.8 0v11.237h18.815L14.89 8.09l-7.457-.003V3.024L1.8 0Zm14.615 20.894v-5.019l-7.514-.005c.007.033-5.82-3.197-5.82-3.197l19.119.091V24l-5.785-3.106ZM1.8 13.551v7.343l5.633 2.949v-6.988L1.8 13.551Z"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=hostinger"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; one dynamic client registration as TIMON accepted (200)"
+  }
+}

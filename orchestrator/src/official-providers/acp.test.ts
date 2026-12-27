@@ -31,7 +31,8 @@ const { getBackend } = await import('../backends/index.js');
 const { BUILTIN_DECLARATIONS } = await import('../backends/builtin-declarations.js');
 const { openLaunchSeal, closeLaunchSeal } = await import('../backends/launch-seal.js');
 
-const { spawnOverrideRefusal } = await import('../users/privileged-overrides.js');
+const { spawnOverrideRefusal, llmChoiceRefusal } = await import('../users/privileged-overrides.js');
+const { catalogListIsDiscovered } = await import('../backends/catalog.js');
 const { acpInitEvent } = await import('../backends/acp/events.js');
 const { ACP_AGENTS, ANTIGRAVITY_SIGN_IN, ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED, antigravityKeychainEnv } = await import('../../official-providers/provider-acp/lib/agents.js');
 const literally = (text: string): RegExp => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -134,7 +135,7 @@ test('buildSpawn: opencode and Antigravity are launched as `acp`, Hermes as laun
   }
 });
 
-test('Antigravity is launched as `acp` alone in every mode, bypass included: no flag approves its tools out of the gate\'s sight', async () => {
+test('Antigravity is launched as `acp` alone in every mode, bypass included, while the skipPermissions switch is off', async () => {
   for (const mode of ['bypassPermissions', 'danger-full-access', 'auto', 'acceptEdits', 'default', 'plan', 'dontAsk', undefined]) {
     const spawn = await buildUnderSeal('antigravity', opts({}, { permission_mode: mode }));
     assert.deepEqual(spawn.args, ['acp'], String(mode));
@@ -143,6 +144,39 @@ test('Antigravity is launched as `acp` alone in every mode, bypass included: no 
   assert.deepEqual(oneShot.args, ['acp'], 'a daemon one-shot never approves its own tools');
   assert.deepEqual((await buildUnderSeal('opencode', opts({}, { permission_mode: 'bypassPermissions' }))).args, ['acp']);
   assert.deepEqual((await buildUnderSeal('hermes', opts({}, { permission_mode: 'bypassPermissions' }))).args, []);
+});
+
+test('skipPermissions: only when switched on, only in Bypass permissions, never in a one-shot; off by default, with a warning label', async () => {
+  const { antigravityLaunchArgs, ANTIGRAVITY_SKIP_PERMISSIONS_FLAG } = await import('../../official-providers/provider-acp/lib/agents.js');
+  const { skipPermissionsOn } = await import('../../official-providers/provider-acp/lib/index.js');
+  const spawnOf = (mode: string | undefined, oneShot = false) => ({ oneShot, cfg: { permission_mode: mode } });
+  for (const mode of ['bypassPermissions', 'auto', 'acceptEdits', 'default', 'plan', 'dontAsk', undefined]) {
+    assert.deepEqual(antigravityLaunchArgs(spawnOf(mode), false), [], `switch off, ${String(mode)}`);
+    assert.deepEqual(antigravityLaunchArgs(spawnOf(mode), true), mode === 'bypassPermissions' ? [ANTIGRAVITY_SKIP_PERMISSIONS_FLAG] : [], `switch on, ${String(mode)}`);
+  }
+  assert.equal(ANTIGRAVITY_SKIP_PERMISSIONS_FLAG, '--dangerously-skip-permissions');
+  assert.deepEqual(antigravityLaunchArgs(spawnOf('bypassPermissions', true), true), [], 'a daemon one-shot never approves its own tools');
+  type Ctx = Parameters<typeof skipPermissionsOn>[0];
+  const settings = (value: unknown) => ({ settings: { get: (key: string) => (key === 'skipPermissions' ? value : undefined) } }) as unknown as Ctx;
+  assert.equal(skipPermissionsOn(settings(undefined)), false);
+  assert.equal(skipPermissionsOn(settings('yes')), false, 'only an explicit true');
+  assert.equal(skipPermissionsOn(settings(true)), true);
+  const manifest = JSON.parse(readFileSync(join(HERE, '..', '..', 'official-providers', 'provider-acp', 'package.json'), 'utf8')) as {
+    timon: { settings: Array<{ key: string; type: string; label: string; default: unknown }> };
+  };
+  const row = manifest.timon.settings.find((setting) => setting.key === 'skipPermissions');
+  assert.equal(row?.default, false);
+  assert.match(row?.label ?? '', /at your own risk/);
+  // The launch itself: switch on, the registered definition adds the flag after `acp`, in bypass only.
+  const { dbApi } = await import('../db.js');
+  dbApi.pluginKvSet('provider-acp', '@settings/skipPermissions', 'true');
+  try {
+    assert.deepEqual((await buildUnderSeal('antigravity', opts({}, { permission_mode: 'bypassPermissions' }))).args, ['acp', ANTIGRAVITY_SKIP_PERMISSIONS_FLAG]);
+    assert.deepEqual((await buildUnderSeal('antigravity', opts({}, { permission_mode: 'acceptEdits' }))).args, ['acp']);
+    assert.deepEqual((await buildUnderSeal('opencode', opts({}, { permission_mode: 'bypassPermissions' }))).args, ['acp'], 'Antigravity alone');
+  } finally {
+    dbApi.pluginKvSet('provider-acp', '@settings/skipPermissions', 'false');
+  }
 });
 
 test('opencode keeps its cache and state in the profile\'s folder, which the fence lets its missions write', async () => {
@@ -168,6 +202,27 @@ test('opencode keeps its cache and state in the profile\'s folder, which the fen
     const other = await buildUnderSeal(id, opts());
     assert.equal(other.env?.XDG_CACHE_HOME, undefined, id);
     assert.equal(other.env?.XDG_STATE_HOME, undefined, id);
+  }
+});
+
+test('Hermes keeps its Python bytecode cache in the profile\'s folder, which the fence lets its missions write', async () => {
+  const { TIMON_HOME } = await import('../paths.js');
+  const { resolveFence, fenceAccess } = await import('../host/isolation.js');
+  const { config } = await import('../config/load.js');
+  const cfg = config();
+  const o = opts();
+  const spawn = await buildUnderSeal('hermes', o);
+  const folder = join(TIMON_HOME, 'provider-cache', 'provider-acp', 'profiles', 'hermes');
+  assert.equal(spawn.env?.PYTHONPYCACHEPREFIX, join(folder, 'pycache'));
+  assert.equal(spawn.env?.XDG_CACHE_HOME, undefined, 'only the bytecode cache moves');
+  assert.equal(spawn.env?.PYTHONDONTWRITEBYTECODE, undefined, 'the cache stays on, in a writable place');
+  const policy = resolveFence(
+    { ...cfg, host: { ...cfg.host, isolation: { ...cfg.host.isolation, filesystem: 'enforce' } } },
+    { timonHome: TIMON_HOME, cwd: o.cfg.cwd, backend: 'hermes', missionId: o.missionId, providerPlugin: 'provider-acp', providerProfile: 'hermes' },
+  );
+  assert.equal(fenceAccess(policy, join(spawn.env?.PYTHONPYCACHEPREFIX ?? '/', 'Users', 'x', 'module.cpython-314.pyc')).write, true, 'writable under the fence');
+  for (const id of ['opencode', 'antigravity'] as const) {
+    assert.equal((await buildUnderSeal(id, opts())).env?.PYTHONPYCACHEPREFIX, undefined, id);
   }
 });
 
@@ -672,6 +727,73 @@ test('a non-admin cannot pick a `protocol` backend through an override (privileg
    round trip, the sign-in message — the same bench a third party runs (Cursor's template). */
 
 const kit = await import('../../../packages/provider-testing/src/index.js');
+
+test('only Antigravity treats an opening agy provider notice as a failed turn (#498)', async () => {
+  const notice = '\n⚠ NOT_FOUND (code 404): Requested entity was not found.\n';
+  const unavailable = '\r\n⚠ UNAVAILABLE (code 503): Try again.\r\nMore details.';
+  const turns = [
+    { text: notice, status: 404 },
+    { text: `The previous turn returned:${notice}` },
+    { text: '⚠ NOT_FOUND (code 40): example' },
+    { text: '⚠ Warning (code 404): example' },
+    { text: '⚠ Individual quota reached. Resets in 29m12s.' },
+    { text: '⚠️ RESOURCE_EXHAUSTED (code 429): Too many requests.', status: 429 },
+    { text: unavailable, status: 503 },
+    { text: notice, stop: 'cancelled' },
+    { text: notice, stop: 'refusal' },
+    { text: 'Done.' },
+  ];
+  for (const id of IDS) {
+    const sessionId = `${id}-session`;
+    const update = (update: Record<string, unknown>) => ({ method: 'session/update', params: { sessionId, update } });
+    const chunk = (text: string) => update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } });
+    const peer = kit.createAcpReplayPeer([
+      { on: 'initialize', reply: { protocolVersion: 1, agentCapabilities: {}, authMethods: [] } },
+      { on: 'session/new', reply: { sessionId } },
+      ...turns.map(({ text, stop }) => ({
+        on: 'session/prompt',
+        send: [
+          chunk('Checking.'),
+          update({ sessionUpdate: 'tool_call', toolCallId: 'read', title: 'Read README.md', kind: 'read', status: 'completed' }),
+          chunk(text.slice(0, 6)), chunk(text.slice(6)),
+        ],
+        reply: { stopReason: stop ?? 'end_turn', usage: { inputTokens: 12, outputTokens: 3 } },
+      })),
+    ]);
+    const spawn = opts();
+    const seal = openLaunchSeal(spawn.missionId, id, spawn, () => 'issued-token');
+    const events: NormalizedEvent[] = [];
+    const driver = getBackend(id).openSession!({
+      io: peer.io, spawn, host: { emit: (ev) => events.push(ev), requestPermission: async () => ({ allow: false }) },
+    });
+    try {
+      await driver.start();
+      for (const { text, status, stop } of turns) {
+        events.length = 0;
+        await driver.prompt('hello');
+        const results = events.filter((ev) => ev.type === 'result');
+        assert.equal(results.length, 1);
+        const result = results[0]!.payload as Record<string, unknown>;
+        const code = id === 'antigravity' ? status : undefined;
+        const failed = code !== undefined || stop === 'refusal';
+        assert.equal(result.subtype, failed ? 'error' : stop ?? 'success', `${id}: ${text}`);
+        assert.equal(result.is_error, failed);
+        assert.equal(result.api_error_status, code);
+        if (code) assert.match(String(result.error), new RegExp(`code ${code}`));
+        if (stop === 'refusal') assert.equal(result.error, 'agent stopped: refusal');
+        assert.equal(result.result, text);
+        assert.equal(result.stop_reason, stop ?? 'end_turn');
+        assert.equal((result.usage as { input_tokens: number }).input_tokens, 12);
+        assert.equal(said(events), `Checking.${text}`);
+      }
+    } finally {
+      driver.close();
+      peer.close();
+      closeLaunchSeal(seal);
+    }
+  }
+});
+
 for (const id of IDS) {
   kit.defineConformanceTests(test, kit.dialectConformance(
     dialectOf(id),
@@ -811,4 +933,13 @@ test('Hermes: Accept edits selects `accept_edits`, Bypass `dont_ask`, every othe
   // Timon's dontAsk refuses what was not pre-approved; Hermes' dont_ask allows edits: only Bypass reaches it.
   const toDontAsk = Object.entries(spec.sessionModes ?? {}).filter(([, id]) => id === 'dont_ask').map(([mode]) => mode);
   assert.deepEqual(toDontAsk, ['bypassPermissions']);
+});
+
+test('a model a discovered list lacks is accepted when well formed, refused when not (#140)', () => {
+  assert.equal(catalogListIsDiscovered('hermes'), true, 'an ACP agent\'s list is its own announcement, possibly partial');
+  assert.equal(catalogListIsDiscovered('no-such-backend'), false);
+  const relaxed = { relaxed: true, ceiling: null };
+  assert.equal(llmChoiceRefusal({ backend: 'hermes', model: 'provider/not-in-the-list' }, relaxed, 'fallback'), null);
+  assert.match(llmChoiceRefusal({ backend: 'hermes', model: 'two words' }, relaxed, 'fallback') ?? '', /not in the catalogue/);
+  assert.match(llmChoiceRefusal({ backend: 'hermes', model: `x${'a'.repeat(300)}` }, relaxed, 'fallback') ?? '', /not in the catalogue/);
 });

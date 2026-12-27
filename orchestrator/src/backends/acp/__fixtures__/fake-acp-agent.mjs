@@ -9,6 +9,7 @@
  *   permform  asks permission for a tool titled `ask_user` (a form card), reports the answer
  *   permslow  asks permission, then waits for the answer AND a cancel
  *   slow      streams a chunk, then waits for session/cancel → cancelled
+ *   late      streams a chunk, waits 1.5 s, streams `final fragment`, then end_turn
  *   hang      never answers the prompt
  *   die       one chunk, then exits with code 3 in the middle of the turn
  *   fs        asks fs/read_text_file and terminal/create, reports the errors
@@ -24,6 +25,8 @@
  *   permshell   asks permission for a one-line shell command (`execute`), reports the answer
  *   preamble    text, a tool call it asks permission for, then `The summary (<answer>).`
  *   permbare    asks permission for announced calls with omitted, empty and null rawInput
+ *   permstream  streams a call's arguments as Kimi Code does (no rawInput yet), asks permission naming no input,
+ *               then sends the whole rawInput and completes the call
  *   [permission] …  a message Timon relays after a turn: echoed like `echo`
  *
  * Outside the prompt, the method `test/hang` is never answered.
@@ -176,6 +179,26 @@ async function prompt(id, sessionId, text) {
       chunk(sessionId, `${first.result?.outcome?.optionId}|${second.result?.outcome?.optionId}|${third.result?.outcome?.optionId}`);
       return out({ id, result: { stopReason: 'end_turn' } });
     }
+    case 'permstream': {
+      const text = (t) => [{ type: 'content', content: { type: 'text', text: t } }];
+      update(sessionId, { sessionUpdate: 'tool_call', toolCallId: 't12', title: 'Bash', kind: 'execute', status: 'pending', content: text('{"command":') });
+      update(sessionId, { sessionUpdate: 'tool_call_update', toolCallId: 't12', status: 'in_progress', content: text('{"command":"ls -la"}') });
+      const r = await call('session/request_permission', {
+        sessionId,
+        toolCall: { toolCallId: 't12', title: 'Bash', content: text('ls -la') },
+        options: [
+          { optionId: 'allow', name: 'Allow once', kind: 'allow_once' },
+          { optionId: 'deny', name: 'Deny', kind: 'reject_once' },
+        ],
+      });
+      update(sessionId, {
+        sessionUpdate: 'tool_call_update', toolCallId: 't12', title: 'Bash', kind: 'execute', status: 'in_progress',
+        rawInput: { command: 'ls -la' }, content: text('{"command":"ls -la"}'),
+      });
+      update(sessionId, { sessionUpdate: 'tool_call_update', toolCallId: 't12', status: 'completed', rawOutput: 'a.txt' });
+      chunk(sessionId, `${r.result?.outcome?.optionId}`);
+      return out({ id, result: { stopReason: 'end_turn' } });
+    }
     case 'permhyphen': {
       const r = await call('session/request_permission', {
         sessionId,
@@ -244,6 +267,11 @@ async function prompt(id, sessionId, text) {
       chunk(sessionId, 'working');
       await cancelled;
       return out({ id, result: { stopReason: 'cancelled' } });
+    case 'late':
+      chunk(sessionId, 'working');
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      chunk(sessionId, 'final fragment');
+      return out({ id, result: { stopReason: 'end_turn' } });
     case 'hang':
       return undefined;
     case 'die':

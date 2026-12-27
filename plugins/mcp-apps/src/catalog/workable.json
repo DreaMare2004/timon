@@ -1,0 +1,65 @@
+{
+  "slug": "workable",
+  "name": "Workable",
+  "publisher": "Workable",
+  "category": "productivity",
+  "tagline": {
+    "en": "Recruiting and HR: candidates, jobs and time off",
+    "fr": "Recrutement et RH : candidats, offres et congés"
+  },
+  "description": {
+    "en": "Lets your agents follow jobs and candidates, move or disqualify applicants, and handle requisitions, employees, time off and reviews in Workable. They can approve or reject offers and leave, and invite or remove members, within your permissions.",
+    "fr": "Vos agents suivent offres d’emploi et candidats, déplacent ou écartent des candidatures et gèrent demandes de poste, salariés, congés et évaluations dans Workable. Ils peuvent approuver ou refuser propositions et congés, inviter ou retirer des membres, selon vos droits."
+  },
+  "examples": {
+    "en": [
+      "Which candidates are in the final interview stage?",
+      "Which time-off requests are pending this month?",
+      "Move this candidate to the offer stage"
+    ],
+    "fr": [
+      "Quels candidats en sont à l’entretien final ?",
+      "Quelles demandes de congés sont en attente ce mois-ci ?",
+      "Passe ce candidat à l’étape de la proposition"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.workable.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.workable.com",
+    "privacy": "https://www.workable.com/privacy",
+    "terms": "https://www.workable.com/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://help.workable.com/hc/en-us/articles/39415735712407-Using-the-Workable-MCP-server-to-connect-to-AI-assistant"
+  },
+  "icon": {
+    "monogram": "Wk",
+    "color": "#00665B",
+    "logo": {
+      "viewBox": "104.19 125.31 303.62 303.62",
+      "paths": [
+        {
+          "d": "M381.511 242.629C381.285 243.756 381.06 244.883 380.834 246.235C374.07 297.623 344.307 341.122 299.211 317.231C298.309 318.358 297.407 319.71 296.505 320.837C291.996 326.246 286.81 330.754 282.075 334.586C281.849 334.586 281.849 334.36 281.624 334.36C286.584 337.516 291.545 339.995 296.505 341.798C351.973 363.209 402.706 310.244 407.666 243.756L381.511 242.629Z",
+          "fill": "#FFFFFF"
+        },
+        {
+          "d": "M296.506 284.324C306.427 266.745 311.613 251.193 311.388 239.248C311.162 224.373 305.3 213.329 296.506 206.116C270.35 184.254 218.941 195.974 219.618 239.924C219.843 256.602 227.96 278.014 248.93 303.933C248.93 303.933 260.655 293.565 263.135 284.099C207.442 208.37 324.465 204.313 266.292 288.156C266.292 288.156 259.527 299.2 250.959 306.412C232.695 323.541 216.236 328.95 202.03 326.696C152.2 318.583 144.308 244.206 140.475 200.031H104.173C104.173 200.482 104.173 200.933 104.173 201.609V209.948C105.976 297.622 168.209 419.554 267.419 323.766C277.34 313.85 282.752 306.187 282.752 306.187C287.938 298.298 292.673 291.086 296.506 284.324Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://www.workable.com"
+    }
+  },
+  "palette": ["#00665B", "#7436DC"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (200)"
+  }
+}

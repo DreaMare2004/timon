@@ -120,7 +120,7 @@ services:
       - "traefik.http.routers.timon-secure.rule=Host(`timon.localhost`)"
       - "traefik.http.routers.timon-secure.entrypoints=websecure"
       - "traefik.http.routers.timon-secure.tls=true"
-      # channels.timon.localhost — inbound webhooks / Telegram forwards
+      # channels.timon.localhost — inbound webhooks
       - "traefik.http.routers.timon-channels.rule=Host(`channels.timon.localhost`)"
       - "traefik.http.routers.timon-channels.entrypoints=web"
       - "traefik.http.routers.timon-channels-secure.rule=Host(`channels.timon.localhost`)"
@@ -250,49 +250,13 @@ services:
     networks:
       - traefik_network
 
-  # Background workers — reuse the app image, different entrypoints.
-  telegram-poll:
-    # network: host at build time — see the app service for the why.
-    build:
-      context: ./app
-      network: host
-    container_name: timon-telegram-poll
-    # `docker` profile as a COROLLARY of `app`'s (step 3.1), not by choice: a
-    # service without a profile cannot depend on a profiled service ("you must
-    # ensure those dependencies are either in the same profile, started
-    # separately, or not assigned to any profile"), otherwise
-    # `docker compose up -d` fails instead of just skipping the app. The
-    # bundled `telegram` module (step 3.2) can serve these two workers as
-    # child processes of the daemon; it is disabled by default, so this
-    # container still picks up the messages until the user sets
-    # `"telegram": { "enabled": true }` in `timon.config.json`. Both at once
-    # would steal each other's updates: one OR the other, never both.
-    profiles: ["docker"]
-    restart: unless-stopped
-    depends_on:
-      - app
-    env_file:
-      - .env
-    environment:
-      - NODE_ENV=production
-      - TIMON_HOME=/data/.timon
-      - APP_URL=http://app:3100
-      - TIMON_CHANNEL_ATTACHMENT_HOST_DIR=${TIMON_HOST_HOME:-${HOME}/.timon}/channel-attachments
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    volumes:
-      - ${TIMON_HOST_HOME:-${HOME}/.timon}:/data/.timon
-    command: ["npx", "tsx", "src/workers/telegram-poll.ts"]
-    networks:
-      - traefik_network
-
+  # Drains the channel queue and forwards notifications. Telegram polling lives in the daemon.
   reply-worker:
     # network: host at build time — see the app service for the why.
     build:
       context: ./app
       network: host
     container_name: timon-reply-worker
-    # Same corollary as `telegram-poll` above: this worker depends on `app`.
     # The service is named `reply-worker` but the command runs
     # `mission-watcher.ts` — that is the real file, and the `telegram` module
     # launches the same one.

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { formatTokens, type AgentInjections } from '@/lib/agent-injections';
 import { t } from '@/lib/i18n';
-import { findMainAgent, type InstalledAgent } from '../agent-chat/instances';
+import { mainAgentOf, type MainAgentCandidate } from '@/lib/main-agent';
 import { Body } from '../agent-injections/injection-detail';
 import { readError } from '../agent-injections/use-agent-injections';
 import { sharedGet } from '@/lib/shared-read';
@@ -14,8 +14,8 @@ type Loaded = { content: string; tokens: number };
 async function readPreamble(): Promise<Loaded | null> {
   const listRes = await sharedGet('/api/ui/agents');
   if (!listRes.ok) throw new Error(await readError(listRes));
-  const list = await listRes.json() as { agents?: InstalledAgent[] };
-  const agent = findMainAgent(Array.isArray(list.agents) ? list.agents : []);
+  const list = await listRes.json() as { agents?: MainAgentCandidate[] };
+  const agent = mainAgentOf(Array.isArray(list.agents) ? list.agents : []);
   if (!agent) return null;
   const res = await fetch(`/api/ui/agents/${encodeURIComponent(agent)}/injections`, { cache: 'no-store' });
   if (!res.ok) throw new Error(await readError(res));

@@ -7,13 +7,13 @@ import type { PluginPermission } from './permissions.js';
  * `apiVersion` is `<=` its own. The minor of `@timon-ai/sdk`'s version is this
  * number.
  */
-export declare const PLUGIN_API_VERSION = 28;
+export declare const PLUGIN_API_VERSION = 42;
 /**
  * What a plugin is; spelled out from `PLUGIN_KINDS`. Not exported by the SDK:
  * `@inline` writes its values out where the reference uses it.
  * @inline
  */
-export type PluginKind = 'widget' | 'page' | 'island' | 'overlay' | 'theme' | 'composer' | 'layout' | 'behavior' | 'provider' | 'dictation' | 'bundle' | 'team';
+export type PluginKind = 'widget' | 'page' | 'island' | 'overlay' | 'theme' | 'composer' | 'layout' | 'behavior' | 'provider' | 'dictation' | 'voice' | 'speech' | 'bundle' | 'team';
 /** A setting the plugin declares, edited in `/settings`. */
 export type PluginSetting = {
     key: string;
@@ -81,6 +81,26 @@ type DictationShapes = {
 export type PluginDictationEngineDecl = DictationShapes['engine'];
 /** What a `dictation` plugin says of itself (API 14). */
 export type PluginDictationDecl = DictationShapes['decl'];
+/** API 40. WebRTC destinations are disclosed separately from page connections. */
+export type PluginVoiceEngineDecl = {
+    id: string;
+    runtime: 'page' | 'daemon';
+    egress: 'none' | 'daemon' | string[];
+    webrtc?: string | undefined;
+    context?: 'history' | undefined;
+};
+export type PluginSpeechEngineDecl = {
+    id: string;
+    runtime: 'page' | 'daemon';
+    egress: 'none' | 'daemon' | string[];
+    webrtc?: string | undefined;
+};
+export type PluginVoiceDecl = {
+    engines: PluginVoiceEngineDecl[];
+};
+export type PluginSpeechDecl = {
+    engines: PluginSpeechEngineDecl[];
+};
 /**
  * The parts a mascot pack adds (API 15), by look field: slugs, each stored in
  * an agent's look as `<pluginId>:<slug>` while the plugin is installed and
@@ -112,6 +132,52 @@ export type PluginHttpHostDecl = {
 export type PluginHttpDecl = {
     hosts: PluginHttpHostDecl[];
 };
+/**
+ * What the window of a standalone app may ask the desktop for (API 30):
+ * system notifications, a count on its icon, an icon in the system tray, and
+ * staying above other windows. Shown when the app is installed; the desktop
+ * grants none of them to a window whose plugin did not declare it.
+ */
+export type PluginStandalonePermission = 'notifications' | 'badge' | 'tray' | 'alwaysOnTop';
+/**
+ * API 30 — `kind: page` only: the plugin's page installed as an app of the
+ * system, with its own window, name and icon (Dock, taskbar, launcher).
+ *
+ * - `enabled`: offered as an app; `false` keeps the block without offering it.
+ * - `route`: the page the window opens, RELATIVE to the plugin's `route`:
+ *   `''` for the page itself, else lowercase segments (`inbox`, `inbox/unread`).
+ *   Never a leading `/`, a host, a scheme, a query, `..`, a space or a control
+ *   character.
+ * - `defaultName`: the name offered at install, one that is a valid file name
+ *   on Windows, macOS and Linux (1 to 64 characters).
+ * - `icon`: an SVG or PNG file of the package (`app-icon.svg`).
+ * - `minSize`: the smallest size of the window, in pixels.
+ * - `permissions`: what the window may ask the desktop for.
+ *
+ * The block refuses keys it does not know.
+ */
+export type PluginStandaloneDecl = {
+    enabled: boolean;
+    route: string;
+    defaultName: string;
+    icon: string;
+    minSize?: {
+        width: number;
+        height: number;
+    } | undefined;
+    permissions: PluginStandalonePermission[];
+};
+/**
+ * API 26 — a remote MCP server the plugin may ask to attach to an agent (needs
+ * `mcp:attach`). `url` is a public `http(s)` endpoint without credentials,
+ * a query or a fragment. Timon checks the address at approval and at each launch.
+ */
+export type PluginMcpServerDecl = {
+    id: string;
+    name?: string | undefined;
+    url: string;
+    why?: string | undefined;
+};
 /** One anonymous path: `GET` or `POST`, relative to `/api/plugins/<id>`, `/segment` or `/:param`. */
 export type PluginPublicPathDecl = {
     method: 'GET' | 'POST';
@@ -134,6 +200,22 @@ export type PluginManifest = {
     cover?: string | undefined;
     icon?: string | undefined;
     screenshots: string[];
+    /** API 38 — long title of the plugin's page, one line of at most 100 characters; `label` stays the short name of cards. */
+    title?: string | undefined;
+    /** API 38 — one sentence for the marketplace's cards and search results, at most 200 characters. */
+    summary?: string | undefined;
+    /** API 38 — one to three lowercase slugs (`productivity`); the marketplace owns the list and files an unknown one under its default. */
+    categories?: string[] | undefined;
+    /** API 38 — one to ten search words, at most 32 characters each. */
+    keywords?: string[] | undefined;
+    /** API 38 — the plugin's website, an `https://` address. */
+    homepage?: string | undefined;
+    /** API 38 — the plugin's source repository, an `https://` address (not npm's `{ type, url }` object). */
+    repository?: string | undefined;
+    /** API 38 — where a user asks for help: an `https://` address or an e-mail address. */
+    support?: string | undefined;
+    /** API 38 — two to four `#rrggbb` colours of the banner on the plugin's page; an invalid list is ignored. */
+    palette?: string[] | undefined;
     permissions: PluginPermission[];
     client?: {
         slots: string[];
@@ -144,28 +226,65 @@ export type PluginManifest = {
     route?: string | undefined;
     modifies: string[];
     contains: string[];
+    /**
+     * API 38 — the plugins (by id) and Timon modules (`@timon/kanban`) this plugin cannot run
+     * without, each with the oldest version that will do (`{ "acme-calendar": "1.4.0" }`). One that is
+     * missing, switched off or older leaves this plugin installed and stopped, with
+     * `skipped:dependency`; it starts on its own once the dependency runs.
+     */
+    requires?: Record<string, string> | undefined;
+    /**
+     * API 38 — what the machine must offer for this plugin to run, as `timon doctor` names it. A plugin
+     * whose machine lacks one stays installed and stopped, with `skipped:dependency`, unless the person
+     * switches it on by hand.
+     */
+    hostCapabilities?: ('systemd' | 'containers' | 'gui' | 'git' | 'grepai' | 'uvx' | 'keyring')[] | undefined;
+    /** API 38 — reserved for packages signed by Timon: any other plugin that sets it is refused. */
+    system?: string[] | undefined;
     settings: PluginSetting[];
     webhooks?: PluginWebhookDecl[] | undefined;
     backends?: unknown[] | undefined;
     provider?: PluginProviderDecl | undefined;
     dictation?: PluginDictationDecl | undefined;
+    voice?: PluginVoiceDecl | undefined;
+    speech?: PluginSpeechDecl | undefined;
     mascot?: PluginMascotDecl | undefined;
     /** API 21 — `kind: team` only: the package file holding its `timon-agent-import` document. */
     team?: {
         manifest: string;
     } | undefined;
+    /** API 30 — `kind: page` only: the page installed as an app of the system. */
+    standalone?: PluginStandaloneDecl | undefined;
     secrets?: PluginSecretDecl[] | undefined;
     http?: PluginHttpDecl | undefined;
+    /** API 26 — remote MCP servers `ctx.permissions.request` may ask to attach to an agent. Requires `mcp:attach`. */
+    mcpServers?: PluginMcpServerDecl[] | undefined;
     /** API 15 — folder of the package holding the migrations of `ctx.sql` (`NNN-name.sql`). Requires `storage:sql`. */
     migrations?: string | undefined;
     /** API 22 — business events of other plugins listened to (`ctx.businessEvents.on`), full names `<plugin>:<name>@<version>`. Requires `events:listen`. */
     listens?: string[] | undefined;
+    /** API 39 — contracts of other plugins this plugin implements (`ctx.contracts.implement`), full names `<plugin>:<name>@<version>`. Requires `contracts:implement`. */
+    implements?: string[] | undefined;
     /** API 22 — the Google scopes `ctx.google` may ask for, and why. Requires `google:use`. */
     google?: PluginGoogleDecl | undefined;
     /** API 15 — routes reachable without a session, under the plugin prefix. Requires `http:public`. */
     routes?: PluginRoutesDecl | undefined;
     license: {
         required: boolean;
+        /**
+         * API 32 — the licence features this plugin needs, each an exact name
+         * (lowercase letters, digits, `.`, `_`, `-`; no wildcard). The plugin
+         * loads only while the licence in force includes every one of them, and
+         * `ctx.license.entitled` answers only for a feature listed here.
+         */
+        features?: string[] | undefined;
     };
 };
+/**
+ * API 38 — what the marketplace and a plugin's page show about it, read from its
+ * manifest: names, texts, pictures, colours and links. Files (`cover`, `icon`,
+ * `screenshots`) are paths inside the package, never URLs. The price is never
+ * part of it.
+ */
+export type PluginPresentation = Pick<PluginManifest, 'label' | 'title' | 'summary' | 'description' | 'author' | 'cover' | 'icon' | 'screenshots' | 'categories' | 'keywords' | 'homepage' | 'repository' | 'support' | 'palette'>;
 export {};

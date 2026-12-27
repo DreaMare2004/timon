@@ -1,0 +1,136 @@
+{
+  "name": "Google",
+  "title": "供智能体使用的 Google",
+  "rowTitle": "Gmail、日历和云端硬盘",
+  "breadcrumb": "位置",
+  "breadcrumbRoot": "连接器",
+  "levelFor": "{service} 的访问权限",
+  "service": {
+    "gmail": "Gmail",
+    "calendar": "日历",
+    "drive": "Drive"
+  },
+  "level": {
+    "none": "关闭",
+    "read": "读取",
+    "draft": "草稿",
+    "organize": "整理",
+    "edit": "编辑"
+  },
+  "levelHint": {
+    "gmail": {
+      "none": "无访问权限",
+      "read": "搜索和阅读邮件",
+      "draft": "还可撰写草稿",
+      "organize": "还可添加标签、归档和移至回收站"
+    },
+    "calendar": {
+      "none": "无访问权限",
+      "read": "读取日程和空闲时间",
+      "draft": "还可创建和更改日程"
+    },
+    "drive": {
+      "none": "无访问权限",
+      "read": "搜索和读取文件",
+      "draft": "还可创建和更改文件"
+    }
+  },
+  "status": {
+    "misconfigured": "Google 客户端配置有误",
+    "vaultOff": "需要密钥保管库",
+    "reconnect": "{count, plural, other {# 个账户需要重新连接}}",
+    "none": "未连接账户",
+    "accounts": "{count, plural, other {已连接 # 个账户}}",
+    "testing": "Timon 的访问权限审核期间，Google 要求每 7 天重新连接一次"
+  },
+  "section": {
+    "accounts": "账户",
+    "access": "访问权限",
+    "agents": "Agents",
+    "plugins": "Plugins",
+    "account": "账户"
+  },
+  "account": {
+    "connected": "已连接",
+    "partial": "已连接，但权限少于所请求的",
+    "noService": "无服务",
+    "gone": "此账户已不再连接。"
+  },
+  "reconnect": {
+    "invalid_grant": "需要重新连接：Google 已终止访问",
+    "no_refresh_token": "需要重新连接：Google 未授予长期访问权限",
+    "unauthorized": "需要重新连接：Google 拒绝了访问",
+    "client_changed": "需要重新连接：该账户由另一个 Timon 构建版本连接",
+    "generic": "需要重新连接"
+  },
+  "state": {
+    "off": "关闭",
+    "notGranted": "Google 未授权",
+    "partial": "仅{level}，未授予{asked}"
+  },
+  "agents": {
+    "none": "无智能体",
+    "unavailable": "Google 未授权",
+    "title": "可使用 {email} 的 {service} 的智能体",
+    "noAgent": "暂无可授权的智能体。"
+  },
+  "plugins": {
+    "none": "没有插件拥有访问权限",
+    "withdrawTitle": "从 {plugin} 撤回 {email}？"
+  },
+  "disconnect": {
+    "row": "断开此账户",
+    "status": "在 Google 处撤销 Timon 的访问权限",
+    "title": "断开 {email}？",
+    "detail": "Google 将撤销 Timon 的访问权限。智能体会立即失去 Gmail、日历和云端硬盘，它们从此账户读取的内容将从 Timon 中清除。此前据此写入的记忆无法追溯。"
+  },
+  "connect": {
+    "first": "连接 Google 账户",
+    "another": "连接其他账户",
+    "services": "供你的智能体使用 Gmail、日历和云端硬盘",
+    "misconfigured": "请检查 {setting}：其中没有有效的 Google 客户端",
+    "vaultOff": "请先开启密钥保管库",
+    "remote": "Google 会返回到 127.0.0.1：请在运行 Timon 的计算机上完成。"
+  },
+  "consent": {
+    "title": "{plugin} 请求使用 Google 账户",
+    "waiting": "等待你的答复",
+    "request": "请求",
+    "plugin": "Plugin",
+    "account": "账户",
+    "anyAccount": "你在 Google 选择的账户",
+    "gone": "此请求已过期或已答复。",
+    "back": "返回账户",
+    "crumb": "插件请求"
+  },
+  "action": {
+    "connect": "连接",
+    "reconnect": "重新连接",
+    "disconnect": "断开连接",
+    "choose": "选择",
+    "withdraw": "撤回",
+    "authorize": "授权",
+    "decline": "拒绝",
+    "cancel": "取消",
+    "save": "保存"
+  },
+  "toast": {
+    "connected": "已连接 Google 账户",
+    "consentFailed": "Google 未能连接：{error}",
+    "consentOpened": "请在打开的 Google 窗口中完成操作",
+    "levelsSaved": "访问权限已更新",
+    "disconnected": "已断开 {email}",
+    "revocationPending": "已断开 {email}。无法连接到 Google：Timon 将再次尝试撤销访问权限。",
+    "agentsSaved": "已更新可使用 {service} 的智能体",
+    "agentsFailed": "部分智能体未更新：{error}",
+    "withdrawn": "{plugin} 已不能再使用 {email}",
+    "declined": "已拒绝 {plugin} 的请求",
+    "granted": "{plugin} 现已拥有访问权限"
+  },
+  "loading": "正在加载…",
+  "page": {
+    "unknown": "没有为 {path} 注册页面。",
+    "loading": "正在加载插件…"
+  },
+  "unknownError": "出现了问题。"
+}

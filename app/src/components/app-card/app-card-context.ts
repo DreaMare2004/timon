@@ -14,7 +14,7 @@
 
 import { createContext, useContext } from 'react';
 
-export type AppCardCategory = 'code' | 'data' | 'design' | 'productivity' | 'business';
+export type AppCardCategory = 'code' | 'data' | 'design' | 'productivity' | 'business' | 'marketing' | 'research' | 'automation';
 
 /**
  * - `available`: not connected.
@@ -52,11 +52,12 @@ export type AppCardApp = {
   auth: AppCardAuth;
   links: { website: string; privacy: string; terms: string };
   /**
-   * The brand tile: `color` is its background. `logo` is the publisher's mark
-   * as SVG path data (a path without `fill` takes the ink that reads on
-   * `color`); without it, the card paints `monogram`.
+   * The brand tile: `color` is its background. The publisher's mark is `logo`,
+   * SVG path data (a path without `fill` takes the ink that reads on `color`),
+   * or `image`, a `data:` address of their icon that fills the tile. With
+   * neither, the card paints `monogram`.
    */
-  icon: { monogram: string; color: string; logo?: AppCardLogo };
+  icon: { monogram: string; color: string; logo?: AppCardLogo; image?: string };
   /** The MCP server the app is connected under (`app-<slug>`), to attach to an agent. */
   mcpId: string;
 };

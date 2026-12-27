@@ -5,7 +5,7 @@ import test from 'node:test';
 // The daemon titles its notifications in English since TODO #628: the picto
 // of a notification must not depend on the language of its title.
 async function source(title: string, type: 'report' | 'alert' | 'action_required' = 'report'): Promise<string> {
-  const { notificationSource } = await import('@/plugins-client/notifications/notification-icon');
+  const { notificationSource } = await import('@/components/notifications/notification-icon');
   return notificationSource({ anchor: null, title, type });
 }
 
@@ -32,14 +32,14 @@ test('RAM pressure is not agent memory: it falls back to its type', async () => 
 });
 
 test('every source has a picto, and no emoji is left in the notification surfaces', async () => {
-  const { notificationIcon } = await import('@/plugins-client/notifications/notification-icon');
+  const { notificationIcon } = await import('@/components/notifications/notification-icon');
   for (const type of ['report', 'alert', 'action_required'] as const) {
     assert.ok(notificationIcon({ anchor: null, title: 'x', type }));
   }
   const { readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const emoji = /\p{Extended_Pictographic}/u;
-  for (const file of ['app/agents/notification-rail.tsx', 'plugins-client/notifications/notification-feed.tsx', 'app/notifications/page.tsx']) {
+  for (const file of ['app/agents/notification-rail.tsx', '../../plugins/notifications/src/notification-feed.tsx', '../../plugins/notifications/src/notifications-page.tsx']) {
     assert.doesNotMatch(readFileSync(join(process.cwd(), 'src', file), 'utf8'), emoji, file);
   }
 });

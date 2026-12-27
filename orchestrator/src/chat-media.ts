@@ -22,7 +22,7 @@
 
 import {
   closeSync, copyFileSync, createReadStream, fstatSync, mkdirSync, openSync, readSync, readdirSync,
-  realpathSync, statSync, type Dirent, type ReadStream,
+  lstatSync, realpathSync, statSync, type Dirent, type ReadStream,
 } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep, win32 } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -247,10 +247,23 @@ export function generatedMediaDir(missionId: string): string {
 
 const STORED_FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:png|jpg|gif|webp|avif|mp4|mov|webm|ogv)$/;
 
+export function isStoredMediaFile(file: unknown): file is string {
+  return typeof file === 'string' && STORED_FILE.test(file);
+}
+
 /** A kept media file, by the name this module minted. */
 export function openGeneratedMedia(missionId: string, file: unknown): OpenedMedia {
-  if (typeof file !== 'string' || !STORED_FILE.test(file)) throw new MediaError(400, 'invalid file');
-  return openChecked(join(generatedMediaDir(missionId), file), MAX_LOCAL_MEDIA_BYTES);
+  if (!isStoredMediaFile(file)) throw new MediaError(400, 'invalid file');
+  const path = join(generatedMediaDir(missionId), file);
+  const opened = openChecked(path, MAX_LOCAL_MEDIA_BYTES);
+  try {
+    // A replaced copy must never turn a download or a reply into a symlink read.
+    const entry = lstatSync(path);
+    const actual = fstatSync(opened.fd);
+    if (entry.isFile() && entry.dev === actual.dev && entry.ino === actual.ino) return opened;
+  } catch { /* removed meanwhile */ }
+  closeSync(opened.fd);
+  throw new MediaError(404, 'not found');
 }
 
 /** Bytes the mission's media folder holds now. */

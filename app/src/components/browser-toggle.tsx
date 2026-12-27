@@ -6,16 +6,19 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { toggleBrowserPanel, useBrowserPanelOpen } from '@/lib/browser-panel-bus';
 import { t } from '@/lib/i18n';
+import { useBuiltInBrowser } from '@/lib/native-browser';
 
 /** Opens / closes the browser sidepanel. Neighbor of the theme toggle.
  *  Absent outside chat: the browser belongs to its project's chat, a
- *  button that wouldn't open anything visible elsewhere has no purpose. */
+ *  button that wouldn't open anything visible elsewhere has no purpose.
+ *  Absent too without the built-in browser, a package. */
 export function BrowserToggle() {
   const pathname = usePathname();
   const active = useBrowserPanelOpen();
+  const browser = useBuiltInBrowser();
   const label = active ? t('browserToggle.close') : t('browserToggle.open');
 
-  if (pathname !== '/chat') return null;
+  if (pathname !== '/chat' || !browser) return null;
 
   return (
     <Button

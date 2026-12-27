@@ -1,0 +1,64 @@
+{
+  "slug": "crustdata",
+  "name": "Crustdata",
+  "publisher": "Crustdata",
+  "category": "research",
+  "tagline": {
+    "en": "Data on companies, people and job openings",
+    "fr": "Données sur les entreprises, les personnes et les offres d’emploi"
+  },
+  "description": {
+    "en": "Lets your agents find and enrich companies and people, search job listings and recent social posts, and read web pages. They can retrieve emails and phone numbers. Requests spend Crustdata credits.",
+    "fr": "Vos agents trouvent et enrichissent entreprises et personnes, cherchent offres d’emploi et publications récentes, et lisent des pages web. Ils peuvent obtenir des e-mails et des numéros de téléphone. Les requêtes consomment des crédits Crustdata."
+  },
+  "examples": {
+    "en": [
+      "Show me AI startups with 100 to 500 employees",
+      "Which jobs is this company hiring for right now?",
+      "Who leads engineering at this company?"
+    ],
+    "fr": [
+      "Montre des start-up d’IA de 100 à 500 salariés",
+      "Quels postes cette entreprise recrute-t-elle en ce moment ?",
+      "Qui dirige l’ingénierie dans cette entreprise ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.crustdata.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://crustdata.com",
+    "privacy": "https://crustdata.com/privacy",
+    "terms": "https://crustdata.com/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.crustdata.com/for-agents/mcp"
+  },
+  "icon": {
+    "monogram": "Cr",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "3.4 -9.6 184 184",
+      "paths": [
+        {
+          "d": "M60 0H131C139 0 146 4 150 11L184.6 70.5C186.6 74 187.2 78 187.2 82C187.2 86 186.6 90 184.6 94L150 153.5C146 160.5 139 164.7 131 164.7H60C52 164.7 45 160.5 41 153.5L6 94C4 90 3.6 86 3.6 82C3.6 78 4 74 6 70.5L41 11C45 4 52 0 60 0ZM116.5 12H67C58 12 51.5 16.2 47.8 23.2L23 67.5ZM121 24.2L32.8 76.2H92L93.3 73.5ZM138.2 18.5L137 20L107.5 72.5L106.3 76.2H172L170.7 72.5L141.7 22.5C140.5 20.5 139.3 19 138.2 18.5ZM34.2 88.7L121.7 140.5L93.5 93.3L92 88.7ZM106.3 88.7L108 93.5L137.3 142.5L139.2 145.2L141 143L170.7 92.5L172 88.7ZM22.7 96.7L47.8 141.5C51.5 148.6 58 152.7 67 152.7H117.8Z",
+          "fill": "#5644ED"
+        }
+      ],
+      "source": "https://mintcdn.com/crustdata/D_7b8rIJs3leJu3M/logo/crustdata-logo-full-black.png"
+    }
+  },
+  "palette": [
+    "#5644ED",
+    "#17142F"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic registration of client TIMON accepted (201)"
+  }
+}

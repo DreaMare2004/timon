@@ -1,0 +1,79 @@
+{
+  "slug": "trypost",
+  "name": "TryPost",
+  "publisher": "TryPost",
+  "category": "marketing",
+  "tagline": {
+    "en": "Write, schedule and measure social posts",
+    "fr": "Rédiger, programmer et mesurer des posts"
+  },
+  "description": {
+    "en": "Lets your agents manage ideas, drafts, the publishing queue, labels and analytics of a TryPost workspace. They can publish and schedule posts on your social accounts, delete content, and change workspace settings your role allows.",
+    "fr": "Vos agents gèrent idées, brouillons, file de publication, étiquettes et statistiques d’un espace TryPost. Ils peuvent publier et programmer des posts sur vos réseaux, supprimer des contenus et modifier les réglages que votre rôle permet."
+  },
+  "examples": {
+    "en": [
+      "How did last month go on my accounts?",
+      "Plan next week around the free slots",
+      "Save this as a draft for Instagram and LinkedIn"
+    ],
+    "fr": [
+      "Comment s’est passé le mois dernier sur mes comptes ?",
+      "Planifie la semaine prochaine sur les créneaux libres",
+      "Enregistre ceci en brouillon pour Instagram et LinkedIn"
+    ]
+  },
+  "mcp": {
+    "url": "https://app.trypost.it/mcp/trypost",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://trypost.it",
+    "privacy": "https://trypost.it/en/legal/privacy-policy",
+    "terms": "https://trypost.it/en/legal/terms-of-service"
+  },
+  "registry": {
+    "name": "io.github.trypostit/trypost",
+    "proof": "documented",
+    "evidence": "https://trypost.it/en/mcp"
+  },
+  "icon": {
+    "monogram": "Tr",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 0 410 410",
+      "paths": [
+        {
+          "d": "M410 109.736V410H128.863L410 109.736Z",
+          "fill": "#3660E0"
+        },
+        {
+          "d": "M410 0H281.138L205 81.3178L410 300.264V0Z",
+          "fill": "#855ED4"
+        },
+        {
+          "d": "M0 0V300.264L205 81.3178L281.138 0H0Z",
+          "fill": "#FFCC33"
+        },
+        {
+          "d": "M0 109.736V410H128.862L205 328.682L0 109.736Z",
+          "fill": "#F39200"
+        }
+      ],
+      "source": "https://trypost.it/en"
+    }
+  },
+  "palette": [
+    "#3660E0",
+    "#855ED4",
+    "#FFCC33",
+    "#F39200"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic registration of client TIMON accepted (201)"
+  }
+}

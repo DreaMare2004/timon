@@ -11,7 +11,9 @@ import ts from 'typescript';
  * `plugins/`, which that context lacks: checked there, they failed the image
  * build while a full checkout stayed green. So the build checks
  * `tsconfig.build.json`, the app without its tests, and `npm run typecheck`
- * keeps checking everything through `tsconfig.json`.
+ * keeps checking everything through `tsconfig.check.json`, which is
+ * `tsconfig.json` plus the React types the plugins' sources cannot find from
+ * their own folder.
  */
 
 const APP = resolve(__dirname, '..', '..');
@@ -23,8 +25,9 @@ function parse(file: string): ts.ParsedCommandLine {
   return ts.parseJsonConfigFileContent(read.config, ts.sys, APP);
 }
 
+/** A test, or a file only tests import: the board's DOM harness, a fixture. */
 function isTest(file: string): boolean {
-  return /\.test\.tsx?$/.test(file);
+  return /(?:\.test\.tsx?|[\\/]board-test-dom\.ts|\.fixture\.ts)$/.test(file);
 }
 
 test('next build type-checks tsconfig.build.json', async () => {
@@ -47,6 +50,17 @@ test('tsconfig.build.json is the app without its tests, tsconfig.json keeps them
   assert.ok(full.some(isTest), 'npm run typecheck no longer reaches the tests');
   assert.deepEqual(build.filter(isTest), []);
   assert.deepEqual(build, full.filter((file) => !isTest(file)));
+});
+
+test('npm run typecheck reads the files of tsconfig.json, with the React types of app/', () => {
+  const { scripts } = JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+  assert.match(scripts['typecheck'] ?? '', /-p tsconfig\.check\.json\b/);
+  const full = parse('tsconfig.json');
+  const check = parse('tsconfig.check.json');
+  assert.deepEqual(check.fileNames, full.fileNames);
+  const { react, ...paths } = check.options.paths ?? {};
+  assert.deepEqual(react, ['node_modules/@types/react']);
+  for (const [name, target] of Object.entries(full.options.paths ?? {})) assert.deepEqual(paths[name], target, name);
 });
 
 test('nothing the build checks imports outside app/', () => {

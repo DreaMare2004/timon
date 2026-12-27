@@ -2,7 +2,18 @@
   "chatSurface": {
     "permission": "permiso",
     "permissionToUse": "El agente pide permiso para usar {tool}",
+    "waitingCard": {
+      "answer": "{agent} espera tu respuesta",
+      "decide": "{agent} necesita tu decisión",
+      "left": "{count, plural, one {queda # pregunta} other {quedan # preguntas}}",
+      "fold": "Plegar",
+      "unfold": "Desplegar",
+      "asked": "{agent} te ha hecho una pregunta. Respóndela encima del campo de mensaje.",
+      "askedDecision": "{agent} necesita tu decisión. Responde encima del campo de mensaje.",
+      "setAside": "apartado: enviaste un mensaje en su lugar"
+    },
     "permissionState": {
+      "set_aside": "apartado",
       "pending": "pendiente",
       "allowed": "permitido",
       "denied": "denegado",

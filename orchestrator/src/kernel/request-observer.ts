@@ -1,6 +1,6 @@
 /**
  * How HTTP requests ended, for a module that must observe every route without
- * owning one (product analytics: `@timon/telemetry`).
+ * owning one (product analytics: the `telemetry` package).
  *
  * A module router only sees the requests that reach it, in mount order, so a
  * middleware of its own would miss every route mounted before it. This hook is
