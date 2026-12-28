@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Timon in your other tools", at the head of the MCP tab: the ONE address an
+ * "Timon in your other tools", at the top of the Discover page: the ONE address an
  * outside AI app (Claude, ChatGPT, Cursor, another agent) is given to drive
  * Timon with its tools. Nothing else to copy: the app finds Timon's sign-in on
  * its own (OAuth, `orchestrator/src/remote-mcp/oauth-routes.ts`) and the person
@@ -14,12 +14,13 @@
  * from their own servers (`orchestrator/src/remote-mcp/funnel.ts`). The second
  * one says what becomes public and is asked before it is done.
  *
- * One card holds it all (`.timon-glow-card` + `.timon-glow-border`,
- * `styles/globals.css`): the address on the left, the three steps on the
- * right, the approved apps as chips below.
+ * One flat card holds it all, short in both states so the catalogue under it
+ * stays in view. Off, it is its head, one line and the button. Turned on, the
+ * same card opens under that head: the address and what can be done with it on
+ * one row, a line about it, the steps folded, the approved apps as chips.
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { ArrowUpRight, Check, Copy, Globe, Link2, Loader2, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { ArrowUpRight, Check, ChevronDown, Copy, Globe, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { MakeReachable } from '@/components/settings/devices-settings';
@@ -30,7 +31,6 @@ import { fetchCapabilities, useCapabilities } from '@/lib/capabilities';
 import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import { formatRelativeTime } from '@/lib/intl';
-import { useMcpTab } from '@/lib/mcp-tab-context';
 import { useMe } from '@/hooks/use-me';
 import {
   fetchConnectedApps, fetchRemoteAccess, revokeConnectedApp, setPublicAccess,
@@ -64,10 +64,7 @@ function AddressField({ url }: { url: string }): ReactElement {
   const Picto = copied ? Check : Copy;
   return (
     // The focus ring sits on the whole field, picto and copy button included, never on the text alone.
-    <div className="relative mt-5 flex h-[52px] min-w-0 items-center rounded-xl bg-background/70 shadow-[inset_0_0_0_1px_hsl(var(--foreground)/0.08)] has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring">
-      <span aria-hidden className="ml-2 grid size-9 shrink-0 place-items-center rounded-lg bg-primary/15 text-primary">
-        <Link2 className="size-[17px]" />
-      </span>
+    <div className="relative flex h-10 min-w-0 shrink-0 items-center rounded-lg bg-background/70 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring sm:flex-1">
       <input
         readOnly
         value={url}
@@ -75,7 +72,7 @@ function AddressField({ url }: { url: string }): ReactElement {
         onFocus={(event) => event.currentTarget.select()}
         onClick={(event) => { event.currentTarget.select(); void copy(); }}
         // code-font: an address to copy
-        className="h-full min-w-0 flex-1 truncate bg-transparent pl-3 pr-14 font-mono text-[15px] outline-none [@media_(pointer:coarse)]:text-[16px]"
+        className="h-full min-w-0 flex-1 truncate bg-transparent pl-3 pr-11 font-mono text-[13.5px] outline-none [@media_(pointer:coarse)]:text-[16px]"
       />
       <Button
         type="button"
@@ -84,7 +81,7 @@ function AddressField({ url }: { url: string }): ReactElement {
         aria-label={copied ? t('remoteAccess.copied') : t('remoteAccess.copy')}
         title={copied ? t('remoteAccess.copied') : t('remoteAccess.copy')}
         onClick={() => void copy()}
-        className="absolute right-2 top-1/2 size-9 -translate-y-1/2 rounded-lg text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+        className="absolute right-1 top-1/2 size-8 -translate-y-1/2 rounded-md text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
       >
         <Picto aria-hidden className={copied ? 'text-primary' : undefined} />
       </Button>
@@ -103,7 +100,7 @@ function ReachBadge({ reach }: { reach: Reach }): ReactElement {
   const quiet = reach === 'local' || reach === 'off';
   const dot = reach === 'off' ? 'bg-muted-foreground' : quiet ? 'bg-warning' : 'bg-success';
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-background/55 px-2.5 py-1 text-[12px] font-medium text-foreground/85">
+    <span className="inline-flex items-center gap-2 rounded-full bg-background/55 px-2.5 py-0.5 text-[12px] font-medium text-foreground/85">
       <span className="relative flex size-2">
         {quiet ? null : <span className={`absolute inline-flex size-full animate-ping rounded-full opacity-60 motion-reduce:hidden ${dot}`} />}
         <span className={`relative inline-flex size-2 rounded-full ${dot}`} />
@@ -181,18 +178,20 @@ function GuideLink(): ReactElement {
   );
 }
 
-function Heading(): ReactElement {
+/** The card's head, the same off and on: turning the access on opens the rest under it. */
+function Head({ reach, children }: { reach?: Reach; children?: ReactNode }): ReactElement {
   return (
-    <>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
       <h2
         id="mcp-remote-access"
         data-toc={t('remoteAccess.title')}
-        className="m-0 mt-3.5 text-[24px] font-semibold leading-tight -tracking-[0.02em]"
+        className="m-0 text-[16px] font-semibold leading-snug -tracking-[0.01em]"
       >
         {t('remoteAccess.title')}
       </h2>
-      <p className="m-0 mt-1.5 max-w-[48ch] text-[14px] leading-relaxed text-muted-foreground">{t('remoteAccess.subtitle')}</p>
-    </>
+      {reach ? <ReachBadge reach={reach} /> : null}
+      {children}
+    </div>
   );
 }
 
@@ -220,17 +219,16 @@ function AccessOff({ canTurnOn }: { canTurnOn: boolean }): ReactElement {
     setBusy(false);
   };
   return (
-    <div className="min-w-0">
-      <ReachBadge reach="off" />
-      <Heading />
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="m-0 min-w-0 max-w-[52ch] flex-1 basis-56 text-[12.5px] leading-relaxed text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
+      <div className="min-w-0 flex-1 basis-56">
+        <Head reach="off" />
+        <p className="m-0 mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
           {t(canTurnOn ? 'remoteAccess.note.off' : 'remoteAccess.note.offMember')}
         </p>
-        {canTurnOn ? (
-          <Button type="button" size="sm" disabled={busy} onClick={() => void turnOn()}>{t('remoteAccess.switch.on')}</Button>
-        ) : <span className="text-[12px] text-muted-foreground"><GuideLink /></span>}
       </div>
+      {canTurnOn ? (
+        <Button type="button" size="sm" disabled={busy} onClick={() => void turnOn()}>{t('remoteAccess.switch.on')}</Button>
+      ) : <span className="text-[12px] text-muted-foreground"><GuideLink /></span>}
     </div>
   );
 }
@@ -292,57 +290,87 @@ function Address({ address, onChanged }: { address: RemoteAccessAddress; onChang
   const note = reach === 'tailnet' && !address.canPublish ? 'tailnetMember' : reach;
   return (
     <div className="min-w-0">
-      <ReachBadge reach={reach} />
-      <Heading />
-      <AddressField url={url} />
-      <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2.5 text-[12px] text-muted-foreground">
-        <span className="min-w-0 flex-1 basis-56 leading-relaxed">{t(`remoteAccess.note.${note}`)}</span>
+      <Head reach={reach}>
+        <span className="flex items-center gap-x-4 text-[12px] text-muted-foreground max-sm:w-full sm:ml-auto">
+          <GuideLink />
+          {address.canPublish ? (
+            <button type="button" disabled={busy} onClick={() => void turnOff()} className={QUIET_ACTION}>
+              {t('remoteAccess.switch.off')}
+            </button>
+          ) : null}
+        </span>
+      </Head>
+      <div className="mt-2.5 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+        <AddressField url={url} />
         {canOpen ? (
-          <Button type="button" size="sm" disabled={busy} onClick={() => void change(true)}>
+          <Button type="button" className="h-10" disabled={busy} onClick={() => void change(true)}>
             {busy ? <Loader2 aria-hidden className="animate-spin" /> : <Globe aria-hidden />}
             {t('remoteAccess.internet.open')}
           </Button>
         ) : null}
+        {/* Closing stands where opening stood. */}
+        {isOpen && address.canPublish ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            disabled={busy}
+            onClick={() => void change(false)}
+          >
+            {busy ? <Loader2 aria-hidden className="animate-spin" /> : null}
+            {t('remoteAccess.internet.close')}
+          </Button>
+        ) : null}
         {canPublish && !publishing ? (
-          <Button type="button" size="sm" onClick={() => setPublishing(true)}>{t('remoteAccess.publish')}</Button>
+          <Button type="button" className="h-10" onClick={() => setPublishing(true)}>{t('remoteAccess.publish')}</Button>
         ) : null}
       </div>
+      <HowTo note={t(`remoteAccess.note.${note}`)} />
       {failure ? <PublishError failure={failure} /> : null}
       {canPublish && publishing ? <div className="mt-3"><MakeReachable onAddress={onChanged} /></div> : null}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-muted-foreground">
-        <GuideLink />
-        {isOpen && address.canPublish ? (
-          <button type="button" disabled={busy} onClick={() => void change(false)} className={QUIET_ACTION}>
-            {t('remoteAccess.internet.close')}
-          </button>
-        ) : null}
-        {address.canPublish ? (
-          <button type="button" disabled={busy} onClick={() => void turnOff()} className={QUIET_ACTION}>
-            {t('remoteAccess.switch.off')}
-          </button>
-        ) : null}
-      </div>
     </div>
   );
 }
 
 const STEPS = ['copy', 'add', 'allow'] as const;
 
-function Steps(): ReactElement {
+/** The line about the address, with the three steps folded at its end. */
+function HowTo({ note }: { note: string }): ReactElement {
+  const [open, setOpen] = useState(false);
   return (
-    <ol aria-label={t('remoteAccess.steps.title')} className="m-0 flex list-none flex-col gap-1 self-start rounded-xl bg-background/40 p-2">
-      {STEPS.map((step, index) => (
-        <li key={step} className="flex gap-3 rounded-lg p-2.5">
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-[13px] font-semibold tabular-nums text-primary-foreground">
-            {index + 1}
-          </span>
-          <div className="min-w-0">
-            <p className="m-0 text-[14px] font-medium">{t(`remoteAccess.steps.${step}.title`)}</p>
-            <p className="m-0 mt-0.5 text-[12.5px] text-muted-foreground">{t(`remoteAccess.steps.${step}.detail`)}</p>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <>
+      <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px] leading-relaxed text-muted-foreground">
+        <p className="m-0 min-w-0 flex-1 basis-56">{note}</p>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="mcp-remote-access-steps"
+          onClick={() => setOpen((value) => !value)}
+          className="inline-flex shrink-0 items-center gap-1 rounded-sm font-medium hover:text-foreground"
+        >
+          {t('remoteAccess.steps.title')}
+          <ChevronDown aria-hidden className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+      <ol
+        id="mcp-remote-access-steps"
+        aria-label={t('remoteAccess.steps.title')}
+        hidden={!open}
+        className={open ? 'm-0 mt-2.5 grid list-none gap-3 rounded-xl bg-background/40 p-3 sm:grid-cols-3' : 'hidden'}
+      >
+        {STEPS.map((step, index) => (
+          <li key={step} className="flex gap-2.5">
+            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold tabular-nums text-primary-foreground">
+              {index + 1}
+            </span>
+            <div className="min-w-0">
+              <p className="m-0 text-[13px] font-medium leading-5">{t(`remoteAccess.steps.${step}.title`)}</p>
+              <p className="m-0 text-[12px] leading-snug text-muted-foreground">{t(`remoteAccess.steps.${step}.detail`)}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 
@@ -354,8 +382,8 @@ function appStatus(app: ConnectedApp): string {
 function ConnectedApps({ apps, onRevoke }: { apps: ConnectedApp[]; onRevoke: (app: ConnectedApp) => void }): ReactElement | null {
   if (apps.length === 0) return null;
   return (
-    <div className="mt-6">
-      <h3 className="m-0 mb-2.5 text-[12.5px] font-medium text-muted-foreground">
+    <div className="mt-3">
+      <h3 className="m-0 mb-2 text-[12.5px] font-medium text-muted-foreground">
         {t('remoteAccess.apps.title')} <span className="tabular-nums text-foreground/70">{apps.length}</span>
       </h3>
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
@@ -390,7 +418,6 @@ function ConnectedApps({ apps, onRevoke }: { apps: ConnectedApp[]; onRevoke: (ap
 }
 
 export function RemoteAccessSection(): ReactElement | null {
-  const tab = useMcpTab();
   const on = useCapabilities()?.remoteMcp === true;
   const me = useMe();
   const [address, setAddress] = useState<RemoteAccessAddress | null | undefined>(undefined);
@@ -422,24 +449,29 @@ export function RemoteAccessSection(): ReactElement | null {
 
   // The access and its address are this computer's: nothing while another machine is the active one.
   if (!me || me.acting) return null;
-  // A view of one category, or of what is connected, is about connectors only.
-  if (tab?.category || tab?.connectedOnly || tab?.query) return null;
-  const card = 'timon-glow-card timon-glow-border mb-8 overflow-hidden rounded-2xl p-6 md:p-7';
+  const card = 'rounded-2xl bg-card px-5';
   if (!on) {
     return (
-      <section aria-labelledby="mcp-remote-access" className={card}>
+      <section aria-labelledby="mcp-remote-access" className={`${card} py-3.5`}>
         <AccessOff canTurnOn={me.user?.is_superadmin === true} />
       </section>
     );
   }
-  // Not loaded, or the daemon did not answer: nothing rather than a broken card.
-  if (!address) return null;
+  // The daemon did not answer: nothing rather than a broken card.
+  if (address === null) return null;
+  // Still being read: the head stays put, so the card opens where it was.
+  if (!address) {
+    return (
+      <section aria-labelledby="mcp-remote-access" aria-busy className={`${card} py-3.5`}>
+        <Head>
+          <Loader2 aria-hidden className="size-4 animate-spin text-muted-foreground" />
+        </Head>
+      </section>
+    );
+  }
   return (
-    <section aria-labelledby="mcp-remote-access" className={card}>
-      <div className="grid gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
-        <Address address={address} onChanged={() => void load()} />
-        <Steps />
-      </div>
+    <section aria-labelledby="mcp-remote-access" className={`${card} py-3.5`}>
+      <Address address={address} onChanged={() => void load()} />
       <ConnectedApps apps={apps} onRevoke={(app) => void revoke(app)} />
     </section>
   );

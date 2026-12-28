@@ -37,7 +37,7 @@ test('absent or not loaded: no section is registered', async () => {
   assert.deepEqual(await registered(null), []);
 });
 
-test('off as on, the section takes its place on the MCP page', async () => {
-  assert.equal((await registered(caps({ remoteMcp: false }))).length, 1);
-  assert.equal((await registered(caps({ remoteMcp: true }))).length, 1);
+test('off as on, the section takes its place at the top of the MCP page', async () => {
+  assert.deepEqual(await registered(caps({ remoteMcp: false })), ['mcp.lead']);
+  assert.deepEqual(await registered(caps({ remoteMcp: true })), ['mcp.lead']);
 });
