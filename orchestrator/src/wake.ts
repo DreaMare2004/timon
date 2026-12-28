@@ -152,7 +152,8 @@ const SWEEP_INTERVAL_MS = (): number => settingNum('TIMON_WAKE_SWEEP_MS');
  *  specific mission that has the context, so their age does not matter. Without
  *  this exemption, an orchestrator down for 2 h silently lost the returns of
  *  its sub-missions. The return of a task escapes it too: it may have been held
- *  for hours, until its series had nothing moving any more. */
+ *  for hours, until its series had nothing moving any more. A request whose
+ *  recipient is busy is as old as its last deferral, not as its creation. */
 const MESSAGE_STALE_MS = 2 * 60 * 60_000; // 2 h
 /** Consecutive flushes during which we accept deferring a delivery because
  *  the target mission has a turn in progress. Past this, we fall back to
@@ -449,7 +450,7 @@ function deliverablePending(agent: string): AgentMessageRow[] {
         !m.id.startsWith('workflow-report:') &&
         callsForTurn(m) &&
         !waitsForPlugin(m) &&
-        (m.created_at >= cutoff || ownerMissionOf(m, agent) !== null || returnedTaskOf(m) !== undefined),
+        (Math.max(m.created_at, m.deferred_at ?? 0) >= cutoff || ownerMissionOf(m, agent) !== null || returnedTaskOf(m) !== undefined),
     )
     .map((m) => {
       // Messages already pending at upgrade predate the stored mark.
@@ -752,6 +753,8 @@ async function routeToOwnerMissions(
   // The mission cannot take the batch now: it stays `pending` for the next
   // flush — unless that lasts too long, in which case it falls back to spawn.
   const defer = (missionId: string, msgs: AgentMessageRow[], exactReply: boolean, why: string): void => {
+    // The whole batch waits, not only the one request that would have left first.
+    dbApi.markRequestsDeferred((byMission.get(missionId) ?? msgs).map((m) => m.id));
     const tries = (routeDeferrals.get(missionId) ?? 0) + 1;
     routeDeferrals.set(missionId, tries);
     // A live owner inside an active turn is making progress (a parent long in
@@ -1092,7 +1095,11 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
   // the double-spawn window. The entry is cleaned in handleMissionComplete,
   // and the reaper finalizes any orphan (→ mission_complete) within ~60 s.
   for (const ag of wakeMissions.values()) {
-    if (ag === agent) return;
+    if (ag !== agent) continue;
+    // Its turn may last for hours (a card nobody answered yet): what waits
+    // behind it is deferred, like behind any other busy mission.
+    dbApi.markRequestsDeferred(deliverablePending(agent).map((m) => m.id));
+    return;
   }
 
   const queued = deliverablePending(agent);

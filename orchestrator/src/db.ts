@@ -3223,6 +3223,8 @@ if (!msgCols.includes('trace_id')) db.exec(`ALTER TABLE agent_messages ADD COLUM
 if (!msgCols.includes('remote_origin')) db.exec(`ALTER TABLE agent_messages ADD COLUMN remote_origin TEXT`);
 // On a return, copied from the work when it leaves: a later instruction changes the work's own.
 if (!msgCols.includes('asked_by')) db.exec(`ALTER TABLE agent_messages ADD COLUMN asked_by TEXT`);
+// Stored, not kept in memory: a restart must not expire a request that was waiting for a busy recipient.
+if (!msgCols.includes('deferred_at')) db.exec(`ALTER TABLE agent_messages ADD COLUMN deferred_at INTEGER`);
 // Who raised a card in a conversation: the mission's agent (default) or a third-party
 // plugin (`ctx.layout`, `ctx.chat`, API 10). A plugin's card is never delivered to the
 // agent, and its `agent` column carries `plugin:<id>` instead of the agent's name.
@@ -4234,6 +4236,9 @@ export type AgentMessageRow = {
   remote_origin: string | null;
   /** Whom the sender's turn served, or on a return the work it reports. NULL = unknown. */
   asked_by: AskedBy | null;
+  /** Last time the wake loop put this request off because its recipient was busy.
+   *  Its age counts from there (`expireStalePending`). NULL = never. */
+  deferred_at: number | null;
 };
 
 export type RoutineRow = {
@@ -11041,6 +11046,7 @@ export const dbApi = {
       remote_origin: remote ? JSON.stringify(remote) : null,
       asked_by: m.askedBy !== undefined ? m.askedBy
         : m.kind === 'notification' ? askerOfReport(m.payload) : currentAsker(m.fromMission),
+      deferred_at: null,
     };
     db.prepare(
       `INSERT INTO agent_messages (id, from_mission, from_agent, to_agent, to_mission, kind, payload, in_reply_to, created_at, status, owner_user_id, trace_id, remote_origin, asked_by)
@@ -11120,13 +11126,17 @@ export const dbApi = {
    *
    *  EXEMPTION: the return of a task that still exists never expires. The wake
    *  loop may hold it for hours, until nothing moves in its series, then
-   *  delivers it at once: its age never says that it is obsolete. */
+   *  delivers it at once: its age never says that it is obsolete.
+   *
+   *  A request the wake loop keeps putting off (`markRequestsDeferred`) is as old
+   *  as its last deferral: its recipient is busy, often waiting for a person to
+   *  answer a card, and nobody would be told that it was dropped (issue #708). */
   expireStalePending(maxAgeMs: number): number {
     const cutoff = Date.now() - maxAgeMs;
     const r = db
       .prepare(
         `UPDATE agent_messages SET status = 'expired'
-          WHERE status = 'pending' AND created_at < ? AND kind <> 'msg'
+          WHERE status = 'pending' AND MAX(created_at, COALESCE(deferred_at, 0)) < ? AND kind <> 'msg'
             AND (to_mission IS NULL
                  OR NOT EXISTS (SELECT 1 FROM missions WHERE missions.id = agent_messages.to_mission))
             AND NOT EXISTS (SELECT 1 FROM tasks WHERE tasks.id = CASE
@@ -11136,6 +11146,15 @@ export const dbApi = {
       .run(cutoff);
     if (r.changes) bus.emit('mission_wait_changed');
     return r.changes;
+  },
+  /** The recipient of these messages is busy: the requests among them that still
+   *  wait stay deliverable for another stale window from now. */
+  markRequestsDeferred(ids: readonly string[]): void {
+    const stmt = db.prepare(
+      `UPDATE agent_messages SET deferred_at = ? WHERE id = ? AND status = 'pending' AND kind = 'request'`,
+    );
+    const now = Date.now();
+    db.transaction(() => { for (const id of ids) stmt.run(now, id); })();
   },
   /** Take these still-pending messages out of delivery for good (recipient gone,
    *  or delivery abandoned after repeated failures). They stay listable as
