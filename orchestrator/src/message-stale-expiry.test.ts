@@ -58,3 +58,15 @@ test('a stale request and a stale notification still expire, a fresh one does no
   assert.equal(dbApi.getMessage(notification)?.status, 'expired');
   assert.equal(dbApi.getMessage(fresh)?.status, 'pending');
 });
+
+test('a request put off for a busy recipient is as old as its last deferral (issue #708)', () => {
+  const waiting = aged('request', 2 * TWO_HOURS);
+  const forgotten = aged('request', 3 * TWO_HOURS);
+  const notification = aged('notification', 2 * TWO_HOURS);
+  dbApi.markRequestsDeferred([waiting, forgotten, notification]);
+  db.prepare('UPDATE agent_messages SET deferred_at = ? WHERE id = ?').run(Date.now() - TWO_HOURS - 60_000, forgotten);
+  dbApi.expireStalePending(TWO_HOURS);
+  assert.equal(dbApi.getMessage(waiting)?.status, 'pending');
+  assert.equal(dbApi.getMessage(forgotten)?.status, 'expired', 'nobody has been putting it off for two hours');
+  assert.equal(dbApi.getMessage(notification)?.status, 'expired', 'only a request is owed an answer');
+});
