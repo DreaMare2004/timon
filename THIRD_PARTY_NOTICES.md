@@ -10,6 +10,7 @@ packages; the installed app ships them with the code.
 | Path | Component | Licence | Notice |
 |---|---|---|---|
 | `plugins/slack/lib/index.js` | Zod Mini | MIT | [NOTICE](plugins/slack/NOTICE) |
+| `app/src/components/call/sphere-styles/orbkit/` | [OrbKit](https://github.com/zzzzshawn/orbkit) runtime and its MIT orbs, adapted; its non-commercial orbs are not included | MIT, Copyright (c) 2026 zzzzshawn | [NOTICE.md](app/src/components/call/sphere-styles/orbkit/NOTICE.md), [LICENSE](app/src/components/call/sphere-styles/orbkit/LICENSE); shipped with the app as [orbkit.txt](app/public/licenses/orbkit.txt) |
 | `plugins/vault/` (`src/vendor/vault-graph/`, `lib/`) | vault-graph, Sigma.js, graphology, and three.js, d3-force-3d, d3 and Lucide inside `lib/` | MIT, ISC | [NOTICE](plugins/vault/NOTICE), [NOTICE.md](plugins/vault/src/vendor/vault-graph/NOTICE.md) |
 | `app/src/styles/fonts/SymbolsNerdFontMono-Regular.woff2` | Symbols Nerd Font Mono 3.5.1 | MIT | [NOTICE.md](app/src/styles/fonts/NOTICE.md), [LICENSE-nerd-fonts](app/src/styles/fonts/LICENSE-nerd-fonts) |
 | `app/src/styles/fonts/InterVariable.woff2` | Inter 4.1 | OFL-1.1 | [NOTICE.md](app/src/styles/fonts/NOTICE.md), [LICENSE-inter](app/src/styles/fonts/LICENSE-inter) |
