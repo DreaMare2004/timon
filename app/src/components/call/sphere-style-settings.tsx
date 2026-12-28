@@ -1,0 +1,122 @@
+'use client';
+
+import { useEffect, useId, useState, type ReactElement } from 'react';
+import { VoiceSphereInline } from '@/components/cockpit/voice-sphere-inline';
+import { Button } from '@/components/ui/button';
+import { t } from '@/lib/i18n';
+import { useCallBubbles } from '@/lib/voice/bubble';
+import type { CallActivity } from '@/lib/voice/contract';
+import { callPluginLabel } from '@/lib/voice/destination';
+import { chooseSphereStyle, useSphereStyleId } from '@/lib/voice/sphere-choice';
+import { cn } from '@/lib/utils';
+import { useSphereLevels } from './call-sphere';
+import { SphereFigure } from './sphere-figure';
+import { useSphereStyles, type SphereStyle } from './sphere-styles';
+
+/** A call in short, played over and over. */
+const REHEARSAL: ReadonlyArray<readonly [CallActivity, number]> = [['hearing', 2600], ['working', 1800], ['speaking', 4200], ['listening', 1200]];
+const STAR_STATE = { hearing: 'listening', listening: 'listening', working: 'thinking', speaking: 'speaking' } as const;
+
+function useRehearsal(): CallActivity {
+  const [scene, setScene] = useState(0);
+  useEffect(() => {
+    const timer = setTimeout(() => setScene((scene + 1) % REHEARSAL.length), REHEARSAL[scene]![1]);
+    return () => clearTimeout(timer);
+  }, [scene]);
+  return REHEARSAL[scene]![0];
+}
+
+/** A style as it moves in a call, with made-up sound: no microphone is opened. */
+function Sample({ style, activity, className }: { style: SphereStyle | undefined; activity: CallActivity; className: string }): ReactElement {
+  const levels = useSphereLevels(null, activity);
+  // The square of the call, and the box around it that the light may reach.
+  const box = 'absolute -inset-[28%]';
+  return (
+    <div className={cn('pointer-events-none relative shrink-0', className)} aria-hidden>
+      <SphereFigure
+        style={style}
+        activity={activity}
+        levels={levels}
+        className={box}
+        star={<VoiceSphereInline state={STAR_STATE[activity]} analyser={null} sample className={box} />}
+      />
+    </div>
+  );
+}
+
+/** Nothing is checked when the chosen style is gone: the default one can then be chosen for good. */
+function StyleChoices({ styles, chosen, activity }: { styles: readonly SphereStyle[]; chosen: SphereStyle | undefined; activity: CallActivity }): ReactElement {
+  const name = useId();
+  return (
+    <div role="radiogroup" aria-label={t('callSphere.choose')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {styles.map((style) => (
+        <label
+          key={style.entry}
+          className={cn(
+            'flex min-w-0 cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-xl px-2 pb-3 pt-6 transition-colors',
+            'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+            style === chosen ? 'bg-primary/10' : 'hover:bg-foreground/5',
+          )}
+        >
+          <Sample style={style} activity={activity} className="size-20" />
+          <span className="flex max-w-full items-center gap-2 text-[13px] font-medium">
+            <input
+              type="radio"
+              name={name}
+              className="shrink-0 accent-primary outline-none"
+              checked={style === chosen}
+              onChange={() => chooseSphereStyle(style.id)}
+            />
+            <span className="truncate" title={style.label}>{style.label}</span>
+          </span>
+          {style.pluginId && (
+            <span className="-mt-2 max-w-full truncate text-[11px] text-muted-foreground" title={callPluginLabel(style.pluginId)}>
+              {t('callSphere.from', { plugin: callPluginLabel(style.pluginId) })}
+            </span>
+          )}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Settings › Interface › Voice: how the call sphere looks. Nothing without the
+ * sphere: no call package here, or a plugin's own bubble in its place.
+ */
+export function CallSphereStyleSettings(): ReactElement | null {
+  const { product, replacement } = useCallBubbles();
+  if (!product || replacement) return null;
+  return <Section />;
+}
+
+function Section(): ReactElement {
+  const titleId = useId();
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+  const activity = useRehearsal();
+  const styles = useSphereStyles();
+  const chosen = useSphereStyleId();
+  const found = styles.find(({ id }) => id === chosen);
+  const current = found ?? styles[0]!;
+  return (
+    <section className="max-w-2xl" aria-labelledby={titleId}>
+      <h3 id={titleId} className="text-[13px] font-semibold tracking-[-0.01em]">{t('callSphere.title')}</h3>
+      <div className="mt-2 space-y-4 rounded-xl bg-panel p-4">
+        <div className="flex items-center gap-4">
+          <Sample style={current} activity={activity} className="size-12" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-medium leading-snug">{t('callSphere.style')}</p>
+            <p role="status" className="mt-0.5 break-words text-[12px] leading-snug text-muted-foreground">
+              {found ? current.label : t('callSphere.unavailable')}
+            </p>
+          </div>
+          <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-[12px]" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => setOpen(!open)}>
+            {t(open ? 'callSphere.close' : 'callSphere.change')}
+          </Button>
+        </div>
+        {open && <div id={listId}><StyleChoices styles={styles} chosen={found} activity={activity} /></div>}
+      </div>
+    </section>
+  );
+}
