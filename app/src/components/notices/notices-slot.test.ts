@@ -389,7 +389,7 @@ test('useNotices() and useNotice() are null outside their slots', async () => {
   assert.deepEqual(outside, [null, null]);
 });
 
-test('a card with afterDays waits for that many days after the first opening, then shows on time, the page left open', async () => {
+test('a card with afterDays waits for that many days after the first opening, then shows on time, the page left open', async (context) => {
   const daysAgo = (days: number, extraMs = 0) => new Date(Date.now() - days * DAY - extraMs).toISOString();
   const unknown = await mount({ firstOpenedAt: null });
   try {
@@ -401,6 +401,10 @@ test('a card with afterDays waits for that many days after the first opening, th
     await unknown.unmount();
   }
 
+  // The clock stands still until the cards already due were checked: mounting
+  // may take longer than the 80 ms left before day two on a busy machine.
+  const start = Date.now();
+  const clock = context.mock.method(Date, 'now', () => start);
   const m = await mount({ firstOpenedAt: daysAgo(2, -80) });
   try {
     await settle(m);
@@ -413,7 +417,8 @@ test('a card with afterDays waits for that many days after the first opening, th
     });
     await m.until(() => cards().length === 2, 'the cards already due');
     assert.deepEqual(cards(), ['acme:now', 'acme:one']);
-    // Day two is 80 ms away: the store wakes up by itself.
+    // The clock runs again, day two at most 80 ms away: the store wakes up by itself.
+    clock.mock.restore();
     await m.until(() => cards().includes('acme:two'), 'the day-two card, on time');
     assert.deepEqual(cards(), ['acme:now', 'acme:one', 'acme:two']);
     assert.ok(m.writes.includes('POST /api/ui/prefs/notices-first-opened'), 'the start comes from the daemon');
