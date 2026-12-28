@@ -1,0 +1,18 @@
+{
+  "callSphere": {
+    "title": "Call sphere",
+    "style": "Style",
+    "change": "Change",
+    "close": "Close",
+    "choose": "Choose a style for the call sphere",
+    "from": "From {plugin}",
+    "unavailable": "The style you chose is not available right now. The default one is used.",
+    "saveError": "Your choice could not be saved.",
+    "styles": {
+      "star": "Sun",
+      "bars": "Bars",
+      "liquid": "Liquid",
+      "dots": "Dots"
+    }
+  }
+}

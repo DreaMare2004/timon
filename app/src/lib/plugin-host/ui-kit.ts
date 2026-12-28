@@ -71,6 +71,7 @@ import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prom
 import { MessageActionButton, useChatMessage, useComposerReply } from '@/components/chat/message-actions';
 import { useChatMission } from '@/components/chat/chat-mission';
 import { useCallBubble } from '../voice/bubble';
+import { useCallSphere } from '../voice/sphere';
 import { callInProgress, onCallStart } from '../voice/quiet';
 import { useModelPicker } from '@/components/model-picker/picker-context';
 import { useProviderCliCards } from '@/components/provider-cli/provider-cli-context';
@@ -340,6 +341,8 @@ export const UI_KIT = {
   // A voice call is on in this browser (client API 40): a plugin that makes a sound asks first,
   // and cuts the one it is playing when a call begins.
   callInProgress, onCallStart,
+  // What a style of the call sphere draws from (client API 43): who is heard and how loud.
+  useCallSphere,
   // The window of a standalone app (client API 30): the badge on its icon, a
   // notification, the title after its name; `null` outside such a window.
   useStandaloneApp,

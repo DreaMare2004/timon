@@ -1,0 +1,18 @@
+{
+  "callSphere": {
+    "title": "Sphère d’appel",
+    "style": "Style",
+    "change": "Changer",
+    "close": "Fermer",
+    "choose": "Choisir un style pour la sphère d’appel",
+    "from": "Du plugin {plugin}",
+    "unavailable": "Le style choisi n’est pas disponible pour le moment. Celui par défaut est utilisé.",
+    "saveError": "Votre choix n’a pas pu être enregistré.",
+    "styles": {
+      "star": "Soleil",
+      "bars": "Barres",
+      "liquid": "Liquide",
+      "dots": "Points"
+    }
+  }
+}

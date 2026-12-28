@@ -1,0 +1,18 @@
+{
+  "callSphere": {
+    "title": "통화 구체",
+    "style": "스타일",
+    "change": "변경",
+    "close": "닫기",
+    "choose": "통화 구체 스타일 선택",
+    "from": "{plugin} 제공",
+    "unavailable": "선택한 스타일을 지금 사용할 수 없습니다. 기본 스타일을 사용합니다.",
+    "saveError": "선택을 저장하지 못했습니다.",
+    "styles": {
+      "star": "태양",
+      "bars": "막대",
+      "liquid": "액체",
+      "dots": "점"
+    }
+  }
+}

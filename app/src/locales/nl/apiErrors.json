@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "Deze stijl voor de gespreksbol is ongeldig.",
     "account_link_not_found": "Deze pluginkoppeling bestaat niet of is niet van jou.",
     "account_link_already_accepted": "Dit verzoek is al geaccepteerd.",
     "account_link_ended": "Dit verzoek is ingetrokken of al beantwoord.",

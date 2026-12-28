@@ -91,6 +91,8 @@ type _CallBubbleOptions = Assert<Equals<Voice.CallBubbleOptions, Sdk.CallBubbleO
 type _CallView = Assert<Equals<Voice.CallView, Sdk.CallView>>;
 type _CallCommands = Assert<Equals<Voice.CallCommands, Sdk.CallCommands>>;
 type _CallBubbleContext = Assert<Equals<Voice.CallBubbleContext, Sdk.CallBubbleContext>>;
+type _CallSphereOptions = Assert<Equals<Voice.CallSphereOptions, Sdk.CallSphereOptions>>;
+type _CallSphereContext = Assert<Equals<Voice.CallSphereContext, Sdk.CallSphereContext>>;
 
 // Dictation (`dictation/contract.ts`).
 type _DictationLanguages = Assert<Equals<Dictation.DictationLanguages, Sdk.DictationLanguages>>;

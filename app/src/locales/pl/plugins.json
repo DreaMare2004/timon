@@ -455,6 +455,7 @@
         "chat": "Dodawać do czatu multimedia lub polecenia",
         "onboarding": "Czytać Twoje odpowiedzi z wprowadzenia",
         "dictation": "Udostępniać silnik dyktowania",
+        "callSphere": "Rysowanie kuli rozmów głosowych",
         "forge": "Czytać lub proponować zmiany na platformach z kodem",
         "google": "Używać Twojego połączenia z Google"
       }

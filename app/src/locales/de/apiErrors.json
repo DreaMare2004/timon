@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "Dieser Stil der Anrufkugel ist ungültig.",
     "account_link_not_found": "Diese Plugin-Verknüpfung existiert nicht oder gehört nicht dir.",
     "account_link_already_accepted": "Diese Anfrage wurde bereits angenommen.",
     "account_link_ended": "Diese Anfrage wurde zurückgezogen oder bereits beantwortet.",

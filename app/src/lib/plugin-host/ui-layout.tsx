@@ -145,6 +145,8 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   'voice.engine': 'keyed',
   'speech.engine': 'keyed',
   'call.bubble': 'single',
+  // Looks of the call sphere (client API 43), keyed `<pluginId>:<key>` by the registry.
+  'call.sphere.style': 'keyed',
 };
 
 /**

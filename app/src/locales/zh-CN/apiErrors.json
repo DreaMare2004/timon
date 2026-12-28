@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "此通话球体样式无效。",
     "account_link_not_found": "此插件关联不存在，或不属于你。",
     "account_link_already_accepted": "此请求已被接受。",
     "account_link_ended": "此请求已被撤回或已答复。",

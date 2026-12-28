@@ -15,7 +15,7 @@ import { t } from './i18n';
 
 /** Permissions said apart from their family: what they open is not what the family does. */
 const OWN_LINE: Readonly<Record<string, string>> = {
-  'voice:engine': 'voiceEngine', 'speech:engine': 'speechEngine', 'call:bubble': 'callBubble',
+  'voice:engine': 'voiceEngine', 'speech:engine': 'speechEngine', 'call:bubble': 'callBubble', 'call:sphere': 'callSphere',
   'http:outbound': 'httpOutbound',
   'http:public': 'httpPublic',
   'http:public-images': 'httpPublicImages',

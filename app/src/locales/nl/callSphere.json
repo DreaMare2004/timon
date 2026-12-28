@@ -1,0 +1,18 @@
+{
+  "callSphere": {
+    "title": "Gespreksbol",
+    "style": "Stijl",
+    "change": "Wijzigen",
+    "close": "Sluiten",
+    "choose": "Kies een stijl voor de gespreksbol",
+    "from": "Van {plugin}",
+    "unavailable": "De gekozen stijl is nu niet beschikbaar. De standaardstijl wordt gebruikt.",
+    "saveError": "Je keuze kon niet worden opgeslagen.",
+    "styles": {
+      "star": "Zon",
+      "bars": "Balken",
+      "liquid": "Vloeibaar",
+      "dots": "Stippen"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "callSphere": {
+    "title": "Esfera de llamada",
+    "style": "Estilo",
+    "change": "Cambiar",
+    "close": "Cerrar",
+    "choose": "Elegir un estilo para la esfera de llamada",
+    "from": "De {plugin}",
+    "unavailable": "El estilo elegido no está disponible en este momento. Se usa el predeterminado.",
+    "saveError": "No se pudo guardar la elección.",
+    "styles": {
+      "star": "Sol",
+      "bars": "Barras",
+      "liquid": "Líquido",
+      "dots": "Puntos"
+    }
+  }
+}

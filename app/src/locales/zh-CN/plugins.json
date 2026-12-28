@@ -629,6 +629,7 @@
         "chat": "向聊天添加媒体或命令",
         "onboarding": "读取你的初始设置回答",
         "dictation": "提供听写引擎",
+        "callSphere": "绘制语音通话球体",
         "forge": "读取或提议代码托管平台上的更改",
         "google": "使用你的 Google 连接"
       }

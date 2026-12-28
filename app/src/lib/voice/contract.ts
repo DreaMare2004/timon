@@ -144,9 +144,19 @@ export type CallBubbleContext = {
   levels(): { readonly person: number; readonly voice: number };
 };
 
+// Sphere: `call.sphere.style`, read with `useCallSphere()` from `@timon/ui`.
+
+export type CallSphereOptions = { readonly label: string };
+
+export type CallSphereContext = {
+  readonly activity: CallActivity;
+  levels(): { readonly person: number; readonly voice: number };
+};
+
 export const VOICE_ENGINE_SLOT = 'voice.engine';
 export const SPEECH_ENGINE_SLOT = 'speech.engine';
 export const CALL_BUBBLE_SLOT = 'call.bubble';
+export const CALL_SPHERE_SLOT = 'call.sphere.style';
 
 const codes: readonly VoiceErrorCode[] = ['unavailable', 'needs-setup', 'busy', 'denied', 'quota', 'account', 'network', 'crashed', 'unsupported'];
 const MAX_ACCOUNTS = 50;

@@ -4,6 +4,7 @@
  * answers the microphone and the speaker themselves.
  */
 import type { VoiceSphereState } from '../voice-sphere-palette';
+import type { CallActivity } from './contract';
 
 type Gate = { open: boolean; loudSince: number | null; quietSince: number | null };
 
@@ -56,4 +57,11 @@ export function sphereLook(input: { userTalking: boolean; voiceAudible: boolean;
   if (input.userTalking) return { state: 'listening', hear: 'mic' };
   if (input.voiceAudible) return { state: 'speaking', hear: 'remote' };
   return { state: input.waiting ? 'thinking' : 'listening', hear: 'mic' };
+}
+
+/** The same, in the words of the plugin contract, for the other styles of the sphere. */
+export function sphereActivity(input: { userTalking: boolean; voiceAudible: boolean; waiting: boolean }): CallActivity {
+  if (input.userTalking) return 'hearing';
+  if (input.voiceAudible) return 'speaking';
+  return input.waiting ? 'working' : 'listening';
 }

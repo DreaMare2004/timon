@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "Questo stile della sfera di chiamata non è valido.",
     "account_link_not_found": "Questo collegamento del plugin non esiste o non è tuo.",
     "account_link_already_accepted": "Questa richiesta è già stata accettata.",
     "account_link_ended": "Questa richiesta è stata ritirata o ha già ricevuto risposta.",
