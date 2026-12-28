@@ -85,7 +85,7 @@ type SpawnBody = {
    *  (`preamble-mode.ts`). Persisted on the mission row, so every turn keeps it. */
   preamble?: string | null;
   /** Display name set by the launcher (`title_source = 'preset'`); absent, a
-   *  conversation gets a generated title at the end of its first turn. */
+   *  conversation gets a generated title as its first turn starts. */
   title?: string | null;
 };
 

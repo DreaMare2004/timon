@@ -209,8 +209,8 @@ export type BusEvent =
   | { kind: 'todo_done'; todoId: number; previousProgress: string | null }
   /**
    * A mission's title was written (TODO #358): renamed by hand, named by its
-   * launcher at spawn, read from the CLI's session or generated at the end of
-   * the first turn. `title` null = cleared. Carries `missionId`, so the browser
+   * launcher at spawn, read from the CLI's session or generated as the
+   * first turn starts. `title` null = cleared. Carries `missionId`, so the browser
    * stream relays it under the mission's own visibility, and plugins receive
    * it translated (`mission-events.ts`) under `missions:read`.
    */

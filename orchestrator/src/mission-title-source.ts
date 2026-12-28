@@ -9,7 +9,7 @@
  *               `title` of `mission_spawn`). Never overwritten.
  *   native    — read from the CLI's own session (a backend's reader). May
  *               replace a generated title, never a manual or preset one.
- *   generated — a one-shot at the end of the first turn. Lowest rank.
+ *   generated — a one-shot as the first turn starts. Lowest rank.
  *
  * #383 / #384 (naming of delegated missions) will add their own source here
  * rather than a column: the rank is what the conditional UPDATE reads.

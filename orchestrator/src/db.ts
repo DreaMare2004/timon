@@ -1783,7 +1783,7 @@ if (!cols.includes('turn_opened_event')) db.exec(`ALTER TABLE missions ADD COLUM
 if (!cols.includes('asked_by')) db.exec(`ALTER TABLE missions ADD COLUMN asked_by TEXT`);
 // Where `title` came from (TODO #358): `manual` (the user renamed it), `preset`
 // (the launcher named it at spawn), `native` (read from the CLI's own session)
-// or `generated` (a one-shot at the end of the first turn). NULL = no title.
+// or `generated` (a one-shot as the first turn starts). NULL = no title.
 // The rank decides who may overwrite whom: manual and preset are never touched
 // by native or generated. A title that predates the column was typed by the
 // user — the only way one could exist — so it is marked `manual`.
@@ -10015,7 +10015,7 @@ export const dbApi = {
    * automatic source ever overwrites. Null or blank clears BOTH the title and
    * its source — the list falls back to the first message — but does NOT re-arm
    * the one-shot: `title_generation` stays as it was, because the generation
-   * belongs to the first turn, which is over by the time anyone clears a title.
+   * names a conversation as it opens, never one whose title was just cleared.
    * The change is announced on the bus with who made it; a no-op write (same
    * title, same source) is announced too — the caller wanted it said.
    */
