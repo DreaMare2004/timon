@@ -1,6 +1,6 @@
 /**
  * The look an account chose for the sphere of its voice calls: one of Timon's
- * (`bars`) or a plugin's (`<pluginId>:<key>`, slot `call.sphere.style`), stored
+ * (`quantum`) or a plugin's (`<pluginId>:<key>`, slot `call.sphere.style`), stored
  * in `user_prefs.call_sphere_style`. NULL = the default sphere.
  *
  * The id is not checked against what is installed: a style whose plugin went
