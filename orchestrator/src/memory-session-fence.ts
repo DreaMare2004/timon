@@ -12,7 +12,9 @@
  *
  * "May have reached" mirrors the recall's visibility filter (`searchRules`):
  * the agent itself for an agent rule, the agents of the project, of the role
- * (across projects or in the rule's project), every agent for a global rule.
+ * (across projects or in the rule's project), every agent for a global rule. An
+ * agent without a project is told the rules of the project whose task it runs
+ * (`projectForMission`), so it counts among the agents of those projects.
  *
  * Every change of a stored rule goes through the doors below
  * (`reviseMemoryRule`, `supersedeMemoryRule`, `deleteMemoryRuleAndFence`),
@@ -29,7 +31,8 @@ import { AGENTS_DIR } from './paths.js';
 import { projectFromCwd } from './task-project.js';
 
 type RuleTarget = Pick<MemoryRuleRow, 'scope' | 'project' | 'agent' | 'role'>;
-type AgentTarget = { name: string; project: string | null; role: string | null };
+/** `shared`: no project of its own, so its missions take their task's. */
+type AgentTarget = { name: string; project: string | null; shared: boolean; role: string | null };
 
 function installedAgents(): AgentTarget[] {
   if (!existsSync(AGENTS_DIR)) return [];
@@ -39,20 +42,22 @@ function installedAgents(): AgentTarget[] {
       if (!statSync(join(AGENTS_DIR, name)).isDirectory()) continue;
       const cfg = loadConfig(name);
       // Same resolution as the recall: a different one would fence the wrong agents.
-      out.push({ name, project: cfg.project ?? projectFromCwd(cfg.cwd), role: cfg.role ?? null });
+      out.push({ name, project: cfg.project || projectFromCwd(cfg.cwd), shared: !cfg.project, role: cfg.role ?? null });
     } catch {
       // An unreadable config still names an agent that may hold a session.
-      out.push({ name, project: null, role: null });
+      out.push({ name, project: null, shared: true, role: null });
     }
   }
   return out;
 }
 
-function reaches(rule: RuleTarget, agent: AgentTarget): boolean {
+/** `taskAgents`: the agents that ran a task of the rule's project. */
+function reaches(rule: RuleTarget, agent: AgentTarget, taskAgents: ReadonlySet<string>): boolean {
+  const inProject = rule.project === agent.project || (agent.shared && taskAgents.has(agent.name));
   switch (rule.scope) {
     case 'agent': return !!rule.agent && rule.agent.toLowerCase() === agent.name.toLowerCase();
-    case 'project': return !!rule.project && rule.project === agent.project;
-    case 'role': return !!rule.role && rule.role === agent.role && (rule.project == null || rule.project === agent.project);
+    case 'project': return !!rule.project && inProject;
+    case 'role': return !!rule.role && rule.role === agent.role && (rule.project == null || inProject);
     case 'global': return true;
     // A scope the recall does not know was never injected; fencing everyone is the safe reading.
     default: return true;
@@ -61,7 +66,8 @@ function reaches(rule: RuleTarget, agent: AgentTarget): boolean {
 
 /** Names of the installed agents whose prompt the rule may have reached. */
 export function agentsReachedByRule(rule: RuleTarget): string[] {
-  const agents = installedAgents().filter((a) => reaches(rule, a)).map((a) => a.name);
+  const taskAgents = new Set(rule.project ? dbApi.agentsWithTaskMissions(rule.project) : []);
+  const agents = installedAgents().filter((a) => reaches(rule, a, taskAgents)).map((a) => a.name);
   // An agent rule naming an agent with no folder (trashed, renamed by hand) still fences that name.
   if (rule.scope === 'agent' && rule.agent && agents.length === 0) agents.push(rule.agent);
   return agents.sort();

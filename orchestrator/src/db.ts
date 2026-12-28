@@ -9969,6 +9969,13 @@ export const dbApi = {
     );
     db.transaction(() => { for (const name of agentNames) stmt.run(name, at); })();
   },
+  /** The agents that ran a task of this project, whatever project they belong to. */
+  agentsWithTaskMissions(project: string): string[] {
+    const rows = db.prepare(
+      `SELECT DISTINCT m.agent_name FROM tasks t JOIN missions m ON m.task_id = t.id WHERE t.project = ?`,
+    ).all(project) as { agent_name: string }[];
+    return rows.map((r) => r.agent_name);
+  },
   agentSessionFence(agentName: string): number | null {
     const row = db.prepare(`SELECT fenced_at FROM agent_session_fences WHERE agent_name = ?`).get(agentName) as
       { fenced_at: number } | undefined;

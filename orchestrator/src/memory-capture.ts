@@ -21,8 +21,9 @@ import type { BusEvent } from './bus.js';
 import { bus } from './bus.js';
 import { dbApi } from './db.js';
 import {
-  loadConfig, projectFromCwd, type AgentConfig,
+  loadConfig, projectForMission, projectFromCwd, type AgentConfig,
 } from './agent.js';
+import { projectOfTask, taskIdOfMission } from './browser-project.js';
 import { renderTranscript, oneShotPrompt } from './summary.js';
 import { settingBool, settingStr } from './settings.js';
 import { oneShotTarget } from './backends/index.js';
@@ -110,7 +111,8 @@ export function missionWorthCapturing(missionId: string): boolean {
   return !dbApi.missionHasLearnings(missionId);
 }
 
-async function captureMission(missionId: string): Promise<void> {
+/** Extracts and stores the facts of one mission. `oneShot` is injectable for tests. */
+export async function captureMission(missionId: string, oneShot: typeof oneShotPrompt = oneShotPrompt): Promise<void> {
   if (!missionWorthCapturing(missionId)) return;
   const mission = dbApi.getMission(missionId);
   if (!mission) return;
@@ -129,7 +131,7 @@ async function captureMission(missionId: string): Promise<void> {
 
   let out: string;
   try {
-    out = await oneShotPrompt(agent, captureCfg, `# Mission transcript\n\n${capped}`, CAPTURE_SYSTEM_PROMPT);
+    out = await oneShot(agent, captureCfg, `# Mission transcript\n\n${capped}`, CAPTURE_SYSTEM_PROMPT);
   } catch (err) {
     console.warn(`[memory-capture] extraction failed ${missionId.slice(0, 8)}: ${(err as Error).message}`);
     return;
@@ -137,7 +139,12 @@ async function captureMission(missionId: string): Promise<void> {
   const facts = parseFacts(out);
   if (facts.length === 0) return;
 
-  const project = cfg.project ?? projectFromCwd(cfg.cwd);
+  // Resolved from the mission's folder, as its recall was: in a task's worktree the
+  // task names the project. The agent's own folder only decides when neither does.
+  const project = projectForMission(
+    { project: cfg.project, cwd: mission.cwd_override ?? cfg.cwd },
+    projectOfTask(taskIdOfMission(mission)),
+  ) ?? projectFromCwd(cfg.cwd);
   const role = cfg.role ?? null;
   const ts = Date.now();
   const batchSeen = new Set<string>();

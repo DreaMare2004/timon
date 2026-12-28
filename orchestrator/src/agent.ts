@@ -1466,7 +1466,12 @@ export type MemoryInjection = {
  *  so the view can never drift from what the agent actually receives. */
 const NO_MEMORY_INJECTION: MemoryInjection = Object.freeze({ globalDigest: '', rules: [], pitfalls: [], slug: null, role: null });
 
-export function collectMemoryInjection(agentName: string, cfg: AgentConfig, missionText = ''): MemoryInjection {
+export function collectMemoryInjection(
+  agentName: string,
+  cfg: AgentConfig,
+  missionText = '',
+  taskProject?: string | null,
+): MemoryInjection {
   const empty: MemoryInjection = { globalDigest: '', rules: [], pitfalls: [], slug: null, role: null };
   // The module first, the setting second. This code reads `dbApi` directly: the
   // `memory_*` tables belong to `@timon/db` and stay readable while the
@@ -1474,7 +1479,7 @@ export function collectMemoryInjection(agentName: string, cfg: AgentConfig, miss
   // rules for a module the user switched off.
   if (!moduleActive(MEMORY_MODULE_ID)) return empty;
   if (!settingBool('TIMON_MEMORY_INJECTION_ENABLED')) return empty;
-  const slug = cfg.project ?? projectFromCwd(cfg.cwd);
+  const slug = projectForMission(cfg, taskProject);
   const role = cfg.role ?? null; // agent's trade → cross-cutting role rules
   // Cross-project digest: gated on the FLAG (not on project==null) → works
   // for _main AND every project-less specialist agent. Placed first
@@ -1662,13 +1667,13 @@ export function parseExtraSkills(json: string | null | undefined): string[] {
 }
 
 /**
- * The project whose skills and extra folders a mission gets: its agent's, or
- * the project of the task it runs when the agent has none (#636). A shared
- * agent works in a task's worktree, whose path under the Timon home names no
- * project. The task comes last so an agent attached to a project keeps it, and
- * a mission without a task still gets no project.
+ * The project whose skills, extra folders and memory a mission gets: its
+ * agent's, or the project of the task it runs when the agent has none (#636).
+ * A shared agent works in a task's worktree, whose path under the Timon home
+ * names no project. The task comes last so an agent attached to a project keeps
+ * it, and a mission without a task still gets no project.
  */
-function projectForMission(cfg: Pick<AgentConfig, 'project' | 'cwd'>, taskProject: string | null | undefined): string | null {
+export function projectForMission(cfg: Pick<AgentConfig, 'project' | 'cwd'>, taskProject: string | null | undefined): string | null {
   return cfg.project || projectFromCwd(cfg.cwd) || taskProject || null;
 }
 
@@ -1908,7 +1913,7 @@ export type PromptLaunch = {
   preamble?: PreambleMode | null;
   /** Another agent delegated it and waits for its outcome (`isDelegatedJob`). */
   delegated?: boolean;
-  /** The project of the task the mission runs: an agent without a project gets that project's skills. */
+  /** The project of the task the mission runs: an agent without a project gets that project's skills and memory. */
   taskProject?: string | null;
 };
 
@@ -1958,7 +1963,7 @@ export function buildPromptSegments(
   // mode changed mid-mission reaches the preamble with the CLI's relaunch.
   const mode = resolvedPermissionModeFor(backend.name, cfg.permission_mode);
   const unguarded = runsUnguarded(mode);
-  const inj = readOnly ? NO_MEMORY_INJECTION : collectMemoryInjection(agentName, cfg, missionText);
+  const inj = readOnly ? NO_MEMORY_INJECTION : collectMemoryInjection(agentName, cfg, missionText, launch.taskProject);
   const vault = readOnly ? '' : configuredVaultRoot();
   const memory = formatMemoryInjection(inj);
   const shownAs = readAgentDisplayName(cfg.display_name);
