@@ -1,8 +1,8 @@
 /**
  * Automatic mission titles (TODO #358): the rank of the sources is a cliquet
  * — a title the user or the launcher set is never overwritten by the one the
- * daemon generates — and the one-shot runs once per mission, only for a
- * conversation the user opened by hand.
+ * daemon generates — and the one-shot runs once per mission, twice if the
+ * first call failed, only for a conversation the user opened by hand.
  *
  * `npm test -- src/mission-titles.test.ts`
  */
@@ -23,7 +23,7 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-mission-titles-test-'
 
 const { dbApi } = await import('./db.js');
 const { bus } = await import('./bus.js');
-const { generateMissionTitle, startMissionTitles, sanitizeTitle, missionTitleEligible, missionInTitleWindow, humanMessageText, TITLE_WINDOW_MESSAGES } = await import('./mission-titles.js');
+const { generateMissionTitle, startMissionTitles, sanitizeTitle, missionTitleEligible, missionInTitleWindow, humanMessageText, TITLE_MAX_ATTEMPTS, TITLE_WINDOW_MESSAGES } = await import('./mission-titles.js');
 const { registerRoutes } = await import('./plugins-bundled/missions/routes.js');
 
 type TitleEvent = Extract<BusEvent, { kind: 'mission_title_changed' }>;
@@ -243,22 +243,174 @@ test('the one-shot runs once per mission, even on a replayed turn_complete', asy
   }
 });
 
-test('a failed turn does not generate; a failed one-shot is logged and never retried', async () => {
-  oneShotCalls.length = 0;
+test('a failed turn does not generate; a failed one-shot is tried once more, then never again', async () => {
+  let calls = 0;
   const id = conversation();
-  const titles = startMissionTitles({ resolveLlm: LOCAL, oneShot: async () => { throw new Error('quota'); } });
+  const titles = startMissionTitles({ resolveLlm: LOCAL, oneShot: async () => { calls += 1; throw new Error('timeout'); } });
   try {
     bus.publish({ kind: 'turn_complete', missionId: id, outcome: 'failed' });
     await titles.idle();
     assert.equal(dbApi.getMission(id)?.title_generation, 0, 'a failed turn claims nothing');
     bus.publish({ kind: 'turn_complete', missionId: id });
     await titles.idle();
-    assert.equal(dbApi.getMission(id)?.title, null);
-    assert.equal(dbApi.getMission(id)?.title_generation, 1, 'claimed: no second quota hit');
+    assert.equal(calls, 1);
+    assert.equal(dbApi.getMission(id)?.title_generation, 0, 'the claim is given back');
+    for (let i = 0; i < 3; i += 1) {
+      bus.publish({ kind: 'turn_started', missionId: id, at: Date.now() });
+      bus.publish({ kind: 'turn_complete', missionId: id });
+      await titles.idle();
+    }
+    assert.equal(calls, TITLE_MAX_ATTEMPTS, 'two calls at most');
+    assert.deepEqual([dbApi.getMission(id)?.title, dbApi.getMission(id)?.title_generation], [null, 1], 'claimed for good');
     assert.equal(await generateMissionTitle(id, { resolveLlm: LOCAL, oneShot: answering('Tard') }), 'skipped');
   } finally {
     titles.stop();
   }
+});
+
+test('the retry titles the mission, and an empty answer is not a failure', async () => {
+  const id = conversation();
+  assert.equal(await generateMissionTitle(id, { resolveLlm: LOCAL, oneShot: async () => { throw new Error('timeout'); } }), 'failed');
+  assert.equal(await generateMissionTitle(id, { resolveLlm: LOCAL, oneShot: answering('Relecture du README') }), 'written');
+  assert.deepEqual([dbApi.getMission(id)?.title, dbApi.getMission(id)?.title_generation], ['Relecture du README', 1]);
+
+  const empty = conversation();
+  assert.equal(await generateMissionTitle(empty, { resolveLlm: LOCAL, oneShot: answering('  ') }), 'kept');
+  assert.equal(dbApi.getMission(empty)?.title_generation, 1, 'the claim is not given back');
+  assert.equal(await generateMissionTitle(empty, { resolveLlm: LOCAL, oneShot: answering('Encore') }), 'skipped');
+});
+
+test('the mission is titled while its first turn still runs, without holding the launch', async () => {
+  oneShotCalls.length = 0;
+  const id = conversation();
+  const titles = startMissionTitles({ resolveLlm: LOCAL, oneShot: answering('Relecture du README') });
+  try {
+    bus.publish({ kind: 'turn_started', missionId: id, at: Date.now() });
+    assert.equal(oneShotCalls.length, 0, 'nothing runs inside the launch');
+    say(id, 'Peux-tu relire le README du projet et corriger les fautes ?');
+    await titles.idle();
+    assert.deepEqual([dbApi.getMission(id)?.title, dbApi.getMission(id)?.title_source], ['Relecture du README', 'generated']);
+    bus.publish({ kind: 'turn_complete', missionId: id });
+    await titles.idle();
+    assert.equal(oneShotCalls.length, 1, 'the end of the turn costs nothing more');
+  } finally {
+    titles.stop();
+  }
+});
+
+test('a turn that ends before its title call fails still gets the retry', async () => {
+  let fail: (err: Error) => void = () => {};
+  let calls = 0;
+  const id = conversation();
+  const oneShot = (): Promise<string> => {
+    calls += 1;
+    return calls === 1 ? new Promise((_resolve, reject) => { fail = reject; }) : Promise.resolve('Relecture du README');
+  };
+  const titles = startMissionTitles({ resolveLlm: LOCAL, oneShot });
+  try {
+    bus.publish({ kind: 'turn_started', missionId: id, at: Date.now() });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(calls, 1);
+    bus.publish({ kind: 'turn_complete', missionId: id });
+    fail(new Error('timeout'));
+    await titles.idle();
+    assert.equal(calls, 2);
+    assert.equal(dbApi.getMission(id)?.title, 'Relecture du README');
+  } finally {
+    titles.stop();
+  }
+});
+
+test('a launch that failed spends no title call', async () => {
+  oneShotCalls.length = 0;
+  const refused = conversation();
+  const missingBinary = conversation();
+  const titles = startMissionTitles({ resolveLlm: LOCAL, oneShot: answering('Titre') });
+  try {
+    // Refused before the process: `mission_started` went out, no turn ever opened.
+    bus.publish({ kind: 'mission_started', missionId: refused, agent: 'timon.main', channel: null, ownerUserId: null, at: Date.now() });
+    dbApi.finishMission(refused, 'failed', -1, 'crash');
+    // A binary that does not exist: the turn opened, the process never lived.
+    bus.publish({ kind: 'turn_started', missionId: missingBinary, at: Date.now() });
+    dbApi.finishMission(missingBinary, 'failed', 1, 'crash');
+    await titles.idle();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(oneShotCalls.length, 0);
+    for (const id of [refused, missingBinary]) {
+      assert.deepEqual([dbApi.getMission(id)?.title, dbApi.getMission(id)?.title_generation], [null, 0]);
+    }
+  } finally {
+    titles.stop();
+  }
+});
+
+test('a mission launched for a parent, a task or a routine is excluded before its lineage is written', async () => {
+  oneShotCalls.length = 0;
+  const titles = startMissionTitles({ resolveLlm: LOCAL, oneShot: answering('Titre') });
+  try {
+    for (const meta of [{ parent_mission_id: 'm1' }, { task_id: 't1' }, { routine_id: 'r1' }]) {
+      const id = randomUUID();
+      dbApi.createMission(id, 'timon.main', 'brief', { channel: 'api', meta });
+      assert.equal(missionTitleEligible(dbApi.getMission(id)!), false, JSON.stringify(meta));
+    }
+    const chat = randomUUID();
+    dbApi.createMission(chat, 'timon.main', 'bonjour', { channel: 'chat', meta: { surface: 'web', task_id: '' } });
+    assert.equal(missionTitleEligible(dbApi.getMission(chat)!), true, 'a meta that names no lineage changes nothing');
+
+    // A plugin's parent is in no meta: it is on the row once the spawn has returned.
+    const child = randomUUID();
+    dbApi.createMission(child, 'timon.main', 'brief', { channel: 'plugin:demo' });
+    bus.publish({ kind: 'turn_started', missionId: child, at: Date.now() });
+    await Promise.resolve();
+    dbApi.setMissionLineage(child, { parentMissionId: chat });
+    await titles.idle();
+    assert.equal(oneShotCalls.length, 0);
+    assert.equal(dbApi.getMission(child)?.title_generation, 0);
+  } finally {
+    titles.stop();
+  }
+});
+
+test('a first message with no text claims nothing: the next message with text brings the title', async () => {
+  const files = { text: '\n\n<attachments>\n- `/home/x/a.pdf` (a.pdf, 1 KB, application/pdf)\n</attachments>', parts: [{ kind: 'instruction', label: 'attachments', text: 'x' }] };
+  const titles = startMissionTitles({ resolveLlm: LOCAL, oneShot: answering('Analyse de la capture') });
+  try {
+    for (const first of [
+      (id: string) => say(id, [{ type: 'image', source: {} }]),
+      (id: string) => say(id, files.text, { origin: { presentation: { version: 1, parts: files.parts } } }),
+    ]) {
+      oneShotCalls.length = 0;
+      const id = conversation('');
+      bus.publish({ kind: 'turn_started', missionId: id, at: Date.now() });
+      first(id);
+      await titles.idle();
+      bus.publish({ kind: 'turn_complete', missionId: id });
+      await titles.idle();
+      assert.deepEqual([oneShotCalls.length, dbApi.getMission(id)?.title_generation], [0, 0]);
+      say(id, 'Que montre cette capture ?');
+      bus.publish({ kind: 'turn_complete', missionId: id });
+      await titles.idle();
+      assert.equal(dbApi.getMission(id)?.title, 'Analyse de la capture');
+      assert.ok(!oneShotCalls[0]?.includes('a.pdf'), 'the paths are not read');
+    }
+  } finally {
+    titles.stop();
+  }
+  const withText = [{ kind: 'text', text: 'Résume' }, ...files.parts];
+  assert.ok(humanMessageText(JSON.stringify({ type: 'user', message: { content: `Résume${files.text}` }, origin: { presentation: { parts: withText } } })));
+});
+
+test('a rename during a call that fails is kept, and brings no retry', async () => {
+  const id = conversation();
+  let fail: (err: Error) => void = () => {};
+  const running = generateMissionTitle(id, { resolveLlm: LOCAL, oneShot: () => new Promise((_resolve, reject) => { fail = reject; }) });
+  await new Promise((r) => setTimeout(r, 10));
+  dbApi.setMissionTitle(id, 'Le mien');
+  fail(new Error('timeout'));
+  assert.equal(await running, 'failed');
+  assert.deepEqual([dbApi.getMission(id)?.title, dbApi.getMission(id)?.title_source, dbApi.getMission(id)?.title_generation], ['Le mien', 'manual', 1]);
+  assert.equal(dbApi.releaseMissionTitleGeneration(id), false);
+  assert.equal(await generateMissionTitle(id, { resolveLlm: LOCAL, oneShot: answering('Encore') }), 'skipped');
 });
 
 test('race: a manual rename during an in-flight generation wins', async () => {

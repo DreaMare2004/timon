@@ -2175,7 +2175,7 @@ export type SpawnOptions = {
    * TODO #358): a task title, a workflow node, the `title` of `mission_spawn`
    * or `timon spawn --title`. Written before the first turn; an automatic title
    * never overwrites it. Null or absent: a conversation the user opened gets a
-   * generated one at the end of its first turn.
+   * generated one as its first turn starts.
    */
   title?: string | null;
   /** What the thread opens on, before its first turn: an exchange Timon held itself (`onboarding-first-answer.ts`). */

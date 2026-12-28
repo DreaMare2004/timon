@@ -7,9 +7,9 @@
  *   n    — the child's rank among its parent's children, by start time, from 1.
  *
  * Two moments name a child: its spawn, when the parent already has a title; and
- * the parent getting its first title later — the common case, since a
- * conversation delegates during its first turn and its title lands at the end
- * of it. The second pass only fills children that have NO title: a preset, a
+ * the parent getting its first title later, since a conversation's title is
+ * generated while its first turn runs and the turn may delegate before it
+ * lands. The second pass only fills children that have NO title: a preset, a
  * rename or a title the launcher gave is never replaced. Naming a child
  * announces its title on the bus, which names its own children in turn.
  */

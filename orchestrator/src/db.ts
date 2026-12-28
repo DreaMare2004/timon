@@ -1783,12 +1783,13 @@ if (!cols.includes('turn_opened_event')) db.exec(`ALTER TABLE missions ADD COLUM
 if (!cols.includes('asked_by')) db.exec(`ALTER TABLE missions ADD COLUMN asked_by TEXT`);
 // Where `title` came from (TODO #358): `manual` (the user renamed it), `preset`
 // (the launcher named it at spawn), `native` (read from the CLI's own session)
-// or `generated` (a one-shot at the end of the first turn). NULL = no title.
+// or `generated` (a one-shot as the first turn starts). NULL = no title.
 // The rank decides who may overwrite whom: manual and preset are never touched
 // by native or generated. A title that predates the column was typed by the
 // user — the only way one could exist — so it is marked `manual`.
 // `title_generation` is the per-mission idempotence marker of the one-shot
-// (same pattern as `tasks.return_notified`): 0 = never attempted, 1 = claimed.
+// (same pattern as `tasks.return_notified`): 0 = to do (never attempted, or
+// given back once by a failed call), 1 = claimed.
 // Claimed BEFORE the asynchronous generation starts, so a replayed turn or a
 // second `turn_complete` never pays a second one-shot. Every mission that
 // predates the column is marked claimed at once: the one-shot belongs to the
@@ -3792,7 +3793,7 @@ export type MissionRow = {
   title: string | null;
   /** Where `title` came from (`mission-titles.ts`): manual > preset > native > generated. NULL = no title. */
   title_source: MissionTitleSource | null;
-  /** 1 once the one-shot title generation has been claimed for this mission (never twice). */
+  /** 1 while the one-shot title generation is claimed: for good, unless a failed call gives it back. */
   title_generation: number;
   /** Work return already delivered to the pilot for the current turn. */
   return_notified: number;
@@ -6469,17 +6470,18 @@ function resolveNotificationOwner(n: {
 }
 
 /** Ids a mission's source meta names as its lineage, before the row's columns are set. */
-function lineageOfSourceMeta(sourceMeta: string | null): { parent: string | null; task: string | null } {
-  if (!sourceMeta) return { parent: null, task: null };
+export function lineageOfSourceMeta(sourceMeta: string | null): { parent: string | null; task: string | null; routine: string | null } {
+  if (!sourceMeta) return { parent: null, task: null, routine: null };
   try {
     const meta = JSON.parse(sourceMeta) as Record<string, unknown> | null;
-    if (meta === null || typeof meta !== 'object') return { parent: null, task: null };
+    if (meta === null || typeof meta !== 'object') return { parent: null, task: null, routine: null };
     return {
       parent: typeof meta.parent_mission_id === 'string' ? meta.parent_mission_id : null,
       task: typeof meta.task_id === 'string' ? meta.task_id : null,
+      routine: typeof meta.routine_id === 'string' ? meta.routine_id : null,
     };
   } catch {
-    return { parent: null, task: null };
+    return { parent: null, task: null, routine: null };
   }
 }
 
@@ -10013,7 +10015,7 @@ export const dbApi = {
    * automatic source ever overwrites. Null or blank clears BOTH the title and
    * its source — the list falls back to the first message — but does NOT re-arm
    * the one-shot: `title_generation` stays as it was, because the generation
-   * belongs to the first turn, which is over by the time anyone clears a title.
+   * names a conversation as it opens, never one whose title was just cleared.
    * The change is announced on the bus with who made it; a no-op write (same
    * title, same source) is announced too — the caller wanted it said.
    */
@@ -10053,15 +10055,25 @@ export const dbApi = {
     return changed > 0;
   },
   /**
-   * Claims the one-shot generation of a mission's title: true exactly once per
-   * mission, and only while it has no title at all. The claim is the
-   * idempotence marker; it is taken before the one-shot runs, so a failed
-   * generation is not retried either (a title is a nicety, a second quota hit
-   * is not).
+   * Claims the one-shot generation of a mission's title: true once until it is
+   * released, and only while the mission has no title at all. The claim is the
+   * idempotence marker; it is taken before the one-shot runs, so two events
+   * never pay for the same title.
    */
   claimMissionTitleGeneration(id: string): boolean {
     return db.prepare(
       `UPDATE missions SET title_generation = 1 WHERE id = ? AND title_generation = 0 AND title IS NULL`,
+    ).run(id).changes > 0;
+  },
+  /**
+   * Gives back the claim of a generation that FAILED, so it can be tried again;
+   * the caller bounds how often (`mission-titles.ts`). Refused once the mission
+   * has a title: a rename made during the call is not reopened.
+   */
+  releaseMissionTitleGeneration(id: string): boolean {
+    return db.prepare(
+      `UPDATE missions SET title_generation = 0
+        WHERE id = ? AND title_generation = 1 AND title IS NULL AND title_source IS NULL`,
     ).run(id).changes > 0;
   },
   setMissionSummary(id: string, summary: string, throughEventId: number): void {
