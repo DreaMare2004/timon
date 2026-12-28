@@ -418,6 +418,8 @@ The conversation goes on when you open another page of Timon or another mission.
 
 A small microphone on the edge of the sun shows whether yours is on or muted.
 
+You can swap the sun for another look. Under **Settings → Interface → Voice → Call sphere**, choose **Change**: each style plays a short made-up call, without using your microphone. Timon comes with **Sun**, the default, **Bars**, **Liquid** and **Dots**, and a [plugin](../plugins/voice.md#call-sphere-styles) can add more. Everything above works the same with any of them. Your choice is kept for your account, on every device you use, and applies at once, even during a conversation. If a plugin's style breaks or its plugin is removed, you get the sun back. When your system asks for less motion, the shapes keep still and only their light changes.
+
 Click the conversation button again, or hang up from the sun's controls, to end the conversation. The microphone is released as soon as it ends. Dictation and a voice conversation never share the microphone: starting a conversation stops a dictation, which keeps what it wrote, and dictation waits for the end of the conversation.
 
 [Notification sounds](notifications.md#sounds) stay off from the moment the conversation connects until it ends, in every tab and window of the same browser, even while your microphone is muted. The notifications themselves still arrive, and the sounds you missed are not played afterwards.

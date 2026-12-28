@@ -1,12 +1,13 @@
 # Voice calls and speech synthesis
 
-API 40 defines three browser slots. A plugin can supply both kinds of engine. Register one settings component per engine through `ctx.slots.register`. Use the engine ID as the key. An ID must be unique within its slot across plugins.
+API 40 defines three browser slots, and API 43 adds a fourth for the look of the [call sphere](#call-sphere-styles). A plugin can supply both kinds of engine. Register one settings component per engine through `ctx.slots.register`. Use the engine ID as the key. An ID must be unique within its slot across plugins.
 
 | Manifest kind | Slot | Permission | Registration field |
 | --- | --- | --- | --- |
 | `voice` | `voice.engine` (keyed) | `voice:engine` | `voice` of type [VoiceEngine](api-reference/type-aliases/VoiceEngine.md) |
 | `speech` | `speech.engine` (keyed) | `speech:engine` | `speech` of type [SpeechEngine](api-reference/type-aliases/SpeechEngine.md) |
 | `overlay` | `call.bubble` (single) | `call:bubble` | The component reads [CallBubbleContext](api-reference/type-aliases/CallBubbleContext.md) through `useCallBubble()` from `@timon/ui` |
+| any | `call.sphere.style` (keyed) | `call:sphere` | `sphere` of type [CallSphereOptions](api-reference/type-aliases/CallSphereOptions.md) |
 
 ## Destinations and consent
 
@@ -62,6 +63,36 @@ ctx.slots.register({ slot: 'call.bubble', bubble: { frame: 'none' } }, Ring);
 - `none` is what the product bubble uses. The component fills a square with a round figure and nothing around it. The person drags it, resizes it with the wheel or two fingers, and points at it to see the controls. Draw at any size and keep to the disc: Timon takes the pointer there and lets clicks in the corners reach the page. Once the call is over, the component is unmounted and Timon says why it ended.
 
 Timon draws the call controls itself, above dialogs: the microphone state and a hang-up button, with the service from your manifest. In a window, they are its bar. With `none`, a small microphone mark stays on the edge of the disc, and the name, the mute button, the way back to the conversation and the hang-up button appear beside it on hover, focus or tap. The way back is hidden while that conversation is on screen. The controls stay in view when the sound is blocked, on a problem, once the call is over, and while a dialog covers the bubble. The bubble cannot replace them. If your plugin opens a native modal `<dialog>`, Timon puts its controls inside it while it is open, so they stay clickable: leave the `[data-timon-call-guard]` element there. While the person is muted, the engine receives silence from both `stream` and `onPcm`. When they hang up, Timon cuts the microphone and the sound first, then aborts the engine's signal.
+
+## Call sphere styles
+
+The product bubble shows a sphere that moves with the voices. Since API 43, a plugin can add its own style to the list the person picks from in **Settings → Interface → Voice → Call sphere**. It changes the drawing only: to replace the whole bubble, use `call.bubble`.
+
+```js
+import { useCallSphere } from '@timon/ui'
+
+export function apply(ctx) {
+  return ctx.slots.register({ slot: 'call.sphere.style', key: 'orbit', sphere: { label: 'Orbit' } }, Orbit)
+}
+```
+
+Declare the slot in `client.slots` with the `call:sphere` permission and `apiVersion: 43`; one is refused without the other. `label` is the name in the list, 1 to 80 characters. The key takes up to 40 lowercase letters, digits and hyphens. Timon stores the person's choice under your plugin ID and this key, so keep both from one version to the next. A plugin can register several styles.
+
+The component takes no props. `useCallSphere()` returns a [CallSphereContext](api-reference/type-aliases/CallSphereContext.md) and nothing else about the call:
+
+- `activity` is `hearing` while the person talks, `working` while the agent is on a request, `speaking` while the voice talks, and `listening` otherwise.
+- `levels()` returns how loud the `person` and the `voice` are, from 0 to 1 and already smoothed. Read it in an animation frame and write to the DOM, never into React state.
+
+A style gets no turn, no name, no audio and no command. Keep to these rules:
+
+- Fill the box, a square of any size, from the picker's small preview to a sphere the person enlarged. Timon clips what goes past it.
+- Draw a round figure of about 80% of the box, without a border: the person drags the sphere by its disc, and the microphone mark sits on its edge.
+- Use the theme's colours, such as `hsl(var(--primary))`, so the style works in light and dark.
+- Under `prefers-reduced-motion`, keep the figure still and let only its light answer. `levels()` already rises and falls slowly then.
+
+Timon keeps the clicks and the focus for itself, and hides the drawing from screen readers. The picker plays each style with made-up levels, without opening the microphone.
+
+If the component throws, while rendering or in an animation frame, the default style takes its place. It also does when the plugin is turned off or removed. The person's choice is kept, and the style comes back with the plugin. Template: [`examples/plugin-call-sphere-style`](examples.md#call-sphere-style).
 
 ## Sounds during a call
 
