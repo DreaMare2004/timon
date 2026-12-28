@@ -384,21 +384,30 @@ test('a pin that hangs silently never holds the report, is asked once per file, 
   const until = async (done: () => boolean, ms: number): Promise<void> => {
     for (const end = Date.now() + ms; !done() && Date.now() < end;) await new Promise((r) => { setTimeout(r, 25); });
   };
+  // `diagnose()` also runs `gh --version` and `docker info` in line: on a loaded machine they alone took over a
+  // second. Pinned to a missing file they are never started, so the time measured below is the pin's.
+  const absent = join(dir, 'absent');
+  const others = { gh: absent, docker: absent };
+  let ticks = 0;
+  let clock: NodeJS.Timeout | undefined;
   resetBinaryIdentityCache();
   try {
-    setConfig(TimonConfigSchema.parse({ host: { binaries: { codex: silent } } }));
-    let ticks = 0;
-    const clock = setInterval(() => { ticks++; }, 20);
+    // A first report without the pin pays for what is probed once per process (systemd).
+    setConfig(TimonConfigSchema.parse({ host: { binaries: others } }));
+    diagnose();
+
+    setConfig(TimonConfigSchema.parse({ host: { binaries: { ...others, codex: silent } } }));
+    clock = setInterval(() => { ticks++; }, 20);
     const started = Date.now();
     const first = diagnose().binaries.find((b) => b.name === 'codex')!;
     diagnose();
     const took = Date.now() - started;
-    assert.ok(took < 1_000, `the report took ${took} ms`);
+    // A report that waited for the pin would take at least the 3 s `doctor.ts` gives it to answer.
+    assert.ok(took < 2_500, `the report took ${took} ms`);
     assert.equal(first.error, undefined, 'never asked yet: nothing to say');
     await until(() => runs() >= 1, 2_000);
     // The probe runs while the event loop keeps turning.
     await new Promise((r) => { setTimeout(r, 300); });
-    clearInterval(clock);
     assert.ok(ticks >= 5, `the event loop was held: ${ticks} ticks`);
     assert.equal(runs(), 1, 'two reports, one run: the second waits for the first');
 
@@ -414,6 +423,8 @@ test('a pin that hangs silently never holds the report, is asked once per file, 
     await refreshPinnedIdentities({ fresh: true });
     assert.equal(runs(), 2, 'the CLI asks the program again');
   } finally {
+    // Here, not after its last use: left running by a failed assertion, it would hold the file until its time limit.
+    clearInterval(clock);
     resetConfig();
     resetBinaryIdentityCache();
     rmSync(dir, { recursive: true, force: true });
