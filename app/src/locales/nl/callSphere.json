@@ -10,9 +10,17 @@
     "saveError": "Je keuze kon niet worden opgeslagen.",
     "styles": {
       "star": "Zon",
-      "bars": "Balken",
-      "liquid": "Vloeibaar",
-      "dots": "Stippen"
+      "quantum": "Kwantum",
+      "bricks": "Bouwstenen",
+      "dither": "Pixels",
+      "caustics": "Waterlicht",
+      "storm": "Onweer",
+      "terminal": "Terminal",
+      "planet": "Planeet",
+      "radar": "Radar",
+      "tiles": "Ledwand",
+      "meadow": "Weide",
+      "thermal": "Warmtebeeld"
     }
   }
 }

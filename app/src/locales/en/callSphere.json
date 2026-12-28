@@ -10,9 +10,17 @@
     "saveError": "Your choice could not be saved.",
     "styles": {
       "star": "Sun",
-      "bars": "Bars",
-      "liquid": "Liquid",
-      "dots": "Dots"
+      "quantum": "Quantum",
+      "bricks": "Bricks",
+      "dither": "Pixels",
+      "caustics": "Water light",
+      "storm": "Storm",
+      "terminal": "Terminal",
+      "planet": "Planet",
+      "radar": "Radar",
+      "tiles": "LED wall",
+      "meadow": "Meadow",
+      "thermal": "Thermal"
     }
   }
 }

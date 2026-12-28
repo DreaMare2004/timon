@@ -10,9 +10,17 @@
     "saveError": "Não foi possível salvar sua escolha.",
     "styles": {
       "star": "Sol",
-      "bars": "Barras",
-      "liquid": "Líquido",
-      "dots": "Pontos"
+      "quantum": "Quântico",
+      "bricks": "Blocos",
+      "dither": "Pixels",
+      "caustics": "Reflexos d’água",
+      "storm": "Tempestade",
+      "terminal": "Terminal",
+      "planet": "Planeta",
+      "radar": "Radar",
+      "tiles": "Painel de LED",
+      "meadow": "Campina",
+      "thermal": "Térmico"
     }
   }
 }

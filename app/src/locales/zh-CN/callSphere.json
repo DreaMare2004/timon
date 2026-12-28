@@ -10,9 +10,17 @@
     "saveError": "无法保存你的选择。",
     "styles": {
       "star": "太阳",
-      "bars": "条形",
-      "liquid": "液体",
-      "dots": "圆点"
+      "quantum": "量子",
+      "bricks": "积木",
+      "dither": "像素",
+      "caustics": "水光",
+      "storm": "风暴",
+      "terminal": "终端",
+      "planet": "星球",
+      "radar": "雷达",
+      "tiles": "LED 墙",
+      "meadow": "草地",
+      "thermal": "热成像"
     }
   }
 }

@@ -10,9 +10,17 @@
     "saveError": "선택을 저장하지 못했습니다.",
     "styles": {
       "star": "태양",
-      "bars": "막대",
-      "liquid": "액체",
-      "dots": "점"
+      "quantum": "양자",
+      "bricks": "블록",
+      "dither": "픽셀",
+      "caustics": "물빛",
+      "storm": "폭풍",
+      "terminal": "터미널",
+      "planet": "행성",
+      "radar": "레이더",
+      "tiles": "LED 월",
+      "meadow": "초원",
+      "thermal": "열화상"
     }
   }
 }

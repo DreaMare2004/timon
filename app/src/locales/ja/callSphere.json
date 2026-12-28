@@ -10,9 +10,17 @@
     "saveError": "選択を保存できませんでした。",
     "styles": {
       "star": "太陽",
-      "bars": "バー",
-      "liquid": "リキッド",
-      "dots": "ドット"
+      "quantum": "量子",
+      "bricks": "ブロック",
+      "dither": "ピクセル",
+      "caustics": "水の光",
+      "storm": "嵐",
+      "terminal": "ターミナル",
+      "planet": "惑星",
+      "radar": "レーダー",
+      "tiles": "LEDウォール",
+      "meadow": "草原",
+      "thermal": "サーモ"
     }
   }
 }

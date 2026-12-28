@@ -1,7 +1,7 @@
 /**
  * The styles of the call sphere: the default one until a person chooses, the
- * same choice wherever they sign in, and the default again when the style of a
- * plugin breaks or goes away.
+ * same choice wherever they sign in, and the default again when a style breaks,
+ * goes away or cannot be drawn.
  */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
@@ -10,10 +10,11 @@ import { JSDOM } from 'jsdom';
 import { announceAccount } from '@/lib/account-change';
 import { grantClientPermissions } from '@/lib/plugin-host/plugin-permissions';
 import { declareSlot, register, resetSlotsForTests, slotKind } from '@/lib/plugin-host/slots';
+import { fakeWebgl } from './sphere-styles/fake-webgl.test-helper';
 
 type Daemon = { style: string | null; puts: unknown[]; refuse: boolean };
 
-async function mount(t: TestContext, options: { stored?: string | null; reduced?: boolean } = {}) {
+async function mount(t: TestContext, options: { stored?: string | null; reduced?: boolean; webgl?: boolean } = {}) {
   resetSlotsForTests();
   if (!slotKind('call.sphere.style')) declareSlot('call.sphere.style', 'keyed');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
@@ -21,8 +22,18 @@ async function mount(t: TestContext, options: { stored?: string | null; reduced?
   const listeners: Array<() => void> = [];
   const frames = new Map<number, FrameRequestCallback>();
   let frame = 0;
+  let clock = 0;
+  const gpu = fakeWebgl();
+  // One context a canvas, as a browser gives it; three.js asks for `webgl2` and gets none.
+  const contexts = new WeakMap<object, unknown>();
+  dom.window.HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string) {
+    if (type === '2d') return { drawImage() {} };
+    if (type !== 'webgl' || options.webgl === false) return null;
+    if (!contexts.has(this)) contexts.set(this, gpu.context());
+    return contexts.get(this);
+  } as unknown as HTMLCanvasElement['getContext'];
   Object.assign(dom.window, {
-    matchMedia: () => ({ matches: options.reduced ?? false, addEventListener() {}, removeEventListener() {} }),
+    matchMedia: (query: string) => ({ matches: query.includes('reduced-motion') && (options.reduced ?? false), addEventListener() {}, removeEventListener() {} }),
     requestAnimationFrame: (run: FrameRequestCallback) => { frames.set(++frame, run); return frame; },
     cancelAnimationFrame: (id: number) => { frames.delete(id); },
   });
@@ -61,8 +72,14 @@ async function mount(t: TestContext, options: { stored?: string | null; reduced?
     for (let i = 0; i < images; i += 1) {
       const due = [...frames.values()];
       frames.clear();
-      for (const run of due) run((i + 1) * 16);
+      clock += 16;
+      for (const run of due) run(clock);
     }
+  };
+  /** A shader is fetched, then drawn over the next images. */
+  const until = async (ready: () => boolean) => {
+    for (let i = 0; i < 200 && !ready(); i += 1) await act(() => play(1));
+    assert.ok(ready(), 'never happened');
   };
   t.after(async () => {
     await act(() => root.unmount());
@@ -74,7 +91,7 @@ async function mount(t: TestContext, options: { stored?: string | null; reduced?
   });
   const $ = (selector: string) => dom.window.document.querySelector<HTMLElement>(selector);
   return {
-    dom, daemon, act, show, play, $, choice,
+    dom, daemon, act, show, play, until, $, choice, gpu, root,
     all: (selector: string) => Array.from(dom.window.document.querySelectorAll<HTMLElement>(selector)),
     drawn: () => $('[data-call-sphere-style]')?.dataset.callSphereStyle ?? null,
     text: () => dom.window.document.body.textContent ?? '',
@@ -91,29 +108,104 @@ test('nobody chose anything: the call paints the default sphere alone, in the bo
   assert.match(root.children[0]!.className, /opacity-95.*box/, 'the element the call always had');
 });
 
-test('the style of the account is the one of the call, and moves with the sound', async (t) => {
-  const page = await mount(t, { stored: 'bars' });
+test('the style of the account is the one of the call, moves with it and gives its context back', async (t) => {
+  const page = await mount(t, { stored: 'quantum' });
   announceAccount('ada');
   await page.show('call');
-  assert.equal(page.drawn(), 'bars');
-  const heights = () => page.all('rect').map((bar) => bar.getAttribute('height'));
-  const rest = heights();
+  assert.equal(page.drawn(), 'quantum');
+  await page.until(() => page.gpu.log.drawn > 0);
+  const drawn = page.gpu.log.drawn;
+  const anim = () => page.gpu.log.uniforms.get('uAnim')![0]!;
+  const before = anim();
   page.play(40);
-  assert.notDeepEqual(heights(), rest);
+  assert.equal(page.gpu.log.drawn, drawn + 40);
+  assert.ok(anim() > before);
+  assert.ok(page.gpu.log.uniforms.get('uOutput')![0]! > 0.4, 'the voice is what is heard');
+  assert.equal(page.gpu.live(), 1);
   // An id nothing answers to, and another account that chose nothing.
   await page.act(() => { page.daemon.style = 'gone:away'; announceAccount('bob'); });
   assert.equal(page.drawn(), null);
+  assert.equal(page.gpu.live(), 0);
 });
 
 test('with reduced motion nothing travels, only the light answers', async (t) => {
-  const page = await mount(t, { stored: 'liquid', reduced: true });
+  const page = await mount(t, { stored: 'storm', reduced: true });
   announceAccount('still');
   await page.show('call');
-  const shapes = () => page.all('path').map((path) => path.getAttribute('d'));
-  const rest = shapes();
+  await page.until(() => page.gpu.log.drawn > 0);
+  const drawn = page.gpu.log.drawn;
   page.play(60);
-  assert.deepEqual(shapes(), rest);
-  assert.ok(Number(page.$('svg')!.style.opacity) >= 0.7);
+  assert.equal(page.gpu.log.drawn, drawn);
+  assert.ok(Number(page.$('canvas')!.style.opacity) >= 0.7);
+});
+
+test('a style that was removed is the default sphere, without a word', async (t) => {
+  for (const stored of ['bars', 'liquid', 'dots']) {
+    await t.test(stored, async (inner) => {
+      const page = await mount(inner, { stored });
+      announceAccount('ada');
+      await page.show('call');
+      assert.equal(page.drawn(), null);
+      await page.show('settings');
+      assert.doesNotMatch(page.text(), /not available/);
+      await page.act(() => page.$('button')!.click());
+      assert.ok((page.$('input[type=radio]') as HTMLInputElement).checked);
+    });
+  }
+});
+
+test('without WebGL the default sphere takes the place of an orb', async (t) => {
+  const page = await mount(t, { stored: 'bricks', webgl: false });
+  announceAccount('old');
+  await page.show('call');
+  await page.until(() => page.drawn() === null);
+  assert.match(page.$('#root')!.children[0]!.className, /opacity-95.*box/);
+});
+
+test('a context the browser takes back is waited for, then given up', async (t) => {
+  const page = await mount(t, { stored: 'radar' });
+  announceAccount('phone');
+  await page.show('call');
+  await page.until(() => page.gpu.log.drawn > 0);
+  const canvas = page.$('canvas')!;
+  const tell = (name: string) => canvas.dispatchEvent(new page.dom.window.Event(name, { cancelable: true }));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await React.act(async () => { tell('webglcontextlost'); });
+  const drawn = page.gpu.log.drawn;
+  page.play(5);
+  assert.equal(page.gpu.log.drawn, drawn);
+  await React.act(async () => { tell('webglcontextrestored'); t.mock.timers.tick(5000); });
+  page.play(5);
+  assert.ok(page.gpu.log.drawn > drawn);
+  assert.equal(page.drawn(), 'radar');
+  await React.act(async () => { tell('webglcontextlost'); t.mock.timers.tick(5000); });
+  assert.equal(page.drawn(), null);
+  t.mock.timers.reset();
+});
+
+test('the list of styles moves only the chosen orb and the one pointed at', async (t) => {
+  const page = await mount(t, { stored: 'planet' });
+  announceAccount('eve');
+  await page.show('settings');
+  await page.until(() => page.gpu.live() === 1);
+  await page.act(() => page.$('button')!.click());
+  assert.equal(page.all('input[type=radio]').length, 12);
+  // The chosen one twice (the summary row and the list), no context for the ten others.
+  await page.until(() => page.gpu.live() === 2);
+  assert.equal(page.all('canvas[data-orb-still]').length, 10);
+
+  const card = page.all('label')[1]!;
+  const point = (type: string) => page.act(() => { card.dispatchEvent(new page.dom.window.MouseEvent(type, { bubbles: true })); });
+  await point('pointerover');
+  await page.until(() => page.gpu.live() === 3);
+  assert.equal(page.all('canvas[data-orb-still]').length, 9);
+  await point('pointerout');
+  await page.until(() => page.gpu.live() === 2);
+
+  await page.act(() => page.$('button')!.click());
+  await page.until(() => page.gpu.live() === 1);
+  await page.act(() => page.root.render(null));
+  assert.equal(page.gpu.live(), 0);
 });
 
 test('the settings show every style, store the choice, and take it back when the daemon refuses', async (t) => {
@@ -123,11 +215,11 @@ test('the settings show every style, store the choice, and take it back when the
   assert.equal(page.all('input[type=radio]').length, 0, 'one row until asked for more');
   await page.act(() => page.$('button')!.click());
   const radios = () => page.all('input[type=radio]') as HTMLInputElement[];
-  assert.deepEqual(radios().map((radio) => radio.checked), [true, false, false, false]);
+  assert.deepEqual(radios().map((radio) => radio.checked), [true, ...new Array<boolean>(11).fill(false)]);
 
   await page.act(() => radios()[2]!.click());
   await page.choice.sphereChoiceSettled();
-  assert.deepEqual(page.daemon.puts, ['liquid']);
+  assert.deepEqual(page.daemon.puts, ['bricks']);
   assert.equal(radios()[2]!.checked, true);
   assert.equal(page.dom.window.localStorage.length, 1, 'the next call opens in it at once');
 

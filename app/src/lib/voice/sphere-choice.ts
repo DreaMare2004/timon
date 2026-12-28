@@ -16,6 +16,9 @@ import { machineLocalStorage } from '../machines/machine-storage';
  */
 const ENDPOINT = '/api/ui/prefs/call-sphere';
 const COPY = 'timon.calls.sphere.';
+/** Styles Timon no longer draws: whoever chose one is back on the default. */
+const RETIRED = new Set(['bars', 'liquid', 'dots']);
+const kept = (id: string | null): string | null => (id && !RETIRED.has(id) ? id : null);
 
 let owner: string | null = null;
 let style: string | null = null;
@@ -30,7 +33,7 @@ const copyKey = (account: string) => COPY + encodeURIComponent(account);
 
 function readCopy(account: string | null): string | null {
   if (!account) return null;
-  try { return machineLocalStorage()?.getItem(copyKey(account)) || null; } catch { return null; }
+  try { return kept(machineLocalStorage()?.getItem(copyKey(account)) ?? null); } catch { return null; }
 }
 
 function set(next: string | null): void {
@@ -47,7 +50,7 @@ function set(next: string | null): void {
 
 function styleOf(body: unknown): string | null {
   const value = (body as { style?: unknown } | null)?.style;
-  return typeof value === 'string' && value ? value : null;
+  return typeof value === 'string' ? kept(value) : null;
 }
 
 function load(): void {
