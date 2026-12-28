@@ -148,7 +148,6 @@ test('a style that was removed is the default sphere, without a word', async (t)
       assert.equal(page.drawn(), null);
       await page.show('settings');
       assert.doesNotMatch(page.text(), /not available/);
-      await page.act(() => page.$('button')!.click());
       assert.ok((page.$('input[type=radio]') as HTMLInputElement).checked);
     });
   }
@@ -187,32 +186,69 @@ test('the list of styles moves only the chosen orb and the one pointed at', asyn
   const page = await mount(t, { stored: 'planet' });
   announceAccount('eve');
   await page.show('settings');
-  await page.until(() => page.gpu.live() === 1);
+  /** The pictures share a context of their own, gone once the last one is taken. */
+  const settle = async (live: number) => {
+    await page.act(() => page.play(20));
+    await page.until(() => page.gpu.live() === live);
+  };
+  await settle(1);
+  // Collapsed: the default one, two orbs keeping still and the chosen one, moving.
+  assert.equal(page.all('canvas[data-orb-still]').length, 2);
   await page.act(() => page.$('button')!.click());
   assert.equal(page.all('input[type=radio]').length, 12);
-  // The chosen one twice (the summary row and the list), no context for the ten others.
-  await page.until(() => page.gpu.live() === 2);
+  await settle(1);
   assert.equal(page.all('canvas[data-orb-still]').length, 10);
 
   const card = page.all('label')[1]!;
   const point = (type: string) => page.act(() => { card.dispatchEvent(new page.dom.window.MouseEvent(type, { bubbles: true })); });
   await point('pointerover');
-  await page.until(() => page.gpu.live() === 3);
+  await settle(2);
   assert.equal(page.all('canvas[data-orb-still]').length, 9);
   await point('pointerout');
-  await page.until(() => page.gpu.live() === 2);
+  await settle(1);
 
   await page.act(() => page.$('button')!.click());
-  await page.until(() => page.gpu.live() === 1);
+  await settle(1);
+  assert.equal(page.all('canvas[data-orb-still]').length, 2);
   await page.act(() => page.root.render(null));
   assert.equal(page.gpu.live(), 0);
+});
+
+test('four styles show at once, the chosen one among them, and the others on demand', async (t) => {
+  const page = await mount(t, { stored: 'acme:tide' });
+  t.after(grantClientPermissions('acme', ['call:sphere']));
+  register({ slot: 'call.sphere.style', pluginId: 'acme', key: 'tide', sphere: { label: 'Tide' } }, () => 'Tide');
+  announceAccount('eve');
+  await page.show('settings');
+  const names = () => page.all('input[type=radio]').map((radio) => radio.nextElementSibling!.textContent);
+  const more = () => page.$('button')!;
+  const choose = (name: string) => page.act(async () => {
+    page.all('input[type=radio]')[names().indexOf(name)]!.click();
+    await page.choice.sphereChoiceSettled();
+  });
+
+  assert.deepEqual(names(), ['Sun', 'Quantum', 'Bricks', 'Tide'], 'a plugin style further down takes the last place');
+  assert.equal(more().textContent, 'See more');
+  assert.equal(more().getAttribute('aria-expanded'), 'false');
+
+  await page.act(() => more().click());
+  assert.equal(names().length, 13);
+  assert.equal(names().at(-1), 'Tide');
+  assert.equal(more().textContent, 'See less');
+  assert.equal(more().getAttribute('aria-expanded'), 'true');
+
+  await choose('Radar');
+  await page.act(() => more().click());
+  assert.deepEqual(names(), ['Sun', 'Quantum', 'Bricks', 'Radar']);
+  await choose('Sun');
+  assert.deepEqual(names(), ['Sun', 'Quantum', 'Bricks', 'Pixels']);
 });
 
 test('the settings show every style, store the choice, and take it back when the daemon refuses', async (t) => {
   const page = await mount(t);
   announceAccount('eve');
   await page.show('settings');
-  assert.equal(page.all('input[type=radio]').length, 0, 'one row until asked for more');
+  assert.equal(page.all('input[type=radio]').length, 4);
   await page.act(() => page.$('button')!.click());
   const radios = () => page.all('input[type=radio]') as HTMLInputElement[];
   assert.deepEqual(radios().map((radio) => radio.checked), [true, ...new Array<boolean>(11).fill(false)]);
@@ -267,7 +303,6 @@ test('a plugin adds a style: it gets who is heard and how loud, nothing else', a
 
   await page.show('settings');
   assert.match(page.text(), /not available/);
-  await page.act(() => page.$('button')!.click());
   await page.act(async () => { page.$('input[type=radio]')!.click(); await page.choice.sphereChoiceSettled(); });
   assert.equal(page.daemon.style, null, 'the default can be chosen for good while the other is away');
 });

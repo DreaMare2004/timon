@@ -1,9 +1,8 @@
 {
   "callSphere": {
     "title": "Anrufkugel",
-    "style": "Stil",
-    "change": "Ändern",
-    "close": "Schließen",
+    "more": "Mehr anzeigen",
+    "less": "Weniger anzeigen",
     "choose": "Stil der Anrufkugel wählen",
     "from": "Von {plugin}",
     "unavailable": "Der gewählte Stil ist gerade nicht verfügbar. Der Standardstil wird verwendet.",

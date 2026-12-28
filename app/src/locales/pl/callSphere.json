@@ -1,9 +1,8 @@
 {
   "callSphere": {
     "title": "Kula rozmowy",
-    "style": "Styl",
-    "change": "Zmień",
-    "close": "Zamknij",
+    "more": "Pokaż więcej",
+    "less": "Pokaż mniej",
     "choose": "Wybierz styl kuli rozmowy",
     "from": "Z wtyczki {plugin}",
     "unavailable": "Wybrany styl jest teraz niedostępny. Używany jest styl domyślny.",
