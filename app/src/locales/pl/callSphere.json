@@ -10,9 +10,17 @@
     "saveError": "Nie udało się zapisać wyboru.",
     "styles": {
       "star": "Słońce",
-      "bars": "Słupki",
-      "liquid": "Płyn",
-      "dots": "Kropki"
+      "quantum": "Kwanty",
+      "bricks": "Klocki",
+      "dither": "Piksele",
+      "caustics": "Wodne refleksy",
+      "storm": "Burza",
+      "terminal": "Terminal",
+      "planet": "Planeta",
+      "radar": "Radar",
+      "tiles": "Ściana LED",
+      "meadow": "Łąka",
+      "thermal": "Termowizja"
     }
   }
 }

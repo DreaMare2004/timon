@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { useSphereLevels } from './call-sphere';
 import { SphereFigure } from './sphere-figure';
 import { useSphereStyles, type SphereStyle } from './sphere-styles';
+import { SunStill } from './sphere-styles/stills';
 
 /** A call in short, played over and over. */
 const REHEARSAL: ReadonlyArray<readonly [CallActivity, number]> = [['hearing', 2600], ['working', 1800], ['speaking', 4200], ['listening', 1200]];
@@ -26,8 +27,12 @@ function useRehearsal(): CallActivity {
   return REHEARSAL[scene]![0];
 }
 
-/** A style as it moves in a call, with made-up sound: no microphone is opened. */
-function Sample({ style, activity, className }: { style: SphereStyle | undefined; activity: CallActivity; className: string }): ReactElement {
+/**
+ * A style as it moves in a call, with made-up sound: no microphone is opened.
+ * Unless `live`, Timon's own keep still, so that the list never holds more
+ * than a few WebGL contexts.
+ */
+function Sample({ style, activity, live, className }: { style: SphereStyle | undefined; activity: CallActivity; live: boolean; className: string }): ReactElement {
   const levels = useSphereLevels(null, activity);
   // The square of the call, and the box around it that the light may reach.
   const box = 'absolute -inset-[28%]';
@@ -38,7 +43,10 @@ function Sample({ style, activity, className }: { style: SphereStyle | undefined
         activity={activity}
         levels={levels}
         className={box}
-        star={<VoiceSphereInline state={STAR_STATE[activity]} analyser={null} sample className={box} />}
+        still={!live}
+        star={live
+          ? <VoiceSphereInline state={STAR_STATE[activity]} analyser={null} sample className={box} />
+          : <SunStill className={box} />}
       />
     </div>
   );
@@ -47,18 +55,21 @@ function Sample({ style, activity, className }: { style: SphereStyle | undefined
 /** Nothing is checked when the chosen style is gone: the default one can then be chosen for good. */
 function StyleChoices({ styles, chosen, activity }: { styles: readonly SphereStyle[]; chosen: SphereStyle | undefined; activity: CallActivity }): ReactElement {
   const name = useId();
+  const [hovered, setHovered] = useState<string | null>(null);
   return (
     <div role="radiogroup" aria-label={t('callSphere.choose')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {styles.map((style) => (
         <label
           key={style.entry}
+          onPointerEnter={() => setHovered(style.entry)}
+          onPointerLeave={() => setHovered(null)}
           className={cn(
             'flex min-w-0 cursor-pointer flex-col items-center gap-3 overflow-hidden rounded-xl px-2 pb-3 pt-6 transition-colors',
             'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
             style === chosen ? 'bg-primary/10' : 'hover:bg-foreground/5',
           )}
         >
-          <Sample style={style} activity={activity} className="size-20" />
+          <Sample style={style} activity={activity} live={style === chosen || style.entry === hovered} className="size-20" />
           <span className="flex max-w-full items-center gap-2 text-[13px] font-medium">
             <input
               type="radio"
@@ -104,7 +115,7 @@ function Section(): ReactElement {
       <h3 id={titleId} className="text-[13px] font-semibold tracking-[-0.01em]">{t('callSphere.title')}</h3>
       <div className="mt-2 space-y-4 rounded-xl bg-panel p-4">
         <div className="flex items-center gap-4">
-          <Sample style={current} activity={activity} className="size-12" />
+          <Sample style={current} activity={activity} live className="size-12" />
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-medium leading-snug">{t('callSphere.style')}</p>
             <p role="status" className="mt-0.5 break-words text-[12px] leading-snug text-muted-foreground">
