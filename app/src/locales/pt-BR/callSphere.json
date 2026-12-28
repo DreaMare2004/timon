@@ -1,9 +1,8 @@
 {
   "callSphere": {
     "title": "Esfera da chamada",
-    "style": "Estilo",
-    "change": "Alterar",
-    "close": "Fechar",
+    "more": "Ver mais",
+    "less": "Ver menos",
     "choose": "Escolher um estilo para a esfera da chamada",
     "from": "De {plugin}",
     "unavailable": "O estilo escolhido não está disponível no momento. O padrão está em uso.",

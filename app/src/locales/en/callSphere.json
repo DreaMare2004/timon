@@ -1,9 +1,8 @@
 {
   "callSphere": {
     "title": "Call sphere",
-    "style": "Style",
-    "change": "Change",
-    "close": "Close",
+    "more": "See more",
+    "less": "See less",
     "choose": "Choose a style for the call sphere",
     "from": "From {plugin}",
     "unavailable": "The style you chose is not available right now. The default one is used.",

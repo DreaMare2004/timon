@@ -91,6 +91,15 @@ function StyleChoices({ styles, chosen, activity }: { styles: readonly SphereSty
   );
 }
 
+/** How many styles show before asking for more: enough to see there is a choice. */
+const AT_ONCE = 4;
+
+/** The first styles, the chosen one taking the last place when it is further down. */
+function atOnce(styles: readonly SphereStyle[], chosen: SphereStyle | undefined): readonly SphereStyle[] {
+  const first = styles.slice(0, AT_ONCE);
+  return chosen && !first.includes(chosen) ? [...first.slice(0, -1), chosen] : first;
+}
+
 /**
  * Settings › Interface › Voice: how the call sphere looks. Nothing without the
  * sphere: no call package here, or a plugin's own bubble in its place.
@@ -104,29 +113,24 @@ export function CallSphereStyleSettings(): ReactElement | null {
 function Section(): ReactElement {
   const titleId = useId();
   const listId = useId();
-  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
   const activity = useRehearsal();
   const styles = useSphereStyles();
   const chosen = useSphereStyleId();
   const found = styles.find(({ id }) => id === chosen);
-  const current = found ?? styles[0]!;
   return (
     <section className="max-w-2xl" aria-labelledby={titleId}>
       <h3 id={titleId} className="text-[13px] font-semibold tracking-[-0.01em]">{t('callSphere.title')}</h3>
-      <div className="mt-2 space-y-4 rounded-xl bg-panel p-4">
-        <div className="flex items-center gap-4">
-          <Sample style={current} activity={activity} live className="size-12" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium leading-snug">{t('callSphere.style')}</p>
-            <p role="status" className="mt-0.5 break-words text-[12px] leading-snug text-muted-foreground">
-              {found ? current.label : t('callSphere.unavailable')}
-            </p>
-          </div>
-          <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 text-[12px]" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => setOpen(!open)}>
-            {t(open ? 'callSphere.close' : 'callSphere.change')}
+      <div className="mt-2 space-y-2 rounded-xl bg-panel p-4">
+        {!found && (
+          <p role="status" className="break-words text-[12px] leading-snug text-muted-foreground">{t('callSphere.unavailable')}</p>
+        )}
+        <div id={listId}><StyleChoices styles={all ? styles : atOnce(styles, found)} chosen={found} activity={activity} /></div>
+        <div className="flex justify-center">
+          <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" aria-expanded={all} aria-controls={listId} onClick={() => setAll(!all)}>
+            {t(all ? 'callSphere.less' : 'callSphere.more')}
           </Button>
         </div>
-        {open && <div id={listId}><StyleChoices styles={styles} chosen={found} activity={activity} /></div>}
       </div>
     </section>
   );

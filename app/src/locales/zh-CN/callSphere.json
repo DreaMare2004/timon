@@ -1,9 +1,8 @@
 {
   "callSphere": {
     "title": "通话球体",
-    "style": "样式",
-    "change": "更改",
-    "close": "关闭",
+    "more": "查看更多",
+    "less": "收起",
     "choose": "选择通话球体的样式",
     "from": "来自 {plugin}",
     "unavailable": "所选样式目前不可用，正在使用默认样式。",
