@@ -199,6 +199,7 @@
       },
       "bytes": "{copied, number} / {total, number} bytes",
       "failure": "A atualização não foi concluída.",
+      "notUpdatedDetail": "O instalador terminou sem erros, mas a versão {version} não foi instalada: o Timon continua na anterior. Instale a atualização novamente; se falhar de novo, reinicie o computador primeiro ou execute você mesmo o instalador do Timon.",
       "stillStarting": "O Timon está demorando mais que o esperado para iniciar.",
       "stillStartingDetail": "A atualização foi concluída e seus dados foram migrados, mas o serviço ainda não respondeu. Saia do Timon e abra-o novamente em um minuto; se ele ainda não responder após alguns minutos, execute o diagnóstico de suporte.",
       "failureDetail": "O serviço pode ter sido substituído e a aprovação registrada. Se a migração começou, os dados podem ter sido alterados. Nenhuma reversão automática dos dados foi realizada. Leia a mensagem abaixo, depois saia e abra o Timon novamente.",
