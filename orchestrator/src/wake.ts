@@ -951,9 +951,12 @@ async function deliverViaFallbackIfExhausted(
       cause: 'fallback',
       causeDetail: `${current ?? 'default backend'} ${cooldownReason(current)}`,
     });
-    if (!switched || switched.mode !== 'backend') return false;
+    // Another backend, or another model of the same one: what counts is that the
+    // batch opened a turn. Otherwise it is still ours to deliver.
+    if (!switched?.turnStarted) return false;
     console.warn(
-      `[wake] mission ${missionId.slice(0, 8)} switched to ${target.backend} ` +
+      `[wake] mission ${missionId.slice(0, 8)} switched to ${target.backend}` +
+      `${switched.mode === 'model' ? `/${switched.model}` : ''} ` +
       `(backend ${current ?? 'default'} exhausted) — context preserved`,
     );
     return true;

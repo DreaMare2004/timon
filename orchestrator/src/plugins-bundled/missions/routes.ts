@@ -750,16 +750,19 @@ async function deliverMissionTurn(
       }
       if (target) {
         try {
-          await switchMissionBackend(m.id, {
+          const switched = await switchMissionBackend(m.id, {
             backend: target.backend,
             model: target.model,
             message: turn.text,
+            images,
             logMessage,
             inputOrigin,
             inputPresentation: turn.presentation,
             cause: 'fallback',
             causeDetail: `${err.backend} ${cooldownReason(err.backend)}`,
           });
+          // Never answer "sent" for a message no turn received.
+          if (!switched?.turnStarted) throw new Error('the message was not delivered');
           console.warn(
             `[send] mission ${m.id.slice(0, 8)} switched to ${target.backend} ` +
             `(${err.backend} ${cooldownReason(err.backend)}) — message delivered through fallback`,
@@ -770,9 +773,9 @@ async function deliverMissionTurn(
             body: {
               ok: true,
               switched: { from: err.backend, backend: target.backend, model: target.model },
-              // Images do not survive the switch: the resume prompt is text.
-              // Say so rather than losing them silently.
-              imagesDropped: Array.isArray(images) && images.length > 0,
+              // Images do not survive a move to another backend: the resume
+              // prompt is text. Say so rather than losing them silently.
+              imagesDropped: switched.mode === 'backend' && Array.isArray(images) && images.length > 0,
               ...skippedAttachmentsField(skipped),
             },
           };
