@@ -54,6 +54,7 @@ import { assertLicenseCompatible } from '../../license/compliance.js';
 import { resolveChromeChoice } from '../../users/surfaces.js';
 import { installationTheme } from '../../users/public-theme.js';
 import { MODEL_FAVORITES_MAX, ModelFavoritesBodySchema } from '../../users/model-favorites.js';
+import { CallSphereStyleBodySchema } from '../../users/call-sphere-style.js';
 import { onboardingStep } from '../../onboarding-events.js';
 import { SeriesPlanDefaultBodySchema, normalizeSeriesPlanDefault } from '../../users/series-plan-default.js';
 import { PLAN_PRESET_NAME_MAX, PLAN_PRESETS_MAX, PlanPresetsBodySchema } from '../../users/plan-presets.js';
@@ -482,6 +483,34 @@ export function registerRoutes(app: Router, options: UserRoutesOptions = {}): vo
     }
     const value = parsed.data.value ? normalizeSeriesPlanDefault(parsed.data.value) : null;
     res.json({ value: dbApi.userSeriesPlanDefaultSet(userId, value) });
+  });
+
+  /**
+   * The look of the caller's voice call sphere. Same authentication as the
+   * favourites: `requireAuth`, identity from `req.auth.user` only, a
+   * daemon-token with no account reads `null` and cannot write.
+   */
+  app.get('/api/prefs/call-sphere', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    res.json({ style: dbApi.userCallSphereStyleGet(auth.user?.id) });
+  });
+
+  /** Body: `{ style: string | null }`, zod-strict. `null` goes back to the default sphere. */
+  app.put('/api/prefs/call-sphere', (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const userId = auth.user?.id;
+    if (!userId) {
+      forbidden(req, res, { kind: 'account_required' });
+      return;
+    }
+    const parsed = CallSphereStyleBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError('call_sphere_invalid', 'style must be null or the id of a call sphere style'));
+      return;
+    }
+    res.json({ style: dbApi.userCallSphereStyleSet(userId, parsed.data.style) });
   });
 
   /**
