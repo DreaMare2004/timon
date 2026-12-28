@@ -372,6 +372,17 @@ test('plugin-agents-canvas-style: a browser-only canvas style loads at API 23', 
   });
 });
 
+test('plugin-call-sphere-style: a style of the call sphere loads at API 43, with its one permission', async () => {
+  await withExample('plugin-call-sphere-style', '@timon-ai/plugin-call-sphere-style', async (url) => {
+    const gallery = await (await fetch(url('/api/plugins/example-call-sphere-style'))).json() as {
+      state: string; permissions: string[]; client: { slots: string[] } | null;
+    };
+    assert.equal(gallery.state, 'active');
+    assert.deepEqual(gallery.permissions, ['call:sphere']);
+    assert.deepEqual(gallery.client?.slots, ['call.sphere.style']);
+  });
+});
+
 test('plugin-page-toc: a browser-only replacement of `page.toc` loads at API 15', async () => {
   await withExample('plugin-page-toc', '@timon-ai/plugin-page-toc', async (url) => {
     const gallery = await (await fetch(url('/api/plugins/example-page-toc'))).json() as {

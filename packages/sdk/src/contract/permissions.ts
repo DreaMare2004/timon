@@ -124,6 +124,7 @@ export type PluginPermission =
   | 'voice:engine'
   | 'speech:engine'
   | 'call:bubble'
+  | 'call:sphere'
   | 'forge:read'
   | 'forge:propose'
   | 'http:public-images'

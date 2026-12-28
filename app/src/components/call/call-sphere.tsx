@@ -1,10 +1,15 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { VoiceSphereInline } from '@/components/cockpit/voice-sphere-inline';
-import { levelOf, QUIET, sphereLook, stepActivity } from '@/lib/voice/activity';
+import { levelOf, QUIET, sphereActivity, sphereLook, stepActivity } from '@/lib/voice/activity';
 import { callEars, subscribeCall, type CallEars } from '@/lib/voice/lease';
+import type { CallActivity, CallSphereContext } from '@/lib/voice/contract';
+import { createSphereLevels } from '@/lib/voice/sphere';
+import { useSphereStyleId } from '@/lib/voice/sphere-choice';
 import { SPHERE_FFT_SIZE } from '@/lib/voice-sphere-motion';
+import { SphereFigure } from './sphere-figure';
+import { useSphereStyles } from './sphere-styles';
 
 const ACTIVITY_TICK_MS = 50;
 const nothing = () => null;
@@ -53,10 +58,23 @@ function useActivity(ears: CallEars | null): { userTalking: boolean; voiceAudibl
   return heard;
 }
 
+/** The `levels()` of a style, one function for as long as the sphere is there. `null`: nothing to measure, they are made up. */
+export function useSphereLevels(ears: CallEars | null, activity: CallActivity): CallSphereContext['levels'] {
+  const latest = useRef({ ears, activity });
+  latest.current = { ears, activity };
+  const [levels] = useState(() => createSphereLevels({
+    ears: () => latest.current.ears,
+    activity: () => latest.current.activity,
+    reduced: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    now: () => performance.now(),
+  }));
+  return levels;
+}
+
 /**
- * The voice sphere of the call of this window: it moves to the microphone and to
- * the voice themselves, whichever engine carries them. It takes no pointer
- * event: what it covers stays clickable.
+ * The voice sphere of the call of this window, in the style its person chose:
+ * it moves to the microphone and to the voice themselves, whichever engine
+ * carries them. It takes no pointer event: what it covers stays clickable.
  */
 export function CallSphere({ working, speaking, className }: {
   /** The agent is on a spoken request. */
@@ -67,12 +85,25 @@ export function CallSphere({ working, speaking, className }: {
 }) {
   const ears = useEars();
   const activity = useActivity(ears);
-  const look = sphereLook({ userTalking: activity.userTalking, voiceAudible: ears ? activity.voiceAudible : speaking, waiting: working });
+  const heard = { userTalking: activity.userTalking, voiceAudible: ears ? activity.voiceAudible : speaking, waiting: working };
+  const look = sphereLook(heard);
+  const doing = sphereActivity(heard);
+  const levels = useSphereLevels(ears, doing);
+  const chosen = useSphereStyleId();
+  const style = useSphereStyles().find(({ id }) => id === chosen);
   return (
-    <VoiceSphereInline
-      state={look.state}
-      analyser={ears && (look.hear === 'remote' ? ears.voice : ears.person)}
+    <SphereFigure
+      style={style}
+      activity={doing}
+      levels={levels}
       className={className}
+      star={(
+        <VoiceSphereInline
+          state={look.state}
+          analyser={ears && (look.hear === 'remote' ? ears.voice : ears.person)}
+          className={className}
+        />
+      )}
     />
   );
 }

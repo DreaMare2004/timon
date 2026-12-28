@@ -33,6 +33,8 @@ contexts are distinct; import these contracts as types in plugin code.
 - [CallBubbleOptions](type-aliases/CallBubbleOptions.md)
 - [CallCommands](type-aliases/CallCommands.md)
 - [CallPhase](type-aliases/CallPhase.md)
+- [CallSphereContext](type-aliases/CallSphereContext.md)
+- [CallSphereOptions](type-aliases/CallSphereOptions.md)
 - [CallView](type-aliases/CallView.md)
 - [CatalogModel](type-aliases/CatalogModel.md)
 - [ClientComponent](type-aliases/ClientComponent.md)

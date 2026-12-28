@@ -1,5 +1,5 @@
 {
-  "apiVersion": 42,
+  "apiVersion": 43,
   "members": {
     "accountLinks": {
       "type": "object",
@@ -5002,6 +5002,21 @@
         "detail?": "string | undefined",
         "usable": "boolean",
         "reopensAt?": "number | undefined"
+      }
+    },
+    "CallSphereOptions": {
+      "since": 43,
+      "signature": "CallSphereOptions",
+      "members": {
+        "label": "string"
+      }
+    },
+    "CallSphereContext": {
+      "since": 43,
+      "signature": "CallSphereContext",
+      "members": {
+        "activity": "CallActivity",
+        "levels": "() => { readonly person: number; readonly voice: number; }"
       }
     }
   }

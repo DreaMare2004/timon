@@ -1,0 +1,18 @@
+{
+  "callSphere": {
+    "title": "通話の球体",
+    "style": "スタイル",
+    "change": "変更",
+    "close": "閉じる",
+    "choose": "通話の球体のスタイルを選択",
+    "from": "{plugin} が提供",
+    "unavailable": "選択したスタイルは現在利用できません。既定のスタイルを使用しています。",
+    "saveError": "選択を保存できませんでした。",
+    "styles": {
+      "star": "太陽",
+      "bars": "バー",
+      "liquid": "リキッド",
+      "dots": "ドット"
+    }
+  }
+}

@@ -768,6 +768,7 @@
         "voiceEngine": "Écouter votre voix et parler pendant les appels",
         "speechEngine": "Lire les réponses à voix haute",
         "callBubble": "Afficher la bulle d’appel et lire les échanges récents",
+        "callSphere": "Dessiner la sphère des appels vocaux",
         "forge": "Lire ou proposer des changements sur des forges de code",
         "google": "Utiliser votre connexion Google"
       },

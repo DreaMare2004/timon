@@ -1,0 +1,18 @@
+{
+  "callSphere": {
+    "title": "Kula rozmowy",
+    "style": "Styl",
+    "change": "Zmień",
+    "close": "Zamknij",
+    "choose": "Wybierz styl kuli rozmowy",
+    "from": "Z wtyczki {plugin}",
+    "unavailable": "Wybrany styl jest teraz niedostępny. Używany jest styl domyślny.",
+    "saveError": "Nie udało się zapisać wyboru.",
+    "styles": {
+      "star": "Słońce",
+      "bars": "Słupki",
+      "liquid": "Płyn",
+      "dots": "Kropki"
+    }
+  }
+}

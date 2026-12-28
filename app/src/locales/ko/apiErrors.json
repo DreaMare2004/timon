@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "이 통화 구체 스타일은 올바르지 않습니다.",
     "account_link_not_found": "이 플러그인 연결이 없거나 내 것이 아닙니다.",
     "account_link_already_accepted": "이 요청은 이미 수락되었습니다.",
     "account_link_ended": "이 요청은 철회되었거나 이미 답변되었습니다.",

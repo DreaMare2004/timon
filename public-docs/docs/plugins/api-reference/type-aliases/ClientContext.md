@@ -197,6 +197,11 @@ the row under "Integrations".
 In `call.bubble`, `bubble` (API 40) says whether the component wants a
 window outside the call's conversation; it throws on any other slot.
 
+In `call.sphere.style`, `key` is the style's own name (lowercase letters,
+digits and `-`, up to 40) and `sphere` (API 43) its label in the list a
+person chooses from. Both are mandatory there, `sphere` throws on any
+other slot, and the plugin needs the `call:sphere` permission.
+
 ##### Parameters
 
 ###### options
@@ -236,6 +241,10 @@ window outside the call's conversation; it throws on any other slot.
 ###### speech?
 
 [`SpeechEngine`](SpeechEngine.md)
+
+###### sphere?
+
+[`CallSphereOptions`](CallSphereOptions.md)
 
 ###### view?
 

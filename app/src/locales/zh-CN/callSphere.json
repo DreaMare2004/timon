@@ -1,0 +1,18 @@
+{
+  "callSphere": {
+    "title": "通话球体",
+    "style": "样式",
+    "change": "更改",
+    "close": "关闭",
+    "choose": "选择通话球体的样式",
+    "from": "来自 {plugin}",
+    "unavailable": "所选样式目前不可用，正在使用默认样式。",
+    "saveError": "无法保存你的选择。",
+    "styles": {
+      "star": "太阳",
+      "bars": "条形",
+      "liquid": "液体",
+      "dots": "圆点"
+    }
+  }
+}

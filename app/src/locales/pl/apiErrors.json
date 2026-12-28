@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "Ten styl kuli rozmowy jest nieprawidłowy.",
     "account_link_not_found": "To powiązanie wtyczki nie istnieje lub nie należy do ciebie.",
     "account_link_already_accepted": "Ta prośba została już zaakceptowana.",
     "account_link_ended": "Ta prośba została wycofana lub już na nią odpowiedziano.",

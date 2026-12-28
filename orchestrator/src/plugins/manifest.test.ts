@@ -672,6 +672,16 @@ test('call slots refuse missing rights, older APIs and inconsistent destinations
   assert.ok(readManifest(pkg(bubble)).ok);
 });
 
+test('a call sphere style names its slot and its permission together, whatever the kind', () => {
+  const style = { kind: 'behavior', client: { slots: ['call.sphere.style'] }, permissions: ['call:sphere'] };
+  assert.match(refusal(pkg({ ...style, permissions: [] })), /call:sphere/);
+  assert.match(refusal(pkg({ ...style, client: undefined })), /call\.sphere\.style/);
+  assert.match(refusal(pkg({ ...style, apiVersion: 42 })), /43/);
+  assert.ok(readManifest(pkg(style)).ok);
+  assert.ok(readManifest(pkg({ ...style, kind: 'theme', client: { slots: ['theme', 'call.sphere.style'] } })).ok);
+  assert.ok(ORDINARY_PLUGIN_PERMISSIONS.includes('call:sphere'), 'it learns nothing of the conversation');
+});
+
 // --- kind: dictation (API 14, TODO #484). Refusals first: an engine hears the user's voice.
 
 /** A dictation manifest that passes; each refusal below breaks one thing of it. */
