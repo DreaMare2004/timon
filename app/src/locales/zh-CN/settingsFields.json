@@ -53,7 +53,7 @@
     },
     "TIMON_MISSION_TITLE_TIMEOUT_MS": {
       "label": "标题生成超时",
-      "description": "用户新开的会话在首轮结束时通过一次性模型调用生成简短标题。超时后终止调用，保留首条消息作为会话名称，不重试。",
+      "description": "用户新开的会话在首轮开始时通过一次性模型调用生成简短标题。超时后终止调用，最多重试一次；仍失败则保留首条消息作为会话名称。",
       "unit": "ms"
     },
     "TIMON_SUMMARY_TIMEOUT_MS": {
