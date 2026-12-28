@@ -2,6 +2,10 @@
 
 <!-- What a user sees, or what it fixes. Link the issue: "Fixes #123". -->
 
+## Screenshots
+
+<!-- Required for any visible change (before / after). Write "No visible change" otherwise. -->
+
 ## How it was checked
 
 <!-- Tests run, and what you tried by hand. -->
