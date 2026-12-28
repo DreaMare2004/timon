@@ -9,7 +9,7 @@ Claude, ChatGPT, Cursor and other AI apps can use Timon's tools: start a mission
 
 The access is off until you turn it on, and an update never turns it on for you. While it is off, no outside app can connect, and the address answers `404`.
 
-Open **Marketplace**, then the **MCP connectors** type under the tabs. At the bottom, the **Timon in your other tools** card has a **Turn on** button, for the administrator. Turned on, Timon answers outside apps on the addresses it already has; no new address is opened.
+Open **Marketplace**, then the **MCP connectors** type under the tabs. At the top of **Discover**, the **Timon in your other tools** card has a **Turn on** button, for the administrator. Turned on, Timon answers outside apps on the addresses it already has; no new address is opened.
 
 **Turn off**, in the same card, stops every connected app at once.
 

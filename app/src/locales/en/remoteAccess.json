@@ -1,7 +1,6 @@
 {
   "remoteAccess": {
     "title": "Timon in your other tools",
-    "subtitle": "One address, and Claude, ChatGPT or Cursor drive Timon with all its tools.",
     "addressLabel": "Address to paste in your AI app",
     "copy": "Copy the address",
     "copied": "Address copied",
@@ -15,11 +14,11 @@
       "local": "This computer only"
     },
     "note": {
-      "off": "Off, no outside app can use Timon's tools. On, Timon answers them on the addresses it already has, and each app needs your approval. No new address is opened.",
+      "off": "No outside app can reach Timon until you turn this on.",
       "offMember": "Only the administrator can let outside apps connect.",
-      "internet": "On the internet: this address and the steps an app takes to sign in. The interface, its files and the terminal answer on your tailnet only.",
-      "tailnet": "Claude and ChatGPT call from their own servers, which are not on your tailnet. For them, open this same address to the internet.",
-      "tailnetMember": "Claude and ChatGPT call from their own servers: the administrator can open this address to the internet for them.",
+      "internet": "Public: this address and app sign-in. Interface, files and terminal stay on your tailnet.",
+      "tailnet": "Claude and ChatGPT call from outside your tailnet: open this address to the internet for them.",
+      "tailnetMember": "Claude and ChatGPT call from outside your tailnet: the administrator can open this address for them.",
       "public": "Every app asks for your approval before it gets in.",
       "local": "Apps on other machines cannot reach this Timon yet."
     },
@@ -58,7 +57,7 @@
       }
     },
     "steps": {
-      "title": "How to add it",
+      "title": "How to connect",
       "copy": {
         "title": "Copy the address",
         "detail": "With the icon at the end of the field."

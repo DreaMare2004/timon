@@ -1,7 +1,6 @@
 {
   "remoteAccess": {
     "title": "Timon dans vos autres outils",
-    "subtitle": "Une seule adresse : Claude, ChatGPT ou Cursor pilotent Timon avec tous ses outils.",
     "addressLabel": "Adresse à coller dans votre app d'IA",
     "copy": "Copier l'adresse",
     "copied": "Adresse copiée",
@@ -15,11 +14,11 @@
       "local": "Sur cet ordinateur seulement"
     },
     "note": {
-      "off": "Désactivé, aucune app extérieure n'utilise les outils de Timon. Activé, Timon leur répond aux adresses qu'il a déjà, et chaque app demande votre accord. Aucune nouvelle adresse n'est ouverte.",
+      "off": "Aucune app extérieure n'accède à Timon avant activation.",
       "offMember": "Seul l'administrateur peut laisser des apps extérieures se connecter.",
-      "internet": "Sur internet : cette adresse et les étapes de connexion d'une app. L'interface, ses fichiers et le terminal ne répondent que sur votre tailnet.",
-      "tailnet": "Claude et ChatGPT appellent depuis leurs serveurs, qui ne sont pas sur votre tailnet. Pour eux, ouvrez cette même adresse à internet.",
-      "tailnetMember": "Claude et ChatGPT appellent depuis leurs serveurs : l'administrateur peut leur ouvrir cette adresse à internet.",
+      "internet": "Public : cette adresse et la connexion des apps. Interface, fichiers et terminal restent sur votre tailnet.",
+      "tailnet": "Claude et ChatGPT appellent de hors de votre tailnet : ouvrez-leur cette adresse à internet.",
+      "tailnetMember": "Claude et ChatGPT appellent de hors de votre tailnet : l'administrateur peut leur ouvrir cette adresse.",
       "public": "Chaque app demande votre accord avant d'entrer.",
       "local": "Les apps des autres machines ne peuvent pas encore joindre ce Timon."
     },
@@ -58,7 +57,7 @@
       }
     },
     "steps": {
-      "title": "Comment l'ajouter",
+      "title": "Comment se connecter",
       "copy": {
         "title": "Copiez l'adresse",
         "detail": "Avec le picto au bout du champ."

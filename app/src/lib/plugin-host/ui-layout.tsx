@@ -98,6 +98,9 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // the user's own servers (the official connectors of the `mcp-apps` package).
   // Declared at boot for the same reason: the space opens much later.
   'mcp.featured': 'list',
+  // Sections at the very top of the Discover page of the same space, above the
+  // catalogue (client API 42).
+  'mcp.lead': 'list',
   // The built-in browser's chrome (`components/browser-chrome.tsx`): controls
   // in its address bar, drawers it opens over the page, and layers over the
   // page's picture. Declared at boot for the same reason: a client half
