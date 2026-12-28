@@ -205,6 +205,8 @@ Tasks (Kanban backlog):
   timon task retry <id> [--agent NAME] [--backend B --model M]
                                                runs a BLOCKED task again now (clears a quota wait), on another
                                                agent or backend if given; its chain is kept
+  timon task continue <id>                     one more repair round, from the latest review, for a chain
+                                               stopped on its review limit; for a person, not an agent
   timon task update <id> [--status ...] [--priority N] [--title ...] [--agent ...] [--type ...]
                    [--description D | --description-file PATH] [--preamble full|minimal|none]
   timon task delete <id> [--chain]           --chain: also the verification chain it heads
@@ -907,6 +909,12 @@ usage: timon task attach <id> --series ID|current
 
 ```text
 usage: timon task retry <id> [--agent NAME] [--backend B --model M]
+```
+
+### timon task continue id
+
+```text
+usage: timon task continue <id>
 ```
 
 ### timon task mark-as-done [id] --comment TEXT | --comment-file PATH | --comment-stdin

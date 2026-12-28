@@ -386,7 +386,7 @@ function rejectCappedRequeue(req: express.Request, res: express.Response, task: 
   timon.identity.auditRequest(req, 'task.requeue_refused', task.id);
   const reason = hold.rootId === task.id
     ? hold.reason
-    : `Chain root ${hold.rootId} reached the review cap: no round of this chain can be queued. ${timon.kanban.CAP_WAY_OUT}`;
+    : `Chain root ${hold.rootId} reached the review cap: no round of this chain can be queued. ${hold.wayOut}`;
   res.status(409).json(timon.kit.apiError('verification_cap_held', `task refused: ${reason}`));
   return true;
 }
@@ -1326,6 +1326,38 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     if (retrier === null) timon.kanban.db.resetTaskRequeues(task.id);
     timon.identity.auditRequest(req, 'task.retry', `${task.id}${reassigned ? ` agent:${agent}` : ''}${body.backend_override ? ` backend:${body.backend_override}` : ''}`);
     res.json({ task: scope.getTask(task.id) });
+  });
+
+  // One more repair round, from the latest review, for a chain stopped on its
+  // review limit (#602). `id` is any task of the chain. A person's decision: an
+  // agent that could grant itself rounds would make the limit void.
+  app.post('/api/tasks/:id/continue', (req, res) => {
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, 'kanban:write')) return;
+    const params = z.object({ id: z.string().min(1).max(255).regex(/^[A-Za-z0-9_-]+$/) }).safeParse(req.params);
+    if (!params.success) { res.status(400).json(timon.kit.apiError('task_invalid', 'Invalid task identifier.')); return; }
+    const parsed = timon.kanban.parseTaskContinueBody(req.body ?? {});
+    if (!parsed.ok) { res.status(400).json(timon.kit.apiError('task_body_invalid', parsed.error, { detail: parsed.error })); return; }
+    const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
+    const task = scope.getTask(params.data.id);
+    const root = task?.verification_root_id ? scope.getTask(task.verification_root_id) : task;
+    if (!root) { res.status(404).json(timon.kit.apiError('not_found', 'not found')); return; }
+    if (timon.kanban.rejectCrossProject(req, res, root)) return;
+    if (timon.kanban.delegatingAgent(req) !== null) {
+      timon.identity.auditRequest(req, 'task.continue_refused', root.id);
+      res.status(403).json(timon.kit.apiError('task_continue_person_only',
+        'task refused: only a person can continue a chain past its review limit'));
+      return;
+    }
+    if (timon.kanban.rejectTaskProjectRole(req, res, root, 'launch')) return;
+    if (timon.kanban.rejectTaskLaunch(req, res, root.project, root.agent_name)) return;
+    const continued = timon.kanban.continueCappedChain(root.id);
+    if (!continued.ok) {
+      res.status(409).json(timon.kit.apiError('task_continue_refused', `task refused: ${continued.reason}`, { detail: continued.reason }));
+      return;
+    }
+    timon.identity.auditRequest(req, 'task.continue', `${root.id} round:${continued.iteration} repair:${continued.repairId}`);
+    res.json({ task: scope.getTask(continued.repairId), root_task_id: root.id, review_task_id: continued.reviewId });
   });
 
   app.get('/api/tasks/:id', (req, res) => {

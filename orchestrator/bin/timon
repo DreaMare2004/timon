@@ -1016,6 +1016,8 @@ Tasks (Kanban backlog):
   timon task retry <id> [--agent NAME] [--backend B --model M]
                                                runs a BLOCKED task again now (clears a quota wait), on another
                                                agent or backend if given; its chain is kept
+  timon task continue <id>                     one more repair round, from the latest review, for a chain
+                                               stopped on its review limit; for a person, not an agent
   timon task update <id> [--status ...] [--priority N] [--title ...] [--agent ...] [--type ...]
                    [--description D | --description-file PATH] [--preamble full|minimal|none]
   timon task delete <id> [--chain]           --chain: also the verification chain it heads
@@ -2780,6 +2782,20 @@ async function cmdTaskRetry(argv) {
   process.stdout.write(`task ${id} back to ${j.task?.status ?? 'PENDING'}${j.task?.agent_name ? ` on ${j.task.agent_name}` : ''}\n`);
 }
 
+/**
+ * #602 — a chain stopped on its review limit runs one more repair round, from
+ * its latest review. `id` is any task of the chain; the daemon refuses an agent.
+ */
+async function cmdTaskContinue(argv) {
+  const [id, ...extra] = argv;
+  if (!id || id.startsWith('--') || extra.length > 0) {
+    process.stderr.write('usage: timon task continue <id>\n');
+    process.exit(64);
+  }
+  const j = await http('POST', `/api/tasks/${encodeURIComponent(id)}/continue`, {});
+  process.stdout.write(`chain ${j.root_task_id} continued: repair ${j.task.id} (round ${j.task.iteration}) is ${j.task.status}\n`);
+}
+
 /** Reads the closing comment: inline, from a file, or from redirected stdin.
  *  The last two avoid any shell-quoting truncation on a long comment. */
 async function readClosingComment(argv) {
@@ -3436,11 +3452,12 @@ async function cmdTask(argv) {
     case 'mark-merged':    return cmdTaskMarkMerged(rest);
     case 'attach':  return cmdTaskAttach(rest);
     case 'retry':   return cmdTaskRetry(rest);
+    case 'continue': return cmdTaskContinue(rest);
     case 'update':  return cmdTaskUpdate(rest);
     case 'delete':  return cmdTaskDelete(rest);
     case 'rm':      return cmdTaskDelete(rest);
     default:
-      process.stderr.write('usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|retry|update|delete|pipeline> …\n');
+      process.stderr.write('usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|retry|continue|update|delete|pipeline> …\n');
       process.exit(64);
   }
 }

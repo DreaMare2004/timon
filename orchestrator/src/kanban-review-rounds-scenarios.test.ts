@@ -34,7 +34,7 @@ import { bus } from './bus.js';
 import { recordApprovalDecision } from './chain-approval-flow.js';
 import { startMergeIntegrityCheck } from './merge-integrity.js';
 import { runTaskChain, startTaskChain } from './task-chain.js';
-import { chainCapHold, reconcileMissingUserSteps, reviewReachesCap } from './verification-loop.js';
+import { chainCapHold, continueCappedChain, reconcileMissingUserSteps, reviewReachesCap } from './verification-loop.js';
 import { daemonMessage, decodeDaemonMessage } from './daemon-message.js';
 import { closeHumanStepWith } from './human-step.js';
 import { createKanbanPipeline } from './kanban-pipelines.js';
@@ -412,6 +412,12 @@ test('a first review that looped takes no round from the second one', async () =
   blockedAt(root, review2.id, 'review', 2);
   assert.equal(reviewReachesCap(dbApi.getTask(review2.id)!)?.max, 2);
   assert.ok(chainCapHold(dbApi.getTask(root.id)!), 'and the root is not replayed');
+
+  // A person grants one more round: it goes through both reviews again.
+  assert.ok(continueCappedChain(root.id).ok);
+  const review3 = await passSecurity(await coded(root, repairOf(root, review2.id, 4).id, 'shelf, right'));
+  await refuse(review3.id);
+  blockedAt(root, review3.id, 'review', 2);
 });
 
 test('a step that passes counts no round: only what it sent back does', async () => {
