@@ -1914,7 +1914,7 @@ export function ChatClient({
   // The list holds only its first rows (`?first=`), the rest on its way: the
   // rail's filters and counts say so instead of "none".
   const [missionsPartial, setMissionsPartial] = useState(false);
-  // A title the daemon writes (generated at the end of a first turn, renamed
+  // A title the daemon writes (generated as a first turn starts, renamed
   // from another tab) lands in the rail at once, without waiting for the poll.
   useEffect(() => sseOn('mission_title_changed', (ev) => {
     const change = parseMissionTitleChange(String(ev.data));

@@ -3716,7 +3716,7 @@
   },
   "missionTitles": {
     "title": "Titres des conversations",
-    "description": "Une conversation que vous ouvrez reçoit un titre court à la fin de sa première réponse, affiché dans les listes de missions. Choisissez le modèle qui l'écrit : Automatique prend le modèle le plus léger du backend de la conversation ; un backend servi à distance ne peut pas le faire.",
+    "description": "Une conversation que vous ouvrez reçoit un titre court dès le début de sa première réponse, affiché dans les listes de missions. Choisissez le modèle qui l'écrit : Automatique prend le modèle le plus léger du backend de la conversation ; un backend servi à distance ne peut pas le faire.",
     "quotaNote": "Chaque titre généré consomme le quota ou les crédits du backend choisi, et le premier message de la conversation est envoyé à ce backend.",
     "model": "Modèle des titres",
     "mode": "Réglage du modèle des titres",

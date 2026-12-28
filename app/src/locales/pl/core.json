@@ -3164,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "Tytuły rozmów",
-    "description": "Otwarta przez ciebie rozmowa dostaje krótki tytuł pod koniec pierwszej odpowiedzi, widoczny na listach misji. Wybierz, który model go pisze: Automatycznie bierze najlżejszy model backendu rozmowy; backend obsługiwany zdalnie nie może tego zrobić.",
+    "description": "Otwarta przez ciebie rozmowa dostaje krótki tytuł na początku pierwszej odpowiedzi, widoczny na listach misji. Wybierz, który model go pisze: Automatycznie bierze najlżejszy model backendu rozmowy; backend obsługiwany zdalnie nie może tego zrobić.",
     "quotaNote": "Każdy wygenerowany tytuł zużywa limit lub kredyty wybranego backendu, a pierwsza wiadomość rozmowy jest wysyłana do tego backendu.",
     "model": "Model tytułów",
     "mode": "Ustawienie modelu tytułów",
