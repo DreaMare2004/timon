@@ -11,10 +11,10 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  CHECKSUM_EXIT, MAC_ADMIN_SCRIPT, NSIS_SERVICE_PAUSE_FAILED, NSIS_SERVICE_STILL_RUNNING, NSIS_SILENT_ARGS, ROOT_INSTALL_SCRIPT, WINDOWS_NOT_STARTED, WINDOWS_RESULT_FILE,
-  WINDOWS_BOOTSTRAP, WINDOWS_LAUNCHER, WINDOWS_LAUNCH_CANCELLED, WINDOWS_LAUNCH_STANDARD_ACCOUNT, WINDOWS_PROGRESS_FALLBACK, WINDOWS_WATCHER, WINDOWS_WATCHER_FILE,
+  CHECKSUM_EXIT, MAC_ADMIN_SCRIPT, NSIS_SERVICE_PAUSE_FAILED, NSIS_SERVICE_STILL_RUNNING, NSIS_SILENT_ARGS, ROOT_INSTALL_SCRIPT, WINDOWS_NOT_STARTED, WINDOWS_NOT_UPDATED, WINDOWS_RESULT_FILE,
+  WINDOWS_BOOTSTRAP, WINDOWS_LAUNCHER, WINDOWS_LAUNCH_CANCELLED, WINDOWS_LAUNCH_STANDARD_ACCOUNT, WINDOWS_PROGRESS_FALLBACK, WINDOWS_VERSION_CHECK, WINDOWS_WATCHER, WINDOWS_WATCHER_FILE,
   debCommand, debOutcome, macCommand, macOutcome, silentInstall, takeWindowsInstallFailure, windowHandle, windowsCommand, windowsInstallFailureReason,
-  windowsOutcome, windowsResultFile, windowsWatcherScript,
+  windowsOutcome, windowsPowershell, windowsResultFile, windowsWatcherScript,
   type Command, type CommandResult, type InstallerSystem, type WindowsProgressView,
 } from './update-installer.js';
 import { THEME } from './data-update.js';
@@ -428,6 +428,43 @@ test('Windows: the watcher writes how the installer ended, unless it ended well'
   assert.equal(windowsResultFile('D:\\Data\\updates\\0.1.9\\Timon Setup 0.1.9.exe'), `D:\\Data\\updates\\0.1.9\\${WINDOWS_RESULT_FILE}`);
 });
 
+// Issue #426: the installer ended with 0 six times and replaced nothing; Timon reopened on 0.1.9 without a word.
+test('Windows: a 0 from the installer only counts once Timon.exe carries its version', () => {
+  const at = (text: string): number => {
+    const index = WINDOWS_WATCHER.indexOf(text);
+    assert.ok(index >= 0, text);
+    return index;
+  };
+  const checked = at(WINDOWS_VERSION_CHECK);
+  assert.ok(at('$outcome = [string]$process.ExitCode') < checked);
+  assert.ok(checked < at('if ($hold) { $hold.Dispose() }'), 'the installer read is the one that was hashed and run');
+  assert.ok(checked < at('[IO.File]::WriteAllText($result, $outcome)'), 'the verdict it changes is the one written');
+});
+
+test('Windows: the version check, run by PowerShell on real executables', { skip: process.platform !== 'win32' }, () => {
+  const powershell = windowsPowershell(process.env);
+  const literal = (value: string): string => `'${value.replaceAll("'", "''")}'`;
+  const verdict = (installer: string, app: string, outcome = '0'): string => {
+    const script = [
+      "$ErrorActionPreference = 'Stop'", `$installer = ${literal(installer)}`, `$app = ${literal(app)}`, `$outcome = '${outcome}'`,
+      WINDOWS_VERSION_CHECK, '[Console]::Out.Write($outcome)',
+    ].join('\n');
+    const run = spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout;
+  };
+  const plain = join(mkdtempSync(join(tmpdir(), 'timon-version-')), 'plain.exe');
+  writeFileSync(plain, 'no version resource');
+  // Node and PowerShell stand for two versions of Timon.
+  assert.equal(verdict(process.execPath, process.execPath), '0', 'the installed version is the installer\'s');
+  assert.equal(verdict(process.execPath, powershell), WINDOWS_NOT_UPDATED, 'another version is still there');
+  assert.equal(verdict(process.execPath, powershell, '5'), '5', 'the installer\'s own failure code is kept');
+  // Nothing readable on one side is no proof that the update failed.
+  assert.equal(verdict(plain, powershell), '0');
+  assert.equal(verdict(process.execPath, plain), '0');
+  assert.equal(verdict(process.execPath, `${plain}.absent`), '0');
+});
+
 test('Windows: the next launch reports the installer\'s failure code once, and says what to do', () => {
   const root = mkdtempSync(join(tmpdir(), 'timon-updates-'));
   assert.equal(takeWindowsInstallFailure(root), null);
@@ -452,6 +489,10 @@ test('Windows: the next launch reports the installer\'s failure code once, and s
 
   writeFileSync(file, WINDOWS_NOT_STARTED);
   assert.match(takeWindowsInstallFailure(root)!.reason, /could not be started/);
+  writeFileSync(file, WINDOWS_NOT_UPDATED);
+  assert.deepEqual(takeWindowsInstallFailure(root), { version: '0.1.9', outcome: WINDOWS_NOT_UPDATED, reason: windowsInstallFailureReason(WINDOWS_NOT_UPDATED) });
+  assert.match(windowsInstallFailureReason(WINDOWS_NOT_UPDATED), /without an error.*does not carry the new version/);
+  assert.equal(existsSync(file), false, 'said once');
   writeFileSync(file, '2');
   assert.match(takeWindowsInstallFailure(root)!.reason, /ended with code 2/);
   // Only an exit code or the watcher's own word is ever shown: the file sits in a folder the user can write.

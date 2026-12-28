@@ -124,7 +124,7 @@ import { UpdateDownloader } from './update-download.js';
 import { UPDATE_CHANNELS, UpdateController, localDaemonGet, registerUpdateIpc } from './update-ipc.js';
 import { checkLocalUpdatesIfStale } from './update-freshness.js';
 import { missionsAtStake, previousAppImage, readMissionCount, removeAppImageBackup, rollBackAppImage } from './update-install.js';
-import { nodeInstallerSystem, silentInstall, takeWindowsInstallFailure, windowHandle } from './update-installer.js';
+import { WINDOWS_NOT_UPDATED, nodeInstallerSystem, silentInstall, takeWindowsInstallFailure, windowHandle } from './update-installer.js';
 import { forgetInstalledUpdate, takeInstalledUpdate, updatePercentText, updateStepLabels } from './update-steps.js';
 import { aboutCopy, readThirdPartyNotices, registerAboutIpc, thirdPartyNoticesPath } from './about.js';
 import { showAboutWindow } from './about-window.js';
@@ -1776,7 +1776,9 @@ function reportSilentInstallFailure(home: string): void {
   const failure = takeWindowsInstallFailure(join(home, 'updates'));
   if (!failure) return;
   console.log(`[updates] the silent installer of ${failure.version} ended with ${failure.outcome}: ${failure.reason}`);
-  void reportProblem({ type: 'warning', message: shellText(uiLocale())('update.failure'), detail: failure.reason });
+  const t = shellText(uiLocale());
+  const detail = failure.outcome === WINDOWS_NOT_UPDATED ? t('update.notUpdatedDetail', { version: failure.version }) : failure.reason;
+  void reportProblem({ type: 'warning', message: t('update.failure'), detail });
 }
 
 async function completeApprovedUpdate(cfg: DesktopConfig): Promise<void> {

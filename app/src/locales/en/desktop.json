@@ -209,6 +209,7 @@
       },
       "bytes": "{copied, number} / {total, number} bytes",
       "failure": "The update did not complete.",
+      "notUpdatedDetail": "The installer ended without an error, but version {version} was not installed: Timon is still on the previous one. Install the update again; if it fails again, restart the computer first, or run the Timon installer yourself.",
       "stillStarting": "Timon is taking longer than expected to start.",
       "stillStartingDetail": "The update completed and your data were migrated, but the service has not answered yet. Quit Timon and reopen it in a minute; if it still does not answer after a few minutes, run the support diagnostic.",
       "failureDetail": "The service may have been replaced and approval recorded. If migration started, data may have changed. No automatic data rollback was performed. Read the message below, then quit and reopen Timon.",

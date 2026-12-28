@@ -199,6 +199,7 @@
       },
       "bytes": "{copied, number} / {total, number} bytes",
       "failure": "De update is niet voltooid.",
+      "notUpdatedDetail": "Het installatieprogramma is zonder fout geëindigd, maar versie {version} is niet geïnstalleerd: Timon gebruikt nog de vorige. Installeer de update opnieuw; mislukt het weer, start dan eerst de computer opnieuw op of voer het installatieprogramma van Timon zelf uit.",
       "stillStarting": "Timon doet er langer dan verwacht over om te starten.",
       "stillStartingDetail": "De update is voltooid en je gegevens zijn gemigreerd, maar de dienst heeft nog niet geantwoord. Sluit Timon af en open het over een minuut opnieuw; antwoordt het na een paar minuten nog steeds niet, voer dan de supportdiagnose uit.",
       "failureDetail": "De dienst is misschien vervangen en de goedkeuring vastgelegd. Als de migratie is begonnen, kunnen gegevens zijn gewijzigd. Er is geen automatisch herstel van gegevens uitgevoerd. Lees het bericht hieronder, sluit Timon af en open het opnieuw.",
