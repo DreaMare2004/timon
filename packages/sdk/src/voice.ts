@@ -211,3 +211,27 @@ export type CallBubbleContext = {
   /** 0 to 1, read in an animation frame: never React state. */
   levels(): { readonly person: number; readonly voice: number };
 };
+
+// Sphere: `call.sphere.style`, read with `useCallSphere()` from `@timon/ui`.
+
+/** What a `call.sphere.style` registration says of itself (client API 43). */
+export type CallSphereOptions = {
+  /** Its name in the list of styles, already translated: 1 to 80 characters. */
+  readonly label: string;
+};
+
+/**
+ * All a style of the call sphere is given (client API 43): enough to draw,
+ * nothing of who is on the call or of what is said.
+ */
+export type CallSphereContext = {
+  /** `hearing`: the person talks. `speaking`: the voice does. `working`: the agent is on a request. */
+  readonly activity: CallActivity;
+  /**
+   * How loud each one is, 0 to 1, already smoothed and on a scale that follows
+   * the voice: a soft one uses the whole range too. Read it in an animation
+   * frame, never into React state. The function stays the same for as long as
+   * the component is mounted.
+   */
+  levels(): { readonly person: number; readonly voice: number };
+};

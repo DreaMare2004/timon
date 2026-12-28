@@ -773,7 +773,7 @@ export type ProjectSettingsSectionOptions = {
 };
 
 import type { DictationEngine } from './dictation.js';
-import type { CallBubbleOptions, VoiceEngine, SpeechEngine } from './voice.js';
+import type { CallBubbleOptions, CallSphereOptions, VoiceEngine, SpeechEngine } from './voice.js';
 export type * from './voice.js';
 import type { MascotPart } from './contract/mascot.js';
 
@@ -874,11 +874,16 @@ export type ClientContext = {
      *
      * In `call.bubble`, `bubble` (API 40) says whether the component wants a
      * window outside the call's conversation; it throws on any other slot.
+     *
+     * In `call.sphere.style`, `key` is the style's own name (lowercase letters,
+     * digits and `-`, up to 40) and `sphere` (API 43) its label in the list a
+     * person chooses from. Both are mandatory there, `sphere` throws on any
+     * other slot, and the plugin needs the `call:sphere` permission.
      */
     register(
       options: {
         slot: string; key?: string; widget?: WidgetOptions; island?: IslandContentOptions; view?: AgentsViewOptions;
-        voice?: VoiceEngine; speech?: SpeechEngine; bubble?: CallBubbleOptions;
+        voice?: VoiceEngine; speech?: SpeechEngine; bubble?: CallBubbleOptions; sphere?: CallSphereOptions;
         dictation?: DictationEngine; mascotPart?: MascotPart; section?: ProjectSettingsSectionOptions; children?: SlotChildren;
       },
       Component?: ClientComponent,
