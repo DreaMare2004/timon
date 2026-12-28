@@ -1323,6 +1323,7 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
     // Clears the blocked reason, the interruption cause and the quota wait with
     // the status, so the dispatcher no longer holds the task for the reopening.
     timon.kanban.db.updateTaskStatus(task.id, 'PENDING');
+    timon.kanban.db.recordManualRetry(task.id);
     if (retrier === null) timon.kanban.db.resetTaskRequeues(task.id);
     timon.identity.auditRequest(req, 'task.retry', `${task.id}${reassigned ? ` agent:${agent}` : ''}${body.backend_override ? ` backend:${body.backend_override}` : ''}`);
     res.json({ task: scope.getTask(task.id) });

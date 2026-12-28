@@ -1652,6 +1652,18 @@ if (!taskCols.includes('quota_resets_at')) db.exec(`ALTER TABLE tasks ADD COLUMN
 if (!taskCols.includes('blind_quota_deaths')) {
   db.exec(`ALTER TABLE tasks ADD COLUMN blind_quota_deaths INTEGER NOT NULL DEFAULT 0`);
 }
+// Retries someone asked for through `POST /api/tasks/:id/retry` (#710). Apart from
+// `requeue_count`, which counts the deaths and which a person's retry resets. A task
+// older than this column may have been retried before: its count is NULL (unknown),
+// not a misleading 0, and stays so (NULL + 1 is NULL). One transaction, or a stop
+// between the two statements would leave those zeros for good.
+if (!taskCols.includes('manual_retry_count')) {
+  db.transaction(() => {
+    db.exec(`ALTER TABLE tasks ADD COLUMN manual_retry_count INTEGER DEFAULT 0`);
+    db.exec(`UPDATE tasks SET manual_retry_count = NULL`);
+  })();
+}
+if (!taskCols.includes('last_manual_retry_at')) db.exec(`ALTER TABLE tasks ADD COLUMN last_manual_retry_at INTEGER`);
 
 // (`cfg.project`, otherwise the cwd). Without this column, a task carried by an agent
 // not attached to a project had no slug, hence no review/merge role resolved —
@@ -3532,6 +3544,11 @@ export type TaskRow = {
   /** Deaths requalified as `rate_limit` with no quota word in their own stream,
    *  see `MAX_BLIND_QUOTA_DEATHS`. */
   blind_quota_deaths?: number;
+  /** Accepted retries of the blocked task (`POST /api/tasks/:id/retry`), never the
+   *  automatic requeues. NULL = unknown, the task predates the count (see migration). */
+  manual_retry_count?: number | null;
+  /** Last accepted retry, in epoch ms. NULL = none recorded. */
+  last_manual_retry_at?: number | null;
   reasoning_effort: string | null;
   /** Owning account (`docs/MULTI-USER.md` §5). NULL = system / unattributed. */
   owner_user_id: string | null;
@@ -4371,6 +4388,9 @@ const countSystemDeathStmt = db.prepare(
 );
 const resetTaskRequeuesStmt = db.prepare(
   `UPDATE tasks SET requeue_count = 0, blind_quota_deaths = 0, updated_at = ? WHERE id = ?`,
+);
+const recordManualRetryStmt = db.prepare(
+  `UPDATE tasks SET manual_retry_count = manual_retry_count + 1, last_manual_retry_at = ? WHERE id = ?`,
 );
 const countBlindQuotaDeathStmt = db.prepare(
   `UPDATE tasks SET blind_quota_deaths = blind_quota_deaths + 1 WHERE id = ?`,
@@ -8056,6 +8076,10 @@ export const dbApi = {
   /** A human restarted the task: the deaths before it no longer count. */
   resetTaskRequeues(id: string): void {
     resetTaskRequeuesStmt.run(Date.now(), id);
+  },
+  /** Someone's retry of the blocked task was accepted. */
+  recordManualRetry(id: string): void {
+    recordManualRetryStmt.run(Date.now(), id);
   },
   /** One more death read as a quota wall on the exclusion alone. */
   countBlindQuotaDeath(id: string): void {
