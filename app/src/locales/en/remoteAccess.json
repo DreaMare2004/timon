@@ -14,7 +14,7 @@
       "local": "This computer only"
     },
     "note": {
-      "off": "No outside app can use Timon until you turn this on.",
+      "off": "No outside app can reach Timon until you turn this on.",
       "offMember": "Only the administrator can let outside apps connect.",
       "internet": "Public: this address and app sign-in. Interface, files and terminal stay on your tailnet.",
       "tailnet": "Claude and ChatGPT call from outside your tailnet: open this address to the internet for them.",

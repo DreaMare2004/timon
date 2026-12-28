@@ -14,7 +14,7 @@
       "local": "Sur cet ordinateur seulement"
     },
     "note": {
-      "off": "Aucune app extérieure n'utilise Timon tant que vous ne l'activez pas.",
+      "off": "Aucune app extérieure n'accède à Timon avant activation.",
       "offMember": "Seul l'administrateur peut laisser des apps extérieures se connecter.",
       "internet": "Public : cette adresse et la connexion des apps. Interface, fichiers et terminal restent sur votre tailnet.",
       "tailnet": "Claude et ChatGPT appellent de hors de votre tailnet : ouvrez-leur cette adresse à internet.",
