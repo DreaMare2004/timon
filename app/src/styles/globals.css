@@ -820,6 +820,78 @@
   }
 }
 
+/* A featured card (the MCP page's "Timon in your other tools"): soft light
+   pools of the theme's primary on a surface one step above the page, like the
+   site's footer. Each pool keeps the primary's own lightness at a low alpha:
+   darkening it to deepen the tint turns a pale primary brown. The second pool
+   leans the hue a little, for depth, and stays fainter. Light themes get
+   fainter pools, or a white page turns pink. A browser without relative
+   colours keeps two plain mixes of the primary. */
+.timon-glow-card {
+  --timon-glow-a: color-mix(in oklab, hsl(var(--primary)) 22%, transparent);
+  --timon-glow-b: color-mix(in oklab, hsl(var(--primary)) 14%, transparent);
+  background:
+    radial-gradient(55% 140% at 18% -20%, var(--timon-glow-a) 0%, transparent 70%),
+    radial-gradient(45% 120% at 92% 120%, var(--timon-glow-b) 0%, transparent 70%),
+    var(--timon-step-1);
+}
+:root.light .timon-glow-card {
+  --timon-glow-a: color-mix(in oklab, hsl(var(--primary)) 10%, transparent);
+  --timon-glow-b: color-mix(in oklab, hsl(var(--primary)) 6%, transparent);
+}
+@supports (color: oklch(from red l c h)) {
+  .timon-glow-card {
+    --timon-glow-a: oklch(from hsl(var(--primary)) l c h / 0.22);
+    --timon-glow-b: oklch(from hsl(var(--primary)) l c calc(h - 35) / 0.14);
+  }
+  :root.light .timon-glow-card {
+    --timon-glow-a: oklch(from hsl(var(--primary)) l c h / 0.1);
+    --timon-glow-b: oklch(from hsl(var(--primary)) l c calc(h - 35) / 0.06);
+  }
+}
+
+/* A hairline of light that goes slowly round a rounded element. The ring is
+   the pseudo-element's 1px padding, the content box masked out, so it follows
+   the element's own radius. Only the registered angle changes from frame to
+   frame: a repaint of the ring, never a layout. Still, and even all round,
+   when the person asks for less motion. */
+@property --timon-glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes timon-glow-turn { to { --timon-glow-angle: 360deg; } }
+.timon-glow-border {
+  position: relative;
+  isolation: isolate;
+}
+.timon-glow-border::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--timon-glow-angle),
+    hsl(var(--primary) / 0.14) 0deg,
+    hsl(var(--primary) / 0.14) 200deg,
+    hsl(var(--primary) / 0.9) 270deg,
+    hsl(var(--primary) / 0.14) 340deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: timon-glow-turn 9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .timon-glow-border::before {
+    animation: none;
+    background: hsl(var(--primary) / 0.3);
+  }
+}
+
 /* The agent's mascot (components/mascot, docs/AGENT-MASCOT.md). A still mascot
    blinks by CSS while on screen and allowed to move (`data-blink`, set by the
    component); a live one is driven by mascot-motion.ts, which also puts the

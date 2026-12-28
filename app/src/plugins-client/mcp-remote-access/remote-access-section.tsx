@@ -14,15 +14,20 @@
  * from their own servers (`orchestrator/src/remote-mcp/funnel.ts`). The second
  * one says what becomes public and is asked before it is done.
  *
- * One flat card holds it all, short in both states so the catalogue under it
- * stays in view. Off, it is its head, one line and the button. Turned on, the
- * same card opens under that head: the address and what can be done with it on
- * one row, a line about it, the steps folded, the approved apps as chips.
+ * One card holds it all (`.timon-glow-card` + `.timon-glow-border`,
+ * `styles/globals.css`), short in both states so the catalogue under it stays
+ * in view. Off, it is its head, one line and the button. Turned on, the same
+ * card opens under that head: the address and its one main action on a row, a
+ * line about it, the approved apps as chips. Everything else (the steps, the
+ * guide, turning off) waits in the "…" menu at the top right.
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { ArrowUpRight, Check, ChevronDown, Copy, Globe, Loader2, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { ArrowUpRight, Check, Copy, Globe, Loader2, MoreHorizontal, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { MakeReachable } from '@/components/settings/devices-settings';
 import { setSettingValue } from '@/components/plugins-area/connectors/api';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
@@ -164,33 +169,75 @@ function PublishError({ failure }: { failure: PublishFailure }): ReactElement {
   );
 }
 
-function GuideLink(): ReactElement {
+/** A menu entry a finger can hit. */
+const TOUCH = '[@media_(pointer:coarse)]:min-h-10';
+
+type MenuProps = {
+  /** The steps fold under the card; absent while there is no address to use. */
+  steps?: { open: boolean; onToggle: (open: boolean) => void };
+  /** The administrator's, once the access is on. */
+  onTurnOff?: () => void;
+  busy?: boolean;
+};
+
+/** What the card does besides its main action, the guide included. */
+function CardMenu({ steps, onTurnOff, busy }: MenuProps): ReactElement {
+  // The check of the steps entry takes a column: the other labels line up with it.
+  const inset = steps !== undefined;
   return (
-    <a
-      href={REMOTE_ACCESS_DOCS_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex shrink-0 items-center gap-0.5 rounded-sm underline-offset-4 hover:text-foreground hover:underline"
-    >
-      {t('remoteAccess.guide')}
-      <ArrowUpRight aria-hidden className="size-3.5" />
-    </a>
+    // Not modal: turning off opens a dialog, which a modal menu would leave unclickable while it closes.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label={t('remoteAccess.more')}
+          title={t('remoteAccess.more')}
+          // The margins keep the button from making the head taller.
+          className="-my-1.5 -mr-2 size-8 shrink-0 rounded-md text-muted-foreground hover:bg-foreground/10 hover:text-foreground [@media_(pointer:coarse)]:-my-2.5 [@media_(pointer:coarse)]:size-10"
+        >
+          <MoreHorizontal aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        {steps ? (
+          <DropdownMenuCheckboxItem className={TOUCH} checked={steps.open} onCheckedChange={steps.onToggle}>
+            {t('remoteAccess.steps.title')}
+          </DropdownMenuCheckboxItem>
+        ) : null}
+        <DropdownMenuItem asChild inset={inset} className={TOUCH}>
+          <a href={REMOTE_ACCESS_DOCS_URL} target="_blank" rel="noopener noreferrer">
+            {t('remoteAccess.guide')}
+            <ArrowUpRight aria-hidden className="ml-auto" />
+          </a>
+        </DropdownMenuItem>
+        {onTurnOff ? (
+          <DropdownMenuItem inset={inset} className={TOUCH} disabled={busy} onSelect={onTurnOff}>
+            {t('remoteAccess.switch.off')}
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 /** The card's head, the same off and on: turning the access on opens the rest under it. */
-function Head({ reach, children }: { reach?: Reach; children?: ReactNode }): ReactElement {
+function Head({ reach, busy, menu }: { reach?: Reach; busy?: boolean; menu?: ReactElement }): ReactElement {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-      <h2
-        id="mcp-remote-access"
-        data-toc={t('remoteAccess.title')}
-        className="m-0 text-[16px] font-semibold leading-snug -tracking-[0.01em]"
-      >
-        {t('remoteAccess.title')}
-      </h2>
-      {reach ? <ReachBadge reach={reach} /> : null}
-      {children}
+    <div className="flex min-w-0 items-start gap-x-2.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h2
+          id="mcp-remote-access"
+          data-toc={t('remoteAccess.title')}
+          className="m-0 text-[16px] font-semibold leading-snug -tracking-[0.01em]"
+        >
+          {t('remoteAccess.title')}
+        </h2>
+        {reach ? <ReachBadge reach={reach} /> : null}
+        {busy ? <Loader2 aria-hidden className="size-4 animate-spin text-muted-foreground" /> : null}
+      </div>
+      {menu}
     </div>
   );
 }
@@ -221,24 +268,26 @@ function AccessOff({ canTurnOn }: { canTurnOn: boolean }): ReactElement {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">
       <div className="min-w-0 flex-1 basis-56">
-        <Head reach="off" />
+        <Head reach="off" menu={canTurnOn ? undefined : <CardMenu />} />
         <p className="m-0 mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
           {t(canTurnOn ? 'remoteAccess.note.off' : 'remoteAccess.note.offMember')}
         </p>
       </div>
       {canTurnOn ? (
         <Button type="button" size="sm" disabled={busy} onClick={() => void turnOn()}>{t('remoteAccess.switch.on')}</Button>
-      ) : <span className="text-[12px] text-muted-foreground"><GuideLink /></span>}
+      ) : null}
     </div>
   );
 }
 
-const QUIET_ACTION = 'rounded-sm underline-offset-4 hover:text-destructive hover:underline disabled:opacity-50';
+// The card's main action: small, and at the right edge when the row stacks on a phone.
+const MAIN_ACTION = 'shrink-0 max-sm:self-end';
 
 function Address({ address, onChanged }: { address: RemoteAccessAddress; onChanged: () => void }): ReactElement {
   const [publishing, setPublishing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PublishFailure | null>(null);
+  const [stepsOpen, setStepsOpen] = useState(false);
   const reach = reachOf(address);
   // Not reachable from outside: an app on this very computer can still use the local address.
   const url = address.url ?? address.localUrl;
@@ -290,20 +339,20 @@ function Address({ address, onChanged }: { address: RemoteAccessAddress; onChang
   const note = reach === 'tailnet' && !address.canPublish ? 'tailnetMember' : reach;
   return (
     <div className="min-w-0">
-      <Head reach={reach}>
-        <span className="flex items-center gap-x-4 text-[12px] text-muted-foreground max-sm:w-full sm:ml-auto">
-          <GuideLink />
-          {address.canPublish ? (
-            <button type="button" disabled={busy} onClick={() => void turnOff()} className={QUIET_ACTION}>
-              {t('remoteAccess.switch.off')}
-            </button>
-          ) : null}
-        </span>
-      </Head>
+      <Head
+        reach={reach}
+        menu={(
+          <CardMenu
+            steps={{ open: stepsOpen, onToggle: setStepsOpen }}
+            onTurnOff={address.canPublish ? () => void turnOff() : undefined}
+            busy={busy}
+          />
+        )}
+      />
       <div className="mt-2.5 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
         <AddressField url={url} />
         {canOpen ? (
-          <Button type="button" className="h-10" disabled={busy} onClick={() => void change(true)}>
+          <Button type="button" size="sm" className={MAIN_ACTION} disabled={busy} onClick={() => void change(true)}>
             {busy ? <Loader2 aria-hidden className="animate-spin" /> : <Globe aria-hidden />}
             {t('remoteAccess.internet.open')}
           </Button>
@@ -313,7 +362,8 @@ function Address({ address, onChanged }: { address: RemoteAccessAddress; onChang
           <Button
             type="button"
             variant="ghost"
-            className="h-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            size="sm"
+            className={`${MAIN_ACTION} text-muted-foreground hover:bg-destructive/10 hover:text-destructive`}
             disabled={busy}
             onClick={() => void change(false)}
           >
@@ -322,10 +372,11 @@ function Address({ address, onChanged }: { address: RemoteAccessAddress; onChang
           </Button>
         ) : null}
         {canPublish && !publishing ? (
-          <Button type="button" className="h-10" onClick={() => setPublishing(true)}>{t('remoteAccess.publish')}</Button>
+          <Button type="button" size="sm" className={MAIN_ACTION} onClick={() => setPublishing(true)}>{t('remoteAccess.publish')}</Button>
         ) : null}
       </div>
-      <HowTo note={t(`remoteAccess.note.${note}`)} />
+      <p className="m-0 mt-2 text-[12px] leading-relaxed text-muted-foreground">{t(`remoteAccess.note.${note}`)}</p>
+      <Steps open={stepsOpen} />
       {failure ? <PublishError failure={failure} /> : null}
       {canPublish && publishing ? <div className="mt-3"><MakeReachable onAddress={onChanged} /></div> : null}
     </div>
@@ -334,43 +385,26 @@ function Address({ address, onChanged }: { address: RemoteAccessAddress; onChang
 
 const STEPS = ['copy', 'add', 'allow'] as const;
 
-/** The line about the address, with the three steps folded at its end. */
-function HowTo({ note }: { note: string }): ReactElement {
-  const [open, setOpen] = useState(false);
+/** The three steps, shown when the menu asks for them. */
+function Steps({ open }: { open: boolean }): ReactElement {
   return (
-    <>
-      <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px] leading-relaxed text-muted-foreground">
-        <p className="m-0 min-w-0 flex-1 basis-56">{note}</p>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls="mcp-remote-access-steps"
-          onClick={() => setOpen((value) => !value)}
-          className="inline-flex shrink-0 items-center gap-1 rounded-sm font-medium hover:text-foreground"
-        >
-          {t('remoteAccess.steps.title')}
-          <ChevronDown aria-hidden className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
-        </button>
-      </div>
-      <ol
-        id="mcp-remote-access-steps"
-        aria-label={t('remoteAccess.steps.title')}
-        hidden={!open}
-        className={open ? 'm-0 mt-2.5 grid list-none gap-3 rounded-xl bg-background/40 p-3 sm:grid-cols-3' : 'hidden'}
-      >
-        {STEPS.map((step, index) => (
-          <li key={step} className="flex gap-2.5">
-            <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold tabular-nums text-primary-foreground">
-              {index + 1}
-            </span>
-            <div className="min-w-0">
-              <p className="m-0 text-[13px] font-medium leading-5">{t(`remoteAccess.steps.${step}.title`)}</p>
-              <p className="m-0 text-[12px] leading-snug text-muted-foreground">{t(`remoteAccess.steps.${step}.detail`)}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </>
+    <ol
+      aria-label={t('remoteAccess.steps.title')}
+      hidden={!open}
+      className={open ? 'm-0 mt-2.5 grid list-none gap-3 rounded-xl bg-background/40 p-3 sm:grid-cols-3' : 'hidden'}
+    >
+      {STEPS.map((step, index) => (
+        <li key={step} className="flex gap-2.5">
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold tabular-nums text-primary-foreground">
+            {index + 1}
+          </span>
+          <div className="min-w-0">
+            <p className="m-0 text-[13px] font-medium leading-5">{t(`remoteAccess.steps.${step}.title`)}</p>
+            <p className="m-0 text-[12px] leading-snug text-muted-foreground">{t(`remoteAccess.steps.${step}.detail`)}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -449,7 +483,7 @@ export function RemoteAccessSection(): ReactElement | null {
 
   // The access and its address are this computer's: nothing while another machine is the active one.
   if (!me || me.acting) return null;
-  const card = 'rounded-2xl bg-card px-5';
+  const card = 'timon-glow-card timon-glow-border overflow-hidden rounded-2xl px-5';
   if (!on) {
     return (
       <section aria-labelledby="mcp-remote-access" className={`${card} py-3.5`}>
@@ -463,9 +497,7 @@ export function RemoteAccessSection(): ReactElement | null {
   if (!address) {
     return (
       <section aria-labelledby="mcp-remote-access" aria-busy className={`${card} py-3.5`}>
-        <Head>
-          <Loader2 aria-hidden className="size-4 animate-spin text-muted-foreground" />
-        </Head>
+        <Head busy />
       </section>
     );
   }

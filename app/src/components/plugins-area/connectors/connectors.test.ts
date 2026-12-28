@@ -462,7 +462,7 @@ test('the address for other tools stands above the catalogue, compact while off,
   }
 });
 
-test('turned on, the card keeps its actions on two rows and folds the steps', async () => {
+test('turned on, the card shows one action and keeps the rest in its menu', async () => {
   const { declareSlot, register, resetSlotsForTests } = await import('@/lib/plugin-host/slots');
   const { MCP_LEAD_SLOT } = await import('@/lib/mcp-tab-context');
   const { RemoteAccessSection } = await import('@/plugins-client/mcp-remote-access/remote-access-section');
@@ -479,12 +479,19 @@ test('turned on, the card keeps its actions on two rows and folds the steps', as
     await m.render(ConnectorsHomeScreen);
     await m.until(() => card()?.querySelector('input') != null, 'the address');
     assert.equal(card()!.querySelector('input')!.value, 'https://box.example.ts.net/mcp');
-    for (const name of ['Guide', 'Turn off', 'Open to the internet', 'How to connect']) {
-      assert.match(card()!.textContent!, new RegExp(name), name);
+    assert.match(card()!.textContent!, /Open to the internet/, 'the main action');
+    for (const name of ['Guide', 'Turn off', 'How to connect']) {
+      assert.doesNotMatch(card()!.textContent!, new RegExp(name), name);
     }
+    assert.ok(card()!.classList.contains('timon-glow-border'), 'lit');
     const steps = card()!.querySelector('ol')!;
     assert.equal(steps.hidden, true, 'folded until asked');
-    await m.press(m.button('How to connect'), 'How to connect');
+    const more = () => card()!.querySelector('button[aria-label="More actions"]');
+    const entry = (name: string) => Array.from(document.querySelectorAll('[role^="menuitem"]')).find((el) => el.textContent?.trim() === name);
+    await m.key(more(), 'Enter');
+    for (const name of ['How to connect', 'Guide', 'Turn off']) assert.ok(entry(name), name);
+    assert.equal(entry('Guide')!.getAttribute('target'), '_blank');
+    await m.press(entry('How to connect'), 'How to connect');
     assert.equal(steps.hidden, false);
   } finally {
     dispose();
