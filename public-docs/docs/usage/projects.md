@@ -72,6 +72,12 @@ An agent whose working directory is not the project's is refused, since its task
 timon project set-role PROJECT_SLUG research SHARED_AGENT --force
 ```
 
+A role can hold MCP servers, which its tasks get in place of the agent's own. They stay when you change the role's agent, model or permission mode. `--mcp-servers` replaces the list, and `--mcp-servers=` with nothing after it clears it:
+
+```bash
+timon project set-role PROJECT_SLUG research SHARED_AGENT --mcp-servers notes,docs
+```
+
 To register or edit a project from the terminal, and to see the workspaces it can belong to:
 
 ```bash

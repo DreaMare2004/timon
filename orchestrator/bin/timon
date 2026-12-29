@@ -1104,8 +1104,12 @@ Pull requests (projects whose jobs land through one, see set-integration):
 Projects (agent roles per project):
   timon project list                           lists configured projects
   timon project roles <slug>                   shows the role→agent mapping
-  timon project set-role <slug> <role> <agent> [--backend NAME] [--model SLUG] [--permission-mode MODE] [--force]
+  timon project set-role <slug> <role> <agent> [--backend NAME] [--model SLUG] [--permission-mode MODE]
+                       [--mcp-servers a,b] [--force]
                                              sets the agent + model/permission for a role;
+                                             --mcp-servers (repeatable or comma-sep) replaces the role's
+                                             MCP servers, --mcp-servers= clears them, without it they are
+                                             kept;
                                              --force pins an agent whose cwd differs from the project's
   timon project get-integration <slug> [--check]
                                              how the project's Kanban jobs land (local merge or pull request);
@@ -3848,13 +3852,20 @@ async function cmdProjectSetRole(argv) {
   const model = takeFlag(argv, 'model');
   const permission = takeFlag(argv, 'permission-mode');
   const force = takeSwitch(argv, 'force');
+  // Windows PowerShell 5.1 drops an empty argument, so `--mcp-servers ""` can
+  // arrive as a bare flag: refused below, not read as "keep the servers".
+  const mcpWithoutValue = argv.at(-1) === '--mcp-servers';
+  const mcpServers = takeAll(argv, 'mcp-servers');
   const [slug, role, agent] = argv;
   // A leftover argument is a mistyped or unknown flag: ignoring it would send
   // a request the user did not mean (issue: `--force` used to vanish here).
-  if (!slug || !role || agent === undefined || argv.length > 3 || argv.some((a) => a.startsWith('--'))) {
+  if (!slug || !role || agent === undefined || argv.length > 3 || mcpWithoutValue || argv.some((a) => a.startsWith('--'))) {
     process.stderr.write('usage: timon project set-role <slug> <code|review|merge|research|doc|chore> <agent-name>\n' +
-      '       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions] [--force]\n' +
+      '       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]\n' +
+      '       [--mcp-servers a,b] [--force]\n' +
       '       timon project set-role <slug> <role> ""   (to clear)\n' +
+      '       --mcp-servers (repeatable or comma-separated) replaces the role\'s MCP servers; --mcp-servers=\n' +
+      '       clears them; without it they are kept\n' +
       '       --force pins an agent whose cwd differs from the project\'s (a shared agent)\n');
     process.exit(64);
   }
@@ -3863,6 +3874,8 @@ async function cmdProjectSetRole(argv) {
   if (backend) body.backend = backend;
   if (model) body.model = model;
   if (permission) body.permission_mode = permission;
+  // Sent only when asked: the daemon keeps the role's servers when the field is absent.
+  if (mcpServers.length) body.mcp_servers = mcpServers.flatMap((v) => v.split(',')).map((s) => s.trim()).filter(Boolean);
   if (force) body.force = true;
   const j = await http('PATCH', `/api/projects/${encodeURIComponent(slug)}/roles/${encodeURIComponent(role)}`, body);
   process.stdout.write(JSON.stringify(j.roles, null, 2) + '\n');
