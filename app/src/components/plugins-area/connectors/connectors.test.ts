@@ -451,10 +451,10 @@ test('the address for other tools stands above the catalogue, compact while off,
     assert.ok(card()!.compareDocumentPosition(bento) & Node.DOCUMENT_POSITION_FOLLOWING, 'above the catalogue');
     assert.match(card()!.textContent!, /Timon in your other toolsOff/, 'the title and its state');
     assert.equal(card()!.querySelectorAll('h2, p').length, 2, 'one title, one line');
-    assert.equal(card()!.querySelector('input, ol'), null);
+    assert.ok(!card()!.querySelector('input, ol'));
     const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
     await m.render(ConnectorsConnectedScreen);
-    assert.equal(card(), null);
+    assert.ok(!card());
   } finally {
     dispose();
     await m.unmount();
