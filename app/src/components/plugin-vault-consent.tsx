@@ -135,7 +135,7 @@ function SecretState({ secret, pluginId }: { secret: PluginVaultSecret; pluginId
       return <p className="m-0 text-emerald-700 dark:text-emerald-400">{t('pluginsPage.install.vault.state.granted')}</p>;
     case 'missing':
       return (
-        <p className="m-0 text-amber-800 dark:text-amber-300" data-state="missing">
+        <p className="m-0 text-warning" data-state="missing">
           {t(secret.otherMode ? 'pluginsPage.install.vault.state.otherMode' : 'pluginsPage.install.vault.state.missing')}
           {' '}
           <Link href={href} className="font-medium underline underline-offset-2">{t('pluginsPage.install.vault.create')}</Link>
@@ -143,7 +143,7 @@ function SecretState({ secret, pluginId }: { secret: PluginVaultSecret; pluginId
       );
     case 'ambiguous':
       return (
-        <p className="m-0 text-amber-800 dark:text-amber-300">
+        <p className="m-0 text-warning">
           {t('pluginsPage.install.vault.state.ambiguous')}
           {' '}
           <Link href={href} className="font-medium underline underline-offset-2">{t('pluginsPage.install.vault.choose')}</Link>

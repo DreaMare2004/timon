@@ -55,7 +55,7 @@ export const COMMAND_POLICY = Object.freeze({
     'series fallback list', 'series role list',
     'project list', 'project roles',
     'project-todo list', 'project-todo add',
-    'workflow node done',
+    'workflow node done', 'mission report',
   ]),
 });
 

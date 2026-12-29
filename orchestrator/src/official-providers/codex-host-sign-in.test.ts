@@ -25,6 +25,7 @@ const { hostSignInSupport, startHostLogin, getHostLogin, cancelHostLogin, forget
 const { hostSignInView } = await import('../backends/host-sign-in-view.js');
 const { getHostSignIn, hostSignInDir, hostSignInId, recordHostSignIn, resetHostSignIns, credentialAccountOf } = await import('../backends/host-sign-in.js');
 const { providerAuthStatus, activeProfiles } = await import('../backends/registry.js');
+const { isUsageNotSignedInError } = await import('../backends/usage-error.js');
 const { codexLoginDriver } = await import('../../official-providers/provider-codex/lib/login.js');
 
 const DEVICE_URL = 'https://auth.openai.com/codex/device';
@@ -212,7 +213,11 @@ test('the terminal\'s session: a mission links ~/.codex as before, and going bac
 test('a kept sign-in whose file went missing refuses the launch and says where to sign in again', async (t) => {
   isolate(t);
   recordHostSignIn('codex', { key: 'k', label: EMAIL });
-  await assert.rejects(buildDialectUnderSeal('codex', 'codex', baseProfile(), opts()), /Codex sign-in kept by Timon is missing/);
+  await assert.rejects(buildDialectUnderSeal('codex', 'codex', baseProfile(), opts()),
+    (error) => isUsageNotSignedInError(error) && /Codex sign-in kept by Timon is missing/.test(error.message));
+  const status = await providerAuthStatus('codex');
+  assert.equal(status?.ok, false, 'the check no longer takes the record for the sign-in');
+  assert.match(status?.detail ?? '', /sign in again/);
 });
 
 test('the driver reads who signed in from the id token, and nothing from a file without one', async () => {

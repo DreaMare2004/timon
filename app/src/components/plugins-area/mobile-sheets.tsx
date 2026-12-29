@@ -106,25 +106,15 @@ export function AddSheet({ open, onClose, onCloseAutoFocus, gestures }: {
       }}
     >
       <div className="mt-1">
-        {[...gestures].sort((a, b) => a.sheet.rank - b.sheet.rank).map((gesture) => {
-          const Icon = gesture.sheet.icon;
-          const words = (
-            <>
-              <Icon className="size-[18px] shrink-0" aria-hidden />
-              <span className="min-w-0">
-                <span className="block font-semibold">{gesture.sheet.title}</span>
-                <span className="block text-[13px] text-muted-foreground">{gesture.sheet.text}</span>
-              </span>
-            </>
-          );
-          return gesture.href !== undefined ? (
-            <Link key={gesture.id} href={gesture.href} onClick={onClose} className={ACTION}>{words}</Link>
-          ) : (
-            <button key={gesture.id} type="button" onClick={() => { ran.current = true; onClose(); gesture.run?.(); }} className={ACTION}>
-              {words}
-            </button>
-          );
-        })}
+        {gestures.map(({ id, icon: Icon, run, sheet }) => (
+          <button key={id} type="button" onClick={() => { ran.current = true; onClose(); run(); }} className={ACTION}>
+            <Icon className="size-[18px] shrink-0" aria-hidden />
+            <span className="min-w-0">
+              <span className="block font-semibold">{sheet.title}</span>
+              <span className="block text-[13px] text-muted-foreground">{sheet.text}</span>
+            </span>
+          </button>
+        ))}
       </div>
     </BottomSheet>
   );

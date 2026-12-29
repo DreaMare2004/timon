@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { removeHomeOnExit } from '../../tests/helpers/test-home.js';
@@ -31,7 +31,8 @@ const { mountOfficialProviders } = await import('../../tests/helpers/official-pr
 const forgetAcpModels = providerRuntime.acp.forgetModels;
 // The three agents are the release's own plugin: mounted the way the daemon loads it.
 await mountOfficialProviders();
-const { installCommandFor } = await import('../host/machine.js');
+const { installBackendPlanFor, installCommandFor } = await import('../host/machine.js');
+const { recheckBinaries } = await import('./binary-pins.js');
 
 const profile = (id: string) => installedProfiles().find((p) => p.id === id);
 
@@ -76,7 +77,7 @@ test('opencode: the product declares its command, its default model and its conf
   assert.equal(p.dialect, 'opencode', 'one provider per agent: the dialect is the profile\'s own id');
   assert.equal(p.requiredBinary, 'opencode');
   assert.equal(p.cmd, undefined, 'the provider brings `opencode`, and `acp` as its argument');
-  assert.equal(p.defaultModel, 'opencode/muse-spark-1.3-contributor-free');
+  assert.equal(p.defaultModel, 'opencode/deepseek-v4.1-flash-free');
   assert.ok(p.models.some((m) => m.slug === p.defaultModel), 'the free default is in the fallback list');
   assert.deepEqual(Object.keys(p.envFrom ?? {}).sort(), ['OPENCODE_CONFIG', 'OPENCODE_CONFIG_DIR']);
 });
@@ -133,12 +134,33 @@ test('binaries absent: the ACP profiles are inactive, and the reason names the b
   }
 });
 
-test('no install command is invented for Hermes; opencode and Pi have their npm package', () => {
+test('checking again picks up an install and a removal on the same PATH without restarting', { skip: !POSIX }, async () => {
+  machineWith({});
+  try {
+    recompute();
+    assert.equal(catalogBackend('opencode'), undefined);
+    const file = join(process.env.PATH!, 'opencode');
+    writeFileSync(file, `#!${process.execPath}\n${OPENCODE_STUB}`, { mode: 0o755 });
+    await recheckBinaries();
+    assert.equal(catalogBackend('opencode')?.id, 'opencode');
+    unlinkSync(file);
+    await recheckBinaries();
+    assert.equal(catalogBackend('opencode'), undefined);
+    assert.ok(inactiveProfiles().some((row) => row.id === 'opencode' && row.reason.includes('not found')));
+  } finally {
+    restoreMachine();
+    recompute();
+  }
+});
+
+test('Hermes has no command, Pi uses npm and OpenCode keeps the same pin as onboarding', () => {
   assert.equal(installCommandFor('hermes-acp', { platform: 'linux', packageManager: 'apt' }), null);
   assert.equal(installCommandFor('pi', { platform: 'linux', packageManager: 'apt' }), 'npm install -g @earendil-works/pi-coding-agent');
   assert.equal(installCommandFor('pi', { platform: 'win32', packageManager: 'winget' }), 'npm install -g @earendil-works/pi-coding-agent');
   assert.equal(installCommandFor('hermes-acp', { platform: 'darwin', packageManager: null }), null);
-  assert.equal(installCommandFor('opencode', { platform: 'linux', packageManager: 'apt' }), 'npm install -g opencode-ai');
+  for (const platform of ['linux', 'darwin', 'win32'] as const) {
+    assert.equal(installCommandFor('opencode', { platform, packageManager: null }), installBackendPlanFor('opencode', platform)?.display);
+  }
 });
 
 /* An `opencode` that answers `session/new` with the models it "has", one of
@@ -149,8 +171,8 @@ import { createInterface } from 'node:readline';
 const send = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\\n');
 createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l);
   if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, authMethods: [] } });
-  if (m.method === 'session/new') send({ id: m.id, result: { sessionId: 's', configOptions: [{ id: 'model', category: 'model', currentValue: 'opencode/muse-spark-1.3-contributor-free', options: [
-    { value: 'opencode/muse-spark-1.3-contributor-free' }, { value: 'argv/' + process.argv.slice(2).join('+') }, { value: 'config/' + (process.env.OPENCODE_CONFIG_DIR ?? 'unset') }, { value: 'leak/' + (process.env.ACP_PROFILES_DAEMON_SECRET ?? 'none') },
+  if (m.method === 'session/new') send({ id: m.id, result: { sessionId: 's', configOptions: [{ id: 'model', category: 'model', currentValue: 'opencode/deepseek-v4.1-flash-free', options: [
+    { value: 'opencode/deepseek-v4.1-flash-free' }, { value: 'argv/' + process.argv.slice(2).join('+') }, { value: 'config/' + (process.env.OPENCODE_CONFIG_DIR ?? 'unset') }, { value: 'leak/' + (process.env.ACP_PROFILES_DAEMON_SECRET ?? 'none') },
   ] }] } });
 });`;
 
@@ -180,7 +202,7 @@ test('binaries present: the catalogue carries selfManagedPermissions for opencod
     assert.equal(hermes.permissionModel, 'protocol');
     assert.equal(pi.permissionModel, 'protocol');
     assert.equal(pi.defaultModel, null);
-    assert.equal(opencode.defaultModel, 'opencode/muse-spark-1.3-contributor-free');
+    assert.equal(opencode.defaultModel, 'opencode/deepseek-v4.1-flash-free');
     assert.equal(hermes.defaultModel, null);
     // No other backend claims it.
     for (const b of wire.backends.filter((x) => x.id !== 'opencode')) assert.equal('selfManagedPermissions' in b, false, String(b.id));
@@ -204,12 +226,12 @@ test('the live list: profile → catalogue → probe, with the profile\'s enviro
     const slugs = catalogBackend('opencode')!.models.map((m) => m.slug);
     // The profile's own entry first, then what the agent added, sorted.
     assert.deepEqual(slugs, [
-      'opencode/muse-spark-1.3-contributor-free',
+      'opencode/deepseek-v4.1-flash-free',
       'argv/acp',
       'config//user/opencode',
       'leak/none',
     ]);
-    assert.equal(catalogBackend('opencode')!.models[0]!.presetLabel, 'Muse Spark 1.3', 'the product\'s metadata is kept on what the agent lists');
+    assert.equal(catalogBackend('opencode')!.models[0]!.presetLabel, 'DeepSeek V4.1 Flash', 'the product\'s metadata is kept on what the agent lists');
     // Hermes was started as launched (no argument).
     assert.ok(catalogBackend('hermes')!.models.some((m) => m.slug === 'argv/'));
     // Pi's list is its own `--list-models` table: the profile names no model.

@@ -61,8 +61,8 @@ async function setup() {
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { MissionSpansTimeline } = await import('../plugins-client/workflows/mission-spans-timeline');
-  (await import('../plugins-client/workflows/mission-spans')).clearSpanCache();
+  const { MissionSpansTimeline } = await import('@/components/trace/mission-spans-timeline');
+  (await import('@/components/trace/mission-spans')).clearSpanCache();
   const root = createRoot(document.getElementById('root')!);
   const mount = () => React.act(async () => { root.render(React.createElement(MissionSpansTimeline, { missionId: MISSION, live: true, filterable: false })); });
   const unmount = () => React.act(async () => { root.render(React.createElement('div')); });

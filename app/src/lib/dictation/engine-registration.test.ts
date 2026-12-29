@@ -73,6 +73,7 @@ test('a malformed engine is refused with the reason', () => {
     [{ id: '../x' }, /`id`/],
     [{ id: 'A' }, /`id`/],
     [{ label: '' }, /`label`/],
+    [{ settingsPageTitle: '  ' }, /`settingsPageTitle`/],
     [{ languages: { codes: ['fr'], mode: 'sometimes' } }, /`languages`/],
     [{ languages: { codes: ['<b>'], mode: 'auto' } }, /`languages`/],
     [{ interim: 'instant' }, /`interim`/],

@@ -9,7 +9,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { loadRequestScope } from './next-request-scope-test';
 import {
   canUninstallPlugin, PluginUninstallError, pluginUninstallConfirmation, pluginUninstallWarning,
-  previewPluginUninstall, uninstallPlugin, type PluginUninstallOutcome, type PluginUninstallPreview,
+  previewPluginUninstall, reinstallPlugin, uninstallPlugin, type PluginUninstallOutcome, type PluginUninstallPreview,
 } from './plugin-uninstall';
 
 type Call = { url: string; init?: RequestInit };
@@ -39,7 +39,6 @@ test('the id travels in the body, and the confirmation sends back the children i
 test('a refusal reaches the person as a sentence, with the daemon code kept', async () => {
   const cases: Array<[number, unknown, string, RegExp]> = [
     [409, { error: 'x', code: 'plugin_uninstall_required', params: { plugins: 'kit' } }, 'plugin_uninstall_required', /needed by: kit/],
-    [409, { error: 'x', code: 'plugin_uninstall_builtin' }, 'plugin_uninstall_builtin', /ships with Timon/],
     [401, { error: 'unauthorized' }, '', /Sign in again/],
     [403, { error: 'forbidden', code: 'operator_only' }, 'operator_only', /superadmin/],
     [403, { error: 'x', code: 'plugin_composition_fixed' }, 'plugin_composition_fixed', /fixed plugin composition/],
@@ -67,13 +66,22 @@ test('a failed withdrawal is said, a clean one is not', () => {
   assert.equal(pluginUninstallWarning(failing([])), null);
 });
 
-test('only a third-party package that did not ship with Timon can be uninstalled', () => {
-  assert.equal(canUninstallPlugin({ source: 'third-party', builtin: false }), true);
-  assert.equal(canUninstallPlugin({ source: 'third-party', builtin: true }), false);
-  assert.equal(canUninstallPlugin({ source: 'bundled', builtin: false }), false);
+test('a Timon module cannot be uninstalled; a plugin can, shipped with Timon or not', () => {
+  assert.equal(canUninstallPlugin({ source: 'third-party' }), true);
+  assert.equal(canUninstallPlugin({ source: 'bundled' }), false);
 });
 
-test('the proxy relays both steps with the session cookie, never the daemon token', async () => {
+test('a reinstall names the plugin in the body, and a refusal reads as a sentence', async () => {
+  await withFetch(() => Response.json({ ok: true, id: 'shipped' }), async (calls) => {
+    await reinstallPlugin('shipped');
+    assert.deepEqual([calls[0]?.url, JSON.parse(String(calls[0]?.init?.body))], ['/api/ui/plugin-reinstall', { id: 'shipped' }]);
+  });
+  await withFetch(() => Response.json({ error: 'x', code: 'plugin_reinstall_copy' }, { status: 409 }), async () => {
+    await assert.rejects(reinstallPlugin('shipped'), /Another copy of this plugin is installed/);
+  });
+});
+
+test('the proxy relays both steps and the reinstall with the session cookie, never the daemon token', async () => {
   const oldAsync = Object.getOwnPropertyDescriptor(globalThis, 'AsyncLocalStorage');
   Object.defineProperty(globalThis, 'AsyncLocalStorage', { value: AsyncLocalStorage, configurable: true });
   const scope = await loadRequestScope();
@@ -86,16 +94,18 @@ test('the proxy relays both steps with the session cookie, never the daemon toke
   const request = (body: string) => new Request('http://localhost/x', { method: 'POST', body, headers: { 'content-type': 'application/json' } });
   try {
     const remove = await import('../app/api/ui/plugin-uninstall/route');
+    const back = await import('../app/api/ui/plugin-reinstall/route');
     const look = await import('../app/api/ui/plugin-uninstall/preview/route');
     await withFetch(() => Response.json({ error: 'unauthorized' }, { status: 401 }), async (calls) => {
       const anonymous = await run(() => remove.POST(request('{"id":"kit"}')));
       await run(() => look.POST(request('{"id":"kit"}')), 'session-one');
+      assert.equal((await run(() => back.POST(request('{"id":"kit"}')))).status, 401);
       assert.equal(anonymous.status, 401);
       assert.equal((await run(() => remove.POST(request('not json')), 'session-one')).status, 400);
-      assert.deepEqual(calls.map((c) => new URL(c.url).pathname), ['/api/plugins/-/uninstall', '/api/plugins/-/uninstall/preview']);
+      assert.deepEqual(calls.map((c) => new URL(c.url).pathname), ['/api/plugins/-/uninstall', '/api/plugins/-/uninstall/preview', '/api/plugins/-/reinstall']);
       const sent = calls.map((c) => new Headers(c.init?.headers));
-      assert.deepEqual(sent.map((h) => h.get('authorization')), [null, null]);
-      assert.deepEqual(sent.map((h) => h.get('cookie')), [null, 'timon_session=session-one']);
+      assert.deepEqual(sent.map((h) => h.get('authorization')), [null, null, null]);
+      assert.deepEqual(sent.map((h) => h.get('cookie')), [null, 'timon_session=session-one', null]);
     });
   } finally {
     if (oldToken === undefined) delete process.env.TIMON_DAEMON_TOKEN; else process.env.TIMON_DAEMON_TOKEN = oldToken;

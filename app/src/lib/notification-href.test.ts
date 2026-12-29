@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { notificationHref } from './notification-href';
 
 /**
- * Same cases as the daemon's `web-push/href.test.ts`: the rail and the phone
+ * Same cases as the daemon's `web-push-href.test.ts`: the rail and the phone
  * must open the same page for one card.
  */
 const none = { mission_id: null, task_id: null };

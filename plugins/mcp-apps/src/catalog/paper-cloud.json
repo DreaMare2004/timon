@@ -1,0 +1,60 @@
+{
+  "slug": "paper-cloud",
+  "name": "Paper",
+  "publisher": "Paper",
+  "category": "design",
+  "tagline": {
+    "en": "Design canvas built on HTML and CSS",
+    "fr": "Canevas de design bâti sur HTML et CSS"
+  },
+  "description": {
+    "en": "Lets your agents read and write your Paper files through Paper’s cloud server, even with the desktop app closed: lay out a screen, fill it with real content, or turn a frame into code. The agent can change your designs. Calls are metered by your Paper plan.",
+    "fr": "Vos agents lisent et modifient vos fichiers Paper par le serveur hébergé de Paper, même application de bureau fermée : composer un écran, le remplir de vrais contenus ou tirer du code d’un cadre. L’agent peut modifier vos designs. Les appels sont décomptés par votre offre."
+  },
+  "examples": {
+    "en": [
+      "Lay out a pricing page in my Paper file",
+      "Create three colour tokens and a swatch for them",
+      "Turn the selected frame into a React component"
+    ],
+    "fr": [
+      "Compose une page de tarifs dans mon fichier Paper",
+      "Crée trois variables de couleur et un nuancier",
+      "Tire un composant React du cadre sélectionné"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.paper.design",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://paper.design",
+    "privacy": "https://paper.design/legal/privacy",
+    "terms": "https://paper.design/legal/tos"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://paper.design/docs/mcp"
+  },
+  "icon": {
+    "monogram": "Pa",
+    "color": "#81ACEC",
+    "logo": {
+      "viewBox": "0 0 21 21",
+      "paths": [
+        {
+          "d": "M3 0H21V13H13V3H3ZM0 3H3V13H13V21H0Z",
+          "fill": "#F5F5F2"
+        }
+      ],
+      "source": "https://paper.design"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

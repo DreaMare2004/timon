@@ -31,6 +31,7 @@ import * as onboardingTools from './mcp-tools-onboarding.mjs';
 import * as setupTools from './mcp-tools-setup.mjs';
 import * as uiDocumentTools from './mcp-tools-ui-documents.mjs';
 import * as chromeTools from './mcp-tools-chrome.mjs';
+import * as connectionTools from './mcp-tools-connections.mjs';
 
 const ORCH = process.env.TIMON_ORCH_URL || 'http://localhost:3000';
 
@@ -133,7 +134,7 @@ async function call(method, path, body, signal) {
 const CARD_TOOLS = new Set([
   'terminal_propose', 'ui_render', 'secret_request', 'computer_use_propose',
   'widgets_propose', 'islands_propose', 'nav_propose', 'ui_navigate',
-  'workflow_propose', 'trigger_create', 'kanban_pipeline_propose', 'kanban_step_propose',
+  'workflow_propose', 'trigger_create', 'routine_create', 'kanban_pipeline_propose', 'kanban_step_propose',
 ]);
 
 const CARD_MESSAGE_PROPERTY = {
@@ -816,7 +817,7 @@ const TOOLS = [
             'Outcome given to the idea (tester report TIM-… or suggestion SUG-…). `fixed`, `declined` ' +
             'and `duplicate` also check the idea; the others keep it open. Each change fires the ' +
             '`todo_resolved` event, which can message the author outside Timon. `null` clears it. ' +
-            'Needs the TODO outcomes plugin (@timon/todo-outcomes) with idea outcomes turned on (TIMON_TODO_OUTCOME_ENABLED), else 403.',
+            'Needs the TODO outcomes plugin (todo-outcomes) with idea outcomes turned on (TIMON_TODO_OUTCOME_ENABLED): refused otherwise.',
         },
         public_note: {
           type: ['string', 'null'],
@@ -1069,6 +1070,10 @@ const TOOLS = [
           enum: ['normal', 'core'],
           description: '`core` = always injected for this scope, independent of the FTS match. Default `normal`.',
         },
+        attended_only: {
+          type: 'boolean',
+          description: '`true` = injected only in missions the user takes part in, never in an unattended one (Kanban task, routine, trigger, delegated mission): for a rule about talking to the user. Default: every mission.',
+        },
       },
       required: ['text'],
     },
@@ -1078,7 +1083,8 @@ const TOOLS = [
     title: 'List memory rules',
     description:
       'Lists memory rules, filterable by scope/agent/project. Without a filter, '
-      + 'returns those of the calling agent.',
+      + 'returns those of the calling agent. `attended_only: 1` marks a rule injected only in '
+      + 'missions the user takes part in.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1543,7 +1549,7 @@ const DEPRECATED_TOOL_ALIASES = {
   todo_later_delete: 'project_todo_delete',
 };
 
-const EXTRA_MODULES = [agentTools, missionTools, kanbanTools, projectTools, systemTools, widgetTools, computerUseTools, islandTools, navigateTools, onboardingTools, setupTools, uiDocumentTools, chromeTools];
+const EXTRA_MODULES = [agentTools, missionTools, kanbanTools, projectTools, systemTools, widgetTools, computerUseTools, islandTools, navigateTools, onboardingTools, setupTools, uiDocumentTools, chromeTools, connectionTools];
 const EXTRA_HANDLERS = Object.assign({}, ...EXTRA_MODULES.map((m) => m.handlers));
 for (const m of EXTRA_MODULES) TOOLS.push(...m.tools);
 for (const tool of TOOLS) {
@@ -1861,6 +1867,7 @@ async function runTool(rawName, args, ctx) {
       if (project) body.project = project;
       if (args.role !== undefined) body.role = args.role;
       if (args.tier !== undefined) body.tier = args.tier;
+      if (args.attended_only !== undefined) body.attended_only = args.attended_only;
       const r = await call('POST', '/api/memory/rules', body);
       return r.rule;
     }

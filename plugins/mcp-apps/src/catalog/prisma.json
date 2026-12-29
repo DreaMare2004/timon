@@ -1,0 +1,73 @@
+{
+  "slug": "prisma",
+  "name": "Prisma",
+  "publisher": "Prisma",
+  "category": "data",
+  "tagline": {
+    "en": "Prisma Postgres databases and deployments",
+    "fr": "Bases Prisma Postgres et déploiements"
+  },
+  "description": {
+    "en": "Lets your agents manage your Prisma Postgres databases, Prisma Compute deployments and object storage, and read logs. They can change or delete resources, which can lose data or stop live traffic.",
+    "fr": "Vos agents gèrent vos bases Prisma Postgres, vos déploiements Prisma Compute et le stockage d’objets, et lisent les journaux. Ils peuvent modifier ou supprimer des ressources, avec perte de données ou coupure de service."
+  },
+  "examples": {
+    "en": [
+      "List my Prisma databases",
+      "Show the runtime logs of this deployment",
+      "Create a database for a test"
+    ],
+    "fr": [
+      "Liste mes bases de données Prisma",
+      "Montre les journaux d’exécution de ce déploiement",
+      "Crée une base de données pour un essai"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.prisma.io/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.prisma.io",
+    "privacy": "https://www.prisma.io/legal/privacy",
+    "terms": "https://www.prisma.io/legal/terms"
+  },
+  "registry": {
+    "name": "io.prisma/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Pr",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "-0.5 0 264 264",
+      "paths": [
+        {
+          "d": "M57.336 92.500L0 149.939V53.5L53.211 0.104V0H149.524L57.336 92.500Z",
+          "fill": "#04D5E7"
+        },
+        {
+          "d": "M263 91.745L91.054 264H0V172.229L171.92 0H263V91.745Z",
+          "fill": "#FE4352"
+        },
+        {
+          "d": "M209.686 264H113.373L156.453 220.773L263.001 114.034V210.5L209.686 264Z",
+          "fill": "#FEBE29"
+        }
+      ],
+      "source": "https://www.prisma.io/icon.svg"
+    }
+  },
+  "palette": [
+    "#04D5E7",
+    "#FE4352",
+    "#FEBE29"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; one dynamic client registration as TIMON accepted (201)"
+  }
+}

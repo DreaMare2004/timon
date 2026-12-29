@@ -7,6 +7,7 @@
 import '@/lib/i18n-test-locales';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { t } from '@/lib/i18n';
 import type { ComponentType } from 'react';
 import type { OnboardingStepEntry } from './steps/registry';
 
@@ -48,16 +49,25 @@ let reports: string[] = [];
 /** `open`: every step mounts; `closed`: the steps that need the service wait (the real guard's rule). */
 type GateMode = 'open' | 'closed';
 
+/** What the daemon says of the account: made, none yet, or no answer. */
+type Account = 'made' | 'none' | 'down';
+
 async function renderShell(
   url: string,
   run: (host: HTMLElement, click: (el: Element | null | undefined) => Promise<void>, dom: Dom) => Promise<void>,
   gateMode: GateMode = 'open',
+  account: Account = 'made',
 ): Promise<void> {
   await withDom(url, async (dom, React) => {
+    const savedFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      if (String(input) !== '/api/ui/auth/me') return new Response(null, { status: 404 });
+      if (account === 'down') return Response.json({ error: 'down' }, { status: 503 });
+      return Response.json(account === 'none' ? { user: null, needsSetup: true } : { user: { id: 'u1' }, needsSetup: false });
+    }) as typeof fetch;
     const { createRoot } = await import('react-dom/client');
     const { OnboardingShell } = await import('./onboarding-shell');
     const { useOnboarding, useOnboardingBack } = await import('./onboarding-context');
-    const { legacyStep } = await import('./steps/legacy-step');
     const { stepNeedsService } = await import('@/lib/setup-plan');
     const h = React.createElement;
 
@@ -93,12 +103,10 @@ async function renderShell(
     }
     const steps = [
       { id: 'splash', Component: plain('splash') },
-      { id: 'background', Component: plain('background') },
       { id: 'account', Component: WithSubView },
       { id: 'llm', Component: Llm },
-      { id: 'profile', Component: legacyStep(null) },
+      { id: 'profile', Component: plain('profile') },
       { id: 'agent', Component: plain('agent') },
-      { id: 'discover', Component: plain('discover') },
     ] as const;
 
     const host = document.getElementById('root');
@@ -112,10 +120,12 @@ async function renderShell(
       const report = (screen: string, action: string, detail?: object): void => {
         reports.push(detail ? `${screen} ${action} ${JSON.stringify(detail)}` : `${screen} ${action}`);
       };
-      await React.act(async () => { root.render(h(OnboardingShell, { steps, gate, companions: [], report, finish: () => { finished += 1; } })); });
+      await React.act(async () => { root.render(h(OnboardingShell, { steps, gate, companions: [() => h('aside', { 'data-companion': '' })], report, finish: () => { finished += 1; } })); });
+      await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
       await run(host, click, dom);
     } finally {
       await React.act(async () => { root.unmount(); });
+      globalThis.fetch = savedFetch;
     }
   });
 }
@@ -126,58 +136,108 @@ const backButton = (host: HTMLElement): HTMLButtonElement | undefined =>
   Array.from(host.querySelectorAll('button')).find((b) => !b.hasAttribute('data-next') && !b.hasAttribute('data-open-sub') && !b.hasAttribute('data-mascot-style'));
 const styleToggle = (host: HTMLElement): Element | null => host.querySelector('[data-mascot-style-toggle]');
 
-test('"Continue" walks the steps; the dots and the address follow; a skipped step is skipped', async () => {
+test('"Continue" walks the steps; the dots and the address follow', async () => {
   await renderShell('http://localhost/onboarding', async (host, click, dom) => {
     assert.equal(shown(host), 'splash');
     assert.deepEqual(dots(host), [], 'no dots on the welcome');
     assert.equal(backButton(host), undefined, 'nothing to go back to');
     assert.ok(styleToggle(host), 'the 3D / 2D switch sits by the light/dark one on the welcome');
     await click(host.querySelector('[data-next]'));
-    assert.equal(shown(host), 'background', 'the background question first: the install carries its answer');
-    assert.deepEqual(dots(host), ['current', 'todo', 'todo', 'todo', 'todo']);
-    await click(host.querySelector('[data-next]'));
     assert.equal(shown(host), 'account');
     assert.equal(styleToggle(host), null, 'only on the welcome: the mascot step has its own');
-    assert.deepEqual(dots(host), ['done', 'current', 'todo', 'todo', 'todo']);
+    assert.deepEqual(dots(host), ['current', 'todo', 'todo', 'todo']);
     assert.equal(dom.window.location.search, '?step=account');
     await click(host.querySelector('[data-next]'));
     await click(host.querySelector('[data-next]'));
-    assert.equal(shown(host), 'agent', 'the profile stand-in has no screen: skipped');
-    assert.deepEqual(dots(host), ['done', 'done', 'done', 'done', 'current']);
+    assert.equal(shown(host), 'profile');
+    await click(host.querySelector('[data-next]'));
+    assert.equal(shown(host), 'agent');
+    assert.deepEqual(dots(host), ['done', 'done', 'done', 'current']);
     finished = 0;
     await click(host.querySelector('[data-next]'));
-    assert.equal(shown(host), 'discover', 'the agent made, "Discover Timon" follows');
-    assert.deepEqual(dots(host), [], 'no dots on the slides');
-    assert.equal(backButton(host), undefined, 'no way back to the agent\'s creation');
-    assert.equal(finished, 0);
-    await click(host.querySelector('[data-next]'));
-    assert.equal(finished, 1, 'the slides are the last step: their end leaves for the welcome on the TIMs page');
-    assert.equal(shown(host), 'discover', 'no step after it in the onboarding');
+    assert.equal(finished, 1, 'creating the agent leaves for the TIMs page');
   });
 });
 
-test('a tab still on the former chat step goes to the welcome, not to the splash', async () => {
-  finished = 0;
-  await renderShell('http://localhost/onboarding?step=chat', async (host) => {
-    assert.equal(finished, 1);
-    assert.equal(shown(host), null);
-  });
-});
-
-test('"Back" walks back: past a skipped step, and through a sub-view before leaving its step', async () => {
-  await renderShell('http://localhost/onboarding?step=agent', async (host, click) => {
-    assert.equal(shown(host), 'agent', 'a reload reopens the step of the address');
-    await click(backButton(host));
-    assert.equal(shown(host), 'llm', 'the skipped profile is skipped going back too');
-    await click(backButton(host));
+test('old URLs resume without showing the splash', async () => {
+  for (const id of ['chat', 'discover']) {
+    finished = 0;
+    await renderShell('http://localhost/onboarding?step=' + id, async (host) => {
+      assert.equal(finished, 1);
+      assert.equal(shown(host), null);
+    });
+  }
+  await renderShell('http://localhost/onboarding?step=background', async (host) => {
     assert.equal(shown(host), 'account');
+  });
+  await renderShell('http://localhost/onboarding?step=profile', async (host) => {
+    assert.equal(shown(host), 'profile');
+  });
+});
+
+test('with no account, every address past the account opens the account; with one, or no answer, each keeps its step', async () => {
+  const table: Record<string, { none: string; made: string | null }> = {
+    '': { none: 'splash', made: 'splash' },
+    '?step=nope': { none: 'splash', made: 'splash' },
+    '?step=account': { none: 'account', made: 'account' },
+    '?step=background': { none: 'account', made: 'account' },
+    '?step=llm': { none: 'account', made: 'llm' },
+    '?step=llm&from=welcome': { none: 'account', made: 'llm' },
+    '?step=agent': { none: 'account', made: 'agent' },
+    '?step=profile': { none: 'account', made: 'profile' },
+    // `null`: the onboarding is left for the welcome.
+    '?step=discover': { none: 'account', made: null },
+    '?step=chat': { none: 'account', made: null },
+  };
+  for (const [search, expected] of Object.entries(table)) {
+    for (const account of ['none', 'made', 'down'] as const) {
+      finished = 0;
+      const step = account === 'none' ? expected.none : expected.made;
+      await renderShell(`http://localhost/onboarding${search}`, async (host, _click, dom) => {
+        assert.equal(shown(host), step, `${search} · ${account}`);
+        assert.equal(finished, step === null ? 1 : 0, `${search} · ${account}`);
+        if (account !== 'none' || step !== 'account') return;
+        if (search !== '?step=background') assert.equal(dom.window.location.search, '?step=account', 'a reload opens the same');
+        assert.deepEqual(dots(host), ['current', 'todo', 'todo', 'todo'], 'the whole flow is ahead, even from the welcome\'s address');
+      }, 'open', account);
+    }
+  }
+});
+
+test('Back from a resumed agent goes to the question, the AI and then the language choice', async () => {
+  await renderShell('http://localhost/onboarding?step=agent', async (host, click) => {
+    assert.equal(shown(host), 'agent');
+    await click(backButton(host));
+    assert.equal(shown(host), 'profile');
+    await click(backButton(host));
+    assert.equal(shown(host), 'llm');
+    await click(backButton(host));
+    assert.equal(shown(host), 'splash');
+  });
+});
+
+test('the AI step reopened by the welcome is alone: both ways out return to the welcome, never to the agent step', async () => {
+  for (const way of ['next', 'back'] as const) {
+    finished = 0;
+    await renderShell('http://localhost/onboarding?step=llm&from=welcome', async (host, click, dom) => {
+      assert.equal(shown(host), 'llm');
+      assert.deepEqual(dots(host), [], 'no agent step to announce');
+      assert.ok(!host.querySelector('[data-companion]'), 'nothing left to install');
+      await click(way === 'next' ? host.querySelector('[data-next]') : backButton(host));
+      assert.equal(finished, 1, way);
+      assert.equal(shown(host), 'llm', 'the agent card is not opened again');
+      assert.equal(dom.window.location.search, '?step=llm&from=welcome', 'a reload reopens the same');
+    });
+  }
+});
+
+test('Back closes a sub-view before leaving the account', async () => {
+  await renderShell('http://localhost/onboarding?step=account', async (host, click) => {
     await click(host.querySelector('[data-open-sub]'));
     assert.equal(host.querySelector('[data-step]')?.getAttribute('data-sub'), 'open');
     await click(backButton(host));
-    assert.equal(shown(host), 'account', 'the sub-view closes first');
+    assert.equal(shown(host), 'account');
     assert.equal(host.querySelector('[data-step]')?.getAttribute('data-sub'), 'closed');
-    await click(backButton(host));
-    assert.equal(shown(host), 'background');
     await click(backButton(host));
     assert.equal(shown(host), 'splash');
   });
@@ -186,12 +246,15 @@ test('"Back" walks back: past a skipped step, and through a sub-view before leav
 test('the guard keeps the agent step closed while the service is not ready; the other steps pass', async () => {
   await renderShell('http://localhost/onboarding?step=llm', async (host, click) => {
     assert.equal(shown(host), 'llm', 'the AI step needs no service');
+    assert.ok(host.querySelector('[data-companion]'), 'the preparation goes on beside the first pass');
+    await click(host.querySelector('[data-next]'));
+    assert.equal(shown(host), 'profile', 'nor does the question');
     await click(host.querySelector('[data-next]'));
     assert.equal(shown(host), null, 'the agent step is not mounted');
     assert.equal(host.querySelector('[data-gate]')?.getAttribute('data-gate'), 'agent');
-    assert.deepEqual(dots(host), ['done', 'done', 'done', 'done', 'current'], 'the frame stays: dots and "Back"');
+    assert.deepEqual(dots(host), ['done', 'done', 'done', 'current'], 'the frame stays: dots and "Back"');
     await click(backButton(host));
-    assert.equal(shown(host), 'llm', '"Back" still leaves a closed step');
+    assert.equal(shown(host), 'profile', '"Back" still leaves a closed step');
   }, 'closed');
 });
 
@@ -203,7 +266,7 @@ test('the guard keeps the agent step closed while the service is not ready; the 
 async function renderPrepared(
   url: string,
   steps: readonly OnboardingStepEntry[],
-  seen?: { status?: Record<string, unknown>; html?: string[] },
+  session?: 'anonymous' | 'signed-in',
 ): Promise<string[]> {
   return withDom(url, async (dom, React) => {
     const { createRoot } = await import('react-dom/client');
@@ -217,6 +280,8 @@ async function renderPrepared(
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const path = String(input);
+      if (path === '/api/ui/auth/me') return json({ user: session === 'anonymous' ? null : { id: 'u1' }, needsSetup: false });
+      if (session) return json({}, 401);
       if (path === '/api/ui/capabilities') return json({ firstRun: !configured });
       if (path === '/api/ui/doctor') {
         return json({ platform: 'linux', supervisor: 'systemd-user', linux: null, binaries: [], blockers: [], desktop: false });
@@ -232,7 +297,6 @@ async function renderPrepared(
         const { action } = JSON.parse(String(init?.body)) as { action: string };
         events.push(action);
         if (action === 'install-service') installed = true;
-        if (action === 'service-status' && seen?.status) return json({ ok: installed, installed, ...seen.status });
         return json({ ok: installed, installed });
       }
       return json({}, 404);
@@ -251,7 +315,14 @@ async function renderPrepared(
       for (let i = 0; i < 8; i += 1) {
         await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
       }
-      seen?.html?.push(host.innerHTML);
+      if (session === 'anonymous') {
+        assert.ok(host.querySelector('[data-onboarding-signin] input[type="password"]'));
+        assert.ok(host.textContent?.includes(t('loginPage.sessionExpired')));
+        assert.equal(dom.window.location.search, '?step=signin&from=agent');
+      } else if (session === 'signed-in') {
+        assert.equal(dom.window.location.search, '?step=agent');
+        assert.ok(host.textContent?.includes(t('onboarding.preparation.gate.waitTitle')));
+      }
       return events;
     } finally {
       await React.act(async () => { root.unmount(); });
@@ -274,24 +345,14 @@ test('a stand-in that opens another screen starts no background install', async 
   assert.deepEqual(events, ['left:#login'], 'nothing asked of the daemon from a page about to unload');
 });
 
-test('the background question reads the machine but installs nothing: the install waits for its answer', async () => {
-  const { BackgroundStep } = await import('./steps/background');
-  const events = await renderPrepared('http://localhost/onboarding?step=background', [{ id: 'background', Component: BackgroundStep }]);
-  assert.deepEqual(events, ['service-status']);
-});
-
-test('on a Linux account that already lingers, "only while logged in" says it turns lingering off (audit F2)', async () => {
-  const { BackgroundStep } = await import('./steps/background');
-  const steps: OnboardingStepEntry[] = [{ id: 'background', Component: BackgroundStep }];
-  for (const lingering of [true, false]) {
-    const html: string[] = [];
-    await renderPrepared('http://localhost/onboarding?step=background', steps, { status: { sessionModeSupported: true, lingering }, html });
-    assert.match(html[0]!, /data-session-mode="session"/);
-    assert.equal(/data-linger-note/.test(html[0]!), lingering, String(lingering));
+test('a service 401 on the agent step opens sign-in only when the session is gone', async () => {
+  const { ONBOARDING_STEPS } = await import('./steps/registry');
+  for (const session of ['anonymous', 'signed-in'] as const) {
+    await renderPrepared('http://localhost/onboarding?step=agent', ONBOARDING_STEPS, session);
   }
 });
 
-// Last: the page's store is shared by the module, and this one starts it.
+// Last: the page's store is shared by the module, and this one finishes preparation.
 test('a stand-in agent step leaves only once the service is installed and the configuration written', async () => {
   const events = await renderPrepared('http://localhost/onboarding?step=agent', await standIns());
   const install = events.indexOf('install-service');
@@ -305,30 +366,26 @@ test('the funnel hears each screen once per display, and how it was left', async
   await renderShell('http://localhost/onboarding', async (host, click) => {
     assert.deepEqual(reports, ['splash viewed']);
     await click(host.querySelector('[data-next]'));
-    await click(host.querySelector('[data-next]'));
     // A sub-view's own "Back" stays on the screen: nothing to report.
     await click(host.querySelector('[data-open-sub]'));
     await click(backButton(host));
     await click(backButton(host));
-    assert.equal(shown(host), 'background');
+    assert.equal(shown(host), 'splash');
+    await click(host.querySelector('[data-next]'));
     await click(host.querySelector('[data-next]'));
     await click(host.querySelector('[data-next]'));
     await click(host.querySelector('[data-next]'));
     assert.equal(shown(host), 'agent');
     await click(host.querySelector('[data-next]'));
-    await click(host.querySelector('[data-next]'));
   });
   assert.deepEqual(reports, [
     'splash viewed', 'splash completed',
-    'background viewed', 'background completed',
     'account viewed', 'account back',
-    'background viewed', 'background completed',
+    'splash viewed', 'splash completed',
     'account viewed', 'account completed',
     'llm viewed', 'llm completed {"llmChoice":"local","connection":"unknown"}',
-    // The stand-in steps aside on its own: skipped, not completed.
-    'profile viewed', 'profile skipped',
+    'profile viewed', 'profile completed',
     'agent viewed', 'agent completed',
-    'discover viewed', 'discover completed',
   ]);
 });
 
@@ -342,7 +399,7 @@ test('a failing reporter never holds the onboarding', async () => {
       const { next } = useOnboarding();
       return h('section', { 'data-step': id }, h('button', { 'data-next': '', onClick: next }, 'next'));
     };
-    const steps = [{ id: 'splash', Component: Plain('splash') }, { id: 'background', Component: Plain('background') }] as const;
+    const steps = [{ id: 'splash', Component: Plain('splash') }, { id: 'account', Component: Plain('account') }] as const;
     const host = document.getElementById('root');
     assert.ok(host);
     const root = createRoot(host);
@@ -351,7 +408,7 @@ test('a failing reporter never holds the onboarding', async () => {
     try {
       await React.act(async () => { root.render(h(OnboardingShell, { steps, gate: pass, companions: [], report })); });
       await React.act(async () => { (host.querySelector('[data-next]') as HTMLElement).click(); });
-      assert.equal(shown(host), 'background');
+      assert.equal(shown(host), 'account');
     } finally {
       await React.act(async () => { root.unmount(); });
     }

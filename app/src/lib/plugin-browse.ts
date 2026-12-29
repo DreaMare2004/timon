@@ -13,7 +13,7 @@ export type PluginType = Exclude<BrowseType, 'mcp' | 'skill'>;
 
 export const BROWSE_DOMAINS = [
   'communication', 'development', 'publishing', 'agents', 'voice', 'monitoring',
-  'productivity', 'data', 'design', 'payments', 'other',
+  'productivity', 'data', 'design', 'payments', 'marketing', 'research', 'automation', 'other',
 ] as const;
 export type BrowseDomain = (typeof BROWSE_DOMAINS)[number];
 
@@ -26,7 +26,7 @@ export function isBrowseDomain(value: string): value is BrowseDomain {
 }
 
 /** The slots that change how Timon looks: the theme and the mascot's pieces. */
-const LOOK_SLOTS = new Set(['theme', 'agent.mascot', 'mascot.parts', 'agent.lookstyler']);
+const LOOK_SLOTS = new Set(['theme', 'agent.mascot', 'mascot.parts', 'agent.lookstyler', 'call.sphere.style']);
 
 /**
  * A widget is not a type, it is a place (the plugin's page says where it
@@ -63,6 +63,9 @@ export const CONNECTOR_DOMAINS: Readonly<Record<AppCardCategory, BrowseDomain>> 
   design: 'design',
   productivity: 'productivity',
   business: 'payments',
+  marketing: 'marketing',
+  research: 'research',
+  automation: 'automation',
 };
 
 /** A connector's category is worded as the domain of the column it sits in. */

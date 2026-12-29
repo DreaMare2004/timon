@@ -214,7 +214,7 @@ test('another package under the id of one deleted by hand inherits nothing, from
     }).id;
     const link = linkOf(id);
     const strangerLink = linkOf(other);
-    const { addGooglePluginGrant, getGooglePluginGrant } = await import('../plugins-bundled/google-connector/plugin-grants.js');
+    const { addGooglePluginGrant, getGooglePluginGrant } = await import('../google-plugin-grants.js');
     addGooglePluginGrant(`account-${id}`, id, ['scope-a'], owner);
     addGooglePluginGrant(`account-${id}`, other, ['scope-a'], owner);
 

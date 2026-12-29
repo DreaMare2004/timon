@@ -56,7 +56,7 @@ test('the mounted list carries the LOCAL client; the rest loses its browser half
 });
 
 /** The loader, as a page of remote machine `vps` runs it. */
-async function syncOnRemote(remote: PublicPlugin[], local: PublicPlugin[] | null): Promise<{ loaded: string[]; fetched: string[] }> {
+async function syncOnRemote(remote: PublicPlugin[] | null, local: PublicPlugin[] | null): Promise<{ loaded: string[]; fetched: string[] }> {
   const previousFetch = globalThis.fetch;
   const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
   Object.defineProperty(globalThis, 'document', {
@@ -68,7 +68,7 @@ async function syncOnRemote(remote: PublicPlugin[], local: PublicPlugin[] | null
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
     fetched.push(url);
-    if (url === '/api/ui/plugins') return Response.json({ plugins: remote });
+    if (url === '/api/ui/plugins') return remote ? Response.json({ plugins: remote }) : Response.json({ error: 'down' }, { status: 502 });
     if (url === '/api/ui/plugins/local') return local ? Response.json({ plugins: local }) : Response.json({ error: 'down' }, { status: 502 });
     return Response.json({});
   }) as typeof fetch;
@@ -168,4 +168,30 @@ test('on a remote machine, a running built-in loads from the local bundle revisi
     [builtinHere('quota-monitor'), builtinHere('hermes-gateway', { state: 'disabled' })],
   );
   assert.deepEqual(loaded, ['/api/ui/plugin-bundles/quota-monitor?rev=local-rev']);
+});
+
+// ---- The machines package: its screens drive the daemon of this computer ----
+
+const machinesThere = (over: Partial<PublicPlugin> = {}): PublicPlugin => withClient(builtinThere('machines', over), { system: true, slots: ['nav.footer'] });
+const machinesHere = (over: Partial<PublicPlugin> = {}): PublicPlugin => withClient(builtinHere('machines', over), { system: true, slots: ['nav.footer'] });
+const HERE = ['/api/ui/plugin-bundles/machines?rev=local-rev'];
+
+test('the switcher and the way back are this computer\'s, whatever the machine driven has', async () => {
+  assert.deepEqual((await syncOnRemote([], [machinesHere()])).loaded, HERE, 'that machine lacks the package');
+  assert.deepEqual((await syncOnRemote([machinesThere({ state: 'disabled' })], [machinesHere()])).loaded, HERE, 'off there');
+  assert.deepEqual((await syncOnRemote([machinesThere({ version: '0.9.0' })], [machinesHere()])).loaded, HERE, 'another version there');
+  assert.deepEqual((await syncOnRemote([machinesThere()], [machinesHere()])).loaded, HERE, 'running on both: mounted once');
+  assert.deepEqual((await syncOnRemote(null, [machinesHere()])).loaded, HERE, 'that machine does not answer');
+  assert.deepEqual([...awaitingLocalApproval([machinesThere({ version: '0.9.0' })], [machinesHere()])], [], 'nothing to approve');
+});
+
+test('off on this computer, a copy running on the machine driven is not mounted instead', async () => {
+  assert.deepEqual((await syncOnRemote([machinesThere()], [machinesHere({ state: 'disabled' })])).loaded, []);
+  assert.deepEqual((await syncOnRemote([machinesThere()], [])).loaded, []);
+});
+
+test('a plugin that only takes the id is not anchored here', async () => {
+  const impostor = withClient(localCopy('machines'), { system: undefined });
+  assert.deepEqual((await syncOnRemote([], [impostor])).loaded, []);
+  assert.deepEqual((await syncOnRemote(null, [impostor])).loaded, []);
 });

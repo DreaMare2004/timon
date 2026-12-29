@@ -16,8 +16,9 @@
  * empty folder in `/tmp`, a sentinel file) must not turn every project below
  * it into a repository, so the entry is checked the way git checks it.
  *
- * Option A (the whole Kanban needs git) is one line: move `git` from
- * `recommends` to `requires` on `@timon/kanban` in `kernel/catalog.ts`. The
+ * Option A (the whole Kanban needs git) is one line: `hostCapabilities:
+ * ["git"]` in the manifest of the package `kanban`, in place of its line in
+ * `PACKAGE_RECOMMENDS` (`kernel/degradation.ts`). The
  * board then switches off with its dependents (triggers, routines,
  * todo-outcomes, kanban-code), and this check stays as a second line.
  */

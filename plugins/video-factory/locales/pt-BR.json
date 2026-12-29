@@ -1,0 +1,10 @@
+{
+  "panel": {
+    "remaining": "restam ~{duration}",
+    "stalledFor": "parado há {duration}"
+  },
+  "widget": {
+    "title": "Fábrica de vídeo",
+    "description": "O progresso de cada job de vídeo dentro da etapa atual."
+  }
+}

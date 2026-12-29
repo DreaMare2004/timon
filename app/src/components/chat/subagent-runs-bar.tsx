@@ -25,7 +25,7 @@ import {
   type SubagentRun,
   type SubagentRunStatus,
 } from '@/lib/subagent-runs';
-import { composerTrayClass } from './composer-trays';
+import { composerTrayClass } from './composer-stack';
 import { fmtElapsedShort } from './tool-call';
 import { shortModelSlug } from './chat-format';
 
@@ -60,11 +60,9 @@ function statusTone(status: SubagentRunStatus): string {
 
 export function SubagentRunsBar({
   runs,
-  compact = false,
   now: fixedNow,
 }: {
   runs: readonly SubagentRun[];
-  compact?: boolean;
   /** Pins the clock (tests). Otherwise the bar reads the time at each render. */
   now?: number;
 }) {
@@ -86,14 +84,12 @@ export function SubagentRunsBar({
   const rest = visible.length - shown.length;
 
   return (
-    // A strip of `ComposerTrays`, which gives the gutters and the width: the
-    // same as the tool in flight, so they stack without a shift.
+    // A floor of `ComposerStack`, which gives the width and the background.
     <div
       role="group"
       aria-label={t('subagentRuns.group')}
       data-subagent-runs=""
-      className={cn(composerTrayClass(compact), 'flex min-w-0 flex-col gap-0.5 border-border/60 px-3 py-1')}
-      style={{ backgroundColor: 'hsl(var(--background))' }}
+      className={cn(composerTrayClass(), 'flex min-w-0 flex-col gap-0.5 px-3 py-1')}
     >
       {shown.map((run) => {
         const running = run.status === 'running';

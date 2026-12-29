@@ -158,12 +158,5 @@
       "later": "Przesuń {title} w prawo",
       "moved": "Przeniesiono {title}"
     }
-  },
-  "terminal": {
-    "island": {
-      "marker": "Otwórz w obszarze roboczym",
-      "openedThere": "Ta sesja jest otwarta w obszarze roboczym.",
-      "show": "Pokaż ją"
-    }
   }
 }

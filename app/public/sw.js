@@ -165,6 +165,20 @@ self.addEventListener('notificationclose', (event) => {
   event.waitUntil(syncBadge());
 });
 
+/**
+ * A voice call is on in this browser: the notification shows without its sound.
+ * The call's tab holds this lock (`app/src/lib/voice/quiet.ts`), and the browser
+ * drops it with the tab.
+ */
+function callInProgress() {
+  const locks = self.navigator && self.navigator.locks;
+  if (!locks) return Promise.resolve(false);
+  return locks
+    .query()
+    .then(({ held }) => held.some((lock) => lock.name === 'timon.call.quiet'))
+    .catch(() => false);
+}
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -216,9 +230,10 @@ self.addEventListener('push', (event) => {
   // The name and icon come from the instance: on the maintainer's phone, a
   // notification from the dev copy must announce itself as such.
   event.waitUntil(
-    instanceIdentity().then((instance) =>
+    Promise.all([instanceIdentity(), callInProgress()]).then(([instance, silent]) =>
       self.registration.showNotification(data.title || instance.name, {
         ...options,
+        ...(silent ? { silent } : {}),
         icon: instance.icon,
         badge: instance.icon,
       }),

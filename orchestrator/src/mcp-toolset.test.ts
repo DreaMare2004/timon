@@ -90,11 +90,11 @@ test('the variable names the profile; anything else is the whole catalogue', () 
   for (const value of [undefined, '', 'core', 'TASK']) assert.equal(toolset.toolsetRequested({ TIMON_MCP_TOOLSET: value }), null);
 });
 
-test('the cores name real tools: 17 for a task, 36 for a conversation, the task core inside the chat one', () => {
+test('the cores name real tools: 17 for a task, 37 for a conversation, the task core inside the chat one', () => {
   const all = new Set(names(TOOLS));
   assert.equal(toolset.CORE_TASK.length, 17);
-  assert.equal(toolset.CORE_CHAT.length, 36);
-  assert.equal(new Set(toolset.CORE_CHAT).size, 36);
+  assert.equal(toolset.CORE_CHAT.length, 37);
+  assert.equal(new Set(toolset.CORE_CHAT).size, 37);
   for (const name of toolset.CORE_CHAT) assert.ok(all.has(name), `${name} is not a tool of the catalogue`);
   for (const name of toolset.CORE_TASK) assert.ok(toolset.CORE_CHAT.includes(name), name);
 });

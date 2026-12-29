@@ -72,11 +72,17 @@
       "connectNamed": "{name} 연결",
       "reconnectNamed": "{name} 다시 연결"
     },
+    "tabs": {
+      "label": "커넥터 보기",
+      "discover": "둘러보기",
+      "mine": "내 커넥터",
+      "toFix": "{count, plural, other {설정 필요 #개}}"
+    },
     "home": {
       "title": "에이전트가 여러분의 도구 안에서 일합니다",
       "manage": "관리",
-      "nothing": "아직 연결된 것이 없습니다. 아래에서 서비스를 고르거나 직접 MCP 서버를 추가하세요.",
-      "nothingReadOnly": "아직 연결된 것이 없습니다. 관리자에게 서비스 연결을 요청하세요."
+      "known": "잘 알려진 서비스",
+      "nothingLeft": "공식 커넥터가 모두 추가되어 있습니다. 직접 MCP 서버를 추가할 수도 있습니다."
     },
     "bento": {
       "label": "커넥터의 쓰임",
@@ -86,6 +92,19 @@
     },
     "connected": {
       "empty": "아직 연결된 것이 없습니다"
+    },
+    "mine": {
+      "toFix": "설정 필요",
+      "timon": "{brand}에 있음",
+      "claude": "Claude에서",
+      "claudeHint": "이 컴퓨터와 claude.ai 계정에서 Claude가 이미 가지고 있는 것입니다.",
+      "discover": "커넥터 둘러보기"
+    },
+    "about": {
+      "claude": "Claude로 실행되는 에이전트용입니다.",
+      "gmail": "에이전트가 이 계정의 메일을 다룹니다.",
+      "calendar": "에이전트가 이 계정의 캘린더를 다룹니다.",
+      "drive": "에이전트가 이 계정의 파일을 다룹니다."
     },
     "outcome": {
       "done": "{name}이(가) 연결되었습니다.",

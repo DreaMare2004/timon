@@ -142,6 +142,7 @@ export type ProjectGroup = {
   agents: ActiveAgent[];
   /** The most pressing state among its agents. */
   state: ActiveState;
+  failed: boolean;
   /** Questions waiting, all agents of the project together. */
   pending: number;
   /** Agents at work right now: thinking, or waiting for the person. One done
@@ -182,7 +183,7 @@ export function groupWorkingTabs(tabs: readonly ActiveAgent[], pinnedProjects: r
   const groupOf = (project: string): ProjectGroup => {
     let group = groups.get(project);
     if (!group) {
-      group = { project, agents: [], state: 'idle', pending: 0, working: 0 };
+      group = { project, agents: [], state: 'idle', failed: false, pending: 0, working: 0 };
       groups.set(project, group);
       if (!pins.has(project)) entries.push({ kind: 'project', group, pinned: false });
     }
@@ -199,6 +200,9 @@ export function groupWorkingTabs(tabs: readonly ActiveAgent[], pinnedProjects: r
     if (URGENCY[tab.state] > URGENCY[group.state]) group.state = tab.state;
     group.pending += tab.pending_count;
     if (isAgentWorking(tab)) group.working += 1;
+  }
+  for (const group of groups.values()) {
+    group.failed = group.state === 'done' && group.agents.some((a) => a.state === 'done' && a.failed);
   }
   return [...head, ...entries];
 }

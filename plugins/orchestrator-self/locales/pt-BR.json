@@ -1,0 +1,20 @@
+{
+  "panel": {
+    "state": "estado",
+    "rebuilding": "recompilando…",
+    "since": "desde",
+    "mem": "mem",
+    "build": "build",
+    "restartTitle": "Reinicia o processo do orquestrador — encerra todas as missões em andamento. Requer confirmação.",
+    "rebuildTitle": "npm run build e depois reinicia se o build passar — encerra todas as missões em andamento. Requer confirmação.",
+    "confirm": "Confirmar?",
+    "restarting": "Reiniciando…",
+    "restart": "Reiniciar",
+    "building": "Compilando…",
+    "rebuild": "Recompilar"
+  },
+  "widget": {
+    "title": "Daemon do Timon",
+    "description": "O estado do próprio Timon, para o projeto timon."
+  }
+}

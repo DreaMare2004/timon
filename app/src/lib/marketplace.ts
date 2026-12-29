@@ -281,6 +281,14 @@ export function fetchUpdates(): Promise<UpdateListing> {
   return call('GET', '/updates');
 }
 
+/**
+ * Fetches the catalog index, then compares the installed plugins with it.
+ * `refresh` is absent from older daemons, which compare with the index they hold.
+ */
+export function checkForUpdates(): Promise<{ count: number; refresh?: 'updated' | 'unchanged' | 'offline' | 'failed' }> {
+  return call('POST', '/updates/check', {});
+}
+
 type Surface = { permissions: string[]; hosts: string[]; binaries: string[]; secrets: string[]; slots: string[]; publicRoutes: string[]; webhooks: string[] };
 
 export type PreparedUpdate = {

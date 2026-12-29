@@ -793,6 +793,19 @@ Plugin options from `timon.config.json → plugins[<id>]`.
 
 ***
 
+### contracts
+
+> **contracts**: [`PluginContracts`](PluginContracts.md)
+
+Contracts between plugins (API 39): one plugin defines a contract
+(`contracts:define`), others implement it (`contracts:implement`, sensitive,
+signed plugins, listed in the manifest's `implements`), and only its owner
+lists them and calls the one it chose. A job acts for a named account with
+`contracts:call:users` (sensitive). Errors carry a `code`
+(`PluginContractErrorCode`).
+
+***
+
 ### docs
 
 > **docs**: `object`
@@ -854,7 +867,11 @@ idea, filtered by account like a read, with the `origin` of the write.
 The mission kinds (API 10) are filtered by the mission's owner the same
 way: `mission_started` (with its `origin`), `turn_complete` and
 `mission_title_changed` (title, its `source` rank, the `origin` of the
-write) need `missions:read`; the transcript stream `event` (a complete row) and
+write) need `missions:read`, and so do `mission_outcome` and `mission_quiet`
+(API 40: a delegated job says how it stands, or stops without a word).
+`job_settled` (API 40: a job a mission started, its chain included, is over
+or stuck) names a task too, so it needs `missions:read` and `kanban:read`;
+the transcript stream `event` (a complete row) and
 `event_delta` (a live fragment) need `missions:transcript`.
 Their handlers run one at a time per plugin, awaited, in event order.
 `memory_rule_added` / `memory_rule_removed` (API 10) also need
@@ -1791,6 +1808,26 @@ One task; `undefined` when unknown or outside the caller's view.
 
 `Promise`\<[`PluginTask`](PluginTask.md) \| `undefined`\>
 
+#### lineage()
+
+> **lineage**(`id`, `opts?`): `Promise`\<`Readonly`\<\{ `chain`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageTask`](PluginLineageTask.md)\>; `creator`: [`PluginLineageMission`](PluginLineageMission.md) \| `null`; `series`: [`PluginLineageSeries`](PluginLineageSeries.md) \| `null`; `task`: [`PluginLineageTask`](PluginLineageTask.md); \}\> \| `undefined`\>
+
+API 40 — the mission that created the task, its chain and its series. Same rules as `ctx.missions.lineage`.
+
+##### Parameters
+
+###### id
+
+`string`
+
+###### opts?
+
+[`PluginTaskLineageOptions`](PluginTaskLineageOptions.md)
+
+##### Returns
+
+`Promise`\<`Readonly`\<\{ `chain`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageTask`](PluginLineageTask.md)\>; `creator`: [`PluginLineageMission`](PluginLineageMission.md) \| `null`; `series`: [`PluginLineageSeries`](PluginLineageSeries.md) \| `null`; `task`: [`PluginLineageTask`](PluginLineageTask.md); \}\> \| `undefined`\>
+
 #### list()
 
 > **list**(`filter?`): `Promise`\<[`PluginTask`](PluginTask.md)[]\>
@@ -2147,6 +2184,31 @@ Terminates a running mission.
 ##### Returns
 
 `Promise`\<\{ `outcome`: `"killed"` \| `"closed"`; \}\>
+
+#### lineage()
+
+> **lineage**(`missionId`, `opts?`): `Promise`\<`Readonly`\<\{ `children`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageMission`](PluginLineageMission.md)\>; `mission`: [`PluginLineageMission`](PluginLineageMission.md); `parent`: [`PluginLineageMission`](PluginLineageMission.md) \| `null`; `series`: [`PluginLineageSeries`](PluginLineageSeries.md) \| `null`; `tasks`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageTask`](PluginLineageTask.md)\>; \}\> \| `undefined`\>
+
+API 40 — where the work of a mission comes from and where it goes: its
+parent, the missions it started, the tasks it created with their
+follow-ups, its series, each with its project, status, outcome and what
+it waits for. Needs `missions:read` and `kanban:read`, and an account or a
+job behind the call. `undefined` when the mission is out of the caller's
+view; the same goes for each part, which is then simply absent.
+
+##### Parameters
+
+###### missionId
+
+`string`
+
+###### opts?
+
+[`PluginMissionLineageOptions`](PluginMissionLineageOptions.md)
+
+##### Returns
+
+`Promise`\<`Readonly`\<\{ `children`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageMission`](PluginLineageMission.md)\>; `mission`: [`PluginLineageMission`](PluginLineageMission.md); `parent`: [`PluginLineageMission`](PluginLineageMission.md) \| `null`; `series`: [`PluginLineageSeries`](PluginLineageSeries.md) \| `null`; `tasks`: [`PluginLineagePage`](PluginLineagePage.md)\<[`PluginLineageTask`](PluginLineageTask.md)\>; \}\> \| `undefined`\>
 
 #### list()
 
@@ -3361,6 +3423,14 @@ Roles and groups are not the core's: the plugin that serves the accounts
 ### version
 
 > `readonly` **version**: `string`
+
+***
+
+### voice
+
+> **voice**: [`VoiceHostApi`](VoiceHostApi.md)
+
+API 40. Only the engine serving a call can handle its answers.
 
 ***
 

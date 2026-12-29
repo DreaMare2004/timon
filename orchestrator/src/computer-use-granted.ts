@@ -3,7 +3,7 @@
  * conversation (`computer_use_granted`, rendered by
  * app/src/lib/computer-use-granted-notice.ts). Two paths write it for a
  * mission in bypassPermissions: `computer_use_propose`
- * (plugins-bundled/computer-use/proposals.ts) and `agent_update` /
+ * (computer-use/proposals.ts) and `agent_update` /
  * `agent_create` widening the screen control fields
  * (plugins-bundled/agents/routes.ts). Without a card, this line is all that
  * tells the person what changed.

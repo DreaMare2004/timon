@@ -6,9 +6,7 @@
     "alwaysOnHint": "Timon en a besoin pour fonctionner",
     "group": {
       "work": "Travail",
-      "chat": "Chat et widgets",
       "connections": "Connexions",
-      "machine": "Navigateur et machine",
       "foundation": "Socle"
     },
     "reason": {

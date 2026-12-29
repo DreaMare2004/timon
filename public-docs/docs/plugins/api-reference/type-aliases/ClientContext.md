@@ -194,9 +194,21 @@ its own in the project's panel, placed after the product section it
 names; it throws on any other slot. An older host ignores it and paints
 the row under "Integrations".
 
+In `call.bubble`, `bubble` (API 40) says whether the component wants a
+window outside the call's conversation; it throws on any other slot.
+
+In `call.sphere.style`, `key` is the style's own name (lowercase letters,
+digits and `-`, up to 40) and `sphere` (API 43) its label in the list a
+person chooses from. Both are mandatory there, `sphere` throws on any
+other slot, and the plugin needs the `call:sphere` permission.
+
 ##### Parameters
 
 ###### options
+
+###### bubble?
+
+[`CallBubbleOptions`](CallBubbleOptions.md)
 
 ###### children?
 
@@ -226,9 +238,21 @@ the row under "Integrations".
 
 `string`
 
+###### speech?
+
+[`SpeechEngine`](SpeechEngine.md)
+
+###### sphere?
+
+[`CallSphereOptions`](CallSphereOptions.md)
+
 ###### view?
 
 [`AgentsViewOptions`](AgentsViewOptions.md)
+
+###### voice?
+
+[`VoiceEngine`](VoiceEngine.md)
 
 ###### widget?
 

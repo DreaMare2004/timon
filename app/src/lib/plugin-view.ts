@@ -13,6 +13,7 @@ import type { PluginSort, TrustFilter } from './plugins-routes';
 import { matchFields, searchTerms, type SearchHit } from './plugin-search';
 import { isProPlugin } from './plugin-pro';
 import { t } from './i18n';
+import { machineLacks } from './module-groups';
 import { compareText } from './intl';
 
 /** `blocked`: installed and refused by the daemon. `refused`: the catalog's entry is not installable. */
@@ -206,12 +207,15 @@ export function isUnsigned(view: PluginView): boolean {
  * reader first. To check is only what does not run although it is wanted:
  * refused by the daemon (not loaded, revoked), or waiting for an approval on
  * this computer. An unsigned plugin that runs is on, or off, like any other.
+ * What ships with Timon and cannot run on this machine is off, not to check:
+ * there is nothing to repair.
  */
 export function groupInstalled(views: readonly PluginView[]): Array<{ group: InstalledGroup; views: PluginView[] }> {
+  const cannotRunHere = (view: PluginView): boolean => view.card.builtin === true && machineLacks(view.installed?.error) !== null;
   const toCheck = (view: PluginView): boolean =>
-    view.state === 'blocked' || (view.card.awaitingApproval === true && view.state !== 'disabled');
+    view.state === 'blocked' && !cannotRunHere(view) || (view.card.awaitingApproval === true && view.state !== 'disabled');
   const groupOf = (view: PluginView): InstalledGroup =>
-    toCheck(view) ? 'attention' : view.update ? 'updates' : view.state === 'disabled' ? 'disabled' : 'active';
+    toCheck(view) ? 'attention' : view.update ? 'updates' : view.state === 'disabled' || cannotRunHere(view) ? 'disabled' : 'active';
   const mine = sortViews(views.filter((view) => view.installed !== null && !view.bundled), 'name');
   return (['attention', 'updates', 'active', 'disabled'] as const)
     .map((group) => ({ group, views: mine.filter((view) => groupOf(view) === group) }))

@@ -13,6 +13,8 @@ export type ProviderCli = {
   /** The CLI's canonical binary name: what the install route is told. */
   name: string;
   label: string;
+  /** The program's own name, when the screen shows the AI under a better-known one ("ChatGPT", by Codex). Never sent by the daemon. */
+  program?: string;
   brand: string | null;
   /** Where the daemon finds it, `null` when it does not. */
   path: string | null;
@@ -26,6 +28,12 @@ export type ProviderCli = {
   /** The vendor's installation page, for a CLI the daemon cannot install here. */
   installDocs: string | null;
   signInCommand: string;
+  /** `false`: the provider declares no sign-in, installed is enough. Absent from an older daemon. */
+  signInNeeded?: boolean;
+  /** One of the few AIs "Choose your AI" shows first: the name the public knows it by, and its place. Absent from an older daemon. */
+  featured?: { label: string; order: number } | null;
+  /** Only some versions are supported: until `version` is known, nobody can say this copy runs. Absent from an older daemon. */
+  versionBound?: boolean;
   signInThen: string | null;
   /** The onboarding's chat can start on it. */
   seedsMainAgent: boolean;

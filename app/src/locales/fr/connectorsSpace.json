@@ -72,10 +72,16 @@
       "connectNamed": "Connecter {name}",
       "reconnectNamed": "Reconnecter {name}"
     },
+    "tabs": {
+      "label": "Vues des connecteurs",
+      "discover": "Découvrir",
+      "mine": "Mes connecteurs",
+      "toFix": "{count, plural, one {# à régler} other {# à régler}}"
+    },
     "home": {
       "manage": "Gérer",
-      "nothing": "Rien n’est encore connecté. Choisissez un service ci-dessous, ou ajoutez votre propre serveur MCP.",
-      "nothingReadOnly": "Rien n’est encore connecté. Demandez à un administrateur de connecter un service."
+      "known": "Services connus",
+      "nothingLeft": "Tous les connecteurs officiels sont déjà ajoutés. Vous pouvez encore ajouter votre propre serveur MCP."
     },
     "bento": {
       "label": "À quoi servent les connecteurs",
@@ -85,6 +91,19 @@
     },
     "connected": {
       "empty": "Rien n’est encore connecté"
+    },
+    "mine": {
+      "toFix": "À régler",
+      "timon": "Dans {brand}",
+      "claude": "Depuis Claude",
+      "claudeHint": "Ce que Claude a déjà sur cet ordinateur et dans votre compte claude.ai.",
+      "discover": "Découvrir les connecteurs"
+    },
+    "about": {
+      "claude": "Pour vos agents qui tournent avec Claude.",
+      "gmail": "Vos agents travaillent avec les e-mails de ce compte.",
+      "calendar": "Vos agents travaillent avec l’agenda de ce compte.",
+      "drive": "Vos agents travaillent avec les fichiers de ce compte."
     },
     "outcome": {
       "done": "{name} est connecté.",

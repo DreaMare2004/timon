@@ -241,10 +241,6 @@ export type OnboardingAnswer = {
   command?: string | null;
   reason?: string | null;
   error?: string;
-  /** `service-status`: the answer to "keep running when logged out?" changes something here (Linux, macOS, Windows). */
-  sessionModeSupported?: boolean;
-  /** `service-status`, Linux: lingering is already on for the account, so "only while logged in" turns it off. */
-  lingering?: boolean | null;
   /** `install-service`, Windows: which side refused (issue #108) and what it said. */
   failure?: { kind: 'task-file' | 'task-scheduler'; detail: string };
 };
@@ -451,8 +447,8 @@ export function serviceReady(phase: ServicePhase): boolean {
  * `serviceHandoverNeeded` documents). It is no longer a step: it opens after
  * the agent step, which only lets the reader through once the service is ready.
  *
- * Every step before it only reads the machine or writes an account, a
- * profile or a CLI login, which any daemon of this home serves alike.
+ * Every step before it only reads the machine or writes an account, a CLI
+ * login or an answer, which any daemon of this home serves alike.
  *
  * A stand-in agent step (`/setup/agent?from=onboarding` until the agent step
  * ships) is guarded too, on purpose: it is not mounted — so it does not
@@ -475,28 +471,8 @@ export function stepNeedsService(step: string): boolean {
  * screen would ask again behind the reader's back.
  */
 export function preparationStarts(step: string, stays: boolean): boolean {
-  return stays && !BEFORE_INSTALL_STEPS.includes(step) && !UPGRADE_WELCOME_STEPS.includes(step) && !AFTER_AGENT_STEPS.includes(step);
+  return stays && (step === 'account' || step === 'llm' || step === 'profile' || stepNeedsService(step));
 }
-
-/**
- * The welcome, and the question the install depends on ("keep running when
- * logged out?", `steps/background.tsx`): the install waits for its answer.
- */
-const BEFORE_INSTALL_STEPS: readonly string[] = ['splash', 'background'];
-
-/**
- * The steps after the agent ("Discover Timon"): the agent step's guard already waited
- * for the service, so there is nothing left to prepare nor to show — and a
- * reload on it must not read the machine again.
- */
-const AFTER_AGENT_STEPS: readonly string[] = ['discover'];
-
-/**
- * The upgrade welcome's steps (docs/ONBOARDING.md, `Upgrade welcome`): an
- * install that already runs, whose account signs in again. Nothing to prepare
- * there, so no card and no service install.
- */
-const UPGRADE_WELCOME_STEPS: readonly string[] = ['signin', 'mascot'];
 
 /** How often the preparation asks again while the daemon waits for an account. */
 export const ACCOUNT_POLL_MS = 3000;
@@ -518,7 +494,7 @@ export function pollsForAccount(phase: ServicePhase, step: string, stays: boolea
  * thing in the middle of the screen when it matters.
  */
 export function preparationVisible(step: string, started: boolean, stays: boolean): boolean {
-  return started && stays && !BEFORE_INSTALL_STEPS.includes(step) && !stepNeedsService(step) && !AFTER_AGENT_STEPS.includes(step);
+  return started && preparationStarts(step, stays) && !stepNeedsService(step);
 }
 
 export type PreparationItemId = 'service' | 'database' | 'browser' | 'providers';
@@ -600,6 +576,8 @@ export function gateAction(input: { phase: ServicePhase; firstRun: boolean | nul
  * app and keeps `appEnabled` off, as `/setup` left it unchecked. No binary
  * pin: the onboarding connects CLIs, it does not type paths — `/setup` stays the
  * place to pin one.
+ * `withoutAi`: this is written after the AI step, which lets a person go on
+ * with none once it has said the agent will not answer.
  */
 export function setupAnswers(doctor: Pick<SetupDoctor, 'supervisor' | 'desktop'> | null): {
   edition: 'expert';
@@ -607,6 +585,7 @@ export function setupAnswers(doctor: Pick<SetupDoctor, 'supervisor' | 'desktop'>
   appEnabled: boolean;
   binaries: Record<string, string>;
   vaultPath: string;
+  withoutAi: true;
 } {
   return {
     edition: 'expert',
@@ -614,6 +593,7 @@ export function setupAnswers(doctor: Pick<SetupDoctor, 'supervisor' | 'desktop'>
     appEnabled: doctor?.desktop === true,
     binaries: {},
     vaultPath: PATH_DEFAULTS.vaultPath,
+    withoutAi: true,
   };
 }
 

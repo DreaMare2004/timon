@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const { buildEffectivePrompt, buildPromptSegments, getAgent, listAgents, loadConfig, patchAgentConfig, upsertAgent, renameAgent, resolveSpawnSkills } = await import('./agent.js');
+const { buildEffectivePrompt, buildPromptSegments, getAgent, listAgents, loadConfig, missionToolRules, patchAgentConfig, upsertAgent, renameAgent, resolveSpawnSkills } = await import('./agent.js');
 const { agentDir } = await import('./paths.js');
 const { getBackend } = await import('./backends/index.js');
 const { upsertSkill } = await import('./skills.js');
@@ -130,6 +130,45 @@ test('the narrowest scope decides: global < project < role < agent', () => {
     assert.ok(!prompt('att-scope').includes('sk-beta'));
   } finally {
     for (const a of listSkillAttachments({ skill: 'sk-beta' })) deleteSkillAttachment(a.id);
+  }
+});
+
+test('a shared agent gets the skills of its task\'s project, never another project\'s (#636)', () => {
+  seed('att-shared');
+  seed('att-owned', { project: 'att-task-q' });
+  upsertSkill('sk-task-p', '---\nname: sk-task-p\ndescription: Procedure of P.\nallowed-tools: Bash(make:*)\n---\n\n# P\n');
+  upsertSkill('sk-task-q', '---\nname: sk-task-q\ndescription: Procedure of Q.\nallowed-tools: Bash(just:*)\n---\n\n# Q\n');
+  putSkillAttachment({ skill: 'sk-task-p', scope: 'project', target: 'att-task-p', mode: 'include', exclude: false });
+  putSkillAttachment({ skill: 'sk-task-q', scope: 'project', target: 'att-task-q', mode: 'include', exclude: false });
+  dbApi.createTask('att-task', 'work', 'att-shared', { type: 'code', project: 'att-task-p' });
+  dbApi.createTask('att-task-none', 'work', 'att-shared', { type: 'code' });
+  const worktree = join(process.env.TIMON_HOME!, 'worktrees', 'att-task');
+  const resolved = (agent: string, taskProject?: string | null): string[] =>
+    resolveSpawnSkills(agent, { ...loadConfig(agent), cwd: worktree }, [], undefined, taskProject).map((s) => s.id);
+  assert.deepEqual(resolved('att-shared', 'att-task-p'), ['sk-task-p']);
+  assert.deepEqual(resolved('att-shared', null), [], 'no task project, no project skill');
+  assert.deepEqual(resolved('att-shared'), []);
+  assert.deepEqual(resolved('att-owned', 'att-task-p'), ['sk-task-q'], 'an agent attached to a project keeps it');
+
+  // Through the mission row: the tools its skills pre-allow, and the view of its prompt. The
+  // dispatcher names the task in the source meta before the row carries it.
+  const mission = (id: string, agent: string, channel: string, taskId: string | null) => {
+    dbApi.createMission(id, agent, 'work', { channel, meta: taskId ? { task_id: taskId } : {} });
+    return dbApi.getMission(id)!;
+  };
+  const cases: Array<[string, string, string | null, string[]]> = [
+    ['att-m-task', 'dispatcher', 'att-task', ['sk-task-p']],
+    ['att-m-task-none', 'dispatcher', 'att-task-none', []],
+    ['att-m-chat', 'web', null, []],
+    ['att-m-claims', 'web', 'att-task', []],
+  ];
+  for (const [id, channel, taskId, expected] of cases) {
+    const row = mission(id, 'att-shared', channel, taskId);
+    const allowed = missionToolRules(id, 'att-shared').allowed;
+    assert.equal(allowed.includes('Bash(make:*)'), expected.length > 0, id);
+    assert.ok(!allowed.includes('Bash(just:*)'), id);
+    const shown = buildInjections('att-shared', '', row).blocks.find((b) => b.id === 'skills')?.items ?? [];
+    assert.deepEqual(shown.map((i) => i.label), expected, id);
   }
 });
 

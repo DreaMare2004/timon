@@ -26,8 +26,8 @@ const TITLED = [
   'skill_list', 'skill_get', 'skill_attachment_list', 'skill_attach', 'skill_detach', 'skill_resolve', 'skill_reads',
   'skill_put', 'skill_rm', 'mcp_server_list', 'mcp_server_get', 'mcp_server_put', 'mcp_server_rm',
   // mcp-tools-missions.mjs
-  'mission_send', 'mission_steer', 'mission_status', 'mission_wait', 'mission_kill', 'stop_scope',
-  'mission_permission_mode_get', 'mission_permission_mode_set', 'mission_summarize', 'mission_fork', 'mission_egress',
+  'mission_send', 'mission_steer', 'mission_status', 'mission_wait', 'mission_report', 'mission_kill', 'stop_scope',
+  'mission_permission_mode_get', 'mission_permission_mode_set', 'mission_rename', 'mission_summarize', 'mission_fork', 'mission_egress',
   'mission_reindex', 'trace_backfill',
   // mcp-tools-kanban.mjs
   'kanban_get', 'kanban_attach_series', 'kanban_retry', 'series_fallback_clear', 'series_role_clear', 'worktree_info', 'worktree_create',
@@ -59,6 +59,8 @@ const TITLED = [
   'ui_render', 'ui_document_get',
   // mcp-tools-chrome.mjs
   'chrome_tabs', 'chrome_tab_act',
+  // mcp-tools-connections.mjs
+  'connection_places', 'connection_post',
   // timon-mcp-catalog.mjs
   'agent_list', 'kanban_add', 'kanban_update', 'kanban_mark_as_done', 'kanban_mark_as_failed', 'kanban_list',
   'kanban_delete', 'series_fallback_set', 'series_role_set', 'series_role_list', 'series_fallback_list',

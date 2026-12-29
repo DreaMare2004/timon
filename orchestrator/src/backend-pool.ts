@@ -97,7 +97,7 @@ export function quotaLeft(backend: BackendName, model: string | null, now = Date
   let used: number | null = null;
   for (const window of Object.values(usage.windows)) {
     if (!window || (group && window.group && window.group !== group)) continue;
-    const resetsAt = Date.parse(window.resets_at);
+    const resetsAt = window.resets_at ? Date.parse(window.resets_at) : Number.NaN;
     const current = Number.isFinite(resetsAt) && resetsAt <= now ? 0 : window.utilization;
     used = Math.max(used ?? 0, current);
   }

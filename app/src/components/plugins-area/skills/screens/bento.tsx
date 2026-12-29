@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * The head of Discover: writing a skill with an agent, and what already brings
+ * The head of Discover: writing or importing a skill, and what already brings
  * skills (a plugin, another tool on this computer, or the product).
  */
 import type { ReactElement, ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, MessageSquarePlus, ScrollText } from 'lucide-react';
+import { ChevronRight, Download, MessageSquarePlus, ScrollText } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { BRAND } from '@/lib/brand';
@@ -62,6 +62,12 @@ export function SkillsBento({ entries, onWrite }: { entries: readonly SkillEntry
             </Button>
             <Button type="button" variant="secondary" onClick={onWrite} data-skill-write>
               {t('pluginsArea.skills.writeIt')}
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href={SKILLS_IMPORT}>
+                <Download aria-hidden />
+                {t('pluginsArea.skills.import')}
+              </Link>
             </Button>
           </div>
         </div>

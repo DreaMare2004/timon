@@ -30,6 +30,8 @@ const KIND_CATEGORIES: Record<string, PluginCategory> = {
   provider: 'ai',
   theme: 'appearance',
   dictation: 'voice',
+  voice: 'voice',
+  speech: 'voice',
 };
 
 /**

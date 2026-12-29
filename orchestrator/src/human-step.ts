@@ -8,7 +8,7 @@
  *   notification-centre report. The task stays PENDING and the dispatcher
  *   never starts it (`holdsForPerson`): what it waits for is a person.
  * - The assignee, or a superadmin, closes it through the session-only routes
- *   (`plugins-bundled/kanban/human-step-routes.ts`): what they hand over is
+ *   (`plugins/kanban/src/human-step-routes.ts`): what they hand over is
  *   checked against the step's output contract, stored, and the daemon
  *   closes the task with a comment saying how the step left. Nothing else
  *   closes it: no agent, no token, no MCP tool, no CLI command.

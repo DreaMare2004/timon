@@ -5,7 +5,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { ComponentType } from 'react';
 import type { ReactElement } from 'react';
+import { packagePart } from '@/lib/package-client-test-dom';
 
 async function setup() {
   const { JSDOM } = await import('jsdom');
@@ -68,7 +70,7 @@ test('NodeMenu closes on a mousedown whose propagation is stopped outside it', a
 
 test('AgentContextMenu closes on a mousedown whose propagation is stopped outside it', async () => {
   const env = await setup();
-  const { AgentContextMenu } = await import('../plugins-client/agent-chat/agent-context-menu');
+  const { AgentContextMenu } = await packagePart<{ AgentContextMenu: ComponentType<Record<string, unknown>> }>('agent-chat', ['agent-context-menu.tsx']);
   let closed = 0;
   const noop = () => {};
   await env.mount(env.React.createElement(AgentContextMenu, {

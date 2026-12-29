@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import {
   BUILTIN_SOUNDS,
   DEFAULT_NOTIFICATION_SOUND_PREFS,
@@ -8,9 +8,20 @@ import {
   setEventSound,
   soundTriggerOf,
   writeNotificationSoundPrefs,
-} from './notification-sounds';
-import { renderSound } from './notification-sound-synth';
-import { CLAIM_TTL_MS, SOUND_GAP_MS, claimInStorage, claimSound, volumeGain, type ClaimLocks } from './notification-sound-player';
+} from '../../../plugins/notifications/src/notification-sounds';
+import { renderSound } from '../../../plugins/notifications/src/notification-sound-synth';
+import type { ClaimLocks } from '../../../plugins/notifications/src/notification-sound-player';
+import type * as Player from '../../../plugins/notifications/src/notification-sound-player';
+import { packagePart } from './package-client-test-dom';
+
+let CLAIM_TTL_MS: typeof Player.CLAIM_TTL_MS;
+let SOUND_GAP_MS: typeof Player.SOUND_GAP_MS;
+let claimInStorage: typeof Player.claimInStorage;
+let claimSound: typeof Player.claimSound;
+let volumeGain: typeof Player.volumeGain;
+before(async () => {
+  ({ CLAIM_TTL_MS, SOUND_GAP_MS, claimInStorage, claimSound, volumeGain } = await packagePart<typeof Player>('notifications', ['notification-sound-player.ts']));
+});
 
 /**
  * A sound when a Kanban task is done, when one stops, and when an agent waits

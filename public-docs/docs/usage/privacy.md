@@ -20,7 +20,7 @@ This applies however you installed Timon: the installed app and Timon run from i
 
 ### When it starts
 
-The first event, **App started**, leaves about 10 seconds after Timon starts, before any screen. The setup screen **Choose your LLM** says that statistics are sent, with a **Turn them off** link that switches them off at once; you can also do it later, see [Turning statistics off](#turning-statistics-off). After that, events wait in a short queue and leave in the background every 10 seconds.
+The first event, **App started**, leaves about 10 seconds after Timon starts, before any screen. The setup screen **Choose your AI** says that statistics are sent, with a **Turn them off** link that switches them off at once; you can also do it later, see [Turning statistics off](#turning-statistics-off). After that, events wait in a short queue and leave in the background every 10 seconds.
 
 ### What is sent
 
@@ -47,7 +47,7 @@ The events themselves, each with exactly what it adds:
 | Page viewed | each time you open another part of the app | which part, from a fixed list (for example *Agents* or *Settings*), and *plugin* for any other page; never the rest of the address |
 | Error in the app | an error in a part of the app, at most once a minute per part | which part, never the error |
 | Setup step | each setup step completed, skipped or failed; each confirmation code for the first account sent or not | the step, what happened, and who you said you use Timon for (*for me*, *for my team or company*, *for my agency or my clients*) once answered; for the code, whether it was a resend, or why it was not sent from a fixed list (*no internet connection*, *email service unavailable*, *too many emails*, *address refused*, *asked again too soon*…); for the first account, whether it was confirmed with its code or made from the command line. Never the address or the code |
-| Setup screen | each screen of the setup shown, and how you left it | the screen (for example *Choose your LLM*), and whether you went on, went back or it was skipped; on *Choose your LLM*, your choice (*subscription* or *local models*), the AI provider found ready if it ships with Timon (any other is *other*), or why none was (*not installed*, *signed out*, *list unreachable*). Never a key or an address. The screens before your account is created are sent too, with no account rank |
+| Setup screen | each screen of the setup shown, and how you left it | the screen (for example *Choose your AI*), and whether you went on, went back or it was skipped; on *Choose your AI*, your choice (*subscription* or *local models*), the AI provider you continued with if it ships with Timon (any other is *other*), or why none was (*not installed*, *signed out*, *list unreachable*). Never a key or an address. The screens before your account is created are sent too, with no account rank |
 | Who you use Timon for | when an account answers or changes it | that answer, nothing else |
 | Mission started, mission ended | each mission | the AI provider and model, where the mission comes from (you, a task, a routine, a trigger, another agent, a workflow, a plugin or Timon itself), whether another mission started it; at the end, whether it completed, failed or was stopped, and why from a fixed list (usage limit, stopped, timeout, crash) |
 | Turn started, turn completed | each agent turn | the provider, model and origin, whether a person's message came from the app or a messaging channel (never which one); at the end, how it ended, how long it took, and how many days after installation it ran |
@@ -92,7 +92,7 @@ Any one of these stops all sending:
 - **Settings → System → Privacy**: on the **Share anonymous usage statistics** row, click **Turn off** (or **Turn them off** on the setup screen). It takes effect at once, without restarting: what was waiting is dropped, one last message says you turned it off, and nothing leaves after it. An administrator of your Timon can change it; an agent cannot.
 - In `timon.config.json`: `"telemetry": { "enabled": false }`. This wins over the setting in the app.
 - The environment variable `TIMON_TELEMETRY=0`. This wins over everything else, and nothing is sent at all, not even the last message.
-- Turning off the **Usage statistics** plugin (`@timon/telemetry`) in **Settings → Plugins**. With the plugin off, nothing is sent at all. The **Share anonymous usage statistics** row stays in **Settings → System → Privacy** and says so: *Off: nothing is sent · The telemetry plugin is disabled*. The superadmin gets **Turn the plugin back on** there; anyone else only reads the state. A plugin Timon refused or failed to start reads *The telemetry plugin is not running*, with no button.
+- Turning off the **Usage statistics** plugin (`telemetry`) in **Settings → Plugins**, or uninstalling it. Either way, nothing is sent at all. With the plugin turned off, the **Share anonymous usage statistics** row stays in **Settings → System → Privacy** and says so: *Off: nothing is sent · The telemetry plugin is disabled*. The superadmin gets **Turn the plugin back on** there; anyone else only reads the state. A plugin Timon refused or failed to start reads *The telemetry plugin is not running*, with no button. With the plugin uninstalled, the row is gone; your choice is kept if you install it again.
 
 A value that is neither a clear yes nor a clear no (`"telemetry": { "enabled": "maybe" }`) is read as **off**. When the configuration file or the environment decides, the row in Settings says which one and offers no button; changing it from the app answers where to change it.
 
@@ -125,7 +125,7 @@ None of this travels with usage statistics, and turning them off does not change
 
 ## The partner program application
 
-If you said you use Timon for an agency, the setup screen, **Settings › License** and **Settings › Profile** let you apply to the partner program, with the same form as on the website. Nothing is sent unless you fill it in and tick the box yourself; it is a consent of its own, separate from usage statistics, so it is sent even when statistics are off.
+Setup, **Settings › License** and **Settings › Profile** ask an optional question, **Who do you use Timon for?** Answer **For my agency or my clients** and you can apply to the partner program there, with the same form as on the website. Nothing is sent unless you fill it in and tick the box yourself; it is a consent of its own, separate from usage statistics, so it is sent even when statistics are off.
 
 When you apply, Timon sends the Timon team, and nothing else:
 

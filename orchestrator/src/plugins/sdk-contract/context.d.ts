@@ -24,9 +24,10 @@ import type { PluginApprovals, PluginKanbanPipelineEventKind, PluginKanbanPipeli
 import type { PluginPublicImage, PluginPublicImageOptions } from './public-images.js';
 import type { ScopedChat, ScopedLayout } from './layout.js';
 import type { PluginMcpServers, PluginMessages, PluginNotifications, PluginOutbox, PluginQuestions, PluginSkills, PluginUiDocuments } from './facades.js';
-import type { PluginBusinessEvents, PluginConnections, PluginTransports, PluginWorkflows } from './integration.js';
+import type { PluginBusinessEvents, PluginConnections, PluginContracts, PluginTransports, PluginWorkflows } from './integration.js';
 import type { PluginMemoryEventKind, PluginMemoryEventMap, PluginMemoryFile, PluginMemoryFileInfo, PluginMemoryOverview, PluginMemoryRule, PluginMemoryRuleFilter, PluginMemoryRuleInput, PluginMemorySearchResult, PluginMemoryTargetScope } from './memory.js';
 import type { PluginMissionEventKind, PluginMissionEventMap, PluginMissionFork, PluginMissionForkInput, PluginMissionSearchFilter, PluginMissionSearchResult, PluginMissionSendResult, PluginMissionSummary, PluginStopReport, PluginStopScope, PluginTraceOptions, PluginMcpToken, PluginMcpTokenInput, PluginMissionInput } from './missions.js';
+import type { PluginMissionLineage, PluginMissionLineageOptions, PluginTaskLineage, PluginTaskLineageOptions } from './lineage.js';
 import type { PluginModuleInfo } from './modules.js';
 import type { PluginPermission, PluginPermissions } from './permissions.js';
 import type { PluginInfo } from './plugins.js';
@@ -45,6 +46,8 @@ import type { UsageCollector, UsageEntry } from './usage.js';
 import type { PluginWebhookHandler, PluginWebhookOwnerRun } from './webhooks.js';
 import type { PluginWorktree } from './worktrees.js';
 export type PluginContext = {
+    /** API 40. Only the engine serving a call can handle its answers. */
+    voice: import('./voice.js').VoiceHostApi;
     realtime: PluginRealtime;
     /** Versioned business events; the internal event bus remains read-only. */
     businessEvents: PluginBusinessEvents;
@@ -71,6 +74,15 @@ export type PluginContext = {
         cancel(runId: string): Promise<boolean>;
     };
     transports: PluginTransports;
+    /**
+     * Contracts between plugins (API 39): one plugin defines a contract
+     * (`contracts:define`), others implement it (`contracts:implement`, sensitive,
+     * signed plugins, listed in the manifest's `implements`), and only its owner
+     * lists them and calls the one it chose. A job acts for a named account with
+     * `contracts:call:users` (sensitive). Errors carry a `code`
+     * (`PluginContractErrorCode`).
+     */
+    contracts: PluginContracts;
     connections: PluginConnections;
     readonly id: string;
     readonly version: string;
@@ -198,6 +210,15 @@ export type PluginContext = {
         search(q: string, filter?: PluginMissionSearchFilter): Promise<PluginMissionSearchResult>;
         /** Technical stop of ONE agent or ONE project: kills its running missions, settles its requests, blocks its open tasks, switches off its triggers. A non-superadmin stops its own rows only. */
         stopScope(scope: PluginStopScope): Promise<PluginStopReport>;
+        /**
+         * API 40 — where the work of a mission comes from and where it goes: its
+         * parent, the missions it started, the tasks it created with their
+         * follow-ups, its series, each with its project, status, outcome and what
+         * it waits for. Needs `missions:read` and `kanban:read`, and an account or a
+         * job behind the call. `undefined` when the mission is out of the caller's
+         * view; the same goes for each part, which is then simply absent.
+         */
+        lineage(missionId: string, opts?: PluginMissionLineageOptions): Promise<PluginMissionLineage | undefined>;
     };
     /**
      * Causal traces (API 10), `missions:read`. `get` takes a trace id or a mission
@@ -228,6 +249,8 @@ export type PluginContext = {
         list(filter?: PluginTaskFilter): Promise<PluginTask[]>;
         /** One task; `undefined` when unknown or outside the caller's view. */
         get(id: string): Promise<PluginTask | undefined>;
+        /** API 40 — the mission that created the task, its chain and its series. Same rules as `ctx.missions.lineage`. */
+        lineage(id: string, opts?: PluginTaskLineageOptions): Promise<PluginTaskLineage | undefined>;
         /** Creates the task unless one of `links` is already tied to a task the
          *  caller sees: that one is returned with `created: false`. Tied to a task
          *  it cannot see, `conflict`. The task and its links land in one transaction. */
@@ -816,7 +839,11 @@ export type PluginContext = {
      * The mission kinds (API 10) are filtered by the mission's owner the same
      * way: `mission_started` (with its `origin`), `turn_complete` and
      * `mission_title_changed` (title, its `source` rank, the `origin` of the
-     * write) need `missions:read`; the transcript stream `event` (a complete row) and
+     * write) need `missions:read`, and so do `mission_outcome` and `mission_quiet`
+     * (API 40: a delegated job says how it stands, or stops without a word).
+     * `job_settled` (API 40: a job a mission started, its chain included, is over
+     * or stuck) names a task too, so it needs `missions:read` and `kanban:read`;
+     * the transcript stream `event` (a complete row) and
      * `event_delta` (a live fragment) need `missions:transcript`.
      * Their handlers run one at a time per plugin, awaited, in event order.
      * `memory_rule_added` / `memory_rule_removed` (API 10) also need

@@ -183,7 +183,7 @@
     "unsupervisedHint": "이 컴퓨터에는 서비스 관리자가 없어 데몬을 대신 다시 시작할 수 없습니다. 계속해도 됩니다 — 설정은 다음에 시작할 때 읽힙니다.",
     "continueAnyway": "다시 시작하지 않고 계속",
     "doneTitle": "Timon이 준비되었습니다.",
-    "doneDescription": "데몬이 다시 시작되어 내 설정으로 실행 중입니다.",
+    "doneDescription": "데몬이 내 설정으로 실행 중입니다.",
     "open": "Timon 열기"
   },
   "setupSteps": {
@@ -238,6 +238,23 @@
       "continue": "계속",
       "needOne": "계속하려면 Claude, Codex, Grok 또는 Copilot을 설치하고 로그인하세요.",
       "anyway": "그래도 계속"
-    }
+    },
+    "rows": {
+      "searching": "찾는 중…",
+      "installAndSignIn": "설치하고 로그인",
+      "installedNotFound": "설치되었지만 Timon이 프로그램을 찾을 수 없습니다. Timon을 다시 시작하거나 제공업체 페이지에서 경로를 지정하세요.",
+      "signInOutcome": {
+        "terminal": "Timon 터미널에 입력했습니다. Enter를 누르고 브라우저에서 완료하세요. 돌아오면 Timon이 다시 확인합니다.",
+        "copied": "명령을 복사했습니다. 이 컴퓨터의 터미널에 붙여넣고 Enter를 누른 뒤 브라우저에서 완료하세요. 돌아오면 Timon이 다시 확인합니다.",
+        "failed": "명령을 복사하지 못했습니다. 이 컴퓨터의 터미널에서 직접 실행하세요."
+      },
+      "signInCommand": "로그인 명령:",
+      "installWait": "설치 중입니다. 몇 분 걸릴 수 있습니다. 이 페이지를 열어 두세요.",
+      "installedReady": "{name}이(가) 설치되었습니다. 로그인할 필요가 없습니다.",
+      "pageOpened": "방금 열린 페이지에서 설치하세요. 돌아오면 Timon이 다시 확인합니다.",
+      "notYet": "방금 확인했지만 아직 준비되지 않았습니다.",
+      "checking": "확인 중…"
+    },
+    "interrupted": "Timon이 이 설치의 진행 상황을 놓쳤습니다. 다시 시도하세요."
   }
 }

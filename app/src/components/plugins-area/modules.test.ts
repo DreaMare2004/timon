@@ -51,9 +51,9 @@ function paint(installed: PluginPublic[], query = ''): string {
 }
 
 const MODULES = [
-  module_('memory'),
-  module_('git', { state: 'skipped', reason: 'host capability unavailable: git' }),
-  module_('machines', { state: 'skipped', reason: 'not included in this licence' }),
+  module_('missions'),
+  module_('marketplace', { state: 'skipped', reason: 'host capability unavailable: git' }),
+  module_('updates', { state: 'skipped', reason: 'not included in this licence' }),
   module_('plugins', { tier: 'core' }),
 ];
 
@@ -68,8 +68,8 @@ test('the modules by use, a switch each, and why one does not run', () => {
 });
 
 test('the filter reads the name and the description, and hides the empty groups', () => {
-  const html = paint(MODULES, 'q=REMEMBER');
-  assert.deepEqual([...html.matchAll(/data-plugin-row="([^"]+)"/g)].map((match) => match[1]), ['@timon/memory']);
+  const html = paint(MODULES, 'q=CONVERSATIONS');
+  assert.deepEqual([...html.matchAll(/data-plugin-row="([^"]+)"/g)].map((match) => match[1]), ['@timon/missions']);
   assert.deepEqual([...html.matchAll(/data-module-group="(\w+)"/g)].map((match) => match[1]), ['work']);
   assert.match(paint(MODULES, 'q=nothing-here'), />No module matches</);
 });

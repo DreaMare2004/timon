@@ -100,6 +100,16 @@ API 38 — the plugin's website, an `https://` address.
 
 ***
 
+### hostCapabilities?
+
+> `optional` **hostCapabilities?**: (`"systemd"` \| `"containers"` \| `"gui"` \| `"git"` \| `"grepai"` \| `"uvx"` \| `"keyring"`)[]
+
+API 38 — what the machine must offer for this plugin to run, as `timon doctor` names it. A plugin
+whose machine lacks one stays installed and stopped, with `skipped:dependency`, unless the person
+switches it on by hand.
+
+***
+
 ### http?
 
 > `optional` **http?**: [`PluginHttpDecl`](PluginHttpDecl.md)
@@ -118,6 +128,14 @@ API 38 — the plugin's website, an `https://` address.
 
 ***
 
+### implements?
+
+> `optional` **implements?**: `string`[]
+
+API 39 — contracts of other plugins this plugin implements (`ctx.contracts.implement`), full names `<plugin>:<name>@<version>`. Requires `contracts:implement`.
+
+***
+
 ### keywords?
 
 > `optional` **keywords?**: `string`[]
@@ -128,7 +146,7 @@ API 38 — one to ten search words, at most 32 characters each.
 
 ### kind
 
-> **kind**: (`"widget"` \| `"page"` \| `"island"` \| `"overlay"` \| `"theme"` \| `"composer"` \| `"layout"` \| `"behavior"` \| `"provider"` \| `"dictation"` \| `"bundle"` \| `"team"`)[]
+> **kind**: (`"widget"` \| `"page"` \| `"island"` \| `"overlay"` \| `"theme"` \| `"composer"` \| `"layout"` \| `"behavior"` \| `"provider"` \| `"dictation"` \| `"voice"` \| `"speech"` \| `"bundle"` \| `"team"`)[]
 
 ***
 
@@ -240,6 +258,17 @@ API 38 — the plugin's source repository, an `https://` address (not npm's `{ t
 
 ***
 
+### requires?
+
+> `optional` **requires?**: `Record`\<`string`, `string`\>
+
+API 38 — the plugins (by id) and Timon modules (`@timon/kanban`) this plugin cannot run
+without, each with the oldest version that will do (`{ "acme-calendar": "1.4.0" }`). One that is
+missing, switched off or older leaves this plugin installed and stopped, with
+`skipped:dependency`; it starts on its own once the dependency runs.
+
+***
+
 ### route?
 
 > `optional` **route?**: `string`
@@ -272,6 +301,12 @@ API 15 — routes reachable without a session, under the plugin prefix. Requires
 
 ***
 
+### speech?
+
+> `optional` **speech?**: [`PluginSpeechDecl`](PluginSpeechDecl.md)
+
+***
+
 ### standalone?
 
 > `optional` **standalone?**: [`PluginStandaloneDecl`](PluginStandaloneDecl.md)
@@ -296,6 +331,14 @@ API 38 — where a user asks for help: an `https://` address or an e-mail addres
 
 ***
 
+### system?
+
+> `optional` **system?**: `string`[]
+
+API 38 — reserved for packages signed by Timon: any other plugin that sets it is refused.
+
+***
+
 ### team?
 
 > `optional` **team?**: `object`
@@ -313,6 +356,12 @@ API 21 — `kind: team` only: the package file holding its `timon-agent-import` 
 > `optional` **title?**: `string`
 
 API 38 — long title of the plugin's page, one line of at most 100 characters; `label` stays the short name of cards.
+
+***
+
+### voice?
+
+> `optional` **voice?**: [`PluginVoiceDecl`](PluginVoiceDecl.md)
 
 ***
 

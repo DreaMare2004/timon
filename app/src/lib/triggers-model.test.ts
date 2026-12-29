@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   draftFromTrigger, draftToBody, emptyAction, filterToDraft, hookUrl, slugify, sourceHref,
   type Filter, type TriggerPublic,
-} from '../plugins-client/triggers/model';
+} from '../../../plugins/triggers/src/model';
 
 test('a source has its own address on the page', () => {
   assert.equal(sourceHref('schedule'), '/triggers?filter=schedule');

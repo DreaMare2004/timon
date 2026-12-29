@@ -10,7 +10,10 @@ const { chooseRevealLane, opensAsFolder, revealCommand, revealInFileManager } = 
 const { detectDesktopSession } = await import('./desktop-session.js');
 const { createGenericHost } = await import('./generic.js');
 const { TimonConfigSchema } = await import('../config/schema.js');
-const { terminalStatus } = await import('../terminal.js');
+const { terminalStatus } = await import('../../../plugins/terminal-native/src/terminal.js');
+const { useTimon } = await import('../../../plugins/terminal-native/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('terminal-native'));
 const { getHost } = await import('./index.js');
 
 const ENV = { SystemRoot: 'C:\\Windows' };

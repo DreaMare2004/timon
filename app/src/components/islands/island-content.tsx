@@ -38,7 +38,7 @@ export function islandContentTypes(entries: readonly SlotEntry[]): Map<string, I
       console.warn(`[islands] ${entry.pluginId} registered in ${ISLAND_CONTENT_SLOT} without \`island\` options: ignored.`);
       continue;
     }
-    const typeId = `${entry.pluginId}:${entry.key ?? ''}`;
+    const typeId = (entry.official && entry.island.typeId) || `${entry.pluginId}:${entry.key ?? ''}`;
     if (out.has(typeId)) {
       console.warn(`[islands] ${typeId} is registered twice: the second registration is ignored.`);
       continue;
@@ -77,6 +77,11 @@ export type IslandContentValue = {
 };
 
 export const IslandContentContext = createContext<IslandContentValue | null>(null);
+
+/** Whether the caller is painted inside a content of the island workspace. */
+export function useInIsland(): boolean {
+  return useContext(IslandContentContext) !== null;
+}
 
 /**
  * What a content registered in `island.content` knows of its place. The

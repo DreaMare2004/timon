@@ -30,3 +30,9 @@ export function useMcpTab(): McpTabValue | null {
 
 /** The slot of the sections at the head of the MCP tab (declared at boot, `ui-layout.tsx`). */
 export const MCP_FEATURED_SLOT = 'mcp.featured';
+
+/**
+ * The slot above everything Discover offers, right under its head (declared at
+ * boot). Only Discover paints it: an occupant has no view to read.
+ */
+export const MCP_LEAD_SLOT = 'mcp.lead';

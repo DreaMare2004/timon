@@ -15,7 +15,7 @@ import type { RequestAuth } from './users/identity.js';
 await import('../tests/helpers/paid-license.js');
 const { createTestAccount, grantTestPermissions } = await import('../tests/helpers/accounts.js');
 const { dbApi } = await import('./db.js');
-const { registerRoutes } = await import('./plugins-bundled/projects/routes.js');
+const { registerProjectRoutes: registerRoutes } = await import('./plugins-bundled/agents/project-routes.js');
 const { projectsFor } = await import('./plugins/projects-facade.js');
 
 const operator = createTestAccount(dbApi, { email: 'owner-op@test.local', name: 'Operator', passwordHash: 'unused', isSuperadmin: true });

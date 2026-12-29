@@ -69,14 +69,15 @@ test('a failed installer is reported with the command to run by hand', async () 
   await assert.rejects(installCua(fake({ installed: false, installerWorks: false }).deps, true), (e: CuaError) => e.code === 'absent' && /install\.sh/.test(e.detail.hint ?? ''));
 });
 
-test('the Windows installer is the PowerShell script block, with no connection, no test and no logon task', () => {
+test('the Windows installer is the PowerShell script block, with no logon task and no switch install.ps1 lacks', () => {
   const c = cuaInstallerCommand('win32');
   assert.equal(c.command, 'powershell.exe');
-  const script = c.args[c.args.length - 1];
-  assert.match(script, /^& \(\[scriptblock\]::Create\(\(irm https:\/\/cua\.ai\/driver\/install\.ps1\)\)\) /);
-  for (const flag of ['-NoConnect', '-NoTest', '-NoAutoStart']) assert.ok(script.split(' ').includes(flag), flag);
-  // A bare `-AutoStart` would register the RunLevel=Highest task again.
-  assert.ok(!/ -AutoStart\b/.test(script));
+  const script = c.args[c.args.length - 1] ?? '';
+  const block = '& ([scriptblock]::Create((irm https://cua.ai/driver/install.ps1))) ';
+  assert.ok(script.startsWith(block), script);
+  // The exact list: install.ps1 is a [CmdletBinding()] script, so a parameter it does not declare (install.sh's
+  // no-connect and no-test) aborts it before its first line, and `-AutoStart` would register the logon task.
+  assert.deepEqual(script.slice(block.length).split(' '), ['-NoAutoStart']);
 });
 
 test('a failed Windows installer hints the same switches, never a bare irm | iex', async () => {

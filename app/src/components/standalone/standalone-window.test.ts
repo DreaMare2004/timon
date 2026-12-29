@@ -160,6 +160,30 @@ test('the page sets the title, and asks the desktop for what it declared only', 
   assert.equal(app.mailHandler, null, 'a desktop without the email-app bridge offers no setting');
 });
 
+test('during a voice call a notification asks for no sound, and still shows on a desktop that does not know how', async (t) => {
+  const notes: unknown[] = [];
+  let older = false;
+  await withDom(t, {
+    standaloneApp: {
+      setBadge: async () => {},
+      notify: async (n: { silent?: boolean }) => {
+        if (older && n.silent !== undefined) throw new Error('unknown field');
+        notes.push(n);
+      },
+    },
+  });
+  const { sendStandaloneNotification } = await import('./standalone-app-context');
+  const { beginCallQuiet } = await import('@/lib/voice/quiet');
+  const send = () => sendStandaloneNotification({ title: 'New mail' }, APP, ['notifications']);
+  assert.equal(await send(), true);
+  const end = beginCallQuiet();
+  assert.equal(await send(), true);
+  older = true;
+  assert.equal(await send(), true);
+  end();
+  assert.deepEqual(notes, [{ title: 'New mail' }, { title: 'New mail', silent: true }, { title: 'New mail' }]);
+});
+
 test('the email-app setting goes through the desktop, which answers whether the app holds the links', async (t) => {
   const asked: unknown[] = [];
   let active = false;

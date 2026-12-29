@@ -4,7 +4,7 @@
  * What the bento's cards draw under their words. All of it is decoration: hidden
  * from assistive technology, and never a picture or a datum of another site.
  */
-import { useState, type CSSProperties, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { ScrollText } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import type { PluginCategory } from '@/lib/plugin-categories';
@@ -16,65 +16,20 @@ import { ViewTile } from './view-row';
 
 const LOGOS = 8;
 
-const FOLDERS = [
-  { key: 'inbox', hue: 45, on: true },
-  { key: 'studio', hue: 255, on: false },
-  { key: 'shop', hue: 155, on: false },
-  { key: 'toReview', hue: 60, on: false },
-] as const;
-
-/** Invented senders: nobody's mail is shown. */
-const MESSAGES = [
-  { from: 'Camille Roy', subject: 'quote', tag: 'replyReady', hue: 340 },
-  { from: 'Studio Kern', subject: 'mockups', tag: null, hue: 250 },
-  { from: null, subject: 'orders', tag: 'sorted', hue: 150 },
-  { from: null, subject: 'invoice', tag: null, hue: 80 },
-] as const;
-
-export function MailPreview(): ReactElement {
-  return (
-    <div className="timon-bento-mail" aria-hidden data-bento-art="mail">
-      <div className="timon-bento-folders">
-        {FOLDERS.map(({ key, hue, on }) => (
-          <span key={key} data-on={on ? '' : undefined}>
-            <i style={{ '--dot-h': hue } as CSSProperties} />
-            {t(`pluginsDiscover.mailPreview.folders.${key}`)}
-          </span>
-        ))}
-      </div>
-      <div className="timon-bento-messages">
-        {MESSAGES.map(({ from, subject, tag, hue }, index) => {
-          const sender = from ?? t(`pluginsDiscover.mailPreview.senders.${subject}`);
-          return (
-            <div key={subject} data-hot={index === 0 ? '' : undefined}>
-              <span className="timon-bento-avatar" style={{ '--av-h': hue } as CSSProperties}>{Array.from(sender)[0]}</span>
-              <span className="min-w-0 flex-1">
-                <b>{sender}</b>
-                <small>{t(`pluginsDiscover.mailPreview.subjects.${subject}`)}</small>
-              </span>
-              {tag && <em>{t(`pluginsDiscover.mailPreview.tags.${tag}`)}</em>}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/** A plugin's picture: one file per mode when Timon ships it, one screenshot from the catalog. */
+/** A plugin's picture: one file per mode when there are two, one screenshot from the catalog. */
 export function FeatureShot({ light, dark }: { light: string; dark?: string }): ReactElement | null {
   const [broken, setBroken] = useState(false);
   if (broken) return null;
   return (
     <div className="timon-bento-shot" aria-hidden data-bento-art="shot">
-      <img src={light} alt="" data-mode={dark ? 'light' : undefined} onError={() => setBroken(true)} />
-      {dark && <img src={dark} alt="" data-mode="dark" onError={() => setBroken(true)} />}
+      <img src={light} alt="" loading="lazy" data-mode={dark ? 'light' : undefined} onError={() => setBroken(true)} />
+      {dark && <img src={dark} alt="" loading="lazy" data-mode="dark" onError={() => setBroken(true)} />}
     </div>
   );
 }
 
 export function LogoMosaic({ connectors }: { connectors: readonly ConnectorEntry[] }): ReactElement | null {
-  const marked = connectors.filter((entry) => entry.logo?.mark).slice(0, LOGOS);
+  const marked = connectors.filter((entry) => entry.logo?.mark || entry.logo?.image).slice(0, LOGOS);
   if (marked.length === 0) return null;
   return (
     <div className="timon-bento-mosaic" aria-hidden data-bento-art="logos">

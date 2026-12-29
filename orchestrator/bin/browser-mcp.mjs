@@ -127,7 +127,7 @@ function compactCatalogue() {
   });
 }
 const listed = compactRequested() ? compactCatalogue() : tools;
-// Copied from isGoogleSigninRejected in app/src/lib/google-signin.ts: `bin/` cannot import the
+// Copied from isGoogleSigninRejected in plugins/browser-embedded/src/google-signin.ts: `bin/` cannot import the
 // app's sources, so a test holds the two rules equal.
 const GOOGLE_ACCOUNTS_HOST = 'accounts.google.com';
 const GOOGLE_SIGNIN_REJECTED_PATH = /^\/(?:v\d+\/)?signin(?:\/v\d+)?\/rejected\/?$/;

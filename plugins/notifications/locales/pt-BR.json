@@ -1,0 +1,106 @@
+{
+  "notifications": {
+    "kind": {
+      "alert": "Alerta",
+      "action_required": "Precisa de você",
+      "report": "Relatório"
+    },
+    "urgent": "Urgente",
+    "dismissed": "Dispensada",
+    "archiveTitle": "Notificações — Arquivo",
+    "loading": "Carregando…",
+    "empty": "Nenhuma notificação.",
+    "emptyFiltered": "Nenhuma notificação dos tipos exibidos aqui.",
+    "prefs": {
+      "title": "Menu do sino",
+      "hint": "O que o menu do sino e o widget Notificações listam, para esta conta.",
+      "types": "Tipos exibidos",
+      "type": {
+        "action_required": "Precisam de você",
+        "alert": "Alertas",
+        "report": "Relatórios"
+      },
+      "lastType": "Pelo menos um tipo permanece exibido.",
+      "max": "Exibir no máximo",
+      "maxRange": "notificações ({min}–{max})"
+    },
+    "sounds": {
+      "title": "Sons",
+      "hint": "Um som quando algo acontece, para esta conta. Uma aba ou janela aberta o reproduz, depois que você clicou nela.",
+      "volume": "Volume",
+      "muted": "Sem som",
+      "sound": "Som",
+      "listen": "Ouvir {sound}",
+      "enable": "Som para “{event}”",
+      "event": {
+        "taskStarted": {
+          "label": "Tarefa iniciada",
+          "description": "Uma tarefa Kanban sua começa a ser executada: uma vez por tarefa, não de novo quando ela é repetida. Revisões, merges e acompanhamentos de documentação ficam em silêncio.",
+          "toast": "Mostrar também uma notificação",
+          "toastDescription": "Um aviso na tela com o título da tarefa, mesmo com o som desativado."
+        },
+        "taskDone": {
+          "label": "Tarefa concluída",
+          "description": "Uma tarefa Kanban é marcada como concluída."
+        },
+        "taskBlocked": {
+          "label": "Tarefa bloqueada ou com falha",
+          "description": "Uma tarefa Kanban para: bloqueada, com falha ou sem cota."
+        },
+        "missionDone": {
+          "label": "Missão finalizada",
+          "description": "Um agente encerra o turno em uma conversa que você iniciou — não as missões de tarefas Kanban, que têm seus próprios sons."
+        },
+        "approval": {
+          "label": "Aprovação necessária",
+          "description": "Um agente aguarda você: um cartão de permissão ou de pergunta."
+        }
+      },
+      "toast": {
+        "taskStarted": "Tarefa iniciada"
+      },
+      "custom": {
+        "option": "Meu arquivo",
+        "browse": "Escolher um arquivo de som para “{event}”",
+        "clear": "Remover {name}",
+        "error": {
+          "too_large": "Esse arquivo tem mais de {kib} KiB.",
+          "too_long": "Esse som dura mais de {seconds} segundos.",
+          "unsupported": "Este navegador não consegue reproduzir esse arquivo. Tente WAV, MP3, OGG, FLAC ou M4A.",
+          "no_audio": "Nenhuma saída de áudio está disponível.",
+          "failed": "Não foi possível salvar o som. Tente novamente."
+        }
+      },
+      "name": {
+        "chime": "Sino suave",
+        "bell": "Sino",
+        "pop": "Estalo",
+        "ping": "Ping",
+        "rise": "Subida",
+        "fall": "Descida"
+      }
+    },
+    "bell": {
+      "open": "Notificações",
+      "unread": "Notificações — {count} {count, plural, one {não lida} other {não lidas}}"
+    },
+    "ago": "atrás",
+    "feed": {
+      "markRead": "Marcar como lida",
+      "markAllRead": "Marcar todas como lidas",
+      "seeAll": "Ver todas as notificações",
+      "actionOnly": "Só as que precisam de você",
+      "actionOnlyHint": "Listar apenas as notificações que aguardam uma ação sua",
+      "emptyActionOnly": "Nada aguarda você."
+    }
+  },
+  "widgetCatalog": {
+    "bell": {
+      "title": "Sino de notificações",
+      "description": "Um sino com o número de notificações ativas; a lista abre ao clicar."
+    }
+  },
+  "widgets": {
+    "saveError": "Não foi possível salvar o layout. Tente novamente."
+  }
+}

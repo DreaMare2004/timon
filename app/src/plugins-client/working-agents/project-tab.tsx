@@ -58,7 +58,7 @@ export function ProjectTab({ group, identity, label, href, size, shape, vertical
   children: ReactNode[];
 }) {
   const vis = STATE_VISUALS[group.state];
-  const stateLabel = t(`chatSurface.activeState.${group.state}`);
+  const stateLabel = group.failed ? t('chatSurface.activeState.failed') : t(vis.labelKey);
   const pendingLabel = group.pending > 0 ? t('chatSurface.pendingCount', { count: group.pending }) : '';
   const title = `${label} — ${t('workingAgents.projectCount', { count: String(size) })}`;
   // No agent at work, no list: it would open on nothing, or on finished agents.
@@ -93,7 +93,7 @@ export function ProjectTab({ group, identity, label, href, size, shape, vertical
           onDragStart: (e: React.DragEvent<HTMLAnchorElement>) => { list.hide(); drag.onDragStart(e); },
           onDragEnd: drag.onDragEnd,
         } : {})}
-        title={title}
+        title={group.failed ? `${title} — ${stateLabel}` : title}
         aria-haspopup={hoverList ? 'true' : undefined}
         aria-expanded={hoverList ? list.open : undefined}
         onContextMenu={(e) => { e.preventDefault(); list.hide(); setMenu({ x: e.clientX, y: e.clientY }); }}
@@ -110,7 +110,9 @@ export function ProjectTab({ group, identity, label, href, size, shape, vertical
                 </span>
               )}
             </span>
-            {/* Nothing at work, nothing to say: no "idle 0/3" under the name. */}
+            {group.failed && (
+              <span className="text-[9.5px] text-destructive md:text-[10.5px]">{stateLabel}</span>
+            )}
             {group.working > 0 && (
               <span className="flex items-center gap-1">
                 <span className={cn('text-[9.5px] md:text-[10.5px]', vis.textClass)}>{stateLabel}</span>

@@ -3,7 +3,7 @@
  * came from, the state it is in and the gesture that repairs it. Pure.
  */
 import type { AgentIdentitySource } from '@/components/agent-avatar';
-import type { AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import type { AppView } from './catalogue';
 
 /** A server as `GET /api/mcp` lists it: no secret, no transport. */
 export type ServerSummary = {
@@ -51,8 +51,20 @@ export type ConnectorHealth = 'available' | 'connected' | 'unchecked' | 'signin'
 /** The gesture that repairs a connector; `null` when Timon has none to offer. */
 export type ConnectorRepair = 'signin' | 'key' | 'edit' | 'google' | 'plugin' | 'secrets' | null;
 
+/** The package that holds the agents' Google accounts, and its page. */
+export const GOOGLE_CONNECTOR = '@timon/google-connector';
+export const GOOGLE_CONNECTOR_ROUTE = '/connectors/google';
+
 /** The id the Google connector gives the servers it declares (`googleServerId`). */
 const GOOGLE_SERVER = /^google-(gmail|calendar|drive)-/;
+
+export type GoogleService = 'gmail' | 'calendar' | 'drive';
+
+/** The service and the account behind a server the Google connector declared, named `Gmail (<email>)`. */
+export function googleServerOf(server: ServerSummary): { service: GoogleService; account: string | null } | null {
+  const service = GOOGLE_SERVER.exec(server.id)?.[1] as GoogleService | undefined;
+  return service ? { service, account: /\(([^()]+@[^()]+)\)$/.exec(server.name ?? '')?.[1] ?? null } : null;
+}
 
 /**
  * The Timon plugin behind a server, from the daemon's stamp: it declared the
@@ -80,6 +92,11 @@ export function originOf(id: string, server: ServerSummary | null, view: AppView
   if (server?.app_slug || view?.state.connected) return 'catalog';
   if (!server) return 'catalog';
   return GOOGLE_SERVER.test(id) ? 'google' : 'manual';
+}
+
+/** Claude holds it: Timon lists it, and neither signs it in nor repairs it. */
+export function heldByClaude(origin: ConnectorOrigin): boolean {
+  return origin === 'claude_ai' || origin === 'claude_cli';
 }
 
 export function healthOf(server: ServerSummary | null, view: AppView | null): ConnectorHealth {
@@ -113,7 +130,7 @@ export function repairOf(
   // by address signs in here, like one added by hand.
   if (transport === 'plugin') return 'plugin';
   // Claude holds these: nothing in Timon signs them in.
-  if (origin === 'claude_ai' || origin === 'claude_cli') return null;
+  if (heldByClaude(origin)) return null;
   if (origin === 'catalog') return auth === 'key' ? 'key' : auth === 'oauth' ? 'signin' : null;
   return transport === 'http' && health !== 'failed' ? 'signin' : 'edit';
 }

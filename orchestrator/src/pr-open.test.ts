@@ -19,7 +19,7 @@ import { dbApi } from './db.js';
 import { agentDir } from './paths.js';
 import type { Forge, GitTransport } from './host/forge.js';
 import type { GhLoginOutcome } from './host/gh.js';
-import { leakProblems, openPullRequest, type PrOpenDeps, type PublicTreeOutcome } from './pr-open.js';
+import { leakProblems, openPullRequest, pushIntegrationUpdate, type PrOpenDeps, type PublicTreeOutcome } from './pr-open.js';
 import { withoutClosingKeywords } from './issue-closing.js';
 import { updateProjectIntegration } from './project-integration.js';
 
@@ -189,6 +189,46 @@ test('a legacy job prefers the explicit task project over the agent project', as
   assert.equal(dbApi.getIntegrationById(f.integrationId)!.project, f.slug);
 });
 
+/** A role agent shared between projects: no folder and no project of its own. */
+function sharedAgent(): string {
+  const agent = 'shared.merger';
+  mkdirSync(agentDir(agent), { recursive: true });
+  writeFileSync(join(agentDir(agent), 'config.json'), JSON.stringify({ role: 'merger', cwd: null, project: null }));
+  return agent;
+}
+
+test('a task of an agent without a folder opens the pull request from its project\'s repository', async () => {
+  const f = fixture({ branch: 'feat/shared-agent' });
+  const id = randomUUID();
+  dbApi.createTask(id, 'Open the pull request', sharedAgent(), {
+    type: 'merge', project: f.slug, baseBranch: f.branch, integrationMode: 'pr', baseRef: 'origin/main', seriesId: f.seriesId,
+  });
+  const out = await openPullRequest({ target: 'task', id, ...REQUEST }, { ...deps(f.repo), agentCwd: undefined });
+  assert.ok(out.ok, JSON.stringify(out));
+  assert.deepEqual(calls.push, [`${REMOTE_URL} ${f.branch}`]);
+  assert.equal(dbApi.getIntegrationById(f.integrationId)!.state, 'open');
+});
+
+test('a task whose agent and project both have no folder is refused before contacting the forge', async () => {
+  const f = fixture({ branch: 'feat/no-folder' });
+  const folderless = `${f.slug}-folderless`;
+  dbApi.upsertProject(folderless, {});
+  assert.equal(dbApi.getProjectRow(folderless)?.cwd ?? null, null);
+  for (const project of [folderless, null]) {
+    const id = randomUUID();
+    dbApi.createTask(id, 'Open the pull request', sharedAgent(), {
+      type: 'merge', project, baseBranch: f.branch, integrationMode: 'pr', baseRef: 'origin/main',
+    });
+    const out = await openPullRequest({ target: 'task', id, ...REQUEST }, { ...deps(f.repo), agentCwd: undefined });
+    assert.ok(!out.ok);
+    assert.equal(out.status, 409);
+    assert.equal(out.code, 'pr_refused');
+    assert.match(out.reason, /the folder of agent shared\.merger is unknown/);
+  }
+  assert.equal(calls.login, 0);
+  assert.deepEqual(calls.push, []);
+});
+
 test('a missing agent cannot supply a project for an old job', async () => {
   const f = fixture({ legacy: true, branch: 'feat/missing-agent' });
   rmSync(join(agentDir(dbApi.getTask(f.taskId)!.agent_name), 'config.json'));
@@ -252,6 +292,97 @@ test('a commit by another identity than the repository\'s: refused, never rewrit
   git(f.repo, 'checkout', '-q', 'main');
   assert.deepEqual(failedChecks(await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo))), ['commit_identity']);
   assert.equal(git(f.repo, 'rev-parse', f.branch), tip, 'the branch is left as it was');
+  assert.deepEqual(calls.push, []);
+});
+
+/** A commit on the branch by someone else than the repository's identity. */
+function foreignCommit(repo: string, branch: string, message = 'fix(x): suggestion'): string {
+  git(repo, 'checkout', '-q', branch);
+  execFileSync('git', ['-c', 'user.name=Someone', '-c', 'user.email=someone@else.test', 'commit', '-q', '--allow-empty', '-m', message], { cwd: repo });
+  const sha = git(repo, 'rev-parse', 'HEAD');
+  git(repo, 'checkout', '-q', 'main');
+  return sha;
+}
+
+function ownCommit(repo: string, branch: string, file: string): string {
+  git(repo, 'checkout', '-q', branch);
+  const sha = commit(repo, file, 'fix(x): address the comments');
+  git(repo, 'checkout', '-q', 'main');
+  return sha;
+}
+
+/** A job whose pull request is open, and its row. */
+async function openedFixture(): Promise<Fixture & { row: () => NonNullable<ReturnType<typeof dbApi.getIntegrationById>> }> {
+  const f = fixture();
+  remoteSha = null;
+  const out = await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo));
+  assert.ok(out.ok, JSON.stringify(out));
+  calls.push.length = 0;
+  return { ...f, row: () => dbApi.getIntegrationById(f.integrationId)! };
+}
+
+function refusedUpdate(out: Awaited<ReturnType<typeof pushIntegrationUpdate>>): string[] {
+  assert.equal(out.ok, false, JSON.stringify(out));
+  return out.ok ? [] : (out.checks ?? []).filter((c) => !c.ok).map((c) => c.name);
+}
+
+test('open pull request: someone else\'s commit already on it does not stop the next push', async () => {
+  const f = await openedFixture();
+  remoteSha = foreignCommit(f.repo, f.branch);
+  const head = ownCommit(f.repo, f.branch, 'src/y.ts');
+  const out = await pushIntegrationUpdate(f.row(), [], deps(f.repo));
+  assert.ok(out.ok && out.pushed, JSON.stringify(out));
+  assert.equal(out.head_sha, head);
+  assert.deepEqual(calls.push, [`${REMOTE_URL} ${f.branch}`]);
+});
+
+test('open pull request: someone else\'s commit only local is still refused', async () => {
+  const f = await openedFixture();
+  remoteSha = git(f.repo, 'rev-parse', f.branch);
+  foreignCommit(f.repo, f.branch);
+  assert.deepEqual(refusedUpdate(await pushIntegrationUpdate(f.row(), [], deps(f.repo))), ['commit_identity']);
+  assert.deepEqual(calls.push, []);
+});
+
+test('open pull request: a local merge of the remote commits carries the repository\'s identity', async () => {
+  for (const foreignMerge of [false, true]) {
+    const f = await openedFixture();
+    git(f.repo, 'branch', 'on-forge', f.branch);
+    remoteSha = foreignCommit(f.repo, 'on-forge');
+    ownCommit(f.repo, f.branch, 'src/y.ts');
+    git(f.repo, 'checkout', '-q', f.branch);
+    const as = foreignMerge ? ['-c', 'user.name=Someone', '-c', 'user.email=someone@else.test'] : [];
+    git(f.repo, ...as, 'merge', '-q', '--no-ff', '--no-edit', 'on-forge');
+    git(f.repo, 'checkout', '-q', 'main');
+    const out = await pushIntegrationUpdate(f.row(), [], deps(f.repo));
+    if (foreignMerge) assert.deepEqual(refusedUpdate(out), ['commit_identity']);
+    else assert.ok(out.ok && out.pushed, JSON.stringify(out));
+  }
+});
+
+test('open pull request: an unreadable remote head keeps the check on every commit', async () => {
+  const f = await openedFixture();
+  foreignCommit(f.repo, f.branch);
+  // A tracking ref that says the commit is published counts for nothing.
+  git(f.repo, 'update-ref', `refs/remotes/origin/${f.branch}`, f.branch);
+  const d = deps(f.repo);
+  const base = d.transport!(f.repo);
+  d.transport = () => ({ ...base, remoteBranchSha: async () => ({ ok: false, reason: 'offline' }) });
+  assert.deepEqual(refusedUpdate(await pushIntegrationUpdate(f.row(), [], d)), ['commit_identity', 'remote_branch']);
+  assert.deepEqual(calls.push, []);
+});
+
+test('open pull request whose branch is gone from the remote: every commit is checked', async () => {
+  const f = await openedFixture();
+  foreignCommit(f.repo, f.branch);
+  remoteSha = null;
+  assert.deepEqual(refusedUpdate(await pushIntegrationUpdate(f.row(), [], deps(f.repo))), ['commit_identity']);
+});
+
+test('first opening: someone else\'s commit is refused even when already on the remote', async () => {
+  const f = fixture();
+  remoteSha = foreignCommit(f.repo, f.branch);
+  assert.deepEqual(failedChecks(await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo))), ['commit_identity']);
   assert.deepEqual(calls.push, []);
 });
 
@@ -325,6 +456,59 @@ test('a really ignored folder is still refused with a CRLF .gitignore', async ()
   git(f.repo, 'checkout', '-q', 'main');
   const out = await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo));
   assert.deepEqual(failedChecks(out), ['private_paths']);
+});
+
+/** A fixture whose base already tracks `private/a/.keep`, force-added under the
+ *  ignored `private/`, with the job's branch cut from that base and checked out. */
+function trackedPrivateFixture(): Fixture {
+  const f = fixture();
+  writeFileSync(join(f.repo, '.gitignore'), 'private/\n');
+  git(f.repo, 'add', '.gitignore');
+  commit(f.repo, 'private/a/.keep', 'chore: keep the private folder', { force: true });
+  git(f.repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git(f.repo, 'checkout', '-q', '-B', f.branch);
+  return f;
+}
+
+test('a branch that only deletes a tracked file of an ignored folder is opened', async () => {
+  const f = trackedPrivateFixture();
+  git(f.repo, 'rm', '-q', 'private/a/.keep');
+  git(f.repo, 'commit', '-q', '-m', 'chore(x): stop tracking the private folder');
+  git(f.repo, 'checkout', '-q', 'main');
+  const out = await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo));
+  assert.ok(out.ok, JSON.stringify(out));
+  assert.equal(out.checks.find((c) => c.name === 'private_paths')?.ok, true);
+  assert.deepEqual(calls.push, [`${REMOTE_URL} ${f.branch}`]);
+  assert.equal(calls.created.length, 1);
+});
+
+for (const [verb, file] of [['adds', 'private/b/notes.md'], ['modifies', 'private/a/.keep']] as const) {
+  test(`a branch that ${verb} a file of an ignored folder is still refused`, async () => {
+    const f = trackedPrivateFixture();
+    commit(f.repo, file, 'chore(x): touch the private folder', { force: true });
+    git(f.repo, 'checkout', '-q', 'main');
+    const out = await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo));
+    assert.deepEqual(failedChecks(out), ['private_paths']);
+    assert.ok(!out.ok);
+    assert.equal(out.status, 409);
+    assert.ok(out.reason.includes(file), out.reason);
+    assert.deepEqual(calls.push, []);
+  });
+}
+
+test('deleting one ignored file does not hide another one added: refused, naming the added file alone', async () => {
+  const f = trackedPrivateFixture();
+  git(f.repo, 'rm', '-q', 'private/a/.keep');
+  commit(f.repo, 'private/b/notes.md', 'chore(x): move the private notes', { force: true });
+  git(f.repo, 'checkout', '-q', 'main');
+  const out = await openPullRequest({ target: 'task', id: f.taskId, ...REQUEST }, deps(f.repo));
+  assert.deepEqual(failedChecks(out), ['private_paths']);
+  assert.ok(!out.ok);
+  assert.equal(out.status, 409);
+  const detail = out.checks?.find((c) => c.name === 'private_paths')?.detail ?? '';
+  assert.ok(detail.includes('private/b/notes.md'), detail);
+  assert.ok(!detail.includes('private/a/.keep'), detail);
+  assert.deepEqual(calls.push, []);
 });
 
 test('the public tree check finds a blocker: refused', async () => {

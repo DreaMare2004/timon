@@ -1,0 +1,22 @@
+{
+  "fieldResolution": "rozstrzygnięcie",
+  "resolutionHint": "Każda zmiana jest ogłaszana autorowi w jego kanale wraz z notatką publiczną. Kliknij aktywne rozstrzygnięcie, aby je wyczyścić.",
+  "resolutionClosesHint": "To rozstrzygnięcie zamyka też pomysł. Jest ogłaszane autorowi w jego kanale wraz z notatką publiczną.",
+  "fieldDuplicateOf": "duplikat",
+  "duplicateOfInvalid": "Oczekiwano TIM-0001 lub SUG-0001.",
+  "fieldPublicNote": "notatka publiczna",
+  "publicNotePlaceholder": "Krótka wiadomość dla autora: co się zmieniło, czego brakuje…",
+  "publicNoteWarning": "Widoczna dla autora, niezależnie od źródła pomysłu. Prywatne szczegóły trzymaj w opisie.",
+  "noteOnlyWarning": "Notatka zostanie zapisana, ale nie ogłoszona autorowi — aby go powiadomić, ustaw jednocześnie rozstrzygnięcie.",
+  "resolution": {
+    "fixed": "Naprawione",
+    "declined": "Odrzucone",
+    "duplicate": "Duplikat",
+    "needs_info": "Potrzeba informacji",
+    "in_progress": "W toku",
+    "planned": "Zaplanowane"
+  },
+  "save": "Zapisz rozstrzygnięcie",
+  "saved": "Rozstrzygnięcie zapisane",
+  "saveError": "Nie udało się zapisać rozstrzygnięcia"
+}

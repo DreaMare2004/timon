@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { bus, busEventListenerCount, type BusEvent } from './bus.js';
+import { ASSISTANT_DELTA } from './backends/types.js';
 import { trackDeviceConnection } from './users/device-connections.js';
 import { dbApi, missionsUnbounded, type MissionRow } from './db.js';
 import { viewerFromRequest } from './users/identity.js';
@@ -523,6 +524,8 @@ export function sseHandler(req: Request, res: Response): void {
       writeEvent('task_started', { kind: 'task_started', taskId: ev.taskId, title: task.title });
       return;
     }
+    // Made for the plugins, and it carries a task's words: no screen reads it.
+    if (ev.kind === 'job_settled') return;
     // task_unblocked has no missionId.
     if (!('missionId' in ev)) return;
     // Partial text: reserved for the stream of ONE mission, that of the open chat. The
@@ -575,6 +578,8 @@ export function sseHandler(req: Request, res: Response): void {
       writeEvent(ev.type, permissionAlias(ev), true);
     }
   };
+  // Read as the subscription starts: what comes after it is buffered, then sent.
+  const alreadyWritten = filter ? bus.textBeingWritten(filter) : '';
   bus.on('event', send);
   warnOnListenerGrowth();
 
@@ -639,6 +644,14 @@ export function sseHandler(req: Request, res: Response): void {
     } catch (err) {
       process.stderr.write(`[sse] replay failed: ${(err as Error).message}\n`);
     }
+  }
+
+  // The message under way, from its first word: a reader who opens the stream
+  // on it (the welcome does, a reload may) would read it cut until its end.
+  if (alreadyWritten) {
+    writeEvent('event_delta', {
+      kind: 'event_delta', missionId: filter, type: ASSISTANT_DELTA, payload: { text: alreadyWritten, mode: 'replace' },
+    });
   }
 
   // Drain anything that hit the bus while we were replaying.

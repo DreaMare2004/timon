@@ -9,17 +9,9 @@ Docker is an optional way to run the **web app and workers**. The daemon and CLI
 
 Complete the host setup for your OS first. Keep `app.enabled: false` when Compose serves the app: otherwise two app processes may compete for the same port.
 
-The supplied Compose file uses the `docker` profile for `app`, `telegram-poll`, `reply-worker` and `tts`. It expects an external `traefik_network`, a local `.env`, and a shared Timon home. Inspect the file for your installation before launching it.
+The supplied Compose file uses the `docker` profile for `app`, `reply-worker` and `tts`. It expects an external `traefik_network`, a local `.env`, and a shared Timon home. Inspect the file for your installation before launching it.
 
-## Telegram: one mission per chat
-
-The messages of one Telegram chat continue the same mission, so a conversation of five messages is one entry in the mission list. A chat starts a new mission when:
-
-- you send `/new` (or `/new@YourBot`); Timon confirms in the chat, and text written after the command becomes the first message of the new mission;
-- the chat has been silent longer than `conversation_idle_minutes` in the channel file (`~/.timon/channels/<name>.json`, default `30`; `0` disables the delay, only `/new` then starts a new mission);
-- the previous mission no longer exists or refuses a follow-up, or an `@tag` routes the message to another agent.
-
-The link between a chat and its mission is stored in `channels.db` in the Timon home, so a restart of the workers or the daemon keeps the conversation. Webhook channels are unchanged: one mission per message.
+The [Telegram plugin](../usage/telegram.md) reads messages in the daemon. If you ran an older Compose stack, stop its `telegram-poll` container before switching on the plugin. Keep one `reply-worker` for webhooks and notifications.
 
 1. Copy `.env.example` to `.env` and configure the values for your installation without committing credentials. The remote API refuses plain HTTP unless you [allow it](#plain-http-on-the-remote-api).
 2. Set `TIMON_HOST_HOME` to the host daemon's data directory; Compose mounts it at `/data/.timon`.

@@ -1,5 +1,5 @@
 /**
- * Project operations shared by the HTTP routes (`plugins-bundled/projects`) and
+ * Project operations shared by the HTTP routes (`plugins-bundled/agents/project-routes.ts`) and
  * the plugin facade (`plugins/projects-facade.ts`): what a body may contain,
  * how a workspace is resolved, how a role spec is read. Extracted verbatim from
  * the routes so both callers apply one rule.
@@ -11,7 +11,7 @@ import { getAgent } from './agent.js';
 import { bus, type ProjectEventOrigin } from './bus.js';
 import { dbApi } from './db.js';
 import { checkCwd, type CwdError } from './project-cwd.js';
-import { createProject, isProjectIcon, listProjects, PROJECT_ICON_TEXT_MAX, setRole, writeMeta, type ProjectMeta, type ProjectRoles, type RoleSpec, type TaskRole } from './projects.js';
+import { createProject, isProjectIcon, listProjects, PROJECT_ICON_TEXT_MAX, readRoles, setRole, writeMeta, type ProjectMeta, type ProjectRoles, type RoleSpec, type TaskRole } from './projects.js';
 import { checkRoleAgentCwd } from './task-guards.js';
 import { findWorkspaceByTag, listWorkspaceRecords } from './workspaces.js';
 
@@ -300,6 +300,14 @@ export function setProjectRoleFromInput(
   }
   let roles: ProjectRoles;
   try {
+    // An absent `mcp_servers` keeps the role's own: most callers (the agent editor,
+    // the `project_set_role` tool, a plugin) have no such field to send, so they
+    // cannot mean to clear it. An explicit `[]` does. Nothing is widened: the
+    // role already hands these servers to whoever holds it.
+    if (spec && (rawSpec as { mcp_servers?: unknown }).mcp_servers === undefined) {
+      const held = readRoles(slug)[role as TaskRole]?.mcp_servers;
+      if (held) spec.mcp_servers = held;
+    }
     roles = setRole(slug, role as TaskRole, spec);
   } catch (err) {
     throw new ProjectServiceError('invalid', (err as Error).message);

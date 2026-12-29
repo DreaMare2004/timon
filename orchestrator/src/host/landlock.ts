@@ -75,10 +75,13 @@ export const LANDLOCK_MAX_RULES = 50_000;
 type Level = 'none' | 'ro' | 'rw';
 const RANK: Readonly<Record<Level, number>> = { none: 0, ro: 1, rw: 2 };
 
-/** `parent` strictly contains `child`. Linux paths, hence `posix`. */
+/**
+ * `parent` strictly contains `child`. Both are absolute and normalized (`resolvedSpelling`, or a listed
+ * name joined to such a path), so a prefix decides. Asked for every entry of a listed folder at every
+ * launch, on the daemon's main thread: `posix.relative` took 100 ms there on a `/tmp` of 6,500 entries.
+ */
 function strictlyWithin(parent: string, child: string): boolean {
-  const rel = posix.relative(parent, child);
-  return rel !== '' && rel !== '..' && !rel.startsWith('../') && !posix.isAbsolute(rel);
+  return child !== parent && child.startsWith(parent === '/' ? '/' : `${parent}/`); // portability: Landlock paths, Linux only
 }
 
 function resolvedSpelling(path: string, realpath: (path: string) => string): string {

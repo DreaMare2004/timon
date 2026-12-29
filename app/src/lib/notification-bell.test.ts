@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BADGE_MAX, bellBadgeText } from './notification-bell';
+import { BADGE_MAX, bellBadgeText } from '../../../plugins/notifications/src/bell-badge';
 
 test('the badge is hidden at zero and for values that are not counts', () => {
   assert.equal(bellBadgeText(0), null);

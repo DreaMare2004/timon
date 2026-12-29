@@ -24,6 +24,8 @@ type Props = {
   /** Analyser plugged into whoever is making sound; null if none could be
    *  opened, in which case the sphere pulses on a synthetic rhythm. */
   analyser: AnalyserNode | null;
+  /** A sample in the settings: kept out of what the report of a call measures. */
+  sample?: boolean;
 };
 
 /** The three state palettes, derived from the theme's `--primary` token
@@ -76,7 +78,7 @@ function watchLongTasks(): () => void {
  *  loop: recreating the scene on every state change would recreate a WebGL
  *  context, and the browser caps their number (~16); on a cockpit left open
  *  for hours, rendering would end up lost. */
-export default function VoiceSphere({ state, analyser }: Props) {
+export default function VoiceSphere({ state, analyser, sample = false }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<VoiceSphereState>(state);
   const analyserRef = useRef<AnalyserNode | null>(analyser);
@@ -106,7 +108,9 @@ export default function VoiceSphere({ state, analyser }: Props) {
     const stillness = window.matchMedia('(prefers-reduced-motion: reduce)');
     const listen = createEar();
     const pace = createPace(Math.max(0, lastRung - 1));
-    lastRung = pace.rung;
+    // Several samples are drawn at once: how they do says nothing of a call.
+    const keepRung = () => { if (!sample) lastRung = pace.rung; };
+    keepRung();
 
     let raf = 0;
     let lastListened: AnalyserNode | null = null;
@@ -121,6 +125,8 @@ export default function VoiceSphere({ state, analyser }: Props) {
       const height = host.clientHeight;
       sized = width > 0 && height > 0;
       if (!sized) return;
+      pace.resized(width * height);
+      keepRung();
       scene.resize(width, height, PIXEL_RATIOS[pace.rung]!);
       stale = true;
     };
@@ -129,10 +135,10 @@ export default function VoiceSphere({ state, analyser }: Props) {
       const startedAt = performance.now();
       const current = stateRef.current;
       if (image.lowered) {
-        lastRung = pace.rung;
+        keepRung();
         fit();
       }
-      sphereMeter.image({ ...image, rung: pace.rung, frameMs: pace.frameMs });
+      if (!sample) sphereMeter.image({ ...image, rung: pace.rung, frameMs: pace.frameMs });
       if (analyserRef.current !== lastListened) {
         // Another voice, another loudness: the last one is no reference.
         lastListened = analyserRef.current;
@@ -148,7 +154,7 @@ export default function VoiceSphere({ state, analyser }: Props) {
       scene.draw(motion, palettes[current], image.elapsedMs);
       stale = false;
       setDrawn(true);
-      sphereMeter.drawn(performance.now() - startedAt);
+      if (!sample) sphereMeter.drawn(performance.now() - startedAt);
     };
 
     const tick = (now: number) => {
@@ -204,7 +210,7 @@ export default function VoiceSphere({ state, analyser }: Props) {
     fit();
     scene.prepare();
     sync();
-    const unwatch = watchLongTasks();
+    const unwatch = sample ? () => {} : watchLongTasks();
     sizes.observe(host);
     sight.observe(host);
     window.addEventListener('timon:theme-painted', onThemePainted);
@@ -224,7 +230,7 @@ export default function VoiceSphere({ state, analyser }: Props) {
       scene.dispose();
       setDrawn(false);
     };
-  }, []);
+  }, [sample]);
 
   return (
     <div className="relative size-full" aria-hidden>

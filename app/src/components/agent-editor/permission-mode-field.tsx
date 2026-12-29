@@ -3,8 +3,8 @@
 /**
  * The agent's permission mode, as a segmented choice.
  *
- * A backend that arbitrates its own tool uses (`selfManagedPermissions`, today
- * opencode) never reads this mode: leaving the choice clickable let a user pick
+ * A model that arbitrates its own tool uses never reads this mode:
+ * leaving the choice clickable let a user pick
  * `plan` and believe the agent was read-only (TIM-0126). The choice is then
  * frozen and says where the rules really live. The saved value is kept as is,
  * so switching the agent back to another backend restores it.
@@ -93,7 +93,7 @@ export function PermissionModeField({
         <p
           role="note"
           data-permission-mode-ignored
-          className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+          className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning"
         >
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>{t('editPage.permissionModeIgnored')}</span>
@@ -104,7 +104,7 @@ export function PermissionModeField({
           role="note"
           data-permission-mode-runs-as={runsAs}
           data-permission-mode-unavailable={fenced ? 'fenced' : undefined}
-          className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+          className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning"
         >
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>

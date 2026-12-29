@@ -732,9 +732,10 @@ export class StandaloneWindows {
     return run;
   }
 
-  private showNotification(entry: Entry, info: StandaloneAppInfo, notification: { title: string; body?: string }): void {
+  private showNotification(entry: Entry, info: StandaloneAppInfo, notification: { title: string; body?: string; silent?: boolean }): void {
     const shown = new Notification({
       title: notification.title,
+      ...(notification.silent ? { silent: true } : {}),
       ...(notification.body ? { body: notification.body } : {}),
       // macOS names the app that speaks; elsewhere the app's logo says it.
       ...(process.platform === 'darwin' ? { subtitle: info.name } : {}),

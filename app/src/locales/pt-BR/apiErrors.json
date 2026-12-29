@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "Este estilo de esfera da chamada não é válido.",
     "account_link_not_found": "Este vínculo de plugin não existe ou não é seu.",
     "account_link_already_accepted": "Este pedido já foi aceito.",
     "account_link_ended": "Este pedido foi retirado ou já respondido.",
@@ -30,6 +31,7 @@
     "agent_name_taken": "Já existe um agente chamado {name}. Nomes que diferem apenas em maiúsculas ou na codificação dos acentos são o mesmo agente.",
     "mission_not_found": "Esta missão não existe mais.",
     "mission_not_running": "Nenhum agente está em execução para esta missão.",
+    "mission_report_refused": "Esta missão não tem nenhum resultado a informar.",
     "todo_not_found": "Esta ideia não existe mais.",
     "pipeline_not_found": "Pipeline não encontrado.",
     "pipeline_read_only": "Este é um pipeline de sistema compartilhado: só um superadministrador pode alterá-lo ou excluí-lo.",

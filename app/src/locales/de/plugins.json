@@ -174,161 +174,13 @@
         "label": "Missionen",
         "description": "Startet, verfolgt und zeichnet Missionen auf. Seiten: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Projekte",
-        "description": "Projektregister: cwd, Rollen und die Zuordnung eines Ordners zu einem Agenten."
-      },
-      "@timon/notifications": {
-        "label": "Benachrichtigungen",
-        "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
-      },
-      "@timon/web-push": {
-        "label": "Web-Push",
-        "description": "Systembenachrichtigungen auf deinem Telefon, über Web Push. Braucht das Benachrichtigungscenter und VAPID-Schlüssel."
-      },
-      "@timon/memory": {
-        "label": "Gedächtnis",
-        "description": "Langzeit-Gedächtnisregeln und die Prüfung dessen, was in Missionen injiziert wird."
-      },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Aufgabenboard: Code, Review, Merge und der Rest der Pipeline. Seine Spalte « TO DO » hält die Ideen, die du parkst — der Orchestrator holt dort nie Arbeit ab."
-      },
-      "@timon/kanban-code": {
-        "label": "Code-Pipeline",
-        "description": "Gibt jeder Code-Aufgabe ihren eigenen Git-Worktree und Branch, prüft und mergt sie dann. Braucht das Plugin Git."
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Branches, Checkout und GitHub-Remote deines Projekts in den Git-Karten des Chats. Funktioniert mit oder ohne Kanban; braucht git auf diesem Rechner."
-      },
-      "@timon/todo-outcomes": {
-        "label": "TODO-Ergebnisse",
-        "description": "Gibt einer TO-DO-Idee ein Ergebnis und eine öffentliche Notiz für ihren Autor, gemeldet über das Ereignis todo_resolved an den Kanal, aus dem die Idee kam. Schalte Ideen-Ergebnisse in den Einstellungen ein, um es zu nutzen."
-      },
-      "@timon/routines": {
-        "label": "Routinen",
-        "description": "Geplante Jobs: Cron-artige Routinen, die selbstständig Missionen starten."
-      },
-      "@timon/triggers": {
-        "label": "Trigger",
-        "description": "Native Trigger: Ein Zeitplan, ein Webhook oder ein internes Ereignis löst eine TO-DO-Idee, eine Agentenaufgabe oder eine Benachrichtigung aus."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Visuelle Automatisierungsabläufe, Läufe und ihr vollständiger Ausführungs-Trace."
-      },
-      "@timon/dreams": {
-        "label": "Träume",
-        "description": "Der nächtliche Durchgang: Verbesserungsansätze und Chancen, die der Orchestrator vorschlägt, und die Projektbewertung, die sie ordnet."
-      },
-      "@timon/agent-chat": {
-        "label": "Agenten-Chat",
-        "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
-      },
-      "@timon/resources-guard": {
-        "label": "Ressourcenwächter",
-        "description": "Verhindert, dass sich Missions-cgroups stapeln. Braucht systemd; ohne es beenden sich zwei Daemons auf demselben Rechner gegenseitig."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Obsidian-Vault: die Graph-Kachel im Cockpit und die Scheibe /brain."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Semantischer Index eines Projekts. Braucht das grepai-Binary und systemd, um den Watcher am Leben zu halten."
-      },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "Containerstatus pro Projekt und Start/Stopp. Braucht eine Container-Engine."
-      },
-      "@timon/browser-embedded": {
-        "label": "Eingebetteter Browser",
-        "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
-      },
-      "@timon/browser-recording": {
-        "label": "Browser-Aufnahme",
-        "description": "Einen Ablauf im eingebauten Browser aufnehmen, prüfen und von einem Agenten in einen Skill verwandeln lassen."
-      },
-      "@timon/browser-annotations": {
-        "label": "Browser-Annotationen",
-        "description": "Auf ein Element des eingebauten Browsers zeigen, sagen, was sich ändern soll, und es an einen Agenten senden."
-      },
-      "@timon/terminal-native": {
-        "label": "Host-Terminal",
-        "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
-      },
-      "@timon/terminal-web": {
-        "label": "Eingebautes Terminal",
-        "description": "Ein Terminal in Timon — Desktop, Browser oder Telefon —, das eine Shell auf diesem Rechner ausführt. Konten vorbehalten, die eines öffnen dürfen."
-      },
-      "@timon/ui-documents": {
-        "label": "Dokumente im Chat",
-        "description": "Interaktive HTML-Dokumente, die ein Agent, du oder ein Plugin in einer Unterhaltung zeigt, von Timon isoliert in einem Sandbox-Rahmen."
-      },
-      "@timon/orchestrator-self": {
-        "label": "Daemon",
-        "description": "Den Orchestrator aus der Oberfläche neu starten und neu bauen. Braucht systemd."
-      },
       "@timon/web-app": {
         "label": "Web-App",
         "description": "Startet die Next.js-Oberfläche als Kindprozess des Daemons statt über Compose."
       },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Eingehender Telegram-Kanal: Sprich aus einem Chat mit einem Agenten."
-      },
-      "@timon/tts": {
-        "label": "Sprachausgabe",
-        "description": "Text-to-Speech für die Ausgabe von Missionen."
-      },
-      "@timon/gpt-live": {
-        "label": "GPT-Live-Stimme",
-        "description": "Live-Sprachunterhaltung mit einer Mission, angetrieben von OpenAI GPT-Live."
-      },
-      "@timon/video-factory": {
-        "label": "Videofabrik",
-        "description": "Rendert Videos aus einem Standbild und einem Prompt."
-      },
       "@timon/marketplace": {
         "label": "Plugin-Katalog",
         "description": "Durchsucht den von Timon signierten Online-Katalog der Plugins auf timon-ai.com und hält ihn offline bereit. Ausgeschaltet kontaktiert nichts die Website, und der Marketplace zeigt nur die installierten Plugins."
-      },
-      "@timon/telemetry": {
-        "label": "Nutzungsstatistik",
-        "description": "Sendet anonyme Nutzungsstatistiken an das Timon-Team: welche Funktionen genutzt werden, wie Turns verlaufen, wo die Einrichtung stockt. Nie deine Inhalte, Namen oder Pfade. Lässt sich in den Datenschutzeinstellungen ausschalten."
-      },
-      "@timon/machines": {
-        "label": "Rechner",
-        "description": "Andere Timon-Rechner mit diesem koppeln und ihren Zugriff im Tresor aufbewahren, um die Oberfläche von einem Rechner zum anderen zu wechseln. Aus, bis du es einschaltest."
-      },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."
-      },
-      "@timon/agents-projects": {
-        "label": "Agenten · Projekte",
-        "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
-      },
-      "@timon/files-widget": {
-        "label": "Dateien",
-        "description": "Die Karte Dateien des Chats: Dateien im Arbeitsordner des Agenten durchsuchen und bearbeiten."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "Die Karte Skills des Chats: Skills des Agenten ein- und ausschalten."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "Die Karte MCP des Chats: MCP-Server des Agenten ein- und ausschalten."
-      },
-      "@timon/mcp-apps": {
-        "label": "Offizielle Konnektoren",
-        "description": "Die offiziellen Konnektoren des MCP-Tabs: die entfernten MCP-Server von GitHub, Linear, Notion und anderen Anbietern mit einem Klick verbinden."
       }
     },
     "install": {
@@ -585,6 +437,7 @@
         "backends": "KI-Anbieter lesen oder hinzufügen",
         "workflows": "Workflows lesen oder ausführen",
         "transports": "Einen Weg zur Nachrichtenübermittlung hinzufügen",
+        "contracts": "Mit anderen Plugins über einen gemeinsamen Vertrag zusammenarbeiten",
         "connections": "Verbindungen zu externen Diensten lesen oder verwalten",
         "webhooks": "Aufrufe externer Dienste empfangen",
         "agents": "Agenten lesen oder verwalten",
@@ -602,6 +455,7 @@
         "chat": "Medien oder Befehle zum Chat hinzufügen",
         "onboarding": "Deine Antworten aus der Einrichtung lesen",
         "dictation": "Eine Diktier-Engine bereitstellen",
+        "callSphere": "Die Kugel der Sprachanrufe zeichnen",
         "forge": "Änderungen auf Code-Plattformen lesen oder vorschlagen",
         "google": "Deine Google-Verbindung verwenden"
       }
@@ -609,6 +463,172 @@
     "discover": {
       "updateAdds": "Update von {from} auf {to}. Diese Version verlangt mehr, als bisher erlaubt wurde: {list}.",
       "updateAddsNothing": "Update von {from} auf {to}. Es verlangt nichts über das bisher Erlaubte hinaus."
+    },
+    "packages": {
+      "browser-annotations": {
+        "label": "Browser-Annotationen",
+        "description": "Auf ein Element des eingebauten Browsers zeigen, sagen, was sich ändern soll, und es an einen Agenten senden."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "Containerstatus pro Projekt und Start/Stopp. Braucht eine Container-Engine."
+      },
+      "discord": {
+        "label": "Discord",
+        "description": "Sprich mit einem Agenten in Discord-Direktnachrichten, Kanälen und Threads, mit deinem eigenen Bot oder der Timon-App."
+      },
+      "video-factory": {
+        "label": "Videofabrik",
+        "description": "Rendert Videos aus einem Standbild und einem Prompt."
+      },
+      "orchestrator-self": {
+        "label": "Daemon",
+        "description": "Den Orchestrator aus der Oberfläche neu starten und neu bauen. Braucht systemd."
+      },
+      "browser-recording": {
+        "label": "Browser-Aufnahme",
+        "description": "Einen Ablauf im eingebauten Browser aufnehmen, prüfen und von einem Agenten in einen Skill verwandeln lassen."
+      },
+      "todo-outcomes": {
+        "label": "TODO-Ergebnisse",
+        "description": "Gibt einer TO-DO-Idee ein Ergebnis und eine öffentliche Notiz für ihren Autor, gemeldet über das Ereignis todo_resolved an den Kanal, aus dem die Idee kam. Schalte Ideen-Ergebnisse in den Einstellungen ein, um es zu nutzen."
+      },
+      "terminal-web": {
+        "label": "Eingebautes Terminal",
+        "description": "Ein Terminal in Timon — Desktop, Browser oder Telefon —, das eine Shell auf diesem Rechner ausführt. Konten vorbehalten, die eines öffnen dürfen."
+      },
+      "tts": {
+        "label": "Sprachausgabe",
+        "description": "Text-to-Speech für die Ausgabe von Missionen."
+      },
+      "web-push": {
+        "label": "Web-Push",
+        "description": "Systembenachrichtigungen auf deinem Telefon, über Web Push. Braucht das Benachrichtigungscenter und VAPID-Schlüssel."
+      },
+      "mcp-apps": {
+        "label": "Offizielle Konnektoren",
+        "description": "Die offiziellen Konnektoren des MCP-Tabs: die entfernten MCP-Server von GitHub, Linear, Notion und anderen Anbietern mit einem Klick verbinden."
+      },
+      "ui-documents": {
+        "label": "Dokumente im Chat",
+        "description": "Interaktive HTML-Dokumente, die ein Agent, du oder ein Plugin in einer Unterhaltung zeigt, von Timon isoliert in einem Sandbox-Rahmen."
+      },
+      "routines": {
+        "label": "Routinen",
+        "description": "Geplante Jobs: Cron-artige Routinen, die selbstständig Missionen starten."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Branches, Checkout und GitHub-Remote deines Projekts in den Git-Karten des Chats. Funktioniert mit oder ohne Kanban; braucht git auf diesem Rechner."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Semantischer Index eines Projekts. Braucht das grepai-Binary und systemd, um den Watcher am Leben zu halten."
+      },
+      "terminal-native": {
+        "label": "Host-Terminal",
+        "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
+      },
+      "slack": {
+        "label": "Slack",
+        "description": "Sprich per Direktnachricht oder in einem Thread mit einem Agenten über deine Slack-App oder die Timon-App."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Sprich mit einem Agenten in privaten Chats, Gruppen und Themen, mit deinem eigenen Bot oder der Timon-App."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Sprich in WhatsApp mit einem Agenten, über das Relay von Timon."
+      },
+      "resources-guard": {
+        "label": "Ressourcenwächter",
+        "description": "Verhindert, dass sich Missions-cgroups stapeln. Braucht systemd; ohne es beenden sich zwei Daemons auf demselben Rechner gegenseitig."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Obsidian-Vault: die Graph-Kachel im Cockpit und die Scheibe /brain."
+      },
+      "call": {
+        "label": "Sprachanrufe",
+        "description": "Führt ein gesprochenes Gespräch mit einem Agenten, unabhängig von der Sprach-Engine. GPT-Live benötigt es."
+      },
+      "gpt-live": {
+        "label": "GPT-Live-Stimme",
+        "description": "Live-Sprachunterhaltung mit einer Mission, angetrieben von OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Träume",
+        "description": "Der nächtliche Durchgang: Verbesserungsansätze und Chancen, die der Orchestrator vorschlägt, und die Projektbewertung, die sie ordnet."
+      },
+      "memory": {
+        "label": "Gedächtnis",
+        "description": "Langzeit-Gedächtnisregeln und die Prüfung dessen, was in Missionen injiziert wird."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "Die Karte MCP des Chats: MCP-Server des Agenten ein- und ausschalten."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "Die Karte Skills des Chats: Skills des Agenten ein- und ausschalten."
+      },
+      "files-widget": {
+        "label": "Dateien",
+        "description": "Die Karte Dateien des Chats: Dateien im Arbeitsordner des Agenten durchsuchen und bearbeiten."
+      },
+      "agent-chat": {
+        "label": "Agenten-Chat",
+        "description": "Eine Karte, der Verlauf eines Agenten. Jede Instanz wählt ihren Agenten und die unter dem Avatar gelisteten Sub-Agenten."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Ordne deine Agenten in einem bearbeitbaren Organigramm."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Aufgabenboard: Code, Review, Merge und der Rest der Pipeline. Seine Spalte « TO DO » hält die Ideen, die du parkst — der Orchestrator holt dort nie Arbeit ab."
+      },
+      "kanban-code": {
+        "label": "Code-Pipeline",
+        "description": "Gibt jeder Code-Aufgabe ihren eigenen Git-Worktree und Branch, prüft und mergt sie dann. Braucht git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Deine TIMs und Projektagenten, nach Team und Projekt gruppiert, mit dem Chat des gewählten."
+      },
+      "telemetry": {
+        "label": "Nutzungsstatistik",
+        "description": "Sendet anonyme Nutzungsstatistiken an das Timon-Team: welche Funktionen genutzt werden, wie Turns verlaufen, wo die Einrichtung stockt. Nie deine Inhalte, Namen oder Pfade. Lässt sich in den Datenschutzeinstellungen ausschalten."
+      },
+      "agents-projects": {
+        "label": "Agenten · Projekte",
+        "description": "Agenten nach Projekt gruppiert. Unabhängig von der Arbeitsfläche deaktivierbar."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Visuelle Automatisierungsabläufe, Läufe und ihr vollständiger Ausführungs-Trace."
+      },
+      "triggers": {
+        "label": "Trigger",
+        "description": "Native Trigger: Ein Zeitplan, ein Webhook oder ein internes Ereignis löst eine TO-DO-Idee, eine Agentenaufgabe oder eine Benachrichtigung aus."
+      },
+      "browser-embedded": {
+        "label": "Eingebetteter Browser",
+        "description": "Chromium pro Projekt mit dauerhaftem Profil, über Traefik veröffentlicht."
+      },
+      "notifications": {
+        "label": "Benachrichtigungen",
+        "description": "Benachrichtigungscenter in der App. Der Kanal, über den Agenten dich warnen."
+      },
+      "machines": {
+        "label": "Rechner",
+        "description": "Andere Timon-Rechner mit diesem koppeln und ihren Zugriff im Tresor aufbewahren, um die Oberfläche von einem Rechner zum anderen zu wechseln. Aus, bis du es einschaltest."
+      },
+      "projects": {
+        "label": "Projekte",
+        "description": "Ihre Projekte auf einen Blick, ihre Aktivität und ihr Verbrauch."
+      }
     }
   },
   "providersSettings": {

@@ -6,6 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { ComponentType } from 'react';
+import { packagePart } from './package-client-test-dom';
 import { triggerRow, triggersDom } from './triggers-test-dom';
 
 const routine = {
@@ -111,7 +113,7 @@ test('without the triggers module, only the routines are read', async () => {
 test('/routines lands on the scheduled triggers', async () => {
   const page = await triggersDom({});
   try {
-    const { RoutinesRedirect } = await import('../plugins-client/triggers/redirect');
+    const { RoutinesRedirect } = await packagePart<{ RoutinesRedirect: ComponentType }>('triggers', ['redirect.tsx']);
     const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
     const replaced: string[] = [];
     const router = {

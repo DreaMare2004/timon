@@ -53,13 +53,12 @@ import {
   answerLandings, branchChanged, defaultOverride, landsByPr, overrideBranch, overrideChanged, pipelineBranchPlans,
   type LandingOverride, type LandingPipeline, type PipelineBranchPlan,
 } from '@/lib/series-plan-landings';
-import { blocCrew, memberRoles, type CrewMember, type CrewStepRef, type SeriesPlanCrew } from '@/lib/series-plan-crew';
-import { AgentAvatar, useAgentIdentities, type AgentIdentity } from '@/components/agent-avatar';
-import { UserAvatar } from '@/components/user-avatar';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { INSPECTOR_FIELD } from '@/plugins-client/kanban/inspector-select';
-import { listKanbanPipelines } from '@/plugins-client/kanban/pipeline-api';
-import type { KanbanPipelineView, PipelineUnavailable } from '@/plugins-client/kanban/pipeline-types';
+import { blocCrew, type SeriesPlanCrew } from '@/lib/series-plan-crew';
+import { useAgentIdentities } from '@/components/agent-avatar';
+import { CrewStack, crewFaces, type CrewFace } from '@/components/crew-stack';
+import { INSPECTOR_FIELD } from '@/components/kanban/inspector-select';
+import { listKanbanPipelines } from '@/lib/kanban/pipeline-list';
+import type { KanbanPipelineView, PipelineUnavailable } from '@/lib/kanban/pipeline-types';
 
 /* ── Contract shared with the orchestrator ───────────────────────────────────
  * Mirror of `orchestrator/src/series-plan.ts`. The two packages are separate
@@ -263,7 +262,9 @@ const INSET = 'bg-background dark:bg-foreground/[0.10]';
 const BLOC_TOP = 'bg-foreground/[0.025] dark:bg-foreground/[0.05]';
 const BLOC_BOTTOM = 'bg-foreground/[0.06] dark:bg-foreground/[0.10]';
 /** A held bloc's menu: the amber of "not now", not the red of an error. */
-const WAIT_TINT = 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
+const WAIT_TINT = 'bg-warning/10 text-warning';
+/** A refused value: its fill turns, never an outline. */
+const REFUSED = 'bg-destructive/15 dark:bg-destructive/20';
 
 /** A chosen pair. Absent from the selections table = inherit. */
 type Pair = ModelPick;
@@ -627,7 +628,7 @@ function ExistingBranchList({
     return <span className="text-[11.5px] text-muted-foreground" data-testid="plan-branch-none">{t('taskForm.seriesPlan.branch.noBranches')}</span>;
   }
   return (
-    <div className={cn('flex min-w-0 flex-1 flex-col gap-1 rounded p-1', INSET, invalid && 'ring-1 ring-inset ring-destructive/60')}>
+    <div className={cn('flex min-w-0 flex-1 flex-col gap-1 rounded p-1', INSET, invalid && REFUSED)}>
       {branches.length > BRANCH_SEARCH_FROM && (
         <input
           type="search"
@@ -777,7 +778,7 @@ function IntegrationPanel({
               className={cn(
                 'flex min-w-0 flex-col gap-0.5 rounded-md px-2.5 py-2 text-left transition-colors disabled:cursor-default',
                 FOCUS_RING,
-                on ? 'bg-primary/10 ring-1 ring-inset ring-primary/60 dark:bg-primary/20' : cn(VEIL, VEIL_HOVER),
+                on ? 'bg-primary/20 dark:bg-primary/30' : cn(VEIL, VEIL_HOVER),
                 blocked !== null && 'opacity-55',
               )}
             >
@@ -823,7 +824,7 @@ function IntegrationPanel({
                   invalid={refused}
                 />
               ) : (
-                <div className={cn('flex h-8 min-w-0 flex-1 items-center rounded px-2 text-[12px]', VEIL, refused && 'ring-1 ring-inset ring-destructive/60')}>
+                <div className={cn('flex h-8 min-w-0 flex-1 items-center rounded px-2 text-[12px]', VEIL, refused && REFUSED)}>
                   <span className="shrink-0 text-muted-foreground" data-testid="plan-branch-prefix">{landing.prefix}</span>
                   <input
                     aria-label={t('taskForm.seriesPlan.landing.nameOf', { bloc })}
@@ -933,7 +934,7 @@ function LaunchBar({
   busy: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2" data-testid="plan-launch-bar">
+    <div className="flex flex-wrap items-center justify-end gap-2" data-testid="plan-launch-bar" data-card-actions>
       <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel} className={cn('h-7 gap-1.5', VEIL, VEIL_HOVER)}>
         {t('taskForm.cancel')}
       </Button>
@@ -1122,7 +1123,7 @@ type MenuOption = { value: BlocChoice; label: string; reason: string | null };
 
 /**
  * The menu of a bloc, labelled "Pipeline": the dropdown of the Pipelines page
- * (a bordered field with its chevron, a list in the app's surface), in the
+ * (a field with its chevron, a list in the app's surface), in the
  * three kinds of destination the spec names. A pipeline that cannot run in the
  * project stays listed, disabled, with its reason.
  */
@@ -1172,7 +1173,9 @@ function PipelineMenu({
           INSPECTOR_FIELD,
           'flex w-full items-center gap-2 px-2.5 text-left font-medium disabled:cursor-default disabled:opacity-70',
           FOCUS_RING,
-          open && 'border-primary/60',
+          'border-0',
+          value !== BLOC_WAIT && VEIL,
+          value !== BLOC_WAIT && (open ? 'bg-foreground/[0.10] dark:bg-foreground/[0.16]' : VEIL_HOVER),
           value === BLOC_WAIT && WAIT_TINT,
         )}
         data-testid="bloc-destination"
@@ -1373,119 +1376,6 @@ function sequenceHint(choice: BlocChoice): string | null {
   return null;
 }
 
-/** One face of a bloc's crew, as the card draws it: its tooltip lines name
- *  the step(s) it runs and the model each runs with. */
-export type CrewFace = { key: string; name: string; lines: string[]; changed: boolean; face: ReactNode };
-
-/** Past this many faces, the last ones fold into a `+N`: a narrow card keeps
- *  the Customise button on the row. */
-const CREW_SHOWN = 4;
-
-/** The tooltip of a face: the name, then one line per step. */
-const CREW_TIP = 'max-w-72 rounded-md bg-popover px-2.5 py-1.5 text-[11.5px] leading-snug text-popover-foreground shadow-elev-2';
-
-function CrewTip({ label, name, lines, children }: { label: string; name: string; lines: readonly string[]; children: ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span role="img" tabIndex={0} aria-label={label} className={cn('block rounded-full', FOCUS_RING)}>{children}</span>
-      </TooltipTrigger>
-      <TooltipContent side="top" sideOffset={6} className={CREW_TIP}>
-        <span className="block font-semibold">{name}</span>
-        {lines.map((line) => <span key={line} className="block text-muted-foreground">{line}</span>)}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-/**
- * The agents (and people) who will run a bloc's pipeline, as overlapping
- * faces between the Pipeline menu and the Customise button. Read-only; each
- * face is reachable by keyboard and named for a screen reader with what its
- * tooltip says. A face whose model a change for this series touches wears the
- * accent ring, the signal of the Customised dot. A project's default
- * pipeline shows its crew the same way (`project-default-pipeline-setting.tsx`).
- */
-export function CrewStack({ bloc, faces }: { bloc: string; faces: readonly CrewFace[] }) {
-  if (faces.length === 0) return null;
-  const folds = faces.length > CREW_SHOWN;
-  const shown = folds ? faces.slice(0, CREW_SHOWN - 1) : faces;
-  const hidden = folds ? faces.slice(CREW_SHOWN - 1) : [];
-  const ring = (changed: boolean) => cn('rounded-full ring-2', changed ? 'ring-primary' : 'ring-transparent');
-  const more = t('taskForm.seriesPlan.crew.more', { count: hidden.length });
-  const moreLabel = t('taskForm.seriesPlan.crew.moreLabel', { count: hidden.length, names: hidden.map((f) => f.name).join(', ') });
-  return (
-    <TooltipProvider delayDuration={200} skipDelayDuration={200}>
-      <ul
-        aria-label={t('taskForm.seriesPlan.crew.label', { bloc })}
-        className="m-0 flex h-8 flex-none list-none items-center p-0 pl-0.5"
-        data-testid="bloc-crew"
-      >
-        {shown.map((f) => (
-          <li key={f.key} className="-ml-2 first:ml-0 hover:z-10 focus-within:z-10 max-[520px]:-ml-3 max-[520px]:first:ml-0" data-crew-member={f.key} data-changed={f.changed ? 'true' : undefined}>
-            <CrewTip label={[f.name, ...f.lines].join('. ')} name={f.name} lines={f.lines}>
-              <span className={cn('block', ring(f.changed))}>{f.face}</span>
-            </CrewTip>
-          </li>
-        ))}
-        {hidden.length > 0 && (
-          <li className="-ml-2 max-[520px]:-ml-3" data-crew-more={hidden.length} data-changed={hidden.some((f) => f.changed) ? 'true' : undefined}>
-            <CrewTip label={moreLabel} name={more} lines={hidden.map((f) => f.name)}>
-              <span className={cn('grid size-6 place-items-center bg-muted text-[10px] font-semibold text-muted-foreground', ring(hidden.some((f) => f.changed)))}>
-                {more}
-              </span>
-            </CrewTip>
-          </li>
-        )}
-      </ul>
-    </TooltipProvider>
-  );
-}
-
-/** A step's name in a tooltip: its kind for the built-in kinds, else its id
- *  (a step made from a template has the generic kind of its task). */
-function crewStepLabel(ref: CrewStepRef): string {
-  if (ref.kind === 'mission') return t('taskForm.seriesPlan.crew.pilot');
-  const key = `kanbanPipelines.kind.${ref.kind}`;
-  return ['code', 'review', 'merge', 'doc', 'human'].includes(ref.kind) && hasKey(key) ? t(key) : ref.step;
-}
-
-/**
- * The faces of a bloc's crew: each member's name, a line per step with the
- * model it runs with (the bloc's pick, else what the Models tab inherits),
- * and whether a change for this series touches it. `model` null: the lines
- * name the steps only (no series, no model picked yet).
- */
-export function crewFaces(
-  members: readonly CrewMember[],
-  identityOf: (name: string) => AgentIdentity,
-  model: (role: SeriesPlanRole) => string | null,
-  changedRole: (role: SeriesPlanRole) => boolean,
-): CrewFace[] {
-  return members.map((m) => {
-    const changed = memberRoles(m).some(changedRole);
-    const lines = m.steps.map((s) => {
-      if (m.type === 'person') return t('taskForm.seriesPlan.crew.personStep', { step: crewStepLabel(s) });
-      const runs = s.role ? model(s.role) : null;
-      const line = runs ? t('taskForm.seriesPlan.crew.step', { step: crewStepLabel(s), model: runs }) : crewStepLabel(s);
-      return s.shared > 1 ? t('taskForm.seriesPlan.crew.shared', { line, count: s.shared }) : line;
-    });
-    if (changed) lines.push(t('taskForm.seriesPlan.crew.changed'));
-    if (m.type === 'person') {
-      const name = m.person.you ? t('taskForm.seriesPlan.crew.you') : m.person.name ?? t('taskForm.seriesPlan.crew.someone');
-      return {
-        key: m.key, name, lines, changed,
-        face: <UserAvatar user={{ name, email: '', avatar_url: m.person.avatar_url }} className="size-6" />,
-      };
-    }
-    const identity = identityOf(m.name);
-    return {
-      key: `agent:${m.name}`, name: identity.label, lines, changed,
-      face: <AgentAvatar identity={identity} size="sm" roleBadge={false} live={false} />,
-    };
-  });
-}
-
 /** One bloc, stacked: its name, why and parts on top; below, on the other
  *  surface, its Pipeline menu with the Customise button beside it, and the
  *  Customise panel (tabs Models and Integration) open under that row. */
@@ -1561,7 +1451,7 @@ function BlocCard({
       <div className={cn('flex min-w-0 flex-col gap-1 px-3.5 py-3', BLOC_TOP)} data-testid="bloc-top">
         <div className="text-[12.5px] font-semibold leading-snug" data-testid="bloc-name">{bloc.name}</div>
         {line && (
-          <div className={cn('text-[11.5px] leading-snug', line.warn ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground')} data-testid="bloc-why">
+          <div className={cn('text-[11.5px] leading-snug', line.warn ? 'text-warning' : 'text-muted-foreground')} data-testid="bloc-why">
             {line.text}
           </div>
         )}
@@ -1599,14 +1489,14 @@ function BlocCard({
           )}
         </div>
         {resolved.missing && (
-          <div role="status" className="px-0.5 text-[11px] leading-snug text-amber-700 dark:text-amber-300" data-testid="bloc-pipeline-missing">
+          <div role="status" className="px-0.5 text-[11px] leading-snug text-warning" data-testid="bloc-pipeline-missing">
             {resolved.reason
               ? t('taskForm.seriesPlan.pipeline.unavailable', { id: resolved.missing, reason: resolved.reason })
               : t('taskForm.seriesPlan.pipeline.missing', { id: resolved.missing })}
           </div>
         )}
         {notFound && !resolved.missing && (
-          <div role="status" className="px-0.5 text-[11px] leading-snug text-amber-700 dark:text-amber-300" data-testid="bloc-pipeline-not-found">
+          <div role="status" className="px-0.5 text-[11px] leading-snug text-warning" data-testid="bloc-pipeline-not-found">
             {t('taskForm.seriesPlan.blocs.notFound', notFound)}
           </div>
         )}
@@ -2007,7 +1897,7 @@ export function SeriesPlanForm({
       <div className="mt-0.5 text-[13.5px] font-medium leading-snug">{form.chantier}</div>
       <RoundLine round={shownReceipt?.round ?? form.round?.number} earlier={shownReceipt?.earlierTasks ?? form.round?.earlier_tasks} />
       {!shownReceipt && defaultRefused && form.project_default && (
-        <div role="status" className="mt-1 text-[11.5px] leading-snug text-amber-700 dark:text-amber-300" data-testid="plan-project-default-refused">
+        <div role="status" className="mt-1 text-[11.5px] leading-snug text-warning" data-testid="plan-project-default-refused">
           {t('taskForm.seriesPlan.blocs.projectDefaultRefused', { id: form.project_default.pipeline, reason: t(defaultRefused.key, defaultRefused.vars) })}
         </div>
       )}
@@ -2035,7 +1925,7 @@ export function SeriesPlanForm({
       {header}
 
       {listed.state === 'failed' && (
-        <div role="alert" className="flex items-start gap-2 rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11.5px] text-foreground/80" data-testid="plan-pipelines-failed">
+        <div role="alert" className="flex items-start gap-2 rounded-md bg-warning/10 px-2.5 py-1.5 text-[11.5px] text-foreground/80" data-testid="plan-pipelines-failed">
           <span className="min-w-0 flex-1">
             {t('taskForm.seriesPlan.pipeline.listFailed')}
             {waitsForList && ` ${t('taskForm.seriesPlan.pipeline.listFailedKept', { ids: unresolved.map((id) => `“${id}”`).join(', ') })}`}

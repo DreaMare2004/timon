@@ -35,7 +35,7 @@ import { cn } from '@/lib/utils';
 import { agentSearchEntries, searchAgents, type AgentSearchChip, type AgentSearchEntry, type AgentSearchProject, type AgentSearchSource, type AgentSearchWorkspace } from './agents-search-match';
 import { BottomSheet } from './bottom-sheet';
 import { PageFrameProbe, usePageFrame } from './page-frame';
-import { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from './view-search-shortcut';
+import { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/lib/view-search-shortcut';
 
 /** Reads the lists the search looks through, as the canvas reads them. */
 async function loadEntries(): Promise<AgentSearchEntry[]> {

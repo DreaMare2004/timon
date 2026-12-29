@@ -16,6 +16,7 @@
  */
 import type { SettingsPluginOrigin } from './settings-plugin-categories';
 import type { ProviderAccess } from './provider-access';
+import { ENGINE_ID_RE } from './audio/declaration';
 
 export type SettingsCategoryId =
   | 'instructions'
@@ -129,7 +130,7 @@ export const STATIC_TABS: Readonly<Record<SettingsCategoryId, readonly StaticTab
     { id: 'desktop', kind: 'native', pane: 'desktop' },
     // What Timon keeps on the computer and for how long, then the anonymous
     // usage statistics of the telemetry module, painted below.
-    { id: 'privacy', kind: 'native', pane: 'privacy', hosts: '@timon/telemetry' },
+    { id: 'privacy', kind: 'native', pane: 'privacy', hosts: 'telemetry' },
   ],
   secrets: [
     { id: 'vault', kind: 'native', pane: 'secrets' },
@@ -192,10 +193,12 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   TIMON_MISSION_MEM_MAX_GB: { category: 'resources', tab: 'confinement' },
   TIMON_RESOURCE_WATCH_MS: { category: 'resources', tab: 'confinement' },
   TIMON_ORCH_URL: { category: 'network', tab: 'urls' },
+  // Turned on from its card in the MCP connectors, which says what it opens.
+  TIMON_REMOTE_MCP: { category: 'network', tab: 'urls' },
   TIMON_PUBLIC_API_URL: { category: 'network', tab: 'urls' },
   TIMON_PUBLIC_APP_URL: { category: 'network', tab: 'urls' },
   TIMON_ALLOW_HTTP: { category: 'network', tab: 'urls' },
-  // Painted by the Voice pane itself (GptLiveSettings).
+  // Painted with the voice calls, in the Voice pane.
   TIMON_GPT_LIVE_ENABLED: { category: 'interface', tab: 'voice' },
   TIMON_GPT_LIVE_PACE: { category: 'interface', tab: 'voice' },
   // Owned by routines / agents (hidden with them) but filed with the safety
@@ -214,16 +217,16 @@ const KEY_PLACEMENT: Readonly<Record<string, Placement>> = {
   TIMON_UPDATE_CHANNEL: { category: 'system', tab: 'updates' },
 };
 
-/** Bundled plugins whose settings belong to a functional category. */
+/** Plugins of Timon whose settings belong to a functional category, by short id: a module that becomes a package keeps its tab. */
 const OWNER_PLACEMENT: Readonly<Record<string, Placement>> = {
-  '@timon/browser-embedded': { category: 'network', tab: 'browser' },
-  '@timon/browser-recording': { category: 'network', tab: 'browser' },
-  '@timon/browser-annotations': { category: 'network', tab: 'browser' },
-  '@timon/web-push': { category: 'network', tab: 'urls' },
-  '@timon/terminal-native': { category: 'interface', tab: 'terminal' },
+  'browser-embedded': { category: 'network', tab: 'browser' },
+  'browser-recording': { category: 'network', tab: 'browser' },
+  'browser-annotations': { category: 'network', tab: 'browser' },
+  'web-push': { category: 'network', tab: 'urls' },
+  'terminal-native': { category: 'interface', tab: 'terminal' },
   // The built-in terminal's own switch: "terminal unavailable" sends people to Interface › Terminal.
-  '@timon/terminal-web': { category: 'interface', tab: 'terminal' },
-  '@timon/dreams': { category: 'memory', tab: 'dreaming' },
+  'terminal-web': { category: 'interface', tab: 'terminal' },
+  dreams: { category: 'memory', tab: 'dreaming' },
 };
 
 /** Graft slot of each native group → the tab that paints it. */
@@ -255,7 +258,7 @@ export type SettingsRowLike = {
 export function placeSetting(row: SettingsRowLike): Placement {
   const byKey = KEY_PLACEMENT[row.key];
   if (byKey) return byKey;
-  if (row.owner) return OWNER_PLACEMENT[row.owner] ?? { category: 'plugins', tab: row.owner };
+  if (row.owner) return OWNER_PLACEMENT[row.owner.replace(/^@timon\//, '')] ?? { category: 'plugins', tab: row.owner };
   if (row.group === 'LLM fallback') return splitFallback(row.key) ?? GROUP_PLACEMENT[row.group]!;
   return GROUP_PLACEMENT[row.group] ?? { category: 'system', tab: 'diagnostics' };
 }
@@ -311,6 +314,8 @@ export type SettingsLayoutInput = {
 function ownerActive(owner: string | null | undefined, states: ReadonlyMap<string, string>): boolean {
   if (!owner) return true;
   const state = states.get(owner);
+  // A package of Timon can be removed: once the list is read, not in it is gone.
+  if (state === undefined && states.size > 0 && !owner.startsWith('@timon/')) return false;
   return state === undefined || state === 'active';
 }
 
@@ -413,7 +418,7 @@ export function buildSettingsLayout(input: SettingsLayoutInput): SettingsCategor
   return categories;
 }
 
-export type SettingsTarget = { category: SettingsCategoryId; tab: string | null };
+export type SettingsTarget = { category: SettingsCategoryId; tab: string | null; dictationEngine?: string };
 
 function isCategory(value: string): value is SettingsCategoryId {
   return (SETTINGS_CATEGORY_IDS as readonly string[]).includes(value);
@@ -431,7 +436,7 @@ const MOVED_PARAMS: Readonly<Record<string, SettingsTarget>> = {
 
 /**
  * `?settings=<category>[/<tab>]`. A plugin tab id carries its own `/`
- * (`@scope/name`), so only the first `/` separates the two.
+ * (`@scope/name`), so only Voice interprets a third segment as an engine page.
  */
 export function parseSettingsParam(raw: string | null): SettingsTarget | null {
   if (raw === null) return null;
@@ -441,6 +446,10 @@ export function parseSettingsParam(raw: string | null): SettingsTarget | null {
   const category = cut === -1 ? raw : raw.slice(0, cut);
   const tab = cut === -1 ? null : raw.slice(cut + 1) || null;
   if (!isCategory(category)) return { category: 'interface', tab: null };
+  if (category === 'interface' && tab?.startsWith('voice/')) {
+    const id = tab.slice('voice/'.length);
+    return ENGINE_ID_RE.test(id) ? { category, tab: 'voice', dictationEngine: id } : { category, tab: 'voice' };
+  }
   return { category, tab };
 }
 
@@ -456,6 +465,9 @@ export function parseSettingsAccountView(raw: string | null): SettingsAccountVie
 }
 
 export function formatSettingsParam(target: SettingsTarget): string {
+  if (target.category === 'interface' && target.tab === 'voice' && target.dictationEngine && ENGINE_ID_RE.test(target.dictationEngine)) {
+    return `interface/voice/${target.dictationEngine}`;
+  }
   return target.tab ? `${target.category}/${target.tab}` : target.category;
 }
 
@@ -466,7 +478,11 @@ export function resolveSettingsTarget(
 ): { category: SettingsCategory; tab: SettingsTab } | null {
   const category = layout.find((c) => c.id === target.category) ?? layout[0];
   if (!category) return null;
-  const tab = category.tabs.find((t) => t.id === target.tab) ?? category.tabs[0]!;
+  // A module that became a package lost its `@timon/` prefix: a link saved before still names it so.
+  const packaged = target.tab?.startsWith('@timon/') ? target.tab.slice('@timon/'.length) : null;
+  const tab = category.tabs.find((t) => t.id === target.tab)
+    ?? category.tabs.find((t) => t.id === packaged)
+    ?? category.tabs[0]!;
   return { category, tab };
 }
 

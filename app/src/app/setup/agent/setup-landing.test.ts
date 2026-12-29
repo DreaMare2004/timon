@@ -24,9 +24,11 @@ test('the cockpit when /bots is out of reach', () => {
   assert.equal(setupLanding(caps({ surfaces: { pages: ['/'] } as unknown as Capabilities['surfaces'] })), '/');
 });
 
-test('the onboarding hands over to the welcome on /bots, to the repair screen when /bots is out of reach', () => {
+test('the onboarding hands over to the welcome on /bots, to the screen of the app when /bots is out of reach', () => {
   assert.equal(welcomeLanding(caps()), WELCOME_PATH);
   assert.equal(WELCOME_PATH, setupLanding(caps()), 'the gate and the landing name the same page');
   assert.equal(welcomeLanding(null), WELCOME_PATH, 'the gate corrects it once capabilities are read');
   assert.equal(welcomeLanding(caps({ modules: [{ id: '@timon/bots', active: false }] as Capabilities['modules'] })), MAIN_AGENT_REPAIR_PATH);
+  assert.equal(welcomeLanding(caps({ modules: [{ id: '@timon/bots', active: false, reason: 'not installed' }] as Capabilities['modules'] })), MAIN_AGENT_REPAIR_PATH, 'its package removed');
+  assert.equal(welcomeLanding(caps({ surfaces: { pages: ['/setup'] } as unknown as Capabilities['surfaces'] })), MAIN_AGENT_REPAIR_PATH);
 });

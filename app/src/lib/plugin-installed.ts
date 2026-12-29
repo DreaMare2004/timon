@@ -5,13 +5,14 @@
  */
 import { t } from './i18n';
 import { addedByUpdate, type PreparedUpdate } from './marketplace';
+import { machineLacks } from './module-groups';
 import { stagedCatalogChildren, unreviewedCatalogRisk, type InstallOutcome, type PluginPreview } from './plugin-install';
 import type { PluginView } from './plugin-view';
 
 /** The daemon's `skipped:<code>` refusals that have a sentence of their own. */
 const REFUSALS = new Set([
   'unsigned', 'tampered', 'unlicensed', 'api-version', 'node-engine', 'manifest', 'duplicate-id',
-  'forbidden-inject', 'import', 'migration',
+  'forbidden-inject', 'import', 'migration', 'dependency',
 ]);
 
 /**
@@ -24,6 +25,8 @@ export function attentionReason(view: PluginView): string | null {
   if (view.state !== 'blocked') return view.card.awaitingApproval ? t('pluginsPage.awaitingApproval') : null;
   if (view.revoked) return view.refusal;
   if (view.installed?.state === 'failed' && !reason.startsWith('skipped:')) return t('pluginsInstalled.reason.failed');
+  const lacks = machineLacks(view.installed?.error);
+  if (lacks) return lacks;
   const code = reason.replace(/^skipped:/, '');
   return REFUSALS.has(code) ? t(`pluginsInstalled.reason.${code}`) : view.refusal;
 }

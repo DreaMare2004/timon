@@ -13,8 +13,7 @@ import { getLocale, t } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/intl';
 import { connectorDomainKey } from '@/lib/plugin-browse';
 import { connectorsLocation } from '@/lib/plugins-routes';
-import { GOOGLE_CONNECTOR_ROUTE } from '@/plugins-client/google-connector/model';
-import { appCardApp } from '@/plugins-client/mcp-apps/connectors-section';
+import { appCardApp } from '../catalogue';
 import { SourceNotice } from '../../also-in';
 import { useAreaNav } from '../../area-nav';
 import { PluginCover } from '../../cover';
@@ -29,9 +28,9 @@ import { useConnectorActions } from '../actions-context';
 import { Holders } from '../agent-picker';
 import { assignServer, excludeServer, fetchAgents, fetchServer, setServerScope, type ServerDetail } from '../api';
 import { CopyField } from '../copy-field';
-import { assignable, displayCommand, displayUrl, holds, holdersKnown, type AgentRef } from '../model';
+import { GOOGLE_CONNECTOR_ROUTE, assignable, displayCommand, displayUrl, holds, holdersKnown, type AgentRef } from '../model';
 import { OutcomeBanner } from '../outcome-banner';
-import { ConnectorState, RepairAction, connectorCover, connectorTile, isEditable, repairFor } from '../parts';
+import { ConnectorState, RepairAction, connectorCover, connectorTile, isEditable, useGoogleConnector, useRepair } from '../parts';
 import { CONNECTORS_CHANGED, originLabel, type ConnectorEntry } from '../source';
 
 type Tab = 'overview' | 'agents' | 'tools';
@@ -87,6 +86,7 @@ function CatalogueConnection({ entry }: { entry: ConnectorEntry }): ReactElement
 
 /** How a server that is not an official connector is reached, as the daemon answers it. */
 function ServerConnection({ entry, detail }: { entry: ConnectorEntry; detail: ServerDetail | null }): ReactElement | null {
+  const google = useGoogleConnector();
   if (entry.view) return null;
   const transport = detail?.transport;
   return (
@@ -94,7 +94,7 @@ function ServerConnection({ entry, detail }: { entry: ConnectorEntry; detail: Se
       {(entry.origin === 'claude_ai' || entry.origin === 'claude_cli') && (
         <Note>{t(entry.origin === 'claude_ai' ? 'mcpPage.external.claudeAi.hint' : 'mcpPage.external.claudeCli.hint')}</Note>
       )}
-      {entry.origin === 'google' && (
+      {entry.origin === 'google' && google && (
         <Note>
           {t('connectorsSpace.page.google')}{' '}
           <Link href={GOOGLE_CONNECTOR_ROUTE} className="text-primary hover:underline focus-visible:underline">{t('connectorsSpace.repair.google')}</Link>
@@ -223,6 +223,7 @@ function Gestures({ entry }: { entry: ConnectorEntry }): ReactElement {
   const actions = useConnectorActions();
   const { id, name } = entry.item;
   const { view, origin, health } = entry;
+  const repair = useRepair(entry);
   if (health === 'available') {
     if (!actions.canManage || !view) return <ConnectorState entry={entry} />;
     return (
@@ -231,7 +232,6 @@ function Gestures({ entry }: { entry: ConnectorEntry }): ReactElement {
       </Button>
     );
   }
-  const repair = repairFor(entry);
   const repaired = repair !== null && (actions.canManage || repair === 'secrets' || repair === 'google' || repair === 'plugin');
   const editable = actions.canManage && entry.server !== null && (isEditable(entry) || origin === 'google');
   const removable = actions.canManage && entry.server !== null && (origin === 'manual' || origin === 'google' || origin === 'plugin');
@@ -314,7 +314,7 @@ export function ConnectorItemScreen(): ReactElement {
   if (!entry) {
     const loading = source.status === 'idle' || source.status === 'loading';
     return (
-      <Screen testId="connectors-item" reading>
+      <Screen testId="connectors-item">
         <SourceNotice space="connectors" standing={source} />
         {loading && <Loading />}
         {source.status === 'ready' && <PluginEmptyState title={t('pluginsArea.items.noConnector')} />}
@@ -324,16 +324,19 @@ export function ConnectorItemScreen(): ReactElement {
 
   const holders = entry.holders;
   return (
-    <Screen testId="connectors-item" reading>
-      {outcome && (outcome.id === null || outcome.id === id) && (
-        <div className="mb-4">
-          <OutcomeBanner outcome={outcome} name={entry.item.name} />
-        </div>
-      )}
+    <Screen testId="connectors-item">
       <ItemPage
         value={{
           item: entry.item,
-          cover: <PluginCover source={connectorCover(entry)} />,
+          cover: (
+            <>
+              {/* Here and not above the page, whose first line stands beside the search. */}
+              {outcome && (outcome.id === null || outcome.id === id) && (
+                <div className="mb-4"><OutcomeBanner outcome={outcome} name={entry.item.name} /></div>
+              )}
+              <PluginCover source={connectorCover(entry)} />
+            </>
+          ),
           tile: <ItemTile value={connectorTile(entry, 'lg')} />,
           back: { label: t('pluginsArea.types.mcp'), run: back },
           action: <Gestures entry={entry} />,

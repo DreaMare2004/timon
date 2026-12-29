@@ -25,19 +25,18 @@ const [ADD_WIDGET, ADD_WIDGET_2] = ADD_WIDGET_IDS as [string, string];
 
 /**
  * The "Git" stack: one card, one tab per widget, Branches in front. Each
- * widget stays its plugin's own (`@timon/git`, `@timon/kanban`, and Issues,
- * the browser half of the built-in `github-issues` plugin, which any plugin's
- * widget could be): the stack is an arrangement, not a merge, and any of them
+ * widget stays its plugin's own (the packages `git`, `kanban` and `github-issues`;
+ * any plugin's widget could be there): the stack is an arrangement, not a merge, and any of them
  * can be moved out or removed like any widget. A widget added to this list
  * later joins the stack as its last tab on the views stored before it
  * (`joinedStarterStack`); one whose plugin is off simply never registers.
  */
 const GIT_STACK = [
-  'plugin:@timon/git:branches',
-  'plugin:@timon/git:graph',
-  'plugin:@timon/git:publish',
-  'plugin:@timon/kanban:pull-requests',
-  'plugin:@timon/kanban:landings',
+  'plugin:git:branches',
+  'plugin:git:graph',
+  'plugin:git:publish',
+  'plugin:kanban:pull-requests',
+  'plugin:kanban:landings',
   'plugin:github-issues:issues',
 ] as const;
 
@@ -57,8 +56,8 @@ const STARTERS: Record<string, Record<string, Starter>> = {
     'plugin:@timon/agents:notifications': { rail: 'gauche', rang: 0, hauteur: 520, heightMode: 'fill', fillPercent: 66, borderless: true, transparent: true },
     [ADD_WIDGET]: { rail: 'gauche', rang: 1, hauteur: 160, heightMode: 'fill', fillPercent: 34 },
     [MAIN_AGENT_WIDGET_ID]: { rail: 'centre', rang: 0, hauteur: 520, heightMode: 'fill', borderless: true, transparent: true },
-    'plugin:@timon/kanban:todo': { rail: 'droite', rang: 0, hauteur: 320, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
-    'plugin:@timon/agents:tasks': { rail: 'droite', rang: 1, hauteur: 400, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
+    'plugin:kanban:todo': { rail: 'droite', rang: 0, hauteur: 320, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
+    'plugin:kanban:tasks': { rail: 'droite', rang: 1, hauteur: 400, heightMode: 'fill', fillPercent: 50, borderless: true, transparent: true },
   },
   // The agents canvas starts bare: one "Your widget here" at the foot of
   // each column, at its own height (`widget-zone.tsx`, `docked`).
@@ -72,9 +71,9 @@ const STARTERS: Record<string, Record<string, Starter>> = {
   // the rest; a stack left with one widget shows it as a lone card.
   '/chat': {
     'plugin:@timon/missions:Missions': { rail: 'chat.left.widget', rang: 0, hauteur: 300, heightMode: 'fill', fillPercent: 50 },
-    'plugin:@timon/files-widget:Files': { rail: 'chat.left.widget', rang: 1, hauteur: 300, heightMode: 'fill', fillPercent: 50 },
+    'plugin:files-widget:Files': { rail: 'chat.left.widget', rang: 1, hauteur: 300, heightMode: 'fill', fillPercent: 50 },
     ...gitStack('chat.right.widget', 0),
-    'plugin:@timon/docker-supervision:docker': { rail: 'chat.right.widget', rang: GIT_STACK.length, hauteur: 260, heightMode: 'fill', fillPercent: 34 },
+    'plugin:docker-supervision:docker': { rail: 'chat.right.widget', rang: GIT_STACK.length, hauteur: 260, heightMode: 'fill', fillPercent: 34 },
   },
 };
 

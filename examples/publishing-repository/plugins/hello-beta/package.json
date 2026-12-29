@@ -1,0 +1,62 @@
+{
+  "name": "@timon-ai/plugin-hello-beta",
+  "version": "0.1.3",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "lib/index.js",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "files": [
+    "lib",
+    "icon.svg",
+    "README.md",
+    "SIGNATURE",
+    "LICENSE"
+  ],
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.38.0"
+  },
+  "timon": {
+    "id": "hello-beta",
+    "apiVersion": 15,
+    "kind": [
+      "page",
+      "widget"
+    ],
+    "route": "/hello",
+    "label": "Hello",
+    "description": "A small plugin to try the marketplace: a page in the menu and a widget.",
+    "icon": "icon.svg",
+    "permissions": [
+      "settings"
+    ],
+    "client": {
+      "slots": [
+        "nav.item",
+        "page",
+        "cockpit.widget"
+      ],
+      "external": [
+        "react",
+        "@timon/ui"
+      ],
+      "mode": "esm"
+    },
+    "settings": [
+      {
+        "key": "greeting",
+        "type": "string",
+        "label": "Greeting",
+        "default": "Hello from a plugin"
+      }
+    ],
+    "license": {
+      "required": false
+    }
+  }
+}

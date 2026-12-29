@@ -48,7 +48,7 @@ export function SkillItemScreen(): ReactElement {
   if (!entry) {
     const reading = source.status === 'idle' || source.status === 'loading';
     return (
-      <Screen testId="skills-item" reading>
+      <Screen testId="skills-item">
         <SourceNotice space="skills" standing={source} />
         {reading && <Loading />}
         {source.status === 'ready' && <PluginEmptyState title={t('pluginsArea.items.noSkill')} />}
@@ -164,7 +164,7 @@ function SkillSheet({ entry }: { entry: SkillEntry }): ReactElement {
 
   const fact = (label: string, value: ReactNode) => ({ label: t(label), value });
   return (
-    <Screen testId="skills-item" reading>
+    <Screen testId="skills-item">
       <ItemPage
         value={{
           item: { ...item, usedBy },

@@ -583,6 +583,199 @@ test('a dry group redirects its model, an open group of the same account does no
   }
 });
 
+/** Claude reports two reserves and only `claude` is dry, for the time of `body`. */
+async function withDryClaudeGroup(resetsAt: number, body: () => Promise<void>): Promise<void> {
+  for (const b of ['claude', 'codex', 'grok']) clearBackendCooldown(b);
+  rememberQuotaGroups('claude', {
+    windows: {},
+    extra: null,
+    modelGroups: { opus: 'claude', haiku: 'other' },
+  });
+  noteBackendRateLimit('claude', hit({ resetsAt }), 'opus');
+  assert.equal(dbApi.getBackendCooldown('claude'), undefined, 'the group alone is dry');
+  try {
+    await body();
+  } finally {
+    forgetQuotaGroups();
+    clearBackendCooldown('claude');
+    setBackendBinaryAvailabilityForTest(() => true);
+  }
+}
+
+test('a dry quota group moves the pilot and the tasks of its models, and leaves a pilot of the other group', () =>
+  withDryClaudeGroup(Date.now() + 3600_000, async () => {
+    const { switchSeriesToFallback } = await import('./backend-fallback.js');
+    const seed = (pilotModel: string) => {
+      const pilot = randomUUID();
+      dbApi.createMission(pilot, 'a.main', 'pilot');
+      dbApi.setMissionLlmOverrides(pilot, 'claude', pilotModel);
+      dbApi.finishMission(pilot, 'failed', 1, 'rate_limit');
+      const [open, dry] = [randomUUID(), randomUUID()];
+      // The first task of the type is on the open group: the dry one speaks for the type.
+      dbApi.createTask(open, 'slice 1', 'a.coder', {
+        creatorMissionId: pilot, type: 'code', backendOverride: 'claude', modelOverride: 'haiku',
+      });
+      dbApi.createTask(dry, 'slice 2', 'a.coder', {
+        creatorMissionId: pilot, type: 'code', backendOverride: 'claude', modelOverride: 'opus',
+      });
+      return { pilot, dry, seriesId: dbApi.seriesIdForMission(pilot)! };
+    };
+
+    const stopped = seed('opus');
+    await switchSeriesToFallback(stopped.seriesId, { pilotMissionId: stopped.pilot, respawnDeadPilot: false });
+    assert.equal(dbApi.getMission(stopped.pilot)?.backend_override, 'codex', 'the pilot leaves its dry group');
+    const moved = dbApi.getTask(stopped.dry);
+    assert.equal(moved?.backend_override, 'codex');
+    assert.equal(moved?.model_override, 'gpt-5.6-sol', 'the equivalent of the dry model, not of the open one');
+
+    const healthy = seed('haiku');
+    await switchSeriesToFallback(healthy.seriesId, { pilotMissionId: healthy.pilot, respawnDeadPilot: false });
+    assert.equal(dbApi.getMission(healthy.pilot)?.backend_override, 'claude', 'its own group still serves');
+    assert.equal(dbApi.getTask(healthy.dry)?.backend_override, 'codex');
+  }));
+
+test('a pilot stranded by its quota group alone alerts its owner with the reopening of that group', async () => {
+  const { messageDateTime } = await import('./message-dates.js');
+  const { quietWindow, waitUntil } = await import('../tests/helpers/wait-until.js');
+  const resetsAt = Date.now() + 3 * 3600_000;
+  await withDryClaudeGroup(resetsAt, async () => {
+    setBackendBinaryAvailabilityForTest((b) => b === 'claude');
+    const alerts = (seriesId: string) => dbApi.listNotifications({ limit: 500 })
+      .filter((n) => n.title.startsWith('Orchestrator stopped') && (n.body ?? '').includes(seriesId));
+    const strand = (seriesId: string, fromModel: string) => assert.equal(
+      fallbackFor('claude', { seriesId, scope: 'orchestrator', fromModel, missionOwnerUserId: null }), null);
+    strand('0penopen-series', 'haiku');
+    strand('dryydryy-series', 'opus');
+    await waitUntil(() => alerts('dryydryy-series').length > 0, 'the stranded-pilot alert');
+    await quietWindow();
+    const [alert] = alerts('dryydryy-series');
+    assert.ok(alert!.body!.includes(messageDateTime(resetsAt)), alert!.body!);
+    assert.match(alert!.body!, /which is out of quota/);
+    assert.deepEqual(alerts('0penopen-series'), [], 'the open group strands nothing');
+  });
+});
+
+/** codex with two reserves: the first group holds the default model. `dry` names the groups out of quota. */
+function twoGroups(...dry: ('first' | 'second')[]): void {
+  for (const backend of ['claude', 'codex', 'grok']) clearBackendCooldown(backend);
+  rememberQuotaGroups('codex', {
+    windows: {},
+    extra: null,
+    modelGroups: { 'gpt-5.6-sol': 'first', 'gpt-5.6-terra': 'first', 'gpt-6-astra': 'second', 'gpt-5.5': 'second' },
+  });
+  if (dry.includes('first')) noteBackendRateLimit('codex', hit(), 'gpt-5.6-sol');
+  if (dry.includes('second')) noteBackendRateLimit('codex', hit(), 'gpt-6-astra');
+}
+
+function endGroups(): void {
+  clearBackendCooldown('codex');
+  clearBackendCooldown('claude');
+  clearBackendCooldown('grok');
+  forgetQuotaGroups();
+}
+
+const fromSol = { seriesId: null, scope: 'code' as const, fromModel: 'gpt-5.6-sol' };
+
+test('a declared fallback may stay on the backend when its model has another, open quota group (issue #720)', () => {
+  twoGroups('first');
+  try {
+    const target = { backend: 'codex', model: 'gpt-5.5' };
+    assert.deepEqual(redirectIfExhausted('codex', fromSol, target), target, 'the task override');
+    const seriesId = randomUUID();
+    dbApi.setSeriesFallback(seriesId, 'code', 'codex', 'gpt-5.5');
+    assert.deepEqual(redirectIfExhausted('codex', { ...fromSol, seriesId }), target, 'the series rule');
+    // A strict task follows it too: it was declared.
+    assert.deepEqual(fallbackFor('codex', { ...fromSol, declaredOnly: true }, target), target);
+  } finally {
+    endGroups();
+  }
+});
+
+test('a declared fallback on the same backend is refused when it leads back to a dry reserve', () => {
+  const declared = (model: string | null, fromModel: string | null = 'gpt-5.6-sol') =>
+    fallbackFor('codex', { ...fromSol, fromModel, declaredOnly: true }, { backend: 'codex', model });
+  try {
+    twoGroups('first');
+    assert.equal(declared('gpt-5.6-sol'), null, 'the same model');
+    assert.equal(declared('gpt-5.6-terra'), null, 'another model of the dry group');
+    assert.equal(declared(null), null, 'no model: the default one, which is the one being left');
+    assert.equal(declared('gpt-5.4'), null, 'a model no group is known for');
+    assert.equal(declared('gpt-5.5', 'gpt-5.4'), null, 'leaving a model no group is known for');
+    assert.equal(declared('gpt-5.5', null)?.model, 'gpt-5.5', 'no model of its own: it leaves the default one');
+    twoGroups('first', 'second');
+    assert.equal(declared('gpt-5.5'), null, 'the other group is dry too');
+    twoGroups('first');
+    dbApi.setBackendCooldown('codex', Date.now() + 3600_000, 'five_hour', true, 'rate_limit');
+    assert.equal(declared('gpt-5.5'), null, 'the whole account is dry');
+    twoGroups();
+    forgetQuotaGroups();
+    assert.equal(declared('gpt-5.5'), null, 'no known groups: one reserve, as before');
+  } finally {
+    endGroups();
+  }
+});
+
+test('a fallback with no model is judged on the default model it will run', () => {
+  const declared = () => fallbackFor('claude', { ...fromSol, fromModel: 'opus', declaredOnly: true }, { backend: 'codex', model: null });
+  try {
+    twoGroups('first');
+    assert.equal(declared(), null, 'the group of the default model is dry');
+    twoGroups('second');
+    assert.deepEqual(declared(), { backend: 'codex', model: 'gpt-5.6-sol' });
+  } finally {
+    endGroups();
+  }
+});
+
+test('with nothing declared, a dry group moves to the same tier in the other group, then to another backend', () => {
+  try {
+    twoGroups('first');
+    assert.deepEqual(redirectIfExhausted('codex', fromSol), { backend: 'codex', model: 'gpt-6-astra' });
+    twoGroups('first', 'second');
+    const away = redirectIfExhausted('codex', fromSol);
+    assert.ok(away && away.backend !== 'codex', 'both groups dry: another backend');
+  } finally {
+    endGroups();
+  }
+});
+
+test('a series moves between two quota groups once, and its dead pilot keeps its session', async () => {
+  const { switchSeriesToFallback } = await import('./backend-fallback.js');
+  const pilot = randomUUID();
+  dbApi.createMission(pilot, 'a.main', 'pilot');
+  dbApi.setMissionLlmOverrides(pilot, 'codex', 'gpt-5.6-sol');
+  dbApi.setMissionSession(pilot, 'pilot-session');
+  dbApi.finishMission(pilot, 'failed', 1, 'rate_limit');
+  const first = randomUUID();
+  dbApi.createTask(first, 'one', 'a.coder', { creatorMissionId: pilot, type: 'code', backendOverride: 'codex', modelOverride: 'gpt-5.6-sol' });
+  const seriesId = dbApi.seriesIdForMission(pilot)!;
+  const pair = (row: { backend_override: string | null; model_override: string | null } | undefined) =>
+    `${row?.backend_override}/${row?.model_override}`;
+  const pass = () => switchSeriesToFallback(seriesId, { pilotMissionId: pilot, reason: 'group dry', respawnDeadPilot: false });
+  twoGroups('first');
+  try {
+    assert.deepEqual(await pass(), { backend: 'codex', model: 'gpt-6-astra' });
+    assert.equal(pair(dbApi.getTask(first)), 'codex/gpt-6-astra');
+    assert.equal(pair(dbApi.getMission(pilot)), 'codex/gpt-6-astra', 'the pilot whose own group is dry moves');
+    assert.equal(dbApi.getMission(pilot)?.session_id, 'pilot-session', 'same provider: its session resumes');
+    const types = dbApi.listEvents(pilot).map((e) => e.type);
+    assert.deepEqual(types.filter((t) => t === 'model_switch' || t === 'backend_switch'), ['model_switch']);
+
+    // The pair they were moved to is not dry: the cascade must not run from it.
+    assert.equal(await pass(), null, 'a second pass moves nothing');
+    assert.equal(pair(dbApi.getTask(first)), 'codex/gpt-6-astra');
+
+    // A task still on the dry group is not hidden by those already moved.
+    const late = randomUUID();
+    dbApi.createTask(late, 'two', 'a.coder', { creatorMissionId: pilot, type: 'code', backendOverride: 'codex', modelOverride: 'gpt-5.6-sol' });
+    await pass();
+    assert.equal(pair(dbApi.getTask(late)), 'codex/gpt-6-astra');
+    assert.equal(pair(dbApi.getTask(first)), 'codex/gpt-6-astra');
+  } finally {
+    endGroups();
+  }
+});
+
 test('a fallback target that is installed but signed out is skipped: one signed-in provider means no fallback (rc.8, 20/10/2026)', async () => {
   const { setProviderSignInForTest, resetProviderSignInForTest } = await import('./backends/sign-in-state.js');
   clearBackendCooldown('claude');

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Navigation pilot model comparison: the same synthetic decisions sent to each model, the way
- * chooseNavigation (src/plugins-bundled/browser-embedded/navigation-pilot.ts) sends them through the
+ * chooseNavigation (plugins/browser-embedded/src/navigation-pilot.ts) sends them through the
  * minimal, tool-free launch of the subscription CLIs. Opt-in and manual: it uses the host's existing
  * CLI sign-ins (no API key, no new account) and spends a little of their plan quota.
  *

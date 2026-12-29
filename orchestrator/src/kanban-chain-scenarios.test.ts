@@ -35,9 +35,11 @@ import express from 'express';
 import { CHAIN_DONE, dbApi, type TaskRow } from './db.js';
 import { writeRoles } from './projects.js';
 import { startTaskChain } from './task-chain.js';
+import { taskDepsGate } from './task-deps-gate.js';
 import { VERIFICATION_MAX_ITERATIONS } from './verification-loop.js';
 import { decodeDaemonMessage } from './daemon-message.js';
-import { registerRoutes } from './plugins-bundled/kanban/routes.js';
+import '../tests/helpers/board.js';
+import { registerRoutes } from '../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 import { assertCanStart, childrenOf, depsOf, git, mkAgent } from '../tests/helpers/kanban-chain.js';
 await import('../tests/helpers/claude-provider.js');
@@ -277,6 +279,54 @@ test('full: changes_requested up to the cap → the root goes BLOCKED, no fourth
   const types = descendants([root.id]).map((t) => `${t.type}:${t.iteration}`).sort();
   assert.deepEqual(types, ['code:2', 'code:3', 'review:1', 'review:2', 'review:3']);
   assert.equal(childrenOf(last.id, 'doc').length, 0, 'no doc on the capped review');
+});
+
+test('full: a capped chain continued by a person needs a new pass, stops again without one, then lands and frees its dependents', async () => {
+  const root = mkCode('Build the lexer');
+  const dependent = randomUUID();
+  dbApi.createTask(dependent, 'Use the lexer', 'flow.coder', { type: 'code', deps: [root.id], project: PROJECT, baseBranch: 'main' });
+  const depsMet = (): boolean => taskDepsGate(dbApi.getTask(dependent)!).ok;
+
+  /** One round: its code closes with work, its review with `verdict`. */
+  const round = async (codeId: string, iteration: number, verdict: string): Promise<TaskRow> => {
+    commitWork(root.wt, `lexer round ${iteration}`);
+    await close(codeId, `round ${iteration} done`);
+    const review = only(childrenOf(codeId, 'review'), `review of round ${iteration}`);
+    assert.equal(review.iteration, iteration);
+    await close(review.id, verdict);
+    assert.equal(depsMet(), false, `round ${iteration}: the dependent still waits`);
+    return review;
+  };
+  const refusal = (iteration: number): string => `verdict: changes_requested\n{"suggested_fixes":"Fix ${iteration}."}`;
+  const goOn = async (review: TaskRow): Promise<TaskRow> => {
+    assert.equal(dbApi.getTask(root.id)?.status, 'BLOCKED');
+    assert.equal(childrenOf(review.id, 'code').length, 0, 'no round past the cap on its own');
+    const r = await fetch(`${api}/api/tasks/${root.id}/continue`, { method: 'POST', headers: { Authorization: 'Bearer flow-test' } });
+    assert.equal(r.status, 200);
+    const repair = only(childrenOf(review.id, 'code'), 'continued round');
+    assert.equal(repair.iteration, review.iteration + 1);
+    assert.equal(repair.worktree_path, root.wt);
+    assert.match(repair.description ?? '', new RegExp(`Fix ${review.iteration}\\.`));
+    assert.equal(depsMet(), false, 'the dependent waits for the new round');
+    return repair;
+  };
+
+  let current = root.id;
+  let review!: TaskRow;
+  for (let iteration = 1; iteration <= VERIFICATION_MAX_ITERATIONS; iteration++) {
+    review = await round(current, iteration, refusal(iteration));
+    if (iteration < VERIFICATION_MAX_ITERATIONS) current = only(childrenOf(review.id, 'code'), 'repair').id;
+  }
+
+  const extra = VERIFICATION_MAX_ITERATIONS + 1;
+  review = await round((await goOn(review)).id, extra, refusal(extra));
+  assert.equal(decodeDaemonMessage(dbApi.getTask(root.id)?.blocked_reason_code)?.code, 'verification_cap_reached', 'the cap did not move');
+
+  review = await round((await goOn(review)).id, extra + 1, 'verdict: pass');
+  const merge = only(childrenOf(review.id, 'merge'), 'merge after the pass');
+  await close(merge.id, 'merged into main', landOnMain(mergerWorktree(), [root.branch]));
+  assert.equal(depsMet(), true, 'the dependent starts, never rewired');
+  assert.deepEqual(depsOf(dbApi.getTask(dependent)!), [root.id]);
 });
 
 test('code-self: the coder lands on main and closes with the sha; no review, no merge, no doc', async () => {

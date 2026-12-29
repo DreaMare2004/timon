@@ -143,7 +143,8 @@ export function AgentChip({
   drag?: TabDrag | null;
 }) {
   const vis = STATE_VISUALS[agent.state];
-  const stateLabel = t(`chatSurface.activeState.${agent.state}`);
+  const failed = agent.state === 'done' && agent.failed;
+  const stateLabel = failed ? t('chatSurface.activeState.failed') : t(vis.labelKey);
   const pendingLabel = agent.pending_count > 0 ? t('chatSurface.pendingCount', { count: agent.pending_count }) : '';
   // An idle chip is synthetic (current or pinned agent with no mission
   // running): its `at` measures nothing, so no counter.
@@ -250,7 +251,7 @@ export function AgentChip({
             )}
           </span>
           <span className="flex items-center gap-1">
-            <span className={cn('text-[9.5px] md:text-[10.5px]', vis.textClass)}>{stateLabel}</span>
+            <span className={cn('text-[9.5px] md:text-[10.5px]', failed ? 'text-destructive' : vis.textClass)}>{stateLabel}</span>
             {counted && <Elapsed at={agent.at} />}
           </span>
         </span>

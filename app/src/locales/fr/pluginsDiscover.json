@@ -35,28 +35,6 @@
       "transcribe": "Transcrire une vidéo",
       "release": "Mettre en production",
       "quote": "Relancer un devis"
-    },
-    "mailPreview": {
-      "folders": {
-        "inbox": "Réception",
-        "studio": "Studio",
-        "shop": "Boutique",
-        "toReview": "À relire"
-      },
-      "senders": {
-        "orders": "Boutique",
-        "invoice": "Hébergeur"
-      },
-      "subjects": {
-        "quote": "Devis signé, on démarre lundi ?",
-        "mockups": "Les maquettes de la page d’accueil",
-        "orders": "Trois commandes à expédier",
-        "invoice": "Votre facture de décembre"
-      },
-      "tags": {
-        "replyReady": "Réponse prête",
-        "sorted": "Trié par Nora"
-      }
     }
   }
 }

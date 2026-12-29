@@ -83,7 +83,7 @@ test('empty users table: capabilities stay unrestricted (historical)', async () 
   assert.equal(res.status, 200);
   const body = res.json as Caps;
   assert.deepEqual(body.surfaces, { all: true });
-  assert.ok(body.modules.some((m) => m.id === '@timon/kanban' && m.active));
+  assert.ok(body.modules.some((m) => m.id === '@timon/settings' && m.active));
 });
 
 test('superadmin sees every surface; employee does not see kanban or settings', async () => {
@@ -120,15 +120,15 @@ test('superadmin sees every surface; employee does not see kanban or settings', 
   assert.equal(surfaces.pages?.includes('/settings'), false);
   assert.deepEqual(surfaces.layouts, ['ui-layout']);
   assert.ok(surfaces.plugins?.includes('@timon/ui-layout'));
-  assert.ok((adaCaps.json as Caps).modules.some((m) => m.id === '@timon/kanban'), 'kernel truth stays');
+  assert.ok((adaCaps.json as Caps).modules.some((m) => m.id === '@timon/settings'), 'kernel truth stays');
 
   const adaPlugins = await call('GET', '/api/plugins', { cookie: adaCookie });
   assert.equal(adaPlugins.status, 200);
   const adaIds = ((adaPlugins.json as { plugins: Array<{ id: string }> }).plugins).map((p) => p.id);
-  assert.equal(adaIds.includes('@timon/kanban'), false);
+  assert.equal(adaIds.includes('@timon/settings'), false);
   assert.equal(adaIds.includes('acme-crm'), false);
 
-  const hidden = await call('GET', `/api/plugins/${encodeURIComponent('@timon/kanban')}`, { cookie: adaCookie });
+  const hidden = await call('GET', `/api/plugins/${encodeURIComponent('@timon/settings')}`, { cookie: adaCookie });
   assert.equal(hidden.status, 404);
 
   const adaSettings = await call('GET', '/api/settings', { cookie: adaCookie });
@@ -139,7 +139,7 @@ test('superadmin sees every surface; employee does not see kanban or settings', 
 
   const adminPlugins = await call('GET', '/api/plugins', { cookie: adminCookie });
   const adminIds = ((adminPlugins.json as { plugins: Array<{ id: string }> }).plugins).map((p) => p.id);
-  assert.ok(adminIds.includes('@timon/kanban'));
+  assert.ok(adminIds.includes('@timon/settings'));
 });
 
 test('Administration role (not superadmin) sees settings via page:/settings', async () => {

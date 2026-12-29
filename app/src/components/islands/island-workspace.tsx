@@ -100,7 +100,7 @@ import { usePreviousScope } from '@/hooks/use-previous-scope';
 import { rowHandover } from '@/lib/layout-handover';
 import { mergeAmbient, readAmbient, splitAmbient, type AmbientIslands } from '@/lib/island-ambient';
 import { sharedPinnedIslandsScope } from '@/lib/workspace-scope';
-import { navLabelKeyOf } from '@/plugins-client/nav';
+import { navLabelOf } from '@/lib/nav-labels';
 import { routeChatOfUrl } from '@/lib/chat-island-params';
 import { announceIslandWorkspace, publishIslandTabs, type IslandWorkspaceHandle } from '@/lib/island-bus';
 import { mayCloseTabs } from '@/lib/island-close';
@@ -2192,7 +2192,7 @@ export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | '
     }
   }, [update, pinnedUpdate]);
   const search = useSearchParams();
-  const labelKey = pathname ? navLabelKeyOf(pathname) : null;
+  const navLabel = pathname ? navLabelOf(pathname) : null;
   // `/chat?agent=…` is that agent's chat: its tab says who, not "Page". In a
   // split, the page's panel may keep another agent's conversation: the tab
   // names the agent it shows, as the panel reads it (TIM-0140).
@@ -2201,7 +2201,7 @@ export function IslandWorkspace(props: Omit<IslandWorkspaceViewProps, 'tree' | '
     : undefined;
   // `/islands/<id>` is a named arrangement's page: its tab carries that name.
   const arrangementName = useArrangementName(arrangementIdOf(pathname));
-  const routeTitle = routeAgent ?? arrangementName ?? (labelKey ? t(labelKey) : pathname === '/chat' ? t('islands.chat.title') : undefined);
+  const routeTitle = routeAgent ?? arrangementName ?? (navLabel ?? (pathname === '/chat' ? t('islands.chat.title') : undefined));
   return (
     <IslandWorkspaceView
       {...props}

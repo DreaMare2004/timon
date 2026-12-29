@@ -19,7 +19,8 @@ import { register, resetSlotsForTests, slotEntries, APP_CARD_SLOT } from '@/lib/
 import { setLocale } from '@/lib/i18n';
 import { AppCardHost, monogramInk } from './app-card';
 import { useAppCard, type AppCardValue } from './app-card-context';
-import { appCardApp, appStatus, connectorsInOrder, type AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import { appCardApp, appStatus, type AppView } from '@/components/plugins-area/connectors/catalogue';
+import { connectorsInOrder } from '../../../../plugins/mcp-apps/src/order';
 
 // The components are compiled with the classic JSX runtime under the test runner.
 (globalThis as { React?: typeof React }).React = React;
@@ -105,6 +106,19 @@ test('a logo is drawn from its path data in place of the monogram', () => {
   assert.match(html, /<path d="M1 1Z" fill="#FB275D"/);
   assert.doesNotMatch(html, />Ac</);
   assert.doesNotMatch(html, /acme\.example"/, 'the source of the mark is not painted');
+});
+
+test('an image fills the tile from a data: address, in place of the monogram', () => {
+  resetSlotsForTests();
+  setLocale('en');
+  const withImage: AppView = {
+    ...VIEW,
+    icon: { ...VIEW.icon, image: { type: 'webp', data: 'UklGRg==', source: 'https://acme.example/icon.png' } },
+  };
+  const html = renderToStaticMarkup(createElement(AppCardHost, { value: value(withImage) }));
+  assert.match(html, /<img src="data:image\/webp;base64,UklGRg=="/);
+  assert.doesNotMatch(html, />Ac</);
+  assert.doesNotMatch(html, /acme\.example\/icon\.png/, 'the source of the picture is never loaded');
 });
 
 test('the monogram ink reads on its colour', () => {

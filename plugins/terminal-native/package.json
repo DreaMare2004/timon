@@ -1,0 +1,32 @@
+{
+  "name": "@timon-ai/plugin-terminal-native",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+  },
+  "timon": {
+    "id": "terminal-native",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["behavior"],
+    "label": "Host terminal",
+    "description": "Opens a terminal or the file manager on this machine.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "hostCapabilities": ["gui"],
+    "system": ["agents", "host", "http", "kit", "projects", "settings"],
+    "license": {
+      "required": false
+    }
+  }
+}

@@ -233,7 +233,7 @@ function execute(trigger: Trigger, rendered: Rendered, input: TriggerInput, stat
       });
       // Same realtime ping as the notebook route: the open board refreshes.
       if (item.owner_user_id) {
-        publishPluginRealtime('@timon/kanban', 'project-todo.changed', { id: item.id }, { ownerUserId: item.owner_user_id });
+        publishPluginRealtime('kanban', 'project-todo.changed', { id: item.id }, { ownerUserId: item.owner_user_id });
       }
       state.lastTodo = { id: item.id, ownerUserId: item.owner_user_id };
       return item.id;

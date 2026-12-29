@@ -1,0 +1,106 @@
+{
+  "notifications": {
+    "kind": {
+      "alert": "Warnung",
+      "action_required": "Braucht dich",
+      "report": "Bericht"
+    },
+    "urgent": "Dringend",
+    "dismissed": "Verworfen",
+    "archiveTitle": "Benachrichtigungen — Archiv",
+    "loading": "Wird geladen…",
+    "empty": "Keine Benachrichtigungen.",
+    "emptyFiltered": "Keine Benachrichtigungen der hier angezeigten Arten.",
+    "prefs": {
+      "title": "Glockenmenü",
+      "hint": "Was das Glockenmenü und das Benachrichtigungs-Widget für dieses Konto auflisten.",
+      "types": "Angezeigte Arten",
+      "type": {
+        "action_required": "Brauchen dich",
+        "alert": "Warnungen",
+        "report": "Berichte"
+      },
+      "lastType": "Mindestens eine Art bleibt sichtbar.",
+      "max": "Höchstens anzeigen",
+      "maxRange": "Benachrichtigungen ({min}–{max})"
+    },
+    "sounds": {
+      "title": "Töne",
+      "hint": "Ein Ton, wenn etwas passiert, für dieses Konto. Ein geöffneter Tab oder ein Fenster spielt ihn ab, sobald du hineingeklickt hast.",
+      "volume": "Lautstärke",
+      "muted": "Stumm",
+      "sound": "Ton",
+      "listen": "{sound} anhören",
+      "enable": "Ton für „{event}“",
+      "event": {
+        "taskStarted": {
+          "label": "Aufgabe gestartet",
+          "description": "Eine deiner Kanban-Aufgaben beginnt zu laufen: einmal pro Aufgabe, nicht erneut bei einem neuen Versuch. Folgeschritte für Review, Merge und Doku bleiben stumm.",
+          "toast": "Auch eine Benachrichtigung zeigen",
+          "toastDescription": "Ein Hinweis auf dem Bildschirm mit dem Titel der Aufgabe, auch bei ausgeschaltetem Ton."
+        },
+        "taskDone": {
+          "label": "Aufgabe erledigt",
+          "description": "Eine Kanban-Aufgabe wird als erledigt markiert."
+        },
+        "taskBlocked": {
+          "label": "Aufgabe blockiert oder fehlgeschlagen",
+          "description": "Eine Kanban-Aufgabe hält an: blockiert, fehlgeschlagen oder ohne Kontingent."
+        },
+        "missionDone": {
+          "label": "Mission beendet",
+          "description": "Ein Agent beendet seinen Turn in einer Unterhaltung, die du begonnen hast — nicht die Missionen von Kanban-Aufgaben, die eigene Töne haben."
+        },
+        "approval": {
+          "label": "Freigabe nötig",
+          "description": "Ein Agent wartet auf dich: eine Berechtigungs- oder Fragekarte."
+        }
+      },
+      "toast": {
+        "taskStarted": "Aufgabe gestartet"
+      },
+      "custom": {
+        "option": "Meine Datei",
+        "browse": "Tondatei für „{event}“ wählen",
+        "clear": "{name} entfernen",
+        "error": {
+          "too_large": "Diese Datei ist größer als {kib} KiB.",
+          "too_long": "Dieser Ton ist länger als {seconds} Sekunden.",
+          "unsupported": "Dieser Browser kann die Datei nicht abspielen. Versuche WAV, MP3, OGG, FLAC oder M4A.",
+          "no_audio": "Keine Audioausgabe verfügbar.",
+          "failed": "Der Ton konnte nicht gespeichert werden. Versuche es erneut."
+        }
+      },
+      "name": {
+        "chime": "Glockenspiel",
+        "bell": "Glocke",
+        "pop": "Plopp",
+        "ping": "Ping",
+        "rise": "Aufstieg",
+        "fall": "Abstieg"
+      }
+    },
+    "bell": {
+      "open": "Benachrichtigungen",
+      "unread": "Benachrichtigungen — {count} ungelesen"
+    },
+    "ago": "her",
+    "feed": {
+      "markRead": "Als gelesen markieren",
+      "markAllRead": "Alle als gelesen markieren",
+      "seeAll": "Alle Benachrichtigungen ansehen",
+      "actionOnly": "Nur was dich braucht",
+      "actionOnlyHint": "Nur die Benachrichtigungen auflisten, die auf eine Aktion von dir warten",
+      "emptyActionOnly": "Nichts wartet auf dich."
+    }
+  },
+  "widgetCatalog": {
+    "bell": {
+      "title": "Benachrichtigungsglocke",
+      "description": "Eine Glocke mit der Zahl aktiver Benachrichtigungen; die Liste öffnet sich per Klick."
+    }
+  },
+  "widgets": {
+    "saveError": "Das Layout konnte nicht gespeichert werden. Bitte versuche es erneut."
+  }
+}

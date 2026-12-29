@@ -33,8 +33,9 @@ const { mountOfficialProviders } = await import('../../tests/helpers/official-pr
 await mountOfficialProviders();
 const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
 const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
-const { registerRoutes: registerKanbanRoutes } = await import('../plugins-bundled/kanban/routes.js');
-const { registerRoutes: registerProjectRoutes } = await import('../plugins-bundled/projects/routes.js');
+await import('../../tests/helpers/board.js');
+const { registerRoutes: registerKanbanRoutes } = await import('../../../plugins/kanban/src/routes.js');
+const { registerProjectRoutes } = await import('../plugins-bundled/agents/project-routes.js');
 const { dbApi } = await import('../db.js');
 const { issueMissionApiToken } = await import('./api-tokens.js');
 const { SESSION_COOKIE, hashSessionToken, issueSessionToken } = await import('./session.js');
@@ -221,6 +222,29 @@ test('a relaxed mission cannot hand a task or a role extra tools or a stdio serv
   dbApi.upsertProject('widen', { cwd: projectDir });
   await seedAgent('widen.coder', { cwd: projectDir });
   assertPersonOnly(await call('PATCH', '/api/projects/widen/roles/code', mission, { agent: 'widen.coder', mcp_servers: ['host-shell'] }), /role code mcp_servers attaches host-shell/);
+});
+
+test('a role keeps the servers a person gave it when a mission re-pins it, and a mission still cannot add one', async () => {
+  const projectDir = mkdtempSync(join(tmpdir(), 'timon-agent-widening-role-'));
+  dbApi.upsertProject('rolekeep', { cwd: projectDir });
+  await seedAgent('rolekeep.coder', { cwd: projectDir });
+  const path = '/api/projects/rolekeep/roles/code';
+  const pin = { agent: 'rolekeep.coder' };
+  assert.equal((await call('PATCH', path, person, { ...pin, mcp_servers: ['host-shell'] })).status, 200);
+
+  const kept = await call('PATCH', path, mission, { ...pin, model: 'sonnet' });
+  assert.equal(kept.status, 200, JSON.stringify(kept.json));
+  const roles = { code: { ...pin, model: 'sonnet', mcp_servers: ['host-shell'] } };
+  assert.deepEqual(kept.json.roles, roles);
+
+  assertPersonOnly(await call('PATCH', path, mission, { ...pin, mcp_servers: ['host-shell', 'not-declared-yet'] }), /role code mcp_servers attaches not-declared-yet/);
+  assert.equal((await call('PATCH', path, null, { ...pin, mcp_servers: [] })).status, 401);
+  assert.deepEqual((await call('GET', '/api/projects/rolekeep/roles', person)).json.roles, roles, 'a refused request writes nothing');
+
+  // Once cleared, nothing is held any more: the omission brings nothing back.
+  assert.equal((await call('PATCH', path, mission, { ...pin, mcp_servers: [] })).status, 200);
+  assert.deepEqual((await call('PATCH', path, mission, pin)).json.roles, { code: { ...pin, mcp_servers: [] } });
+  assertPersonOnly(await call('PATCH', path, mission, { ...pin, mcp_servers: ['host-shell'] }), /attaches host-shell/);
 });
 
 test('a relaxed mission cannot attach a skill that pre-authorises tools, at any scope', async () => {

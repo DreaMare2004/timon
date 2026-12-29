@@ -83,3 +83,12 @@ test('a dictation plugin publishes each engine with its egress, and its models p
   hosts.push('evil.example.com');
   assert.deepEqual(plugin.manifest?.dictation?.engines[1]?.egress, ['api.acme.com']);
 });
+
+test('the interface is told which browser half is a package of Timon, from what it asks of the platform', () => {
+  const served = { get: (id: string) => ({ id, url: `/plugins/${id}/client.js`, rev: '1', digest: 'd' }) as never };
+  const packaged = status({ id: 'tea-room', kind: 'widget', system: ['kit'], client: { slots: ['cockpit.widget'] } });
+  const other = status({ id: 'acme-tea', kind: 'widget', client: { slots: ['cockpit.widget'] } });
+  assert.equal(toPublicPlugin(packaged, served).client?.system, true);
+  assert.equal(toPublicPlugin(other, served).client?.system, undefined);
+  assert.equal(toPublicPlugin({ ...packaged, state: 'skipped' }, served).client, null, 'refused, for want of the signature: nothing to trust');
+});

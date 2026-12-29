@@ -1,6 +1,5 @@
-import { LicenseCapabilityError } from '../license/capabilities.js';
+import { LicenseCapabilityError, mutationLicenseState } from '../license/index.js';
 import { dbApi } from '../db.js';
-import { mutationLicenseState } from '../license/runtime.js';
 import { accountProviderHolder } from './account-provider-state.js';
 import { isPluginOwner } from './api-tokens.js';
 

@@ -171,7 +171,7 @@ test('a plugin put forward leads to its page, never into the plugin', () => {
   // Still reading the catalog: nothing is claimed either way.
   const pending = paint(DiscoverScreen, area([], [], { status: null, loading: true }));
   assert.doesNotMatch(pending, />Coming soon</);
-  assert.match(card(pending, 'timon-mail'), />Timon Mail</);
+  assert.match(card(pending, 'timon-mail'), /alt="Timon Mail"/);
 });
 
 test('the bento is there whatever the catalog answers, and the ranked sections only with data', () => {
@@ -264,18 +264,26 @@ test('the grid closes without a hole whatever is missing, wide and medium', () =
   assert.deepEqual(bentoSpans(['featured', 'featured', 'connectors'])[0], { columns: 7, mediumColumns: 12, rows: 2 });
 });
 
-test('the pictures of the shipped selection are in the package, light and dark, and load nothing', () => {
-  for (const { image } of SHIPPED_FEATURES) {
-    for (const path of image ? [image.light, image.dark] : []) {
+test('the pictures of the shipped selection are in the package, and the logo stands for the title', () => {
+  for (const { logo, image } of SHIPPED_FEATURES) {
+    for (const path of [logo.light, logo.dark, image.light, ...(image.dark ? [image.dark] : [])]) {
       const file = resolve(process.cwd(), 'public', `.${path}`);
       assert.ok(existsSync(file), path);
-      assert.ok(statSync(file).size < 20_000, `${path} is light`);
-      assert.doesNotMatch(readFileSync(file, 'utf8'), /<image|<script|href=|url\(\s*['"]?http/, `${path} loads nothing`);
+      const vector = path.endsWith('.svg');
+      assert.ok(statSync(file).size < (vector ? 20_000 : 200_000), `${path} is light`);
+      if (vector) assert.doesNotMatch(readFileSync(file, 'utf8'), /<image|<script|href=|url\(\s*['"]?http/, `${path} loads nothing`);
     }
   }
   const html = paint(DiscoverScreen, area([], []));
-  assert.match(html, /src="\/discover\/growth-studio-light\.svg"[^>]*data-mode="light"/);
-  assert.match(html, /src="\/discover\/growth-studio-dark\.svg"[^>]*data-mode="dark"/);
+  const sources = (id: string): string[] => [...card(html, id).matchAll(/<img src="([^"]+)"/g)].map((match) => match[1]!);
+  assert.deepEqual(sources('timon-mail'), [
+    '/discover/timon-mail-logo-dark.svg', '/discover/timon-mail-light.webp', '/discover/timon-mail-dark.webp',
+  ], 'white ink on the solid card, whatever the mode');
+  assert.deepEqual(sources('growth-studio'), [
+    '/discover/growth-studio-logo-light.svg', '/discover/growth-studio-logo-dark.svg', '/discover/growth-studio.webp',
+  ]);
+  assert.match(card(html, 'timon-mail'), /<h2><img [^>]*alt="Timon Mail"[^>]*><\/h2>/, 'the title still says the name');
+  assert.match(card(html, 'growth-studio'), /<h2><img [^>]*alt="Growth Studio"[^>]*data-mode="light"/);
 });
 
 test('results: the word marked, or said when the row does not show it', () => {

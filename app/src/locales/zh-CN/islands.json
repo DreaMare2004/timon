@@ -158,12 +158,5 @@
       "later": "向右移动 {title}",
       "moved": "已移动 {title}"
     }
-  },
-  "terminal": {
-    "island": {
-      "marker": "在工作区中打开",
-      "openedThere": "此会话已在工作区中打开。",
-      "show": "查看会话"
-    }
   }
 }

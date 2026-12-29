@@ -1,13 +1,12 @@
 {
   "apps": {
-    "loadFailed": "コネクタを読み込めませんでした。Timon が実行中か確認してから、ページを再読み込みしてください。",
-    "footer": "各コネクタは提供元がホストするリモート MCP サーバーで、エージェントが送る内容を受け取ります。使えるのは選んだエージェントだけです。ローカルの MCP サーバーしか読み込まないバックエンドのエージェントは、リモートコネクタを使いません。",
     "status": {
       "connected": "接続済み",
       "blocked": "名前が使用済み"
     },
     "action": {
-      "connect": "接続",      "disconnect": "切断"
+      "connect": "接続",
+      "disconnect": "切断"
     },
     "details": {
       "status": {
@@ -227,45 +226,71 @@
     "workspaceSaved": "ワークスペース {name} を保存しました",
     "workspaceDeleted": "ワークスペース {name} を削除しました"
   },
-  "agentsActions": {"createWorkspace": "ワークスペースを作成"},
-  "agentsWheel": {"label": "ワークスペースを選択", "all": "すべてのワークスペース", "card": "{name}：プロジェクト {projects} 件、エージェント {agents} 体", "projects": "プロジェクト {count} 件", "agents": "エージェント {count} 体", "edit": "{name} を編集", "fold": "ワークスペースのカードを折りたたむ", "unfold": "ワークスペースのカードを表示", "unfoldNamed": "{name}：ワークスペースのカードを表示"},
-  "agentsArrangement": {"label": "キャンバスの配置", "free": "自由なコンステレーション", "circle": "円", "line": "横一列", "orgChart": "組織図", "back": "{name}：もう一度選択すると{fallback}に戻ります"},
-  "agentsMobile": {"all": "すべて", "menu": "オプション", "help": "ヘルプ", "workspace": "ワークスペース：{name}。別のものを選ぶ", "close": "閉じる", "expandWorkspaces": "ワークスペースページを開く", "collapseWorkspaces": "ワークスペースのホイールに戻る", "carousel": "カルーセル", "slide": "カード", "slidePosition": "{index} / {count}"},
-  "agentsSearch": {"label": "エージェントを探す", "placeholder": "名前、プロジェクト、ワークスペース", "results": "一致するエージェント", "empty": "一致するエージェントはありません", "working": "作業中", "needsYou": "対応待ち", "resting": "待機中"},
-  "agentsHelp": {"searchCanvas": "F3、Ctrl+F、Ctrl+K または / でエージェントを検索します（Mac では Cmd）。", "searchProjects": "F3、Ctrl+F、Ctrl+K または / でプロジェクトを検索します（Mac では Cmd）。", "workspaceWheel": "下のカードを回す（ホイール、ドラッグ、矢印キー）かクリックしてワークスペースを選びます。上の矢印で折りたためます。", "workspaceMenu": "ワークスペースを右クリックすると、色の変更、名前の変更、そのワークスペースだけの表示ができます。", "emptyWorkspace": "空のワークスペースは回る地球儀で表示されます。", "label": "エージェントページのヘルプ", "title": "このページの使い方", "workspace": "ワークスペースはプロジェクトをまとめます。", "workspaceLead": "ワークスペースのリードエージェントがそのプロジェクトを調整します。", "project": "プロジェクトには 1 つ以上のエージェントがいます。", "projectLead": "プロジェクトのオーケストレーターがそのエージェントを調整します。", "free": "エージェントはプロジェクトに属さず自由でいられます。", "main": "上位のいないエージェントはメインオーケストレーターに報告します。", "drag": "エージェントを別のノードにドラッグすると紐付けられます。", "menuCanvas": "ノードや背景を右クリックすると操作が表示されます。", "menu": "背景を右クリックするか + ボタンで操作が表示されます。", "diagram": "ワークスペースに 2 つのプロジェクトとそのエージェントがあり、フリーのエージェントは外にいます。", "diagramWorkspace": "ワークスペース", "diagramProject": "プロジェクト", "diagramAgents": "エージェント", "diagramFree": "フリー"},
-  "vaultNotConfigured": "ノートを表示するには、設定でボールトを選択してください。",
-  "bots": {
-    "back": "戻る",
-    "botMenu": "{name} のメニュー",
-    "teamMenu": "チーム {team} のメニュー",
-    "noTeamYet": "チームはまだありません。下のバーから作成してください。",
-    "teamEmpty": "TIMはまだいません。TIMのメニューからここに移動してください。",
-    "noMatch": "一致するTIMはありません。",
-    "search": "検索",
-    "clearSearch": "検索をクリア",
-    "noTeam": "チームなし",
-    "newTeam": "新しいチーム",
-    "renameTeam": "チーム名を変更",
-    "deleteTeam": "チームを削除",
-    "teamName": "名前",
-    "create": "作成",
-    "save": "保存",
-    "teamCreated": "チームを作成しました",
-    "teamRenamed": "チームを保存しました",
-    "teamDeleted": "チーム「{team}」を削除しました — TIMは残り、チームなしになりました",
-    "teamsExplain": "同じチームのTIM同士は会話できますが、異なるチームのTIM同士は会話できません。",
-    "moveToTeam": "チームに移動",
-    "leaveTeam": "チームから外す",
-    "forbidden": "あなたのアカウントではチームを変更できません。",
-    "daemonUnreachable": "Timon に接続できません。",
-    "writeFailed": "変更が拒否されました。",
-    "newBot": "新しいTIM",
-    "emptyNoBots": "TIMはまだいません。作成してから、ここで会話してください。",
-    "talksWithTeam": "{bot} はチーム {team} に属しています。そのチームのTIMとだけ会話します。",
-    "talksWithAll": "{bot} はどのチームにも属していません。すべてのTIMと会話できます。",
-    "crossTeamRefused": "拒否: {from} と {to} は同じチームではありません。",
-    "emptyTitle": "会話するTIMを左から選んでください。",
-    "showRail": "TIM一覧を表示"
+  "agentsActions": {
+    "createWorkspace": "ワークスペースを作成"
+  },
+  "agentsWheel": {
+    "label": "ワークスペースを選択",
+    "all": "すべてのワークスペース",
+    "card": "{name}：プロジェクト {projects} 件、エージェント {agents} 体",
+    "projects": "プロジェクト {count} 件",
+    "agents": "エージェント {count} 体",
+    "edit": "{name} を編集",
+    "fold": "ワークスペースのカードを折りたたむ",
+    "unfold": "ワークスペースのカードを表示",
+    "unfoldNamed": "{name}：ワークスペースのカードを表示"
+  },
+  "agentsArrangement": {
+    "label": "キャンバスの配置",
+    "free": "自由なコンステレーション",
+    "circle": "円",
+    "line": "横一列",
+    "orgChart": "組織図",
+    "back": "{name}：もう一度選択すると{fallback}に戻ります"
+  },
+  "agentsMobile": {
+    "all": "すべて",
+    "menu": "オプション",
+    "help": "ヘルプ",
+    "workspace": "ワークスペース：{name}。別のものを選ぶ",
+    "close": "閉じる",
+    "expandWorkspaces": "ワークスペースページを開く",
+    "collapseWorkspaces": "ワークスペースのホイールに戻る",
+    "carousel": "カルーセル",
+    "slide": "カード",
+    "slidePosition": "{index} / {count}"
+  },
+  "agentsSearch": {
+    "label": "エージェントを探す",
+    "placeholder": "名前、プロジェクト、ワークスペース",
+    "results": "一致するエージェント",
+    "empty": "一致するエージェントはありません",
+    "working": "作業中",
+    "needsYou": "対応待ち",
+    "resting": "待機中"
+  },
+  "agentsHelp": {
+    "searchCanvas": "F3、Ctrl+F、Ctrl+K または / でエージェントを検索します（Mac では Cmd）。",
+    "searchProjects": "F3、Ctrl+F、Ctrl+K または / でプロジェクトを検索します（Mac では Cmd）。",
+    "workspaceWheel": "下のカードを回す（ホイール、ドラッグ、矢印キー）かクリックしてワークスペースを選びます。上の矢印で折りたためます。",
+    "workspaceMenu": "ワークスペースを右クリックすると、色の変更、名前の変更、そのワークスペースだけの表示ができます。",
+    "emptyWorkspace": "空のワークスペースは回る地球儀で表示されます。",
+    "label": "エージェントページのヘルプ",
+    "title": "このページの使い方",
+    "workspace": "ワークスペースはプロジェクトをまとめます。",
+    "workspaceLead": "ワークスペースのリードエージェントがそのプロジェクトを調整します。",
+    "project": "プロジェクトには 1 つ以上のエージェントがいます。",
+    "projectLead": "プロジェクトのオーケストレーターがそのエージェントを調整します。",
+    "free": "エージェントはプロジェクトに属さず自由でいられます。",
+    "main": "上位のいないエージェントはメインオーケストレーターに報告します。",
+    "drag": "エージェントを別のノードにドラッグすると紐付けられます。",
+    "menuCanvas": "ノードや背景を右クリックすると操作が表示されます。",
+    "menu": "背景を右クリックするか + ボタンで操作が表示されます。",
+    "diagram": "ワークスペースに 2 つのプロジェクトとそのエージェントがあり、フリーのエージェントは外にいます。",
+    "diagramWorkspace": "ワークスペース",
+    "diagramProject": "プロジェクト",
+    "diagramAgents": "エージェント",
+    "diagramFree": "フリー"
   },
   "workingAgents": {
     "options": "作業中エージェントのオプション",
@@ -294,18 +319,14 @@
   "nav": {
     "cockpit": "コックピット",
     "chat": "チャット",
-    "brain": "ブレイン",
     "agents": "エージェント",
-    "bots": "TIMs",
     "multichat": "マルチチャット",
-    "projects": "プロジェクト",
     "kanban": "Kanban",
     "git": "Git",
     "routines": "ルーティン",
     "triggers": "トリガー",
     "workflows": "ワークフロー",
     "memory": "メモリ",
-    "dreams": "ドリーム",
     "settings": "設定",
     "stats": "統計",
     "missions": "ミッション",
@@ -344,161 +365,18 @@
     }
   },
   "workflows": {
-    "agent": "パイロットエージェント",
-    "agentHint": "既存のエージェントです。キャンバスのチャットで応答し、実行のたびに起こされます。",
-    "agentRequired": "このワークフローを操縦するエージェントを選んでください。",
-    "noAgent": "エージェント未割り当て",
-    "agentSaveError": "エージェントを変更できませんでした。",
-    "runNeedsAgent": "実行する前に、設定でパイロットエージェントを割り当ててください。",
-    "runNeedsPublish": "バージョンを実行するにはワークフローを公開してください。",
-    "issuesTitle": "ワークフローはまだ実行できません。",
-    "issuesHint": "下のノードを修正してから、もう一度公開または実行してください。",
-    "triggerNativeHint": "このノードはネイティブトリガーです。ログ、レート制限、フィルターは「トリガー」ページにあります。",
-    "regenerateSecret": "署名シークレットを再生成",
-    "secretShownOnce": "署名シークレット (一度だけ表示): 送信元に渡してください。",
-    "secretError": "シークレットを再生成できませんでした。",
-    "title": "ワークフロー",
-    "description": "自律的なエージェントフローを構築、実行、検査します。",
-    "new": "新しいワークフロー",
-    "createTitle": "新しいワークフロー",
-    "create": "作成",
-    "name": "名前",
-    "slug": "ワークフローのスラッグ",
-    "slugHint": "小文字の英字、数字、ドット、ハイフン、アンダースコア。",
-    "creating": "作成中…",
-    "createError": "ワークフローを作成できませんでした。",
-    "notFound": "このワークフローは存在しません。",
-    "backToList": "ワークフロー一覧に戻る",
-    "emptyTitle": "ワークフローはまだありません",
-    "emptyHint": "ワークフローは、トリガー、エージェント、条件からなるグラフです。描いて公開すれば、実行ごとに各エージェントが何をしたかが表示されます。",
-    "neverRun": "未実行",
-    "runCount": "実行 {n} 回",
-    "draftOnly": "下書き",
-    "enabled": "有効",
-    "disabled": "無効",
-    "add": "追加",
-    "nodeCount": "ノード {n} 個",
-    "label": "ラベル",
-    "deleteNode": "ノードを削除",
-    "identityRef": "既存のエージェント",
-    "identityInline": "インラインのアイデンティティ",
-    "agentRef": "エージェント",
-    "agentRefHint": "config.json とシステムプロンプトは実行時に読み込まれ、下の設定がそれらを上書きします。",
-    "inline": "インラインのアイデンティティ",
-    "instructions": "指示",
-    "instructionsHint": "公開時に作成される一時エージェントのシステムプロンプト。",
-    "model": "モデル",
-    "modelInheritRef": "参照先エージェントのモデル",
-    "modelInheritPilot": "ワークフローを実行するミッションのモデル",
-    "reasoning": "推論",
-    "permissionMode": "権限モード",
-    "inherit": "継承",
-    "skills": "スキル",
-    "mcpServers": "MCP サーバー",
-    "allowedTools": "ツール",
-    "allowedToolsHint": "ツール名またはパターンをカンマ区切りで指定します。エージェント自身のリストと統合されます。",
-    "noCatalogue": "カタログにはまだ何もありません。",
-    "filter": "絞り込み…",
-    "execution": "実行",
-    "inputHint": "エージェントに送る指示。テンプレート: '{{input.x}}'、'{{vars.x}}'、'{{nodes.<id>.output}}'。",
-    "routesHint": "エージェントが ```json timon:output ブロック ('{ \"route\": \"…\" }') で選べる追加の出力ポート。",
-    "headersHint": "ボールトのシークレットは '{{secrets.NAME}}' としてヘッダーの値に入れます。URL や本文には決して入れません。",
-    "allowPrivateNetworkHint": "このマシン、ローカルネットワーク、Tailscale へのリクエストを許可します。有効にできるのは管理者のワークフローだけです。",
-    "completionHint": "turn: 最初のターン結果でノードが終了します。explicit: エージェントが `timon workflow node done` を呼び出します。",
-    "triggerState": "トリガー",
-    "triggerNotArmed": "公開時に作成されます。ネイティブトリガーを得るにはワークフローを公開してください。",
-    "webhookHint": "このネイティブルートに JSON 本文を POST し、そのシークレットで署名します (既定は Standard Webhooks)。",
-    "copied": "コピーしました",
-    "nextRun": "次回の実行",
-    "lastRun": "前回の実行",
-    "nativeStartedBy": "次のネイティブトリガーで開始されます:",
-    "nativeNone": "このノードを開始するネイティブトリガーはありません。トリガーに「ワークフローを実行」アクションを追加してください:",
-    "nativeOpen": "トリガーを開く",
-    "nativeDisabled": "オフ",
-    "connections": "接続",
-    "noConnections": "まだ接続されていません。ポートから別のノードへドラッグしてください。",
-    "incoming": "受信",
-    "outgoing": "送信",
-    "removeEdge": "接続を削除",
-    "ports": "ポート",
-    "edge": "接続",
-    "condition": "条件",
-    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
-    "conditionHint": "任意。パス、リテラル、== != < <= > >= contains matches exists、and / or / not。",
-    "loopEdge": "ループエッジ",
-    "loopHint": "このエッジを通るたびに、接続先とその後のノードが再実行されます (最大反復回数まで、上限 100)。",
-    "maxIterations": "最大反復回数",
-    "invalidJson": "無効な JSON です。",
-    "tidy": "整列",
-    "variables": "変数",
-    "variablesHint": "すべてのテンプレートと条件で '{{vars.name}}' として使えます。",
-    "noVariables": "変数はまだありません。",
-    "addVariable": "変数を追加",
-    "settings": "設定",
-    "settingsHint": "onError: fail は最初に失敗したノードで実行を停止し、continue は他のブランチを最後まで実行します。overlap: 実行がまだ有効なときにトリガーがどうするか。",
-    "runs": "実行",
-    "noRuns": "実行はまだありません。",
-    "runVersion": "v{n} を実行",
-    "neverPublished": "未公開",
-    "runDraft": "下書きを実行",
-    "publish": "公開",
-    "published": "v{n} を公開しました",
-    "publishError": "ワークフローを公開できませんでした。",
-    "runError": "実行を開始できませんでした。",
-    "deleteWorkflow": "ワークフローを削除",
-    "deleteConfirm": "「{name}」と、そのすべてのバージョンと実行を削除しますか？この操作は元に戻せません。",
-    "deleteError": "ワークフローを削除できませんでした。",
-    "save": {
-      "dirty": "未保存",
-      "saving": "保存中…",
-      "saved": "保存済み",
-      "error": "保存に失敗しました"
-    },
     "trace": "トレース",
     "allKinds": "すべて",
     "openChat": "チャットを開く",
     "openTrace": "トレースを開く",
-    "openRun": "実行を開く",
-    "wholeRun": "実行全体",
     "loadOlder": "古いスパンを読み込む (残り {count})",
-    "spansTruncated": "{total} 個のスパンのうち最新の {shown} 個を表示しています。ミッションを選ぶと、そのすべてのスパンを閲覧できます。",
-    "runSpansTruncated": "この実行の {total} 個のスパンのうち {shown} 個を表示しています: ワークフローのステップと、その他の最新のもの。",
     "spansPruned": "このミッションのタイムライン ({count} スパン) は保持期間により削除されました。ツール、エラー、所要時間は引き続き集計され、イベントもそのまま残っています。",
     "rebuildSpans": "タイムラインを再構築",
     "rebuildFailed": "タイムラインを再構築できませんでした。",
-    "tracePruned": "このトレースの古いスパン {count} 個が保持期間により削除されました。ミッションを選んでタイムラインを再構築してください。",
     "noSpans": "記録されたスパンはありません。",
-    "traceWaiting": "最初のスパンを待っています…",
     "noPayload": "ペイロードなし。",
     "input": "入力",
     "output": "出力",
-    "run": "実行",
-    "draft": "下書き",
-    "runNotFound": "この実行は存在しません。",
-    "backToBuilder": "ビルダーに戻る",
-    "cancelRun": "実行をキャンセル",
-    "cancelConfirm": "キャンセルを確認",
-    "cancelError": "実行をキャンセルできませんでした。",
-    "openInBuilder": "ビルダーで開く",
-    "noAgentNode": "このワークフローにはエージェントノードがありません。",
-    "traceNotFound": "このトレースは存在しません。",
-    "backToMissions": "ミッション",
-    "allMissions": "すべてのミッション",
-    "tasks": "タスク",
-    "messages": "メッセージ",
-    "mode": {
-      "graph": "グラフ",
-      "agent": "エージェント"
-    },
-    "status": {
-      "ok": "完了",
-      "running": "実行中",
-      "waiting": "待機中",
-      "error": "失敗",
-      "cancelled": "キャンセル済み",
-      "skipped": "スキップ",
-      "idle": "アイドル"
-    },
     "runStatus": {
       "pending": "キュー待ち",
       "running": "実行中",
@@ -527,224 +405,7 @@
       "node": "ノード",
       "workflow": "ワークフロー"
     },
-    "human": {
-      "title": "あなたの対応待ち",
-      "stale": "この質問はもう回答を待っていません。"
-    },
-    "kpi": {
-      "missions": "ミッション",
-      "tools": "ツール",
-      "errors": "エラー",
-      "duration": "所要時間",
-      "tokens": "トークン",
-      "cost": "コスト"
-    },
-    "facets": {
-      "agent": "エージェント",
-      "instructions": "指示",
-      "noInstructions": "指示はまだありません。",
-      "refInstructions": "@{agent} のシステムプロンプト (system-prompt.md)。",
-      "schedule": "スケジュール",
-      "noSchedule": "スケジュールトリガーはありません。",
-      "triggers": "トリガー",
-      "noTriggers": "接続されたトリガーはありません。",
-      "channels": "チャネル",
-      "channelWorkflow": "ワークフローエンジンが開始",
-      "channelChat": "実行後にチャットで再開可能",
-      "setIdentity": "アイデンティティを設定",
-      "memory": "メモリ",
-      "noMemory": "近くにメモリノードはありません。",
-      "memoryScope": "メモリのスコープ",
-      "tools": "ツール",
-      "inherited": "エージェントの設定から継承。",
-      "subagents": "サブエージェント",
-      "noSubagents": "サブエージェントはありません。",
-      "observed": "実行中に観測",
-      "skills": "スキル",
-      "noSkills": "スキルはありません。"
-    },
-    "buildWithAi": "AI で構築",
-    "resizeChat": "ワークフローチャットのサイズを変更",
-    "chatAgentError": "ワークフローエージェントを読み込めませんでした。",
-    "retryChatAgent": "再試行",
-    "architectError": "アーキテクトに接続できませんでした。",
-    "proposal": "提案",
-    "accept": "承認",
-    "reject": "却下",
-    "noDiff": "提案された変更はありません。",
-    "nodesAdded": "追加",
-    "nodesRemoved": "削除",
-    "nodesModified": "変更",
-    "openInCanvas": "キャンバスで開く",
-    "convertToWorkflow": "ワークフローに変換",
-    "convertConfirm": "このルーティンをワークフローに変換しますか？ルーティンは削除されず、無効になります。",
-    "widget": {
-      "title": "ワークフローの実行",
-      "all": "すべてのワークフロー",
-      "empty": "実行はまだありません。"
-    },
-    "palette": {
-      "search": "ノードを検索…",
-      "hint": "キャンバスにドラッグするか、クリックして選択範囲の隣に追加します。",
-      "noMatch": "一致するノードはありません。"
-    },
-    "cat": {
-      "trigger": "トリガー",
-      "agent": "エージェント",
-      "logic": "ロジック",
-      "action": "アクション",
-      "human": "人間",
-      "memory": "メモリ",
-      "end": "出力"
-    },
-    "cron": {
-      "hourly": "毎時",
-      "daily": "毎日 9:00",
-      "night": "毎晩 2:00",
-      "weekly": "月曜 9:00",
-      "monthly": "毎月 1 日"
-    },
-    "summary": {
-      "manual": "実行ボタン、CLI、API",
-      "noCron": "スケジュール未設定",
-      "webhook": "POST /api/triggers/hooks/…",
-      "noEvent": "イベント種別なし",
-      "explicit": "明示的な完了",
-      "noSkill": "スキル未設定",
-      "noExpr": "式なし",
-      "cases": "ケース {n} 個",
-      "noBin": "コマンドなし",
-      "noUrl": "URL なし",
-      "parallel": "すべての出力エッジに分岐",
-      "noQuestion": "質問なし",
-      "noDelay": "遅延なし",
-      "noTemplate": "テンプレートなし"
-    },
-    "fields": {
-      "slug": "ルート",
-      "auth": "署名",
-      "cron": "Cron",
-      "tz": "タイムゾーン",
-      "kind": "種別",
-      "filter": "フィルター",
-      "input": "指示",
-      "completion": "完了条件",
-      "routes": "出力ルート",
-      "timeoutMs": "タイムアウト (ms)",
-      "retries": "再試行",
-      "skillId": "スキル",
-      "expr": "式",
-      "on": "値のパス",
-      "cases": "ケース",
-      "bin": "コマンド",
-      "url": "URL",
-      "method": "メソッド",
-      "headers": "ヘッダー",
-      "allowPrivateNetwork": "プライベートネットワーク (管理者)",
-      "args": "引数",
-      "cwd": "作業ディレクトリ",
-      "env": "シークレット (名前)",
-      "mode": "モード",
-      "n": "N",
-      "question": "質問",
-      "options": "選択肢",
-      "type": "種類",
-      "title": "タイトル",
-      "body": "本文",
-      "scope": "スコープ",
-      "query": "クエリ",
-      "text": "テキスト",
-      "agent": "エージェント",
-      "project": "プロジェクト",
-      "role": "ロール",
-      "ms": "遅延 (ms)",
-      "template": "テンプレート",
-      "name": "名前",
-      "default": "既定値",
-      "description": "説明"
-    },
-    "settingsKeys": {
-      "maxParallel": "最大並列ノード数",
-      "onError": "エラー時",
-      "overlap": "重複時",
-      "timeoutMs": "実行のタイムアウト (ms)",
-      "maxCostUsd": "最大コスト (USD)"
-    },
-    "node": {
-      "trigger_manual": {
-        "label": "手動開始",
-        "desc": "実行ボタン、CLI、API。"
-      },
-      "trigger_schedule": {
-        "label": "スケジュール",
-        "desc": "ネイティブのスケジュール: タイムゾーン付きの cron 式。"
-      },
-      "trigger_webhook": {
-        "label": "Webhook",
-        "desc": "署名付きのネイティブ Webhook ルート。JSON 本文が入力になります。"
-      },
-      "trigger_event": {
-        "label": "イベント",
-        "desc": "ネイティブのイベントトリガー: ミッション完了、タスク完了、TO DO…"
-      },
-      "agent": {
-        "label": "エージェント",
-        "desc": "既存またはインラインのエージェントによるミッション。"
-      },
-      "skill": {
-        "label": "スキル",
-        "desc": "入力に 1 つのスキルを適用するエージェント。"
-      },
-      "condition": {
-        "label": "条件",
-        "desc": "式に対する true / false。"
-      },
-      "switch": {
-        "label": "スイッチ",
-        "desc": "一致したケースごとに 1 つのポート。"
-      },
-      "script": {
-        "label": "スクリプト",
-        "desc": "制限付きのコマンド。stdout が出力になります。"
-      },
-      "http": {
-        "label": "HTTP リクエスト",
-        "desc": "Web サービスへの制限付きの 1 回の呼び出し。レスポンスが出力になります。"
-      },
-      "parallel": {
-        "label": "並列",
-        "desc": "すべての出力エッジに分岐します。"
-      },
-      "join": {
-        "label": "合流",
-        "desc": "合流: all、any、または n 個のブランチ。"
-      },
-      "human": {
-        "label": "人間",
-        "desc": "質問して回答を待ちます。"
-      },
-      "notify": {
-        "label": "通知",
-        "desc": "通知センターへのレポートまたはアラート。"
-      },
-      "memory_read": {
-        "label": "メモリを読む",
-        "desc": "メモリのルールを検索します。"
-      },
-      "memory_write": {
-        "label": "メモリに書く",
-        "desc": "学びやルールを記録します。"
-      },
-      "wait": {
-        "label": "待機",
-        "desc": "一定時間停止します。再起動しても安全です。"
-      },
-      "output": {
-        "label": "出力",
-        "desc": "テンプレート化した出力で実行を終了します。"
-      }
-    },
-    "noMission": "開いているミッションはありません。"
+    "openInCanvas": "キャンバスで開く"
   },
   "session": {
     "logout": "サインアウト",
@@ -879,83 +540,10 @@
       "report": "レポート"
     },
     "urgent": "緊急",
-    "dismissed": "閉じました",
     "copy": "コピー",
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした (ブラウザーがクリップボードへのアクセスを拒否しました)",
-    "archiveTitle": "通知 — アーカイブ",
-    "loading": "読み込み中…",
-    "empty": "通知はありません。",
-    "emptyFiltered": "ここに表示する種類の通知はありません。",
-    "prefs": {
-      "title": "ベルのメニュー",
-      "hint": "このアカウントで、ベルのメニューと通知ウィジェットに表示する内容。",
-      "types": "表示する種類",
-      "type": {
-        "action_required": "要対応",
-        "alert": "アラート",
-        "report": "レポート"
-      },
-      "lastType": "少なくとも 1 種類は表示されます。",
-      "max": "最大表示数",
-      "maxRange": "件 ({min}〜{max})"
-    },
-    "sounds": {
-      "title": "サウンド",
-      "hint": "このアカウントで、何かが起きたときに鳴らすサウンド。開いているタブまたはウィンドウのうち 1 つで、一度クリックした後に再生されます。",
-      "volume": "音量",
-      "muted": "ミュート",
-      "sound": "サウンド",
-      "listen": "{sound} を試聴",
-      "enable": "「{event}」のサウンド",
-      "event": {
-        "taskStarted": {
-          "label": "タスク開始",
-          "description": "あなたの Kanban タスクが実行を開始したとき。タスクごとに 1 回で、再試行時には鳴りません。レビュー、マージ、ドキュメントの後続タスクは鳴りません。",
-          "toast": "通知も表示する",
-          "toastDescription": "サウンドがオフでも、タスクのタイトルを画面に表示します。"
-        },
-        "taskDone": {
-          "label": "タスク完了",
-          "description": "Kanban タスクが完了になったとき。"
-        },
-        "taskBlocked": {
-          "label": "タスクのブロックまたは失敗",
-          "description": "Kanban タスクが停止したとき: ブロック、失敗、クォータ切れ。"
-        },
-        "missionDone": {
-          "label": "ミッション終了",
-          "description": "あなたが始めた会話でエージェントがターンを終えたとき。Kanban タスクのミッションは別のサウンドがあるため対象外です。"
-        },
-        "approval": {
-          "label": "承認が必要",
-          "description": "エージェントがあなたを待っているとき: 権限カードや質問カード。"
-        }
-      },
-      "toast": {
-        "taskStarted": "タスク開始"
-      },
-      "custom": {
-        "option": "自分のファイル",
-        "browse": "「{event}」のサウンドファイルを選択",
-        "clear": "{name} を削除",
-        "error": {
-          "too_large": "このファイルは {kib} KiB を超えています。",
-          "too_long": "このサウンドは {seconds} 秒を超えています。",
-          "unsupported": "このブラウザーではこのファイルを再生できません。WAV、MP3、OGG、FLAC、M4A をお試しください。",
-          "no_audio": "利用できる音声出力がありません。",
-          "failed": "サウンドを保存できませんでした。もう一度お試しください。"
-        }
-      },
-      "name": {
-        "chime": "チャイム",
-        "bell": "ベル",
-        "pop": "ポップ",
-        "ping": "ピン",
-        "rise": "上昇",
-        "fall": "下降"
-      }
-    }
+    "empty": "通知はありません。"
   },
   "settings": {
     "title": "設定",
@@ -1185,44 +773,11 @@
       }
     }
   },
-  "orchestratorSelf": {
-    "state": "状態",
-    "rebuilding": "再ビルド…",
-    "since": "起動",
-    "mem": "メモリ",
-    "build": "ビルド",
-    "restartTitle": "オーケストレーターのプロセスを再起動します — 実行中のミッションはすべて終了します。確認が必要です。",
-    "rebuildTitle": "npm run build を実行し、ビルドが通れば再起動します — 実行中のミッションはすべて終了します。確認が必要です。",
-    "confirm": "確認しますか？",
-    "restarting": "再起動中…",
-    "restart": "再起動",
-    "building": "ビルド中…",
-    "rebuild": "再ビルド"
-  },
   "common": {
     "cancel": "キャンセル",
     "loading": "読み込み中…",
     "close": "閉じる",
     "save": "保存"
-  },
-  "gitRemoteCreate": {
-    "title": "リモートリポジトリを作成",
-    "repoName": "リポジトリ名",
-    "charsReplaced": "使用できない文字は「-」に置き換えられます",
-    "visibility": "公開範囲",
-    "private": "非公開",
-    "public": "公開",
-    "publicWarning": "公開 = 誰でもすぐにインデックス化・クローンできます。",
-    "publicWarningEnd": "と、履歴にシークレットが含まれていないことを確認してください。",
-    "description": "説明",
-    "optional": "任意",
-    "branchPushed": "プッシュするブランチ",
-    "becomesDefault": "リポジトリの既定ブランチになります。",
-    "commitsWillLeave": "最初のプッシュで {count} 件のコミットが送信されます。",
-    "account": "アカウント",
-    "unknown": "不明",
-    "creating": "作成中…",
-    "createAndPush": "作成してプッシュ"
   },
   "browserToggle": {
     "close": "ブラウザーを折りたたむ",
@@ -1416,6 +971,11 @@
     "countFailed": "失敗 {count}",
     "countRetrying": "再試行中 {count}",
     "countQueued": "待機中 {count}",
+    "listener": {
+      "connecting": "接続中",
+      "online": "オンライン",
+      "error": "未接続"
+    },
     "disabled": "無効",
     "handledBy": "担当: {agent}",
     "ownedBy": "所有者: {name}",
@@ -1546,7 +1106,7 @@
         "appearance": "外観",
         "language": "言語",
         "notifications": "通知",
-        "voice": "音声入力",
+        "voice": "音声",
         "terminal": "ターミナル"
       },
       "models": {
@@ -1606,7 +1166,7 @@
         "appearance": "テーマ ダーク ライト モード 色 配色 パレット 外観 見た目 スキン theme dark light colors",
         "language": "言語 ロケール 日本語 英語 翻訳 language locale english translation",
         "notifications": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound",
-        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live",
+        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話",
         "terminal": "シェル コンソール ターミナル フォント shell console pty font"
       },
       "models": {
@@ -1682,45 +1242,6 @@
     "backendDefault": "{backend} · 既定のモデル",
     "clear": "削除",
     "saveFailed": "フォールバックモデルを保存できませんでした"
-  },
-  "dreamsPage": {
-    "improve": "改善",
-    "opportunity": "機会",
-    "loadInstrError": "指示を読み込めませんでした",
-    "instrSaved": "指示を保存しました — 次のドリームから適用されます",
-    "loadError": "ドリームを読み込めませんでした",
-    "kept": "採用",
-    "rejected": "却下",
-    "snoozed": "スヌーズ",
-    "dreamStatus": "ドリーム {label}",
-    "dreamingToast": "ドリーム中… (最大数分)",
-    "failed": "失敗",
-    "dreamDone": "ドリーム完了: 改善 {improve} 件 + 機会 {opportunity} 件",
-    "dreamingEnabled": "ドリームを有効にしました — 今夜実行されます",
-    "dreamingDisabled": "ドリームを無効にしました (休暇中など) — 夜間の実行はありません",
-    "tabActive": "確認待ち",
-    "tabAccepted": "採用",
-    "tabSnoozed": "スヌーズ",
-    "tabRejected": "却下",
-    "toggleOnTitle": "ドリーム有効 — クリックで無効化 (休暇中など)",
-    "toggleOffTitle": "ドリーム無効 — クリックで再度有効化",
-    "dreamingOn": "ドリーム オン",
-    "dreamingOff": "ドリーム オフ",
-    "instructions": "指示",
-    "dreaming": "ドリーム中…",
-    "dreamNow": "今すぐドリーム",
-    "instrHelp1": "毎晩読み込まれる指示です。ドリームの内容 (現在の焦点、切り口、避けること) を方向づけます。セクション",
-    "instrHelp2": "出力形式は固定です。",
-    "saving": "保存中…",
-    "activeHelp": "毎晩ドリームで生まれたアイデアです。採用 = 自分でタスクにする (自動では何も実行されません)。スヌーズ = 14 日後に再表示。却下 = 今後提案されません。",
-    "noneActive": "確認するアイデアはありません。ドリームは今夜実行されます (または「今すぐドリーム」をクリック)。",
-    "nothingHere": "ここには何もありません。",
-    "effort": "労力",
-    "conviction": "確信度",
-    "source": "ソース",
-    "keep": "採用",
-    "snooze": "スヌーズ",
-    "reject": "却下"
   },
   "llmDialog": {
     "missingModel": "モデルがありません",
@@ -1944,7 +1465,9 @@
       "taskBlocked": "タスクがブロックされました",
       "taskReturn": "タスクの更新",
       "missionReturn": "ミッションの報告",
-      "agentMessage": "エージェントのメッセージ"
+      "agentNote": "エージェントへの連絡",
+      "agentMessage": "エージェントのメッセージ",
+      "welcomeRetry": "利用上限後の再試行"
     },
     "returnCard": {
       "details": "詳細",
@@ -1955,6 +1478,8 @@
       "inProgress": "進行中",
       "missionEnded": "ミッション終了",
       "missionFailed": "ミッション失敗",
+      "needsDecision": "判断が必要",
+      "noConclusion": "結論なしで停止",
       "verdictPass": "承認",
       "verdictChanges": "変更を要求",
       "verdictUnknown": "判定なし",
@@ -2178,11 +1703,9 @@
     "openRootInExplorer": "ルートをシステムのエクスプローラーで開く",
     "revealNoDesktop": "このファイルは Timon デーモンを実行しているコンピューターにありますが、そこには表示するためのデスクトップセッションがありません。そのコンピューターの Timon デスクトップアプリから開いてください。",
     "refreshFiles": "ファイルを更新",
-    "cannotOpen": "{path} を開けませんでした",
     "dirtyWorkingTreeConfirm": "作業ツリーに未コミットの変更があります (ファイル {count} 件)。それでも「{branch}」に切り替えますか？",
     "checkoutFailed": "チェックアウトに失敗しました",
     "refresh": "更新",
-    "clean": "クリーン",
     "occupiedByWorktree": "ワークツリーで使用中",
     "currentBranch": "現在のブランチ",
     "openInSystemExplorer": "システムのエクスプローラーで開く — {name}",
@@ -2199,10 +1722,6 @@
       "pathCopied": "パスをコピーしました",
       "pathCopyFailed": "パスをコピーできませんでした (ブラウザーがクリップボードへのアクセスを拒否しました)"
     },
-    "less": "閉じる",
-    "attachedClickToDetach": "割り当て済み — クリックで解除",
-    "clickToAttach": "クリックしてエージェントに割り当て",
-    "availableNatively": "Claude Code エージェントだけがネイティブに読み込み、Codex など他のバックエンドは読み込みません (割り当て不可)",
     "stepIndex": "ステップ {n}",
     "editAgent": "{name} を編集",
     "thinkingLabel": "推論",
@@ -2215,6 +1734,7 @@
     "originMissionReturn": "ミッションの報告",
     "originDispatcher": "タスクの指示",
     "originFork": "フォーク",
+    "originChannel": "メッセージング",
     "originSystem": "システム",
     "handover": {
       "titleRecovery": "ネイティブセッションを利用できません",
@@ -2376,8 +1896,6 @@
     "deactivate": "無効化",
     "restore": "復元",
     "switch": "それでも切り替える",
-    "convert": "変換",
-    "renew": "更新",
     "detach": "切り離す",
     "cut": "それでも中断",
     "discardChanges": "保存されていない変更を破棄しますか？",
@@ -2499,6 +2017,7 @@
     "permissionsSelfBadge": "独自に権限を管理",
     "permissionsSelfBadgeHint": "このエージェントはツール使用を自分で判断します: 自身の設定によるサンドボックスが適用され、TIMON は許可/拒否カードを表示しません。",
     "permissionModeLabel": "権限モード",
+    "permissionHintFree": "OpenCode の無料モデルでは、Timon はコマンドの実行前に確認します。バイパスモードでは確認なしで実行します。",
     "permissionModeIgnored": "このモードは無視されます: バックエンドは独自の権限設定を適用します。opencode の場合は、opencode.json ファイルの permission キーを編集してください。",
     "identifier": "技術的な識別子",
     "identifierHint": "フォルダー名。メッセージとタスクで使われます",
@@ -2510,9 +2029,6 @@
   "route": {
     "unknown": "{path} に登録されたページはありません。",
     "loading": "プラグインを読み込み中…",
-    "pluginOff": "このプラグインはオフです。",
-    "pluginOffHint": "{path} を使うには、Marketplace でオンにしてください。",
-    "openPlugins": "Marketplace を開く",
     "forbiddenTitle": "アクセス拒否",
     "forbidden": "このページを表示する権限がありません。"
   },
@@ -2524,21 +2040,9 @@
     "topbarCenterWidgets": "上部バーの中央"
   },
   "widgetCatalog": {
-    "botsRail": {
-      "title": "TIMs",
-      "description": "チーム別・プロジェクト別にまとめたTIMとプロジェクトのエージェント。選ぶとチャットが開きます。"
-    },
     "clock": {
       "title": "時計",
       "description": "時刻と日付。"
-    },
-    "dreams": {
-      "title": "ドリーム",
-      "description": "エージェントが夜の間に考え出した、確認待ちの改善と機会。"
-    },
-    "vault": {
-      "title": "ボールトのグラフ",
-      "description": "ナレッジボールトのノートとそのリンクをグラフで表示。"
     },
     "recentMissions": {
       "title": "最近のミッション",
@@ -2560,14 +2064,6 @@
       "title": "プロジェクトの TO DO",
       "description": "1 つのプロジェクトの TO DO ノート: 整理し、タスクにするか閉じるアイデア。"
     },
-    "workflowRuns": {
-      "title": "ワークフローの実行",
-      "description": "ワークフローの最新の実行と、それぞれの結果。"
-    },
-    "projects": {
-      "title": "プロジェクトの概要",
-      "description": "あなたのプロジェクト。クリックで「エージェント」にプロジェクトが開きます。"
-    },
     "workingAgents": {
       "title": "作業中のエージェント",
       "description": "作業中のエージェント (固定したものが先頭)。クリックでエージェントのチャットが開きます。オプション: すべてのエージェント、オーケストレーターのみ、プロジェクトごとにグループ化。"
@@ -2584,69 +2080,17 @@
       "title": "エージェントへの注入",
       "description": "エージェントの起動時に Timon が渡すすべて (ルール、メモリ、スキル)。挙動がずれるエージェントの理解に役立ちます。"
     },
-    "bell": {
-      "title": "通知ベル",
-      "description": "有効な通知の数を示すベル。クリックで一覧が開きます。"
-    },
-    "newAgentChat": {
-      "title": "新しいエージェントチャット",
-      "description": "別のエージェントのチャットカードを始めるための空白のカード。"
-    },
-    "agentChat": {
-      "title": "エージェントチャット",
-      "description": "コックピットから {agent} とチャットします。上部に他のエージェントのアバターを追加すると切り替えられます。"
-    },
     "missionsList": {
       "title": "ミッション一覧",
       "description": "チャットで開いているエージェントのミッション。選択、新規開始、停止ができます。"
-    },
-    "files": {
-      "title": "ファイル",
-      "description": "プロジェクトの作業フォルダーのファイルを閲覧・編集します。"
-    },
-    "gitBranches": {
-      "title": "ブランチ",
-      "description": "リポジトリの作業ツリーとブランチ: 変更の確認、ブランチの切り替え。"
-    },
-    "gitGraph": {
-      "title": "グラフ",
-      "description": "リポジトリのコミットグラフとブランチ、ワークツリー。"
-    },
-    "gitPublish": {
-      "title": "公開",
-      "description": "リポジトリの公開状況: リモート、プッシュ待ちのコミット、プッシュとフェッチ。"
     },
     "agentTasks": {
       "title": "エージェントのタスクリスト",
       "description": "進行中のミッションのためにエージェントが管理するチェックリスト。"
     },
-    "videoFactory": {
-      "title": "動画ファクトリー",
-      "description": "各動画ジョブの、現在のステップ内での進捗。"
-    },
-    "docker": {
-      "title": "Docker コンテナ",
-      "description": "プロジェクトのスタックが実行中か、どのローカル URL か、どのサービスが停止しているか。起動、再起動、停止ができます。"
-    },
-    "timonDaemon": {
-      "title": "Timon デーモン",
-      "description": "timon プロジェクト用の、Timon 自体の状態。"
-    },
     "missionDetails": {
       "title": "ミッションの詳細",
       "description": "チャットで開いているミッション: 状態、モデル、コスト。"
-    },
-    "agentSkills": {
-      "title": "エージェントのスキル",
-      "description": "チャットで開いているエージェントのスキル。オン・オフを切り替えられます。"
-    },
-    "mcpServers": {
-      "title": "MCP サーバー",
-      "description": "チャットで開いているエージェントの MCP サーバー。オン・オフを切り替えられます。"
-    },
-    "trace": {
-      "title": "ミッションのトレース",
-      "description": "チャットで開いているミッションの詳細なトレース: ターンとツール呼び出し。"
     }
   },
   "widgets": {
@@ -2704,7 +2148,6 @@
     "transparent": "透明な背景",
     "untitled": "タイトルを隠す",
     "detach": "タブを切り離す",
-    "manage": "管理",
     "tabs": "ウィジェット",
     "insert": "ここに挿入",
     "append": "下に追加",
@@ -3195,28 +2638,6 @@
     "transfer_pending": "以前のマシンのトークンがまだ期限切れになっていません。このマシンを有効化するまでお待ちください。",
     "transfer_pending_until": "以前のマシンのトークンがまだ期限切れになっていません: このマシンは {until} から有効化できます。"
   },
-  "todoOutcomes": {
-    "fieldResolution": "結果",
-    "resolutionHint": "変更のたびに、公開メモとともに作成者のチャネルで通知されます。有効な結果をクリックするとクリアされます。",
-    "resolutionClosesHint": "この結果はアイデアをクローズもします。公開メモとともに作成者のチャネルで通知されます。",
-    "fieldDuplicateOf": "重複元",
-    "duplicateOfInvalid": "TIM-0001 または SUG-0001 の形式で入力してください。",
-    "fieldPublicNote": "公開メモ",
-    "publicNotePlaceholder": "作成者への短いひとこと: 何が変わったか、何が足りないか…",
-    "publicNoteWarning": "アイデアの出所にかかわらず作成者に表示されます。非公開の詳細は説明欄に書いてください。",
-    "noteOnlyWarning": "メモは保存されますが作成者には通知されません — 通知するには、同時に結果を設定してください。",
-    "resolution": {
-      "fixed": "修正済み",
-      "declined": "見送り",
-      "duplicate": "重複",
-      "needs_info": "情報が必要",
-      "in_progress": "進行中",
-      "planned": "予定"
-    },
-    "save": "結果を保存",
-    "saved": "結果を保存しました",
-    "saveError": "結果を保存できませんでした"
-  },
   "projectTodo": {
     "detail": {
       "title": "アイデア #{id}",
@@ -3334,10 +2755,8 @@
       "close": "閉じる"
     },
     "choice": {
-      "title": "音声入力エンジン",
-      "intro": "{machine} で、チャットとコックピットの音声モードで音声入力を行うエンジン。",
+      "title": "エンジン",
       "auto": "自動",
-      "autoHint": "Timon 独自のエンジンを優先。ブラウザーでは、プラグインよりも先にブラウザーの認識機能を使います。",
       "webSpeech": "ブラウザー (Web Speech)",
       "webSpeechHint": "ブラウザーの音声認識機能。Chrome と Edge は音声をそれぞれのベンダーのサービスに送信します。",
       "unavailableOption": "{engine} (利用不可)",
@@ -3394,15 +2813,15 @@
       }
     },
     "settings": {
-      "title": "ローカルの音声入力 (デスクトップアプリ)",
+      "models": "モデル",
+      "manage": "管理",
       "description": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。一度だけダウンロードする {size} の音声モデルを使います。",
       "descriptionNoSize": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。一度だけダウンロードする音声モデルを使います。",
       "notDownloaded": "音声モデルはダウンロードされていません。",
       "delete": "音声モデルを削除"
     },
     "voice": {
-      "intro": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。音声モデルは一度だけダウンロードされ、このコンピューターに保存されます。",
-      "language": "音声入力の言語",
+      "language": "言語",
       "auto": "自動",
       "languageHint": "音声入力の言語は {language} です。インストールされていれば、その言語に最も強いモデルを使います。",
       "languageAutoHint": "「自動」ではモデルが言語を推測します。短い文では英語に切り替わることがあります。",
@@ -3494,10 +2913,8 @@
   },
   "voiceSettings": {
     "title": "音声入力",
-    "graceHint": "言いよどんでも音声入力は続きます: {seconds} 秒間無音が続くか、停止するとすぐに終了します。",
     "pushToTalk": "キーを押している間だけ話す",
     "pushToTalkDescription": "キーを押している間は音声入力が開き、離すとすぐに閉じます。オフの場合は、マイクボタンで切り替えます。",
-    "key": "キー",
     "keyDescription": "押し続けたいキーを押してください。Escape でキャンセル。文字を入力するキーは使えません — メッセージの入力を妨げるためです。",
     "changeKey": "キーを変更",
     "capturing": "キーを押してください…",
@@ -3597,6 +3014,7 @@
       "ok": "エンドポイントが応答し、キーを受け付けました。",
       "okModels": "エンドポイントが応答し、キーを受け付けました — モデルが {count} 個見つかりました。",
       "keyRefused": "エンドポイントは応答しましたが、キーを拒否しました (HTTP {status})。",
+      "managementKey": "これは管理キーです。他のキーを管理するためのもので、モデルは実行できません。通常の API キーを作成して使用してください。",
       "unreachable": "このアドレスから応答がありません。",
       "unexpected": "エンドポイントはモデル一覧に HTTP {status} を返しました: キーを確認できませんでした。",
       "noListing": "エンドポイントは応答しましたが、このアドレスではモデルを一覧表示しません — 下で自分で指定してください。"
@@ -3635,101 +3053,18 @@
       "tasks": "待機中のタスク"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live の会話",
-    "description": "自然なターン交代と割り込みで、ミッションと声で話せます。音声は OpenAI GPT-Live が担当し、作業と回答の記述はミッション自身のエージェントがチャットで行います。",
-    "enable": "会話モードを有効にする",
-    "enableDescription": "チャットのマイクの横に会話ボタンを追加します。試験的な機能です。Codex の ChatGPT サインインを使い、ご利用プランの上限内で動作します。",
-    "toggleFailed": "設定を変更できませんでした。",
-    "pace": "話す速さ",
-    "paceCalm": "ゆっくり",
-    "paceNormal": "標準",
-    "paceFast": "速い",
-    "codexChecking": "Codex を確認しています…",
-    "codexUnavailable": "Codex の状態を読み取れませんでした。",
-    "codexCliMissing": "このコンピューターに Codex CLI がインストールされていません。",
-    "codexCliOutdated": "Codex {version} は古すぎます。{required} 以降に更新してください。",
-    "codexNoAccount": "利用できる Codex アカウントがありません。",
-    "codexSignedOut": "Codex が ChatGPT でサインインしていません。",
-    "codexReady": "準備完了：ChatGPT のサインインを使用します（Codex {version}）。"
-  },
-  "gptLive": {
-    "start": "音声会話を開始 (GPT-Live)",
+  "voiceCall": {
+    "start": "音声会話を開始",
     "stop": "音声会話を終了",
     "connecting": "音声会話に接続中…",
     "live": "音声会話中",
-    "errorMic": "マイクへのアクセスが拒否されました。",
-    "errorGeneric": "音声会話を開始できませんでした: {detail}",
-    "errorDropped": "音声会話が中断されました。",
-    "mediaTitle": "Timon の音声会話",
-    "silent": "この端末では音声が再生されていません。",
-    "hear": "タップして音声を聞く",
-    "voiceTag": "音声",
-    "voiceUserHint": "GPT-Live の会話中に話した内容 (文字起こし)",
-    "voiceAgentHint": "GPT-Live が読み上げた内容"
-  },
-  "routinesPage": {
-    "edit": "ルーティンを編集",
-    "new": "新しいルーティン",
-    "close": "閉じる",
-    "name": "名前 *",
-    "namePlaceholder": "毎日のバックアップ、毎週の監査…",
-    "prompt": "プロンプト / タスクの説明 *",
-    "promptPlaceholder": "実行のたびにエージェントが行うこと",
-    "agent": "エージェント *",
-    "taskType": "タスクの種類",
-    "project": "プロジェクト (スラッグ、任意)",
-    "enabled": "有効",
-    "mcpServers": "各タスクの MCP サーバー",
-    "mcpServersHint": "タスクは MCP サーバーなしで開始します。各実行でエージェントが必要とするものを選んでください。",
-    "noMcpServers": "MCP サーバーが設定されていません",
-    "cancel": "キャンセル",
-    "saving": "保存中…",
-    "creating": "作成中…",
-    "save": "保存",
-    "create": "ルーティンを作成",
-    "updated": "ルーティンを更新しました",
-    "created": "ルーティンを作成しました",
-    "failed": "失敗しました: {status}",
-    "conversionFailed": "変換に失敗しました",
-    "workflowCreated": "ワークフローを作成しました"
+    "dictationStopped": "音声入力を停止しました: 音声通話がマイクを使用しています。",
+    "dictationBlocked": "音声通話がマイクを使用しています。音声入力するには通話を終了してください。",
+    "tag": "音声",
+    "userHint": "音声会話中に話した内容 (文字起こし)",
+    "agentHint": "音声会話中に読み上げた内容"
   },
   "triggersPage": {
-    "eventUnavailable": {
-      "event_not_registered": "このプラグインイベントは現在登録されていません。",
-      "owner_not_an_account": "このトリガーにはプラグインイベントを受け取るアカウントがありません。",
-      "owner_cannot_use_plugin": "トリガーの所有者はこのプラグインを使用できません。"
-    },
-    "title": "トリガー",
-    "redirecting": "ルーティンページは、トリガーの「ルーティン」タブになりました…",
-    "loopback": {
-      "none": "認証のないルートは、このマシン上からデーモンに直接行われた呼び出しにだけ応答します: トンネル経由で公開しないでください。"
-    },
-    "loading": "読み込み中…",
-    "forbidden": "あなたのアカウントではトリガーを管理できません (権限 triggers:manage)。",
-    "loadFailed": "トリガーを読み込めませんでした: {error}",
-    "deleteConfirm": "トリガー「{name}」を削除しますか？ログも一緒に削除されます。",
-    "deleted": "トリガーを削除しました",
-    "copyUrl": "Webhook のアドレスをコピー",
-    "urlCopied": "アドレスをコピーしました",
-    "copyFailed": "コピーに失敗しました: クリップボードが拒否しました。",
-    "byAgent": "作成: {agent}",
-    "auth": {
-      "github": "GitHub の署名",
-      "gitlab": "GitLab のトークン",
-      "standard": "Standard Webhooks",
-      "generic": "Timon の署名",
-      "none": "認証なし"
-    },
-    "events": {
-      "task_done": "タスク完了",
-      "task_blocked": "タスクのブロック",
-      "mission_complete": "ミッション終了",
-      "agent_message": "エージェントのメッセージ",
-      "notification": "通知",
-      "todo_done": "TO DO のアイデア完了",
-      "todo_resolved": "TO DO のアイデアの結果"
-    },
     "actions": {
       "todo": "TO DO のアイデア",
       "task": "エージェントのタスク",
@@ -3737,208 +3072,6 @@
       "workflow": "ワークフローを実行",
       "webhook": "Webhook (送信)",
       "script": "スクリプト (実行)"
-    },
-    "sources": {
-      "schedule": "スケジュール",
-      "webhook": "Webhook",
-      "event": "イベント"
-    },
-    "saved": "トリガーを保存しました",
-    "rotateConfirm": "「{name}」に新しいシークレットを設定しますか？現在のものはすぐに無効になるため、送信側を更新する必要があります。",
-    "rotateFailed": "デーモンがシークレットを返しませんでした",
-    "rotateOutboundConfirm": "「{name}」に新しい署名シークレットを設定しますか？受信側は新しいものを受け取るまで呼び出しを拒否します。",
-    "scriptApproval": {
-      "unapproved": "スクリプト未承認",
-      "changed": "承認後にスクリプトが変更されました",
-      "reapprove": "再承認",
-      "confirm": "「{name}」のスクリプトを現在の状態で承認しますか？次回以降の実行ではこれらのファイルが使われます。",
-      "done": "スクリプトを承認しました"
-    },
-    "secret": {
-      "title": "Webhook のシークレット",
-      "outboundTitle": "送信する呼び出しの署名シークレット",
-      "howtoOutbound": "受信側のサービスに貼り付けてください: すべての呼び出しには webhook-id、webhook-timestamp、webhook-signature が付きます (Standard Webhooks、この whsec_ シークレットによる \"id.timestamp.body\" の HMAC-SHA256)。Timon が受信する Webhook のシークレットではありません。",
-      "once": "今すぐコピーしてください: 二度と表示されません。紛失した場合は、Webhook に新しいものを設定してください。",
-      "label": "シークレット (マスク済み)",
-      "copy": "シークレットをコピー",
-      "copied": "シークレットをコピーしました",
-      "copyFailed": "コピーに失敗しました: シークレットはここに選択状態で表示されています — 閉じる前に手動でコピーしてください (Ctrl+C / ⌘C)。",
-      "revealedLabel": "シークレット (コピーに失敗したため表示)",
-      "done": "コピーしました",
-      "howto": {
-        "github": "GitHub: リポジトリの Settings → Webhooks → Add webhook。Payload URL: 下のアドレス、content type: application/json、Secret: これ。",
-        "gitlab": "GitLab: Settings → Webhooks。URL: 下のアドレス、Secret token: これ。GitLab はこれをそのまま送るため、傍受された呼び出しは再送できてしまいます: 送信側が提供していれば署名方式を選んでください。",
-        "standard": "Standard Webhooks (Svix、Clerk、Resend…): この署名シークレット (whsec_…) をプロバイダーのエンドポイント設定に貼り付けてください。",
-        "generic": "独自の送信側: X-Timon-Timestamp (Unix 秒) と X-Timon-Signature: sha256=<このシークレットによる \"timestamp.body\" の 16 進 HMAC-SHA256> を送信してください。5 分より古い呼び出しは拒否されます。",
-        "none": "シークレットなし: このルートは、このマシン上で行われた呼び出しにだけ応答します。"
-      }
-    },
-    "editor": {
-      "newTitle": "新しい {source} トリガー",
-      "editTitle": "{source} トリガーを編集",
-      "create": "トリガーを作成",
-      "refused": "デーモンが拒否しました: {error}",
-      "discardPrompt": "このトリガーへの変更を破棄しますか？",
-      "keepEditing": "編集を続ける",
-      "discard": "破棄",
-      "name": "名前 *",
-      "namePlaceholder": {
-        "schedule": "週次ダイジェスト",
-        "webhook": "GitHub の Issue",
-        "event": "ブロックされたタスクのアラート"
-      },
-      "tz": "タイムゾーン (任意)",
-      "tzHint": "IANA 名。空欄: デーモンのタイムゾーン。",
-      "slug": "ルート名 *",
-      "slugHint": "小文字の英字、数字、ハイフン。送信側が呼び出すアドレスの末尾になります。",
-      "auth": "認証",
-      "authHint": {
-        "github": "X-Hub-Signature-256: 本文の HMAC。シークレットは作成時に生成されます。",
-        "gitlab": "X-Gitlab-Token: シークレットそのもので、毎回の呼び出しで送信されます。",
-        "standard": "webhook-id、webhook-timestamp、webhook-signature ヘッダー、±5 分。",
-        "generic": "X-Timon-Timestamp と X-Timon-Signature、±5 分。",
-        "none": "送信元の証明なし: このマシン上からデーモンに直接行われた呼び出しだけを受け付けます。"
-      },
-      "event": "イベント",
-      "advanced": "レート制限と集約",
-      "rateLimit": "1 分あたりの呼び出し数 (既定 30)",
-      "coalesceKey": "集約キー (パス)",
-      "coalesceQuiet": "静止期間 (秒)",
-      "coalesceMax": "上限 (秒、任意)",
-      "coalesceHint": "同じ対象に関する呼び出しが集中した場合、静止期間の後にアクションを 1 回だけ実行します。収まらない集中も、上限に達した時点で 1 回実行されます。",
-      "enabled": "有効",
-      "noFilterForSchedule": "スケジュールはペイロードを受け取らないため、絞り込むものはありません。アクションに進んでください。",
-      "filterMode": "フィルター",
-      "filterModes": {
-        "none": "すべての呼び出し",
-        "simple": "条件",
-        "json": "JSON (詳細)"
-      },
-      "combine": "実行する条件",
-      "combineAll": "すべての条件に一致",
-      "combineAny": "いずれかの条件に一致",
-      "conditionPath": "条件 {n} のパス",
-      "conditionOp": "条件 {n} の演算子",
-      "conditionValue": "条件 {n} の値",
-      "removeCondition": "条件 {n} を削除",
-      "caseInsensitive": "大文字と小文字を区別しない",
-      "addCondition": "+ 条件",
-      "ops": {
-        "equals": "等しい",
-        "not_equals": "等しくない",
-        "contains": "含む",
-        "in": "いずれかである",
-        "regex": "一致する (正規表現)",
-        "exists": "存在する",
-        "missing": "存在しない"
-      },
-      "pathHint": "ペイロード内のドット区切りのパス: issue.title、commits.0.id。headers.X-GitHub-Event でヘッダーを読みます。「いずれかである」はカンマ区切りの値を受け取ります。",
-      "filterJson": "フィルター (JSON)",
-      "filterJsonHint": "'{\"op\", \"path\", …}' のリーフを '{\"all\": […]}'、'{\"any\": […]}'、'{\"not\": …}' で組み合わせます。",
-      "filterIgnored": "フィルターで除外された呼び出しには「ignored」と応答し、何も実行せずに記録します。",
-      "templateHint": "ペイロードの値は '{field.path}' で挿入します (例: '{issue.title}')。",
-      "variables": "ここで使えるもの:",
-      "untrusted": "ペイロードの値は信頼できない入力です: タスクのプロンプトには警告付きで渡され、エージェントはペイロードではなくここで選ばれます。",
-      "actionN": "アクション {n}",
-      "actionType": "アクション {n} の種類",
-      "webhookUrl": "アドレス (https) *",
-      "webhookHint": "Timon はここに '{type, timestamp, data}' を POST します。data は受信したままのペイロードで、保存時に一度だけ表示されるシークレットで署名されます。最大 10 回まで間隔を空けて再試行します。フィルターを通過したものはすべてこのマシンから送信されます。",
-      "removeAction": "削除",
-      "addAction": "+ アクション",
-      "todoText": "アイデア *",
-      "todoNotes": "メモ",
-      "project": "プロジェクト (スラッグ)",
-      "urgency": "緊急度",
-      "urgencyHint": "次のいずれかになる場合のみ保持されます: {list}。",
-      "agent": "エージェント *",
-      "agentHint": "タスクを受け取るエージェント。",
-      "taskType": "タスクの種類",
-      "taskTitle": "タスクのタイトル",
-      "taskPrompt": "プロンプト *",
-      "rawPrompt": "このプロンプトは、テンプレートも含めて書いたとおりに送信されます。",
-      "priority": "優先度",
-      "notifyTitle": "タイトル *",
-      "notifyBody": "本文",
-      "levelReport": "レポート",
-      "levelAlert": "アラート",
-      "urgent": "緊急",
-      "silentReturn": "報告を静かに",
-      "silentReturnHint": "エージェントの報告はタスクが置く場所 (アイデアのメモ、通知) に残り、オーケストレーターには上がりません。",
-      "workflow": "ワークフロー",
-      "workflowHint": "公開バージョンが実行され、ペイロードが実行の入力になります。",
-      "workflowUnpublished": "{name} (未公開)",
-      "workflowNode": "開始ノード",
-      "workflowNoEntry": "このワークフローには開始できるエントリーノード (手動、スケジュール、Webhook、イベント) がありません。",
-      "workflowsOff": "ワークフローモジュールがオフです: 再びオンにするまで、このアクションは何もしません。",
-      "scriptNote": "このマシンでプログラムを実行します。エージェントもモデルも使わないため、実行してもトークンを消費しません。設定できるのはあなただけで、エージェントにはできません。",
-      "scriptCommand": "プログラム *",
-      "scriptCommandHint": "PATH 上の名前、絶対パス、またはフォルダーからの相対パス。シェルは使いません: 使う場合は明示してください (bash、続いて引数として -c と 1 行)。",
-      "scriptArgs": "引数",
-      "scriptArgsHint": "1 行に 1 つ、そのまま渡されます。ペイロードの内容が挿入されることはありません。",
-      "scriptCwd": "フォルダー *",
-      "scriptCwdHint": "登録済みプロジェクト内の絶対パス。プログラムはそこで実行されます。",
-      "scriptEnv": "注入するシークレット",
-      "scriptEnvHint": "保管庫のシークレット名をカンマ区切りで (注入モード、グローバルまたはこのプロジェクトに付与済み)。値がログに表示されることはありません。",
-      "scriptTimeout": "時間制限 (秒)",
-      "scriptNotify": "失敗したら通知する",
-      "scriptOverlap": "前回の実行中でも次の実行の開始を許可する"
-    },
-    "errors": {
-      "name": "トリガーに名前を付けてください。",
-      "cron": "cron 式を入力してください。",
-      "slug": "ルート名: 小文字の英字、数字、ハイフンで、英字または数字から始めてください。",
-      "rateLimit": "1 分あたりの呼び出し数: 0 より大きい整数。",
-      "coalesceQuiet": "静止期間: 0.5〜3600 秒。",
-      "coalesceMax": "上限: 0.5〜86400 秒、または空欄。",
-      "path": "無効なパス: {path}",
-      "value": "{path} の条件: 値を入力してください。",
-      "filterJson": "フィルターが有効な JSON オブジェクトではありません。",
-      "noAction": "少なくとも 1 つのアクションを追加してください。",
-      "todoText": "アクション {n}: アイデアにはテキストが必要です。",
-      "webhookUrl": "アクション {n}: ユーザー名やパスワードを含まない https アドレス。",
-      "taskAgent": "アクション {n}: エージェントを選んでください。",
-      "taskPrompt": "アクション {n}: タスクにはプロンプトが必要です。",
-      "notifyTitle": "アクション {n}: 通知にはタイトルが必要です。",
-      "workflowTarget": "アクション {n}: ワークフローと開始ノードを選んでください。",
-      "scriptCommand": "アクション {n}: 実行するプログラムを指定してください。",
-      "scriptCwd": "アクション {n}: フォルダーは絶対パスである必要があります。",
-      "scriptEnv": "アクション {n}: 「{name}」はシークレット名ではありません (A-Z、0-9、_)。",
-      "scriptTimeout": "アクション {n}: 時間制限は 1〜{max} の整数 (秒) です。"
-    },
-    "status": {
-      "received": "受信",
-      "ignored": "無視",
-      "duplicate": "重複",
-      "coalesced": "集約",
-      "error": "エラー",
-      "rejected": "拒否",
-      "test": "テスト",
-      "dry_run": "ドライラン"
-    },
-    "test": {
-      "title": "サンプルを送信 — {name}",
-      "payload": "ペイロード (JSON、貼り付け)",
-      "headers": "ヘッダー (JSON、任意)",
-      "schedule": "スケジュールにはペイロードがありません: サンプルはクリックした時刻を使います。",
-      "execute": "アクションを実際に実行",
-      "dryRunHint": "ドライラン: アクションが作成するものを表示し、何も作成しません。",
-      "executeHint": "アクションは実際に実行され、呼び出しはテストとしてログに記録されます。",
-      "send": "サンプルを送信",
-      "badPayload": "ペイロードが有効な JSON ではありません。",
-      "badHeaders": "ヘッダー: テキスト値の JSON オブジェクト (例: '{\"X-GitHub-Event\": \"issues\"}')。",
-      "ignored": "フィルターがこのペイロードを除外します: 何も実行されません。",
-      "done": "作成しました ({id})"
-    },
-    "journal": {
-      "title": "ログ — {name}",
-      "hint": "最近の呼び出し: 受信、フィルターで無視、エラー、重複 (既に見た再送や再試行)…",
-      "refresh": "更新",
-      "empty": "呼び出しはまだありません。",
-      "payload": "受信したペイロード",
-      "scriptExit": "終了コード {code}",
-      "scriptTimedOut": "時間制限で停止",
-      "scriptNotStarted": "開始しませんでした",
-      "scriptDuration": "{s} 秒"
     }
   },
   "backendAccounts": {
@@ -4006,7 +3139,8 @@
     },
     "failure": {
       "expired": "サインインに時間がかかりすぎたため停止しました。最初からやり直してください。",
-      "cancelled": "サインインはキャンセルされました。",
+      "cancelled": "このサインインは、Timon の別のウィンドウまたはタブから停止されました。最初からやり直してください。",
+      "lost": "このサインインは Timon に残っていません。別の場所でやり直されたか、Timon が再起動しました。最初からやり直してください。",
       "code_rejected": "プロバイダーがそのコードを拒否しました。最初からやり直し、新しいページのコードを貼り付けてください。",
       "duplicate": "このサブスクリプションは、このマシンの別のアカウントですでにサインインしています。",
       "mismatch": "このアカウントは {identity} のものです: そのサブスクリプションでサインインするか、別のアカウントを追加してください。",
@@ -4019,12 +3153,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "claude.ai アカウントのコネクター — 読み取り専用",
         "hint": "claude が claude.ai アカウントから読み込みます — エージェントごとにチャットのサイドバーで切り替えます"
       },
       "claudeCli": {
-        "badge": "claude (ローカル設定)",
         "readOnly": "ローカルの claude 設定のサーバー — 読み取り専用",
         "hint": "claude がこのマシン上の自身の設定 (~/.claude.json、プロジェクトの .mcp.json、プラグイン) から読み込みます — エージェントごとにチャットのサイドバーで切り替えます"
       }
@@ -4032,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "会話のタイトル",
-    "description": "開いた会話には、最初の返信の終わりに短いタイトルが付き、ミッション一覧に表示されます。書くモデルを選んでください: 「自動」は会話のバックエンドで最も軽いモデルを使います。リモートで提供されるバックエンドではできません。",
+    "description": "開いた会話には、最初の返信が始まるときに短いタイトルが付き、ミッション一覧に表示されます。書くモデルを選んでください: 「自動」は会話のバックエンドで最も軽いモデルを使います。リモートで提供されるバックエンドではできません。",
     "quotaNote": "生成されるタイトルごとに選択したバックエンドのクォータまたはクレジットを消費し、会話の最初のメッセージがそのバックエンドに送信されます。",
     "model": "タイトルのモデル",
     "mode": "タイトルのモデル設定",
@@ -4093,6 +3225,10 @@
       "skip": "この手順をスキップ",
       "restart": "会話をやり直す",
       "skipFailed": "この手順をスキップできませんでした。しばらくしてからもう一度お試しください。",
+      "limit": {
+        "reached": "{name} が利用上限に達しました。",
+        "reachedUntil": "{name} が利用上限に達しました（再開: {time}）。"
+      },
       "tool_error": {
         "title": "アシスタントが Timon を使えません",
         "body": "リクエストが拒否されているため、アシスタントは自分のセットアップを完了できません。この手順をスキップしてください: 名前や性格は後からアシスタントのページで設定できます。"
@@ -4119,7 +3255,44 @@
     "voiceStop": "音声入力を停止",
     "send": "送信",
     "toTour": "Timon を見て回りましょう…",
-    "starting": "アシスタントを起動しています…",
+    "answerKept": "回答は保存されています。AI の準備ができしだい送信されます。",
+    "first": {
+      "asked": "{hello}{question}",
+      "hello": "{name}さん、こんにちは！",
+      "helloPlain": "こんにちは！",
+      "assist": {
+        "question": "何から始めましょうか？",
+        "week": "1 週間の予定を立てる",
+        "list": "ばらばらの ToDo リストを整理する",
+        "meeting": "会議の準備をする"
+      },
+      "code": {
+        "question": "どのプロジェクトを見ましょうか？",
+        "demo": "デモプロジェクト",
+        "demoHint": "私の仕事ぶりを見るための小さなプロジェクト",
+        "folder": "自分のコンピューターのフォルダー",
+        "folderHint": "パスを教えてください",
+        "page": "まだプロジェクトがないので、小さな Web ページを作る"
+      },
+      "watch": {
+        "question": "どのトピックを追いかけましょうか？",
+        "ai": "仕事における AI",
+        "news": "自分の業界のニュース",
+        "competitors": "競合他社"
+      },
+      "write": {
+        "question": "何を書きましょうか？",
+        "email": "書きにくいメール",
+        "post": "LinkedIn の投稿",
+        "minutes": "会議の議事録"
+      },
+      "custom": {
+        "question": "何をお手伝いしましょうか？",
+        "email": "メールを書く",
+        "week": "1 週間を整理する",
+        "show": "できることを見せて"
+      }
+    },
     "name": {
       "title": "アシスタントの名前は何にしますか？",
       "submit": "アシスタントに会う",
@@ -4134,6 +3307,15 @@
       "title": "アシスタントはまだ起動できません",
       "body": "Timon は AI モデルに接続できませんでした。{settingsPath} でモデルのアカウントが接続されているか確認してから、もう一度お試しください — またはこの手順をスキップして後で設定してください。",
       "retry": "もう一度試す"
+    },
+    "chooseAnother": "別の AI を選ぶ",
+    "failed": {
+      "signed_out": "{name} から応答がありませんでした。サインインしていません。",
+      "limit": "{name} から応答がありませんでした。現在、利用上限に達しています。",
+      "model": "{name} から応答がありませんでした。アシスタントのモデルは提供されていません。",
+      "unreachable": "{name} から応答がありませんでした。現在、サービスが応答していません。",
+      "missing": "{name} から応答がありませんでした。このコンピューターに見つかりません。",
+      "unknown": "{name} から応答がありませんでした。Timon は原因を特定できませんでした。"
     },
     "avatar": {
       "title": "写真を設定しますか？",
@@ -4176,6 +3358,25 @@
     "overlap": "重複実行を許可",
     "noAlert": "失敗時のアラートなし",
     "warning": "このプログラムはこのコンピューター上で、あなたの権限で、再確認なしに実行されます。ターミナルで自分でも実行するものだけを承認してください。"
+  },
+  "routineProposal": {
+    "badge": "ルーティン",
+    "title": "このルーティンを有効にしますか？",
+    "agent": "担当: {agent}",
+    "inZone": "{when}（{zone} の時刻）",
+    "project": "プロジェクト: {project}",
+    "taskType": "タスクの種類: {type}",
+    "tools": "追加ツール: {names}",
+    "skills": "追加スキル: {names}",
+    "mcpServers": "追加 MCP サーバー: {names}",
+    "strictAgent": "このエージェントのみで実行",
+    "turnOn": "有効にする",
+    "notNow": "今はしない",
+    "applied": "ルーティンを有効にしました",
+    "stateApplied": "有効",
+    "stale": "このカードは古くなっています。ルーティンが変更または削除されました。もう一度依頼するか、トリガーページで有効にしてください。",
+    "policyRefused": "現在の設定では、このエージェントはルーティンを実行できません。エージェントの役割と委任権限を確認してください。",
+    "forbidden": "このアカウントではルーティンを有効にできません（不足している権限: {reasons}）。"
   },
   "layoutProposal": {
     "alsoProjects": "同じページで次のプロジェクトにも適用: {names}。",
@@ -4289,8 +3490,6 @@
   "uiDocument": {
     "unavailable": "この Timon ではドキュメントがオフのため、これは表示できません。",
     "expired": "このドキュメントはもう保持されていません: 会話はしばらく前に終了しました。",
-    "dismissed": "このドキュメントは閉じられました。",
-    "answered": "回答済み",
     "enter": "ドキュメントを操作",
     "arm": "クリックしてドキュメントを使用",
     "neutralized": "このドキュメントがフォーカスを奪おうとしました。表示は続きますが、操作はできなくなりました。",
@@ -4298,7 +3497,6 @@
     "focusTaken": "このドキュメントがフォーカスを奪おうとしました。",
     "loadFailed": "このドキュメントを読み込めませんでした。",
     "left": "このドキュメントはページを離れたため、表示されなくなりました。",
-    "pending": "回答待ち",
     "fullscreen": "全画面",
     "exitFullscreen": "全画面を終了",
     "dismissPending": "回答せずに閉じる",
@@ -4372,22 +3570,6 @@
     "nudgeBody": "今すぐ圧縮すると、短いコンテキストで続けられます。",
     "nudgeAction": "圧縮"
   },
-  "pushToggle": {
-    "loading": "プッシュ…",
-    "unsupported": "ここではプッシュを利用できません: HTTPS のオリジン (例: Tailscale のアドレス) または localhost が必要です。",
-    "disabled": "サーバーでプッシュが設定されていません: VAPID キーがありません (TIMON_VAPID_PUBLIC_KEY と、保管庫の TIMON_VAPID_PRIVATE_KEY)。設定したらサービスを再起動してください。",
-    "denied": "このサイトの通知はブロックされています。ブラウザーの設定で再度許可してから、ページを再読み込みしてください。",
-    "serverRefused": "サーバーがサブスクリプションを拒否しました。",
-    "enabled": "このデバイスの通知をオンにしました。",
-    "disabledHere": "このデバイスの通知をオフにしました。",
-    "sent": "{count} 台のデバイスに送信しました。",
-    "failed": "失敗",
-    "on": "このデバイスの通知はオンです",
-    "off": "このデバイスの通知はオフです",
-    "test": "テスト",
-    "turnOff": "オフにする",
-    "turnOn": "このデバイスの通知をオンにする"
-  },
   "telemetrySettings": {
     "tab": "プライバシー",
     "title": "匿名の使用状況統計",
@@ -4397,31 +3579,9 @@
     "lockedConfig": "timon.config.json の telemetry.enabled で設定されています: そちらで変更してください。",
     "lockedConfigMalformed": "timon.config.json の telemetry.enabled が true でも false でもないため、共有はオフです。",
     "inactiveBuild": "この Timon のビルドは、この設定にかかわらず何も送信しません。",
-    "sentTitle": "送信されるもの",
-    "neverTitle": "送信されないもの",
     "learnMore": "プライバシーに関する通知を読む",
-    "loadFailed": "この設定を読み取れませんでした。",
     "saveFailed": "この設定を保存できませんでした。",
     "forbidden": "この設定を変更できるのは、この Timon の管理者だけです。"
-  },
-  "dockerPanel": {
-    "unreachable": "Docker デーモンに接続できません — コンテナの状態を読み取れません。",
-    "stack": "スタック",
-    "state": "状態",
-    "upCount": "{up}/{total} 実行中",
-    "url": "URL",
-    "building": "ビルド中…",
-    "rebuildContainer": "{name} を再ビルド",
-    "rebuildFailed": "再ビルド: {error}",
-    "restartContainer": "{name} を再起動",
-    "startContainer": "{name} を起動",
-    "start": "起動",
-    "starting": "起動中…",
-    "stop": "停止",
-    "stopping": "停止中…",
-    "restart": "再起動",
-    "rebuilding": "再ビルド中…",
-    "rebuildStack": "再ビルド (docker compose up -d --build、スタック全体)"
   },
   "mobileAgentList": {
     "open": "エージェント一覧",
@@ -4490,6 +3650,63 @@
       "progress": "ダウンロードの進行状況"
     }
   },
-  "agencyOffer": {"label": "パートナー", "title": "パートナープログラム", "status": {"none": "まだ応募していません", "sent": "応募を送信済み", "sentOn": "{date} に応募を送信", "pending": "応募は送信待ちです", "withdrawing": "取り下げは送信待ちです", "invalid": "応募が受け付けられませんでした。確認して再度応募してください", "refused": "応募は送信されていません。再度応募してください"}, "apply": "応募する", "update": "応募内容を更新", "withdraw": "応募を取り下げる", "more": "その他", "loadFailed": "パートナープログラムの応募を読み込めませんでした。", "failed": "リクエストを記録できませんでした。もう一度お試しください。", "withdrawn": "応募を取り下げました。", "recorded": "応募を記録しました。"},
-  "agencyApplication": {"title": "パートナープログラムに応募", "description": "エージェンシーについて教えてください。Timonチームからメールでご連絡します。", "agencyName": "エージェンシー名", "firstName": "名", "lastName": "姓", "email": "メールアドレス", "phone": "電話番号", "country": "国", "countryPlaceholder": "国を選択", "message": "メッセージ", "optional": "任意", "consent": "応募の処理のためにTimonがこの情報を使用することに同意します。", "privacyLink": "プライバシーポリシー", "submit": "応募を送信", "sending": "送信中…", "cancel": "キャンセル", "failed": "応募を記録できませんでした。もう一度お試しください。", "rejected": "応募は受け付けられませんでした。入力内容を確認して、もう一度お試しください。", "error": {"required": "必須項目です。", "tooLong": "{max}文字以内で入力してください。", "singleLine": "1行で入力してください。", "email": "有効なメールアドレスを入力してください。", "phone": "数字、スペース、+ ( ) . - のみ使用できます。", "country": "国を選択してください。", "consent": "応募するにはチェックを入れてください。"}}
+  "agencyOffer": {
+    "usage": {
+      "title": "Timonを誰のために使いますか？",
+      "optional": "任意",
+      "loadFailed": "回答を読み込めませんでした",
+      "solo": "自分のため",
+      "team": "チームや会社のため",
+      "agency": "自分のエージェンシーやクライアントのため",
+      "failed": "回答を保存できませんでした。もう一度お試しください。"
+    },
+    "label": "パートナー",
+    "title": "パートナープログラム",
+    "status": {
+      "none": "まだ応募していません",
+      "sent": "応募を送信済み",
+      "sentOn": "{date} に応募を送信",
+      "pending": "応募は送信待ちです",
+      "withdrawing": "取り下げは送信待ちです",
+      "invalid": "応募が受け付けられませんでした。確認して再度応募してください",
+      "refused": "応募は送信されていません。再度応募してください"
+    },
+    "apply": "応募する",
+    "update": "応募内容を更新",
+    "withdraw": "応募を取り下げる",
+    "more": "その他",
+    "loadFailed": "パートナープログラムの応募を読み込めませんでした。",
+    "failed": "リクエストを記録できませんでした。もう一度お試しください。",
+    "withdrawn": "応募を取り下げました。",
+    "recorded": "応募を記録しました。"
+  },
+  "agencyApplication": {
+    "title": "パートナープログラムに応募",
+    "description": "エージェンシーについて教えてください。Timonチームからメールでご連絡します。",
+    "agencyName": "エージェンシー名",
+    "firstName": "名",
+    "lastName": "姓",
+    "email": "メールアドレス",
+    "phone": "電話番号",
+    "country": "国",
+    "countryPlaceholder": "国を選択",
+    "message": "メッセージ",
+    "optional": "任意",
+    "consent": "応募の処理のためにTimonがこの情報を使用することに同意します。",
+    "privacyLink": "プライバシーポリシー",
+    "submit": "応募を送信",
+    "sending": "送信中…",
+    "cancel": "キャンセル",
+    "failed": "応募を記録できませんでした。もう一度お試しください。",
+    "rejected": "応募は受け付けられませんでした。入力内容を確認して、もう一度お試しください。",
+    "error": {
+      "required": "必須項目です。",
+      "tooLong": "{max}文字以内で入力してください。",
+      "singleLine": "1行で入力してください。",
+      "email": "有効なメールアドレスを入力してください。",
+      "phone": "数字、スペース、+ ( ) . - のみ使用できます。",
+      "country": "国を選択してください。",
+      "consent": "応募するにはチェックを入れてください。"
+    }
+  }
 }

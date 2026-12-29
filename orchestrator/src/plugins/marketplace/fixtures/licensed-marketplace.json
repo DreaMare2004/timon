@@ -1,0 +1,387 @@
+{
+  "version": 1,
+  "source": "docs/PRD-MARKETPLACE.md §11",
+  "contract": "Cross-repository contract, read by the timon daemon. Additive only.",
+  "durations": {
+    "grantSeconds": 60,
+    "licenceTokenSeconds": 900
+  },
+  "limits": {
+    "perMinute": {
+      "catalog": {
+        "ip": 120,
+        "licence": 120
+      },
+      "grant": {
+        "ip": 60,
+        "licence": 30
+      },
+      "archive": {
+        "ip": 60,
+        "licence": 30
+      },
+      "media": {
+        "ip": 600,
+        "licence": 300
+      }
+    },
+    "archivesPerLicencePerDay": 200
+  },
+  "access": [
+    {
+      "licence": "beta",
+      "plans": [
+        "beta*"
+      ],
+      "audiences": [
+        "beta",
+        "public"
+      ]
+    },
+    {
+      "licence": "developer",
+      "plans": [
+        "internal"
+      ],
+      "audiences": [
+        "pro",
+        "beta",
+        "public"
+      ]
+    }
+  ],
+  "exchanges": {
+    "index": {
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/licensed/catalog/index.json",
+        "headers": {
+          "Authorization": "Bearer <licence token, PRD-S0 §5.5>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "private, no-store",
+          "Vary": "Authorization"
+        },
+        "envelope": "as fixtures/catalog-index.json",
+        "payload": {
+          "schema": 1,
+          "kind": "catalog-index",
+          "seq": 5,
+          "generatedAt": "2026-12-24T00:00:00Z",
+          "expiresAt": "2026-12-27T00:00:00Z",
+          "plugins": [
+            {
+              "id": "team-notes",
+              "publisher": "timon",
+              "trust": "official",
+              "latest": {
+                "stable": "1.2.0",
+                "beta": null
+              },
+              "versions": [
+                {
+                  "version": "1.2.0",
+                  "channel": "stable",
+                  "sha256": "27bbaa69682d1fc544b3a1f96eaf6a2c2c2b7977c90453fc8515a49b6dd1a4e2",
+                  "size": 53213,
+                  "url": "https://timon-ai.com/api/v1/licensed/dl/team-notes/1.2.0.tgz",
+                  "contentHash": "276858dee4c8e3f34d48d61da8514eb6f133c9ce070ebd8a1ceb4e294e3b8b7e",
+                  "signatureKeyId": "timon-marketplace-test",
+                  "engines": {
+                    "node": ">=22"
+                  },
+                  "yanked": null,
+                  "apiVersion": 28,
+                  "permissions": [
+                    "storage"
+                  ],
+                  "publishedAt": "2026-12-20T10:00:00Z"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "card": {
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/licensed/plugins/team-notes",
+        "headers": {
+          "Authorization": "Bearer <licence token, PRD-S0 §5.5>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "private, no-store",
+          "Vary": "Authorization"
+        },
+        "body": {
+          "id": "team-notes",
+          "publisher": {
+            "handle": "timon",
+            "displayName": "Timon",
+            "verified": true
+          },
+          "trust": "official",
+          "label": "Team notes",
+          "description": "Shared notes for a project.",
+          "icon": "https://timon-ai.com/api/v1/licensed/media/team-notes/1.2.0/icon.svg",
+          "categories": [
+            "productivity"
+          ],
+          "keywords": [
+            "notes"
+          ],
+          "homepage": null,
+          "repository": null,
+          "support": null,
+          "license": "Proprietary",
+          "latest": {
+            "stable": "1.2.0",
+            "beta": null
+          },
+          "permissions": [
+            "storage"
+          ],
+          "installs": null,
+          "cover": "https://timon-ai.com/api/v1/licensed/media/team-notes/1.2.0/cover.png",
+          "screenshots": [
+            "https://timon-ai.com/api/v1/licensed/media/team-notes/1.2.0/cover.png"
+          ]
+        }
+      }
+    },
+    "versions": {
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/licensed/plugins/team-notes/versions",
+        "headers": {
+          "Authorization": "Bearer <licence token, PRD-S0 §5.5>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "private, no-store",
+          "Vary": "Authorization"
+        },
+        "body": {
+          "versions": [
+            {
+              "version": "1.2.0",
+              "channel": "stable",
+              "publishedAt": "2026-12-20T10:00:00Z",
+              "apiVersion": 28,
+              "engines": {
+                "node": ">=22"
+              },
+              "permissions": [
+                "storage"
+              ],
+              "size": 53213,
+              "yanked": null,
+              "releaseNotes": "First version for beta testers."
+            }
+          ]
+        }
+      }
+    },
+    "readme": {
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/licensed/plugins/team-notes/readme?v=1.2.0",
+        "headers": {
+          "Authorization": "Bearer <licence token, PRD-S0 §5.5>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "private, no-store",
+          "Vary": "Authorization"
+        },
+        "body": {
+          "version": "1.2.0",
+          "html": "<h1 id=\"readme-team-notes\">Team notes</h1>"
+        }
+      }
+    },
+    "image": {
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/licensed/media/team-notes/1.2.0/cover.png",
+        "headers": {
+          "Authorization": "Bearer <licence token, PRD-S0 §5.5>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "private, no-store",
+          "Vary": "Authorization",
+          "Content-Type": "image/png"
+        },
+        "body": "<bytes>"
+      }
+    },
+    "grant": {
+      "request": {
+        "method": "POST",
+        "path": "/api/v1/licensed/downloads",
+        "headers": {
+          "Authorization": "Bearer <licence token, PRD-S0 §5.5>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "pluginId": "team-notes",
+          "version": "1.2.0"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "private, no-store",
+          "Vary": "Authorization"
+        },
+        "body": {
+          "grant": "tmg_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "expiresAt": "2026-12-24T10:01:00Z",
+          "url": "https://timon-ai.com/api/v1/licensed/dl/team-notes/1.2.0.tgz",
+          "sha256": "27bbaa69682d1fc544b3a1f96eaf6a2c2c2b7977c90453fc8515a49b6dd1a4e2",
+          "size": 53213
+        }
+      }
+    },
+    "archive": {
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/licensed/dl/team-notes/1.2.0.tgz",
+        "headers": {
+          "Authorization": "Bearer <licence token, PRD-S0 §5.5>",
+          "X-Timon-Download-Grant": "tmg_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "private, no-store",
+          "Vary": "Authorization",
+          "Content-Type": "application/gzip",
+          "X-Timon-Archive-Sha256": "27bbaa69682d1fc544b3a1f96eaf6a2c2c2b7977c90453fc8515a49b6dd1a4e2"
+        },
+        "body": "<bytes>"
+      }
+    },
+    "revocations": {
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/licensed/catalog/revocations.json",
+        "headers": {
+          "Authorization": "Bearer <licence token, PRD-S0 §5.5>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "private, no-store",
+          "Vary": "Authorization"
+        },
+        "envelope": "as fixtures/revocations.json",
+        "payload": {
+          "schema": 1,
+          "kind": "revocations",
+          "seq": 7,
+          "generatedAt": "2026-12-24T00:00:00Z",
+          "expiresAt": "2026-12-27T00:00:00Z",
+          "entries": [
+            {
+              "id": "rev-6071829304a5",
+              "target": {
+                "type": "plugin",
+                "pluginId": "team-notes",
+                "version": "1.1.0"
+              },
+              "reason": "security",
+              "message": "Notes readable by other profiles; update to 1.2.0.",
+              "revokedAt": "2026-12-23T18:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    "keys": {
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/licensed/catalog/keys",
+        "headers": {
+          "Authorization": "Bearer <licence token, PRD-S0 §5.5>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Cache-Control": "private, no-store",
+          "Vary": "Authorization"
+        },
+        "body": {
+          "keys": [
+            {
+              "kty": "OKP",
+              "crv": "Ed25519",
+              "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "kid": "timon-marketplace-test",
+              "use": "sig",
+              "alg": "EdDSA",
+              "status": "active"
+            }
+          ],
+          "active": "timon-marketplace-test"
+        }
+      }
+    }
+  },
+  "refusals": {
+    "any": {
+      "when": "switch closed*, no licence, invalid or expired token, licence revoked, expired, suspended or of another plan, installation released or on another machine, unknown or forbidden plugin or version, grant missing, unknown, expired, used or issued to someone else, malformed request",
+      "note": "* once the application is reached; the proxy answers the 404 page of the site before that",
+      "status": 404,
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "Vary": "Authorization"
+      },
+      "body": {
+        "error": "not_found",
+        "message": "Not found."
+      }
+    },
+    "rate_limited": {
+      "status": 429,
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "Vary": "Authorization",
+        "Retry-After": "30"
+      },
+      "body": {
+        "error": "rate_limited",
+        "message": "Too many requests. Retry later."
+      }
+    },
+    "not_available": {
+      "status": 503,
+      "headers": {
+        "Cache-Control": "private, no-store",
+        "Vary": "Authorization",
+        "Retry-After": "60"
+      },
+      "body": {
+        "error": "not_available",
+        "message": "Not available right now. Retry later."
+      }
+    }
+  }
+}

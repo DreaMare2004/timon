@@ -2,28 +2,27 @@
 
 /**
  * The navigation of the area, the same everywhere: views, what a plugin or a
- * connector is for (where a skill comes from, on skills), then the modules, the
- * install of a file, a server to add and a skill to write or import.
+ * connector is for (where a skill comes from, on skills), then the install of a
+ * file. What else can be added, and the modules, are reached from their pages.
  */
 import type { ReactElement } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
-  Activity, AudioLines, Blocks, Briefcase, CodeXml, Compass, CreditCard, Database, Download, FolderGit2, Globe,
-  MessageCircle, Package, PackageCheck, Palette, PenLine, Plug, Plus, ScrollText, Users, type LucideIcon,
+  Activity, AudioLines, Blocks, Briefcase, CodeXml, Compass, CreditCard, Database, FolderGit2, Globe,
+  Megaphone, MessageCircle, Package, PackageCheck, Palette, PenLine, Telescope, Users, Workflow, type LucideIcon,
 } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { domainCounts, type BrowseDomain } from '@/lib/plugin-browse';
 import {
   browseHref, browseState, CONNECTORS_CONNECTED, CONNECTORS_HOME, connectorsLocation, listHref, PLUGINS_HOME,
-  PLUGINS_INSTALLED, pluginsLocation, SKILL_ORIGINS, SKILLS_HOME, SKILLS_IMPORT, skillsLocation, skillsOriginHref,
-  spaceOfPath, type SkillOrigin,
+  PLUGINS_INSTALLED, pluginsLocation, SKILL_ORIGINS, SKILLS_HOME, skillsLocation, skillsOriginHref, spaceOfPath,
+  type SkillOrigin,
 } from '@/lib/plugins-routes';
 import { usePluginsArea } from './area-data';
 import { useBrowseEntries, useSpaceRights } from './browse';
-import { useMayManageConnectors } from './connectors/access';
 import { useInstallFile } from './install-entry';
-import { useModulesGesture } from './modules-entry';
 import { proEntry } from './pro-entry';
+import { ownConnectors } from './connectors/source';
 import { originLabel } from './skills/source';
 import { useAreaSources } from './sources';
 import { SpaceNav, type SpaceEntry, type SpaceGesture, type SpaceModel } from './space-nav';
@@ -46,6 +45,9 @@ const DOMAIN_ICONS: Record<BrowseDomain, LucideIcon> = {
   data: Database,
   design: Palette,
   payments: CreditCard,
+  marketing: Megaphone,
+  research: Telescope,
+  automation: Workflow,
   other: Blocks,
 };
 
@@ -64,7 +66,6 @@ export function usePluginsNav(installFile: SpaceGesture | null): SpaceModel {
   const pathname = usePathname();
   const params = useSearchParams();
   const rights = useSpaceRights();
-  const mayManage = useMayManageConnectors();
   const { installed, views, catalogOn } = usePluginsArea();
   const sources = useAreaSources();
   const connectors = sources.connectors.items;
@@ -75,15 +76,17 @@ export function usePluginsNav(installFile: SpaceGesture | null): SpaceModel {
   const plugins = pluginsLocation(pathname);
   const mcp = connectorsLocation(pathname);
   const skill = skillsLocation(pathname);
-  const modules = useModulesGesture(space === 'plugins' && plugins.view === 'modules');
   const updates = rights.plugins ? views.filter((view) => view.update).length : 0;
-  const waiting = rights.connectors ? connectors.filter((entry) => entry.item.state === 'attention').length : 0;
+  // As on the "My connectors" tab: a failure of Claude's is nothing to fix here.
+  const waiting = rights.connectors ? ownConnectors(connectors).toFix.length : 0;
   const onDiscover = space === 'skills' ? skill.view === 'home'
     : space === 'connectors' ? mcp.view === 'home' : plugins.view === 'home';
-  // With the module off, the area's home is the installed list.
+  // With the module off, the area's home is the installed list. The modules are
+  // reached from that list: their page lights it.
   const onInstalled = space === 'connectors'
     ? mcp.view === 'connected'
-    : space === 'plugins' && (plugins.view === 'installed' || (plugins.view === 'home' && installed !== null && !catalogOn));
+    : space === 'plugins' && (plugins.view === 'installed' || plugins.view === 'modules'
+      || (plugins.view === 'home' && installed !== null && !catalogOn));
   // An item's page lights the domain it sits in.
   const domain = space === 'connectors' && mcp.view === 'item'
     ? entries.find((entry) => entry.key === `connector:${mcp.id}`)?.domain ?? null
@@ -116,38 +119,7 @@ export function usePluginsNav(installFile: SpaceGesture | null): SpaceModel {
   }
   if (rights.plugins) spaceViews.push(proEntry(space === 'plugins' && plugins.view === 'pro'));
 
-  const gestures: SpaceGesture[] = [];
-  if (rights.plugins) {
-    gestures.push(modules);
-    if (installFile) gestures.push(installFile);
-  }
-  if (rights.connectors && mayManage) {
-    gestures.push({
-      id: 'add-server',
-      href: `${CONNECTORS_HOME}?new=1`,
-      current: false,
-      icon: Plus,
-      label: t('pluginsArea.connectors.add'),
-      sheet: { icon: Plug, title: t('pluginsArea.mobile.server.title'), text: t('pluginsArea.mobile.server.text'), rank: 1 },
-    });
-  }
-  if (rights.skills) {
-    gestures.push({
-      id: 'create-skill',
-      href: `${SKILLS_HOME}?new=1`,
-      current: false,
-      icon: ScrollText,
-      label: t('pluginsArea.skills.create'),
-      sheet: { icon: ScrollText, title: t('pluginsArea.mobile.skill.title'), text: t('pluginsArea.mobile.skill.text'), rank: 2 },
-    }, {
-      id: 'import-skills',
-      href: SKILLS_IMPORT,
-      current: space === 'skills' && skill.view === 'import',
-      icon: Download,
-      label: t('pluginsArea.skills.import'),
-      sheet: { icon: Download, title: t('pluginsArea.mobile.import.title'), text: t('pluginsArea.mobile.import.text'), rank: 3 },
-    });
-  }
+  const gestures = rights.plugins && installFile ? [installFile] : [];
 
   // On skills the categories would have no effect: where they come from instead.
   if (space === 'skills') {

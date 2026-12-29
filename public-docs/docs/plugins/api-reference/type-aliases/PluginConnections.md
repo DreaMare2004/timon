@@ -9,6 +9,26 @@ Integration contracts and facades, available from apiVersion 3.
 
 ## Methods
 
+### access()
+
+> **access**(`connectionId`): `Promise`\<[`PluginConnectionAccess`](PluginConnectionAccess.md)\>
+
+API 41, `connections:read`. Who may talk to the agent through it. Read
+only: the owner is claimed, and people and places are allowed, by a person
+in Timon (`useMessagingConnections` in the browser).
+
+#### Parameters
+
+##### connectionId
+
+`string`
+
+#### Returns
+
+`Promise`\<[`PluginConnectionAccess`](PluginConnectionAccess.md)\>
+
+***
+
 ### create()
 
 > **create**(`input`): `Promise`\<[`PluginMessagingConnection`](PluginMessagingConnection.md)\>
@@ -158,6 +178,24 @@ secrets), with no messaging transport. `connections:register`, apiVersion 7.
 
 ***
 
+### remove()
+
+> **remove**(`connectionId`): `Promise`\<`void`\>
+
+API 41, `connections:write`. Stops the connection and forgets its people, places, conversations and receipts.
+
+#### Parameters
+
+##### connectionId
+
+`string`
+
+#### Returns
+
+`Promise`\<`void`\>
+
+***
+
 ### removeOwn()
 
 > **removeOwn**(`id`): `Promise`\<`void`\>
@@ -173,6 +211,24 @@ Delete the connection and its vault keys, under the same rules as `updateOwn`.
 #### Returns
 
 `Promise`\<`void`\>
+
+***
+
+### status()
+
+> **status**(`connectionId`): `Promise`\<[`PluginConnectionStatus`](PluginConnectionStatus.md)\>
+
+API 41, `connections:read`. Whether the connection receives.
+
+#### Parameters
+
+##### connectionId
+
+`string`
+
+#### Returns
+
+`Promise`\<[`PluginConnectionStatus`](PluginConnectionStatus.md)\>
 
 ***
 

@@ -71,7 +71,7 @@ const TREES = [
     modules: ['better-sqlite3'],
     standalone: {
       dir: join('.next', 'standalone'),
-      entries: [join('.next', 'timon', 'server.cjs'), join('.next', 'timon', 'workers', 'telegram-poll.cjs'), join('.next', 'timon', 'workers', 'mission-watcher.cjs')],
+      entries: [join('.next', 'timon', 'server.cjs'), join('.next', 'timon', 'workers', 'mission-watcher.cjs')],
       // The daemon runs the workers through `tsx` (`web-app/index.ts`,
       // `appEntryArgs`), a habit of Electron's Node 20, which could not
       // require() the ES modules jsdom loads. The server starts without it on

@@ -35,6 +35,7 @@ import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import type { TerminalOpenRequest } from '@/lib/terminal-web';
 import { cn } from '@/lib/utils';
+import { CARD_FIELD, cardFrameClass, useDockedCard } from './docked-card';
 
 const ICONS: Record<CommandDecision, typeof Check> = { allow: Play, paste: ClipboardPaste, deny: X };
 
@@ -47,7 +48,7 @@ export function CommandLine({ command }: { command: string }): ReactElement {
   return (
     <div className="flex min-w-0 items-start gap-1.5" data-command-line>
       {/* code-font: the shell command, shown exactly as it will be typed. */}
-      <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md bg-muted/50 px-2.5 py-1.5 font-mono text-[12px]">{command}</pre>
+      <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md bg-foreground/[0.06] px-2.5 py-1.5 font-mono text-[12px]">{command}</pre>
       <button
         type="button"
         onClick={() => void copy()}
@@ -77,6 +78,7 @@ export function CommandRequestCard({
   /** Test seam; the floating terminal's `openTerminalWindow` otherwise. */
   openTerminal?: (request: TerminalOpenRequest) => boolean;
 }): ReactElement {
+  const docked = useDockedCard();
   // What the daemon said since the event was replayed: a decision taken here,
   // or buttons narrowed since (Allow is offered only while an agent can run it).
   const [fresh, setFresh] = useState<CommandRequestView | null>(null);
@@ -162,28 +164,30 @@ export function CommandRequestCard({
   return (
     <div
       // Same columns as the bubbles above and below, avatar gutter included.
-      className="grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]"
+      className={docked ? 'min-w-0' : 'grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]'}
       // The deep-link of a notification looks for this attribute, as for a permission card.
       data-perm-id={shown.id}
       data-command-request={shown.status}
     >
-      {avatar ?? <span aria-hidden />}
+      {!docked && (avatar ?? <span aria-hidden />)}
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
-          <span className="text-[11.5px] font-medium text-foreground">{shown.agent}</span>
-          <span className="rounded bg-[hsl(var(--warning)/0.1)] px-1.5 py-0.5 text-[10px] lowercase text-[hsl(var(--warning))]">
-            {t('terminal.request.badge')}
-          </span>
-          <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{time}</span>
-        </div>
+        {!docked && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
+            <span className="text-[11.5px] font-medium text-foreground">{shown.agent}</span>
+            <span className="rounded bg-[hsl(var(--warning)/0.1)] px-1.5 py-0.5 text-[10px] lowercase text-[hsl(var(--warning))]">
+              {t('terminal.request.badge')}
+            </span>
+            <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{time}</span>
+          </div>
+        )}
         <div
           className={cn(
-            'flex flex-col gap-2 rounded-xl rounded-tl-sm border bg-card px-3.5 py-3 text-[13px] shadow-elev-1 transition-[border-color,box-shadow] duration-200 dark:bg-surface-2',
-            pending
+            'flex flex-col gap-2',
+            cardFrameClass(docked, pending
               ? 'border-[hsl(var(--warning)/0.5)]'
               : shown.status === 'deny'
                 ? 'border-border'
-                : 'border-[hsl(var(--success)/0.5)]',
+                : 'border-[hsl(var(--success)/0.5)]'),
             highlighted && 'ring-2 ring-[hsl(var(--warning))] shadow-[0_0_28px_hsl(var(--warning)/0.55)]',
           )}
         >
@@ -200,14 +204,15 @@ export function CommandRequestCard({
             </p>
           )}
           {pending ? (
-            <div className="flex flex-wrap items-center gap-2">
+            // While the output form is open, its own buttons are the ones to keep in view.
+            <div className="flex flex-wrap items-center gap-2" data-card-actions={reporting ? undefined : ''}>
               {shown.choices.map((decision) => {
                 const Icon = ICONS[decision];
                 return (
                   <Button
                     key={decision}
                     size="sm"
-                    variant={decision === 'deny' ? 'outline' : decision === 'paste' && shown.choices.includes('allow') ? 'outline' : 'default'}
+                    variant={decision === 'deny' ? 'flat' : decision === 'paste' && shown.choices.includes('allow') ? 'flat' : 'default'}
                     disabled={busy}
                     onClick={() => void decide(decision)}
                     data-decision={decision}
@@ -222,7 +227,7 @@ export function CommandRequestCard({
                 );
               })}
               {canReport && !reporting && (
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting(true)} data-action="ran" className="h-7 gap-1.5">
+                <Button size="sm" variant="flat" disabled={busy} onClick={() => setReporting(true)} data-action="ran" className="h-7 gap-1.5">
                   <CheckCheck className="size-3" />
                   {t('terminal.request.ran')}
                 </Button>
@@ -245,7 +250,7 @@ export function CommandRequestCard({
                 {t(`terminal.request.state.${shown.status}`)}
               </span>
               {canReport && !reporting && (
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting(true)} data-action="ran" className="h-7 gap-1.5">
+                <Button size="sm" variant="flat" disabled={busy} onClick={() => setReporting(true)} data-action="ran" className="h-7 gap-1.5">
                   <CheckCheck className="size-3" />
                   {t('terminal.request.ran')}
                 </Button>
@@ -263,15 +268,15 @@ export function CommandRequestCard({
                 placeholder={t('terminal.request.outputPlaceholder')}
                 aria-label={t('terminal.request.outputLabel')}
                 // code-font: pasted terminal output, shown as it will be read.
-                className="min-h-[88px] font-mono text-[12px]"
+                className={cn(CARD_FIELD, 'min-h-[88px] font-mono text-[12px]')}
               />
               <span className="text-[11px] text-muted-foreground">{t('terminal.request.outputHint')}</span>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2" data-card-actions>
                 <Button size="sm" disabled={busy} onClick={() => void report()} data-action="send-ran" className="h-7 gap-1.5">
                   <CheckCheck className="size-3" />
                   {t('terminal.request.ranSend')}
                 </Button>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting(false)} className="h-7 text-muted-foreground">
+                <Button size="sm" variant="flat" disabled={busy} onClick={() => setReporting(false)} className="h-7 text-muted-foreground">
                   {t('terminal.request.ranCancel')}
                 </Button>
               </div>

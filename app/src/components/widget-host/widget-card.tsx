@@ -54,7 +54,7 @@ function WidgetTab({ entry, selected, onSelect, panelId, side, count, attention 
     {cursor && <span aria-hidden data-cursor={cursor} className={cn('pointer-events-none absolute inset-y-0.5 z-10 w-[3px] rounded-full bg-primary shadow-[0_0_8px_hsl(var(--primary)/0.7)]', cursor === 'avant' ? '-left-[2px]' : '-right-[2px]')} />}
     <span data-tab-title="" className="min-w-0 max-w-40 truncate">{short ?? widget?.title}</span>
     {!!count && <span data-tab-count="" className="shrink-0 tabular-nums text-muted-foreground">{count}</span>}
-    {attention && <span aria-hidden data-tab-attention="" className="size-1.5 shrink-0 rounded-full bg-amber-500" />}
+    {attention && <span aria-hidden data-tab-attention="" className="size-1.5 shrink-0 rounded-full bg-warning" />}
   </button>;
 }
 

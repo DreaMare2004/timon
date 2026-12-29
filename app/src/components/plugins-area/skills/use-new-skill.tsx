@@ -1,6 +1,6 @@
 'use client';
 
-/** Creating a skill from a screen of the space; `?new=1` (the sidebar's "Create a skill") opens the form. */
+/** Creating a skill from a screen of the space; `?new=1` in the address opens the form. */
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { NewSkillDialog } from '@/components/skills/new-skill-dialog';

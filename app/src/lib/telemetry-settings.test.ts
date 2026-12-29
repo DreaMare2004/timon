@@ -8,7 +8,9 @@
 import './i18n-test-locales';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { FunctionComponent } from 'react';
 import { getLocale, setLocale, t } from './i18n';
+import { packagePart } from './package-client-test-dom';
 import {
   canReenableTelemetry, putTelemetryPreference, telemetryOffStatusKeys, telemetryStatusKeys, type TelemetryPreferenceView,
 } from './telemetry-preference';
@@ -75,7 +77,7 @@ test('the row: one "Turn off" at the right, and the forced refusal rendered as w
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { TelemetrySettings } = await import('../plugins-client/telemetry/settings');
+  const { TelemetrySettings } = await packagePart<{ TelemetrySettings: FunctionComponent }>('telemetry', ['settings.tsx']);
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => { root.render(React.createElement(TelemetrySettings)); });
 
@@ -83,7 +85,7 @@ test('the row: one "Turn off" at the right, and the forced refusal rendered as w
   await waitUntil(React.act, () => toggle() !== null, 'the row\'s action');
   const row = document.querySelector('[data-telemetry-row]')!;
   assert.match(row.textContent ?? '', new RegExp(t('telemetrySettings.statusOn').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.equal(toggle()!.textContent, t('telemetrySettings.turnOff'));
+  assert.equal(toggle()!.textContent, 'Turn off');
   assert.equal(row.querySelectorAll('button').length, 2, 'one action and the "…" menu, nothing else');
   assert.ok(!document.querySelector('[data-telemetry-settings] p:not([role="alert"])'), 'no paragraph on the page');
 
@@ -151,7 +153,7 @@ test('plugin off: Privacy paints the row itself, with "Turn the plugin back on" 
 
   await React.act(async () => { button()!.click(); });
   await waitUntil(React.act, () => changed === 1, 'the catalogue re-read');
-  assert.deepEqual(posts, [{ id: '@timon/telemetry', enabled: true }]);
+  assert.deepEqual(posts, [{ id: 'telemetry', enabled: true }]);
 
   refuse = true;
   await React.act(async () => { button()!.click(); });

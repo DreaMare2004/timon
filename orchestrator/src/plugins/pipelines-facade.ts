@@ -48,7 +48,7 @@ import {
   createPipeline, deletePipeline, getPipeline, getRunStatus, listPipelines, pipelineProjects, pipelineVisibleTo, runPipeline,
   type Pipeline, type PipelineDefinition,
 } from '../pipelines.js';
-import { projectRoleDenial } from '../plugins-bundled/kanban/project-role.js';
+import { projectRoleDenial } from '../kanban/project-role.js';
 import type { ProjectAction } from '../users/project-access.js';
 import {
   ownedByPlugin, PluginAutomationError, pluginOwnerOf, visibleTo, type AutomationCaller,

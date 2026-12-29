@@ -42,7 +42,8 @@ const { MarketplaceClient } = await import('../../plugins/marketplace/client.js'
 const { MarketplacePageCache } = await import('../../plugins/marketplace/pages.js');
 const { MarketplaceService } = await import('./service.js');
 const { registerRoutes } = await import('./routes.js');
-const { fetchProArchive, installedLicence } = await import('../../plugins/marketplace/pro-download.js');
+const { LicensedCatalog } = await import('../../plugins/marketplace/licensed.js');
+const { installedLicence } = await import('../../plugins/marketplace/pro-download.js');
 const { setLicenseState } = await import('../../license/runtime.js');
 const { unlicensed } = await import('../../license/license.js');
 const { BRAND } = await import('../../brand.js');
@@ -68,20 +69,25 @@ const future = catalogPackage({ id: 'future-plugin' });
 const other = catalogPackage({ id: 'queue-stats' });
 const risky = catalogPackage({ id: 'shell-helper', permissions: ['usage:read', 'host:exec'] });
 const pro = catalogPackage({ id: 'multi-user' });
-const PRO_URL = `${BRAND.catalogUrl}/dl/multi-user/1.0.0.tgz`;
-const STORAGE_URL = 'https://storage.example.net/signed/multi-user-1.0.0.tgz?sig=abc';
+const PRO_URL = `${BRAND.catalogUrl}/api/v1/licensed/dl/multi-user/1.0.0.tgz`;
+const GRANT_URL = `${BRAND.catalogUrl}/api/v1/licensed/downloads`;
+const GRANT = `tmg_${'A'.repeat(43)}`;
+/** Reserved to some licences without being Pro: its address alone says so. */
+const beta = catalogPackage({ id: 'beta-notes' });
 const index = CatalogIndexPayloadSchema.parse(indexPayload([
   indexPlugin(pkg), indexPlugin(revoked), indexPlugin(future, { apiVersion: 30 }), indexPlugin(other), indexPlugin(risky, {}, 'community'),
   { ...indexPlugin(pro, { url: PRO_URL }, 'official'), access: 'pro' },
+  indexPlugin(beta, { url: PRO_URL.replace('multi-user', 'beta-notes') }),
 ]));
 
-/** Every request a Pro download makes, and what the site answers the first one. */
-const proRequests: Array<{ url: string; authorization: string | null }> = [];
-const redirected = (): Response => new Response(null, { status: 302, headers: { location: STORAGE_URL } });
-let siteAnswer: () => Response = redirected;
+/** Every request a download under licence makes, and what the site answers the request for a grant. */
+const proRequests: Array<{ url: string; authorization: string | null; grant: string | null }> = [];
+const granted = (): Response => Response.json({ grant: GRANT });
+let siteAnswer: () => Response = granted;
 const site = async (url: string, init: RequestInit): Promise<Response> => {
-  proRequests.push({ url, authorization: new Headers(init.headers).get('authorization') });
-  return url === STORAGE_URL ? new Response(new Uint8Array(pro.tgz)) : siteAnswer();
+  const headers = new Headers(init.headers);
+  proRequests.push({ url, authorization: headers.get('authorization'), grant: headers.get('x-timon-download-grant') });
+  return url === PRO_URL ? new Response(new Uint8Array(pro.tgz)) : siteAnswer();
 };
 /** A token is only read for its expiry here: the site is the one that verifies it. */
 const LICENCE_TOKEN = `h.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.secret-signature`;
@@ -100,9 +106,9 @@ const installer = new CatalogInstaller({
     if (url === archiveUrl(risky)) return risky.tgz;
     throw new Error('unexpected download');
   },
-  downloadPro: (entry) => fetchProArchive(entry, {
+  downloadPro: (entry) => new LicensedCatalog({
     allowed: () => true, catalog: () => BRAND.catalogUrl, licence: installedLicence(), fetch: site,
-  }),
+  }).archive(entry),
   online: () => true,
   apiVersion: 29,
   timonVersion: '0.1.15',
@@ -283,6 +289,7 @@ test('a Pro plugin without a licence: neither the route nor the CLI makes a sing
       assert.match(String(res.json.message), /timon license activate/);
     }
     assert.equal((await post('/api/marketplace/install', { id: 'multi-user' }, null)).status, 401);
+    assert.equal((await post('/api/marketplace/install', { id: 'beta-notes' })).json.error, 'license_required');
     const cli = await cliInstall('multi-user');
     assert.equal(cli.code, 2);
     assert.match(cli.err, /Timon Pro/);
@@ -300,27 +307,26 @@ test('with a licence: the token goes to the official catalog only, and appears i
 
   // Each refusal of the site, as the route says it.
   for (const [status, error, answered] of [
-    [401, 'license_required', 403], [401, 'license_invalid', 403], [403, 'license_inactive', 403], [403, 'not_entitled', 403], [503, 'not_configured', 503],
+    [404, 'not_entitled', 403], [429, 'not_configured', 503], [503, 'not_configured', 503],
   ] as const) {
     proRequests.length = 0;
-    siteAnswer = () => new Response(JSON.stringify({ error }), { status });
+    siteAnswer = () => new Response('{"error":"not_found"}', { status });
     const res = await post('/api/marketplace/install', { id: 'multi-user' });
     assert.equal(res.status, answered, error);
     assert.equal(res.json.error, error);
     assert.doesNotMatch(JSON.stringify(res.json), /secret-signature/, error);
-    // A refused token is renewed and presented once more; nothing else is retried.
-    assert.equal(proRequests.length, error === 'license_invalid' ? 2 : 1, error);
+    assert.equal(proRequests.length, 1, error);
   }
 
   proRequests.length = 0;
-  siteAnswer = redirected;
+  siteAnswer = granted;
   const staged = await post('/api/marketplace/install', { id: 'multi-user' });
   assert.equal(staged.status, 201, JSON.stringify(staged.json));
   assert.deepEqual(proRequests, [
-    { url: PRO_URL, authorization: `Bearer ${LICENCE_TOKEN}` },
-    { url: STORAGE_URL, authorization: null },
+    { url: GRANT_URL, authorization: `Bearer ${LICENCE_TOKEN}`, grant: null },
+    { url: PRO_URL, authorization: `Bearer ${LICENCE_TOKEN}`, grant: GRANT },
   ]);
-  assert.doesNotMatch(JSON.stringify(staged.json), /secret-signature/);
-  assert.doesNotMatch(logged.join('\n'), /secret-signature/);
+  assert.doesNotMatch(JSON.stringify(staged.json), /secret-signature|tmg_/);
+  assert.doesNotMatch(logged.join('\n'), /secret-signature|tmg_/);
   sources.discard((staged.json.preview as { token: string }).token);
 });

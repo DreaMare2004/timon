@@ -25,6 +25,18 @@ export type PluginClientInfo = {
   slots: string[];
   /** Manifest permissions: the browser half gates the kinds that need one (`missions:transcript`). */
   permissions?: string[];
+  /**
+   * A running package that holds the system API, so one Timon vouches for
+   * (`systemAccess`): its browser half may take back the route and the widget
+   * places a module had before it became a package.
+   */
+  system?: true;
+  /**
+   * The release vouches for the files being served (`builtin.ts`). Not
+   * `PluginPublic.builtin`, which also marks a shipped package whose files were
+   * altered and that runs on another ground.
+   */
+  shipped?: true;
 };
 
 export type PluginPublic = {
@@ -121,8 +133,8 @@ export type PluginPublic = {
   /** `skipped:<code>` / reason for disabling / `failed`. `null` if it runs. */
   reason: string | null;
   /**
-   * Bundled only: the module runs, but a missing host capability takes part
-   * of it away (`ModuleDescriptor.recommends`). Absent otherwise.
+   * It runs, but a missing host capability takes part of it away
+   * (`kernel/degradation.ts`). Absent otherwise.
    */
   warning?: string;
   error: string | null;
@@ -139,6 +151,8 @@ export type PluginPublic = {
    * engine's `egress` changes — an engine never says it of itself. `null`
    * for any other plugin and for a bundled module.
    */
+  voice?: import('./manifest.js').PluginVoiceDecl;
+  speech?: import('./manifest.js').PluginSpeechDecl;
   dictation: { engines: PluginDictationEngineDecl[]; models: string | null } | null;
   /**
    * The parts of a mascot pack (API 15), as its manifest declares them. The
@@ -191,9 +205,12 @@ export function toPublicPlugin(
     state: status.state,
     reason: status.reason,
     error: status.error,
+    ...(status.warning ? { warning: status.warning } : {}),
     settings: [...(status.manifest?.settings ?? [])],
     webhooks: (status.manifest?.webhooks ?? []).map((w) => w.name),
     ...(status.backends ? { backends: status.backends.map((p) => ({ ...p })) } : {}),
+    ...(manifest?.voice && { voice: structuredClone(manifest.voice) }),
+    ...(manifest?.speech && { speech: structuredClone(manifest.speech) }),
     dictation: manifest?.kind.includes('dictation') && manifest.dictation
       ? {
         engines: manifest.dictation.engines.map((e) => ({ ...e, egress: Array.isArray(e.egress) ? [...e.egress] : e.egress })),
@@ -202,7 +219,7 @@ export function toPublicPlugin(
       : null,
     mascot: manifest?.mascot ? copyMascot(manifest.mascot) : null,
     client: bundle
-      ? { url: bundle.url, rev: bundle.rev, digest: bundle.digest, slots: [...(status.manifest?.client?.slots ?? [])], permissions: [...(status.manifest?.permissions ?? [])] }
+      ? { url: bundle.url, rev: bundle.rev, digest: bundle.digest, slots: [...(status.manifest?.client?.slots ?? [])], permissions: [...(status.manifest?.permissions ?? [])], ...(manifest?.system ? { system: true as const } : {}), ...(bundle.builtin ? { shipped: true as const } : {}) }
       : null,
   };
 }

@@ -44,6 +44,7 @@ const SLOTS: Readonly<Record<string, PlaceId>> = {
   'cockpit.widget': 'widget',
   'island.content': 'island',
   overlay: 'overlay',
+  'call.sphere.style': 'overlay',
   notices: 'notices',
   'notices.card': 'notices',
   'updates.banner': 'notices',

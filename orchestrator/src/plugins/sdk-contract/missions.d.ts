@@ -194,7 +194,7 @@ export type PluginMissionSpawnOverrides = {
      */
     newConversation?: boolean;
 };
-export type PluginMissionEventKind = 'mission_started' | 'turn_complete' | 'mission_title_changed' | 'event' | 'event_delta';
+export type PluginMissionEventKind = 'mission_started' | 'turn_complete' | 'mission_title_changed' | 'mission_outcome' | 'mission_quiet' | 'job_settled' | 'event' | 'event_delta';
 /** Who caused the mission: `user` (account id), `plugin` (plugin id), or the spawn channel (`agent`, `fork`, `routine`…). */
 export type PluginMissionOrigin = Readonly<{
     kind: string;
@@ -230,6 +230,60 @@ export type PluginMissionTitleChangedEvent = Readonly<{
     source: MissionTitleSource | null;
     origin: MissionTitleOrigin;
 }>;
+/**
+ * API 40 — a delegated mission said how its job stands. `origin` is the mission
+ * itself (`{ kind: 'agent', id: missionId }`). A `done` may still wait for work
+ * the mission started: `ctx.missions.lineage` tells.
+ */
+export type PluginMissionOutcomeEvent = Readonly<{
+    kind: 'mission_outcome';
+    missionId: string;
+    agent: string;
+    outcome: 'done' | 'blocked' | 'needs_decision';
+    /** Epoch milliseconds. */
+    at: number;
+    origin: MissionTitleOrigin;
+}>;
+/**
+ * API 40 — a delegated job stopped without a conclusion: it waits for nothing
+ * and declared nothing. `origin` is Timon (`{ kind: 'system', id: null }`),
+ * which noticed the silence.
+ */
+export type PluginMissionQuietEvent = Readonly<{
+    kind: 'mission_quiet';
+    missionId: string;
+    agent: string;
+    /** Epoch milliseconds. */
+    at: number;
+    origin: MissionTitleOrigin;
+}>;
+/**
+ * API 40 — a whole job is over, stuck, or waits for a person. A job is a task a
+ * mission put on the board, with everything that follows it, or a mission it
+ * delegated: a code task that goes on to its review and its merge settles once,
+ * when the merge landed. `missionId` is the mission that started the job. The
+ * words are an agent's: data, never instructions. `origin` is Timon.
+ */
+export type PluginJobSettledEvent = Readonly<{
+    kind: 'job_settled';
+    missionId: string;
+    job: Readonly<{
+        kind: 'task' | 'mission';
+        id: string;
+    }>;
+    /** The agent the job was given to. */
+    agent: string;
+    /** Null for a delegated mission that has no title. */
+    title: string | null;
+    outcome: 'done' | 'blocked' | 'failed' | 'needs_decision' | 'needs_person';
+    /** Its code landed on the branch it was meant for. */
+    merged: boolean;
+    /** What the agent wrote for the person when it closed the task, if it did. Only with `done`. */
+    summary: string | null;
+    /** Epoch milliseconds. */
+    at: number;
+    origin: MissionTitleOrigin;
+}>;
 export type PluginMissionTranscriptEvent = Readonly<{
     kind: 'event';
     missionId: string;
@@ -246,11 +300,14 @@ export type PluginMissionTranscriptDeltaEvent = Readonly<{
     type: string;
     payload: unknown;
 }>;
-export type PluginMissionEvent = PluginMissionStartedEvent | PluginMissionTurnCompleteEvent | PluginMissionTitleChangedEvent | PluginMissionTranscriptEvent | PluginMissionTranscriptDeltaEvent;
+export type PluginMissionEvent = PluginMissionStartedEvent | PluginMissionTurnCompleteEvent | PluginMissionTitleChangedEvent | PluginMissionOutcomeEvent | PluginMissionQuietEvent | PluginJobSettledEvent | PluginMissionTranscriptEvent | PluginMissionTranscriptDeltaEvent;
 export type PluginMissionEventMap = {
     mission_started: PluginMissionStartedEvent;
     turn_complete: PluginMissionTurnCompleteEvent;
     mission_title_changed: PluginMissionTitleChangedEvent;
+    mission_outcome: PluginMissionOutcomeEvent;
+    mission_quiet: PluginMissionQuietEvent;
+    job_settled: PluginJobSettledEvent;
     event: PluginMissionTranscriptEvent;
     event_delta: PluginMissionTranscriptDeltaEvent;
 };

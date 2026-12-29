@@ -20,7 +20,6 @@ import { PLATFORM_MODULES } from '@/lib/plugin-host/modules';
 import { PlatformGlobals } from '@/lib/plugin-host/platform-globals';
 import { ClientPluginHost } from '@/lib/plugin-host/client-plugin-host';
 import { SettingsDialogHost } from '@/components/settings/settings-dialog-host';
-import { ForgeProposalDialogHost } from '@/plugins-client/kanban/forge-proposal-host';
 import { FirstRunGate } from '@/components/first-run-gate';
 import { FIRST_RUN_ALLOWED, FIRST_RUN_SCHEME_KEY } from '@/lib/first-run-gate';
 import { BetaLockScreen } from '@/components/beta-lock-screen';
@@ -36,6 +35,7 @@ import { UnsavedDocumentDialog } from '@/components/chat/unsaved-document-dialog
 import { ConfirmDialogHost } from '@/components/confirm-dialog/confirm-dialog';
 import { AgentImportFolderPicker } from '@/components/agent-import-folder-picker';
 import { NoticesHost } from '@/components/notices/notices-host';
+import { CallFrameHost } from '@/components/call/call-frame-host';
 import { ComputerUseIndicator } from '@/components/computer-use-indicator';
 import { UpdatePreviewHost } from '@/components/updates/update-preview-host';
 import { MainWindowOnly } from '@/components/standalone/main-window-only';
@@ -380,10 +380,13 @@ export default async function RootLayout({
           {/* Shown only while an agent controls the mouse and keyboard, with
               the stop button. Then the update window's preview
               (`?update-preview=1`): paints nothing unless the address asks
-              for it. Neither belongs in a standalone app's window. */}
+              for it. None of this belongs in a standalone app's window. */}
           <MainWindowOnly>
             <ComputerUseIndicator />
             <UpdatePreviewHost />
+            {/* The voice call, held outside the pages: going from one to
+                another neither mounts its bubble again nor cuts it. */}
+            <CallFrameHost />
           </MainWindowOnly>
           {/* "Save changes?" before a document closes: asked by an island
               tab that may be unmounted, so it lives here, once. */}
@@ -405,11 +408,6 @@ export default async function RootLayout({
               first open, like the agent editor's form. */}
           <Suspense fallback={null}>
             <SettingsDialogHost />
-          </Suspense>
-          {/* "Publish on GitHub", same reason: the notification card of a
-              proposal opens it over any page, by `?forge-proposal=`. */}
-          <Suspense fallback={null}>
-            <ForgeProposalDialogHost />
           </Suspense>
         </BackgroundProvider>
         </ThemeProvider>

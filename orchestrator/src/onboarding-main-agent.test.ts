@@ -13,6 +13,7 @@
  *   3. a name a human types ("Nova, mon assistante") becomes a valid agent
  *      name instead of a rejection.
  */
+import { createTestAccount } from '../tests/helpers/accounts.js';
 import './test-home.js';
 import { test } from 'node:test';
 import fs from 'node:fs';
@@ -137,18 +138,20 @@ test('skipping keeps the seeded agent and closes the step', () => {
  * a refusal test: an anonymous caller or a restricted token must not be able to
  * close someone else's onboarding — and the refusal must leave the step open.
  */
-test('skipping over HTTP is refused to an anonymous caller and a restricted token, and changes nothing', async () => {
+test('skipping over HTTP, and the first question of the person signed in, are refused to an anonymous caller and a restricted token, and changes nothing', async () => {
   reset();
   dbApi.setSetting(TEAM_STATE_KEY, JSON.stringify({ status: 'pending' }));
   assert.equal(mainAgentOnboardingPending(), true);
   const { default: express } = await import('express');
   const { registerRoutes } = await import('./plugins-bundled/http/routes.js');
   const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
+  const person = dbApi.getUserById(createTestAccount(dbApi, { email: 'first-question@example.com', name: 'Camille Dupont', passwordHash: 'x', isSuperadmin: true }).id)!;
   const app = express();
   app.use(createDaemonAuthMiddleware({ token: 'test-operator', required: true }));
   app.use(express.json());
   app.use((req, _res, next) => {
     if (req.headers['x-test-restricted']) req.auth = { kind: 'api-token', user: null, isSuperadmin: false, permissions: [] };
+    if (req.headers['x-test-person']) req.auth = { kind: 'session', user: person, isSuperadmin: true };
     next();
   });
   registerRoutes(app);
@@ -163,6 +166,13 @@ test('skipping over HTTP is refused to an anonymous caller and a restricted toke
   dbApi.createMission('skip-setup-chat', '_main', 'setup', { channel: SETUP_CHANNEL });
   dbApi.createMission('skip-plain', '_main', 'hello');
   try {
+    // What the page needs to ask the first question itself: the person's own, never a token's.
+    assert.equal((await fetch(url)).status, 401);
+    assert.equal((await fetch(url, { headers: { authorization: 'Bearer test-operator', 'x-test-restricted': '1' } })).status, 403);
+    const read = async (headers: Record<string, string>) => await (await fetch(url, { headers: { authorization: 'Bearer test-operator', ...headers } })).json() as { first?: unknown };
+    assert.equal((await read({})).first, undefined);
+    assert.deepEqual((await read({ 'x-test-person': '1' })).first, { preset: 'custom', firstName: 'Camille', answer: null });
+
     assert.equal((await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body })).status, 401);
     assert.equal((await fetch(url, {
       method: 'POST', headers: { authorization: 'Bearer test-operator', 'content-type': 'application/json', 'x-test-restricted': '1' }, body,
@@ -182,6 +192,7 @@ test('skipping over HTTP is refused to an anonymous caller and a restricted toke
     server.close();
     // A mission on record makes the install look used, and the next `reset()` would not reopen the step.
     db.prepare(`DELETE FROM missions WHERE id IN ('skip-setup-chat', 'skip-plain')`).run();
+    db.prepare('DELETE FROM users WHERE id = ?').run(person.id);
   }
 });
 

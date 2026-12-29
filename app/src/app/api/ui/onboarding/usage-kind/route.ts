@@ -8,7 +8,7 @@ export async function GET(): Promise<Response> {
   return proxyJson('GET', '/api/onboarding/usage-kind');
 }
 
-/** { usageKind } — written by the onboarding's profile step; the daemon validates the value and refuses an anonymous call. */
+/** { usageKind } — written by the onboarding's question and the agency offer row in Settings; the daemon validates the value and refuses an anonymous call. */
 export async function PUT(request: Request): Promise<Response> {
   const body = await request.json().catch(() => ({}));
   return proxyJson('PUT', '/api/onboarding/usage-kind', body);

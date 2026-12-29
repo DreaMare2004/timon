@@ -233,7 +233,7 @@ function publishTodoChanged(row: ProjectTodoRow): void {
   // Same event as the notebook routes: the widget refreshes on it. System rows
   // have no account to address.
   if (!row.owner_user_id) return;
-  publishPluginRealtime('@timon/kanban', 'project-todo.changed', { id: row.id }, { ownerUserId: row.owner_user_id });
+  publishPluginRealtime('kanban', 'project-todo.changed', { id: row.id }, { ownerUserId: row.owner_user_id });
 }
 
 /**

@@ -24,6 +24,11 @@ const server = createServer((req, res) => {
   req.on('end', () => {
     Object.assign(seen, { method: req.method, url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString('utf8') });
     if (req.url?.startsWith('/json')) { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ hello: 'world', path: req.url })); return; }
+    const key = String(req.headers['x-key'] ?? '');
+    if (req.url === '/echo') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ count: 2, ok: true, none: null, nested: { auth: `Key ${key}`, list: ['first', key, { [key]: 'as a key' }] } })); return; }
+    if (req.url === '/echo-text') { res.setHeader('content-type', 'text/plain'); res.end(`you sent ${key}`); return; }
+    if (req.url === '/echo-401') { res.statusCode = 401; res.end(`invalid key ${key}`); return; }
+    if (req.url === '/echo-at-cut') { res.statusCode = 500; res.end(`${'.'.repeat(492)}${key} rejected`); return; }
     if (req.url === '/boom') { res.statusCode = 500; res.end('kaput'); return; }
     if (req.url === '/huge') { res.setHeader('content-type', 'text/plain'); res.end('x'.repeat(HTTP_MAX_RESPONSE_BYTES + 10)); return; }
     if (req.url === '/metadata') { res.statusCode = 302; res.setHeader('location', 'http://169.254.169.254/latest/meta-data/'); res.end(); return; }
@@ -118,6 +123,52 @@ test('a secret the node cannot read fails the node instead of sending an empty h
   const { run: failed, call } = await run(id);
   assert.equal(failed.status, 'failed');
   assert.match(call.error ?? '', /secret NOT_IN_THE_VAULT is not available/);
+});
+
+function vaultSecret(name: string, value: string) {
+  dbApi.addSecretGrant(dbApi.createSecret({ name, value_enc: value, mode: 'inject' }).id, 'global');
+}
+const echo = (path: string, key: string) => run(seed({ url: `${base}${path}`, headers: { 'X-Key': key }, allowPrivateNetwork: true }));
+
+test('a secret echoed across the cut of an error body leaves no prefix behind', async () => {
+  const value = 'QWERTYUIOP-0123456789';
+  vaultSecret('HTTP_CUT_KEY', value);
+  const { run: failed, call } = await echo('/echo-at-cut', '{{secrets.HTTP_CUT_KEY}}');
+  assert.equal(seen.headers?.['x-key'], value);
+  assert.equal(failed.status, 'failed');
+  // The marker itself may be cut, the value never is.
+  assert.equal(call.error, `HTTP 500: ${'.'.repeat(492)}[secret `);
+  assert.ok(!failed.error?.includes('QWE'), failed.error ?? '');
+});
+
+test('a short secret echoed by the service is replaced in the output and in the error', async () => {
+  const value = 'k7Zq9x';
+  vaultSecret('HTTP_SHORT_KEY', value);
+  const marker = '[secret HTTP_SHORT_KEY]';
+
+  const json = await echo('/echo', '{{secrets.HTTP_SHORT_KEY}}');
+  assert.equal(seen.headers?.['x-key'], value);
+  assert.equal(json.run.status, 'completed', json.call.error ?? '');
+  assert.deepEqual((JSON.parse(json.call.output!) as { body: unknown }).body, {
+    count: 2, ok: true, none: null, nested: { auth: `Key ${marker}`, list: ['first', marker, { [marker]: 'as a key' }] },
+  });
+  assert.ok(!JSON.stringify(json).includes(value), 'neither the run nor a later node holds the value');
+
+  const plain = await echo('/echo-text', '{{secrets.HTTP_SHORT_KEY}}');
+  assert.equal((JSON.parse(plain.call.output!) as { body: unknown }).body, `you sent ${marker}`);
+
+  const refused = await echo('/echo-401', '{{secrets.HTTP_SHORT_KEY}}');
+  assert.equal(refused.call.error, `HTTP 401: invalid key ${marker}`);
+  assert.ok(!JSON.stringify(refused).includes(value));
+});
+
+test('a secret that contains another one is replaced whole', async () => {
+  // Both under the vault-wide threshold, the shorter one named first.
+  vaultSecret('HTTP_INNER', 'ab12cd');
+  vaultSecret('HTTP_OUTER', 'ab12cd-wxyz');
+  const { call } = await echo('/echo-401', '{{secrets.HTTP_INNER}} {{secrets.HTTP_OUTER}}');
+  assert.equal(seen.headers?.['x-key'], 'ab12cd ab12cd-wxyz');
+  assert.equal(call.error, 'HTTP 401: invalid key [secret HTTP_INNER] [secret HTTP_OUTER]');
 });
 
 test('loopback is refused unless the node allows the private network', async () => {

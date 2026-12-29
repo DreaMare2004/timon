@@ -1,0 +1,68 @@
+{
+  "slug": "opusclip",
+  "name": "OpusClip",
+  "publisher": "OpusClip",
+  "category": "design",
+  "tagline": {
+    "en": "Short clips from long videos",
+    "fr": "Des clips courts à partir de longues vidéos"
+  },
+  "description": {
+    "en": "Lets your agents cut long videos into short clips, edit their captions and framing, and schedule or publish them to your connected social accounts. The agent can post publicly, cancel scheduled posts and disconnect an account; several actions spend OpusClip credits.",
+    "fr": "Vos agents découpent de longues vidéos en clips courts, retouchent sous-titres et cadrage, et les programment ou les publient sur vos comptes sociaux reliés. L’agent peut publier, annuler une publication programmée et déconnecter un compte ; plusieurs actions coûtent des crédits."
+  },
+  "examples": {
+    "en": [
+      "Make clips out of this YouTube video",
+      "Fix the captions of my best clip and remove the filler words",
+      "Schedule this clip for tomorrow at 9am on my connected account"
+    ],
+    "fr": [
+      "Fais des clips à partir de cette vidéo YouTube",
+      "Corrige les sous-titres de mon meilleur clip et retire les hésitations",
+      "Programme ce clip demain à 9 h sur mon compte relié"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.opus.pro/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.opus.pro",
+    "privacy": "https://www.opus.pro/privacy-policy",
+    "terms": "https://www.opus.pro/terms-of-service"
+  },
+  "registry": {
+    "name": "io.github.opus-pro/opusclip",
+    "proof": "documented",
+    "evidence": "https://help.opus.pro/api-reference/agent-setup.md"
+  },
+  "icon": {
+    "monogram": "Op",
+    "color": "#0E1015",
+    "logo": {
+      "viewBox": "-0.05 0 24 24",
+      "paths": [
+        {
+          "d": "M11.954 3.817c-4.49 0-8.132 3.644-8.152 8.146v12H0V12C0 5.373 5.352 0 11.954 0s11.953 5.373 11.953 12-5.351 12-11.953 12a12 12 0 0 1-1.718-.123v-3.876q.831.181 1.718.182c4.502 0 8.152-3.663 8.152-8.183s-3.65-8.183-8.152-8.183"
+        },
+        {
+          "d": "M5.118 24V11.995c0-3.79 3.062-6.857 6.836-6.857 3.773 0 6.836 3.068 6.836 6.857s-3.063 6.857-6.836 6.857c-.594 0-1.17-.076-1.718-.218V14.5c.488.337 1.08.534 1.718.534a3.037 3.037 0 0 0 3.034-3.04 3.037 3.037 0 0 0-3.034-3.04 3.037 3.037 0 0 0-3.034 3.008V24z"
+        }
+      ],
+      "source": "https://www.opus.pro"
+    }
+  },
+  "palette": [
+    "#0E1015",
+    "#6723FF",
+    "#D1FF05"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

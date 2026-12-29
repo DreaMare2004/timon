@@ -19,6 +19,8 @@ export type ProviderRowValue = {
   mode: ProviderRowMode;
   /** The daemon's record of this provider (`/api/providers/overview`). */
   provider: ProviderOverview;
+  /** The program behind a better-known name ("Codex" under "ChatGPT"), in small beside it; the onboarding only. */
+  program?: string;
   /** Its one status line, the same verdict as on its page. */
   status: ProviderStatus;
   /** Opens the provider's page; `null` where the row leads nowhere (the onboarding). */

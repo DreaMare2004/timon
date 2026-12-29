@@ -158,12 +158,5 @@
       "later": "{title} を右へ移動",
       "moved": "{title} を移動しました"
     }
-  },
-  "terminal": {
-    "island": {
-      "marker": "ワークスペースで開く",
-      "openedThere": "このセッションはワークスペースで開いています。",
-      "show": "表示する"
-    }
   }
 }

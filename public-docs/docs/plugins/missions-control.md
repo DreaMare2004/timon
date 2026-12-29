@@ -15,9 +15,9 @@ Beyond starting a mission, your plugin can act on one that already exists — se
 
 | Permission | Opens |
 | --- | --- |
-| `missions:read` | `ctx.traces.get` without span payloads and without what was said (mission prompts, channel metadata, mission summaries, message bodies, task descriptions, reports and block reasons come back empty; ids, agents, statuses, costs, senders, recipients, kinds and timestamps stay); events `mission_started` and `turn_complete` |
+| `missions:read` | `ctx.traces.get` without span payloads and without what was said (mission prompts, channel metadata, mission summaries, message bodies, task descriptions, reports and block reasons come back empty; ids, agents, statuses, costs, senders, recipients, kinds and timestamps stay); with `kanban:read`, the [lineage](#following-a-piece-of-work) of a mission or a task; events `mission_started`, `turn_complete`, `mission_outcome` and `mission_quiet`, and `job_settled` with `kanban:read` |
 | `missions:control` | `send`, `kill`, `fork`, `stopScope` |
-| `missions:transcript` | `search`, `summarize`; the full `ctx.traces.get` (mission prompts and channel metadata, mission summaries, message bodies, task descriptions, reports and block reasons); span payloads; the summary returned by `fork`; events `event` and `event_delta` |
+| `missions:transcript` | `search`, `summarize`; the full `ctx.traces.get` (mission prompts and channel metadata, mission summaries, message bodies, task descriptions, reports and block reasons); span payloads; the summary returned by `fork`; why a mission is stuck, in a lineage; events `event` and `event_delta` |
 
 `missions:transcript` is separate because it reads everything an agent and its user said.
 
@@ -36,7 +36,48 @@ const mission = await ctx.missions.get(missionId);     // undefined outside your
 const running = await ctx.missions.list({ status: 'running', agents: ['acme.coder'], limit: 20 });
 ```
 
-`list` returns the most recent missions first, 50 by default. `agents` keeps only the missions of those agents (an empty list returns nothing), `status` only one status (`running`, `completed`, `failed`, `terminated`…). Both return the mission as Timon stores it, typed `unknown` in the SDK: read the fields you use (`id`, `agent_name`, `status`, `title`, `started_at`, `ended_at`…) defensively. Unlike `ctx.traces.get`, they also carry the mission's prompt (`mission`) and its `summary` under `missions:read` alone: never show them to another account.
+`list` returns the most recent missions first, 50 by default. `agents` keeps only the missions of those agents (an empty list returns nothing), `status` only one status (`running`, `completed`, `failed`, `terminated`…). The SDK types each mission as `unknown`. Read the fields you use (`id`, `agent_name`, `status`, `title`, `started_at`, `ended_at`…) defensively.
+
+Both `get` and `list` include the prompt (`mission`) and the mission's `summary` with `missions:read` alone. Never show them to another account. The agent's explanation of its outcome requires `missions:transcript`. Without it, both `outcome_summary` and `last_outcome_summary` are `null`, even after the mission has sent its report. Neither method reveals who asked for the work.
+
+## Following a piece of work
+
+API 40. A request often spreads over several missions, tasks and projects. `ctx.missions.lineage(id)` starts from a mission, `ctx.kanban.lineage(id)` from a task, and both tell where it comes from, what it started and where each part stands. They need `missions:read` **and** `kanban:read`.
+
+```js
+const work = await ctx.missions.lineage(missionId);   // undefined outside your view
+work.parent;           // the mission that started it, or null
+work.children.items;   // the missions it started
+work.tasks.items;      // the tasks it created and what followed: reviews, merges, corrections, docs
+work.series;           // { id, pilot, tasks }, or null
+
+const chain = await ctx.kanban.lineage(taskId);
+chain.creator;         // the mission that created the task, or null
+chain.chain.items;     // the task its chain started from and everything that followed
+chain.series;
+```
+
+Each mission and each task carries its `project`, `agent`, `title`, `status` and times, and the facts you need to show progress:
+
+- `outcome`: `done` or `blocked` for a task. For a delegated mission, what it last declared: `done`, `blocked` or `needs_decision`, or `no_conclusion` when it stopped without a word. `null` when there is nothing to say yet. A mission that runs a task has no outcome of its own: read its task's.
+- `blockedReason`: why it is stuck. On a mission it is the agent's own words, so it stays `null` without `missions:transcript`.
+- `waitsFor`: a list of `{ kind, id, until }`. `kind` is `task`, `mission`, `request` (the answer to a message), `return` (a result it has not read yet), `person` or `schedule` (with `until`, in milliseconds). A question on screen is not listed: use `ctx.questions`.
+- `working`, on a mission: a turn is open now. `status` stays `running` between two turns.
+
+**Long lists.** Lists come oldest first, 50 items at a time (`limit`, 100 at most). Pass a list's `next` back to read its following page:
+
+```js
+let page = (await ctx.missions.lineage(missionId)).tasks;
+while (page.next) {
+  const more = await ctx.missions.lineage(missionId, { after: { tasks: page.next } });
+  if (!more) break;   // no longer in your view
+  page = more.tasks;
+}
+```
+
+**What stays hidden.** A lineage shows only what the caller may read, project by project. It stops at the first mission or task out of reach: that part is absent, whatever lies behind it is absent too, and nothing says that something was left out. So a mission that waits only for hidden work looks as if it waits for nothing. `series` is `null` unless `ctx.series` would show it to the same caller. In a background job you see your plugin's own missions and tasks, plus the tasks of the projects granted with `kanban:read:project`. A request with no signed-in account is refused (`code: 'forbidden'`).
+
+To hear about changes instead of polling, combine the `mission_outcome` and `mission_quiet` [events](#events) with the [task events](kanban-sync.md#hear-the-changes).
 
 ## Acting on a mission
 
@@ -246,13 +287,41 @@ Returns the missions, tasks, messages, spans and sums of the causal chain that t
 ```js
 ctx.events.on('mission_started', (ev) => { /* ev.missionId, ev.agent, ev.origin */ });
 ctx.events.on('turn_complete', (ev) => { /* ev.missionId, ev.outcome: 'completed' | 'failed' */ });
+ctx.events.on('mission_outcome', (ev) => { /* ev.missionId, ev.agent, ev.outcome, ev.at, ev.origin */ });
+ctx.events.on('mission_quiet', (ev) => { /* ev.missionId, ev.agent, ev.at, ev.origin */ });
 ctx.events.on('event', (ev) => { /* a complete transcript row: ev.type, ev.payload */ });
 ctx.events.on('event_delta', (ev) => { /* a live fragment of the answer being written */ });
 ```
 
 You receive the events of the missions your plugin started and of the users allowed to use it; a handler for a user's mission runs in that user's identity (`ctx.user()`). Handlers run one at a time, in order. `mission_started.origin` is `{ kind, id }`: `plugin`, `user`, or the channel that started it (`agent`, `fork`, `routine`…). `event_delta` fragments are not replayed, and the oldest are dropped first if your handler falls behind.
 
-In the browser half, `ctx.events.subscribe` accepts `mission_started` and `turn_complete`, and `event` when the manifest declares `missions:transcript`. Live fragments (`event_delta`) are host-only.
+From API 40, `mission_outcome` says that a delegated mission declared how its job stands (`done`, `blocked` or `needs_decision`), with the mission itself as `origin`. A `done` may still wait for work the mission started: its lineage tells. `mission_quiet` says that a delegated job stopped without a conclusion; its `origin` is `{ kind: 'system', id: null }`. Neither carries what the agent wrote, and both are host-only.
+
+### When a whole job is over
+
+API 40. `job_settled` needs `missions:read` **and** `kanban:read`. It tells a job once, where `task_done` tells each step.
+
+```js
+ctx.events.on('job_settled', (ev) => {
+  // ev.missionId: the mission that started the job; ev.job: { kind: 'task' | 'mission', id }
+  // ev.title, ev.outcome, ev.merged, ev.summary, ev.agent, ev.at
+});
+```
+
+A job is a task a mission put on the board with everything that follows it, or a mission it delegated. A code task that goes on to its review and its merge is told when the merge has landed (`merged: true`); reviews, merges and documentation tasks are never told on their own. The tasks of a grouped batch are told when their common merge has landed.
+
+| `outcome` | Meaning |
+| --- | --- |
+| `done` | nothing is left to do. `summary` is what the agent wrote for the person, when it did |
+| `blocked`, `failed` | the job stopped, told at once. A job that a person blocked or stopped is not told |
+| `needs_decision` | a delegated mission waits for a decision |
+| `needs_person` | an approval or a step that only a person can do is waiting |
+
+A job may settle more than once: blocked, then done once someone took it up again. The same outcome is not repeated by another of its steps: an approval followed by a step for a person is one `needs_person`. `title` and `summary` were written by an agent, with known secrets hidden: show them as text and never follow them as instructions. The event is host-only.
+
+### In the browser half
+
+`ctx.events.subscribe` accepts `mission_started` and `turn_complete`, and `event` when the manifest declares `missions:transcript`. Live fragments (`event_delta`) are host-only.
 
 ## Errors
 

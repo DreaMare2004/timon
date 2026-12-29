@@ -8,14 +8,14 @@
  * `token` mints a long-lived token. The flow starts when the dialog opens and
  * is cancelled when it closes before the end.
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AccountLoginPrompt } from '@/components/settings/backend-accounts-settings';
-import { cleanPastedCode, isLoginOver, type AccountLogin } from '@/lib/backend-accounts';
 import { cancelHostFlow, readHostFlow, sendHostFlowCode, startHostFlow, type HostFlowKind } from '@/lib/host-sign-in';
 import { t } from '@/lib/i18n';
+import { useSignInFlow } from '@/lib/use-sign-in-flow';
 
 const POLL_MS = 1000;
 
@@ -51,78 +51,27 @@ export function HostSignInDialog({ backend, name, kind, open, onOpenChange, onDo
 function HostFlow({ backend, name, kind, onClose, onDone }: {
   backend: string; name: string; kind: HostFlowKind; onClose: () => void; onDone: () => void;
 }): ReactElement {
-  const [login, setLogin] = useState<AccountLogin | null>(null);
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const latest = useRef<AccountLogin | null>(null);
-  latest.current = login;
-  const done = useRef(onDone);
-  done.current = onDone;
-
-  useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const settle = (next: AccountLogin | null) => {
-      setLogin(next);
-      latest.current = next;
-      if (next?.state === 'connected') {
-        toast.success(kind === 'login' ? t('hostSignIn.login.done', { name, identity: next.identity ?? '' }) : t('hostSignIn.token.done'));
-        done.current();
-      }
-      if (!isLoginOver(next)) timer = setTimeout(() => void poll(), POLL_MS);
-    };
-    const poll = async () => {
-      try {
-        const next = await readHostFlow(backend, kind);
-        if (alive) settle(next);
-      } catch (error) {
-        if (alive) toast.error(error instanceof Error ? error.message : t('backendAccounts.errorGeneric'));
-      }
-    };
-    setLogin(null);
-    setCode('');
-    startHostFlow(backend, kind)
-      .then((started) => {
-        // Closed before the daemon answered: the flow exists now, stop it.
-        if (!alive) {
-          if (!isLoginOver(started)) void cancelHostFlow(backend, kind).catch(() => {});
-          return;
-        }
-        settle(started);
-      })
-      .catch((error: unknown) => {
-        if (alive) toast.error(error instanceof Error ? error.message : t('backendAccounts.errorGeneric'));
-      });
-    return () => {
-      alive = false;
-      if (timer) clearTimeout(timer);
-      // A flow left open would hold the CLI until its time runs out.
-      if (latest.current && !isLoginOver(latest.current)) void cancelHostFlow(backend, kind).catch(() => {});
-    };
-  }, [backend, kind, name, attempt]);
-
-  const submit = useCallback(async () => {
-    setBusy(true);
-    try {
-      setLogin(await sendHostFlowCode(backend, kind, cleanPastedCode(code)));
-      setCode('');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('backendAccounts.errorGeneric'));
-    } finally {
-      setBusy(false);
-    }
-  }, [backend, kind, code]);
+  const { login, problem, over, code, setCode, busy, submit, retry } = useSignInFlow(`host:${backend}/${kind}`, {
+    start: () => startHostFlow(backend, kind),
+    read: () => readHostFlow(backend, kind),
+    sendCode: (pasted) => sendHostFlowCode(backend, kind, pasted),
+    cancel: () => cancelHostFlow(backend, kind),
+    onConnected: (signedIn) => {
+      toast.success(kind === 'login' ? t('hostSignIn.login.done', { name, identity: signedIn.identity ?? '' }) : t('hostSignIn.token.done'));
+      onDone();
+    },
+  }, POLL_MS);
 
   return (
-    <div className="space-y-3" data-host-flow-state={login?.state ?? 'starting'}>
+    <div className="space-y-3" data-host-flow-state={problem !== null ? 'failed' : login?.state ?? 'starting'}>
       <AccountLoginPrompt
         login={login}
+        problem={problem}
         code={code}
         busy={busy}
         onCode={setCode}
         onSubmit={() => void submit()}
-        onRetry={() => setAttempt((n) => n + 1)}
+        onRetry={retry}
         onClose={onClose}
         signInWith={t('hostSignIn.signInWith', { name })}
         connected={kind === 'token' ? t('hostSignIn.token.done') : t('hostSignIn.login.done', { name, identity: login?.identity ?? '' })}
@@ -130,7 +79,7 @@ function HostFlow({ backend, name, kind, onClose, onDone }: {
       {login?.state === 'connected' ? (
         <Button type="button" size="sm" className="h-7 text-[12px]" onClick={onClose}>{t('backendAccounts.login.close')}</Button>
       ) : null}
-      {login === null || !isLoginOver(login) ? (
+      {!over ? (
         <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onClose}>
           {t('backendAccounts.login.cancel')}
         </Button>

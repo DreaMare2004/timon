@@ -25,7 +25,7 @@ import { CommandToRun } from '@/components/command-to-run';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { PROVIDER_CLI_SLOT } from '@/lib/plugin-host/slots';
 import {
-  checkProviderClis, fetchProviderCliInstall, fetchProviderClis, otherCopyNotice, providerCliState, startProviderCliInstall,
+  checkProviderClis, fetchProviderCliInstall, fetchProviderClis, otherCopyNotice, providerCliState, ProviderCliError, startProviderCliInstall,
   type InstallJob, type ProviderCli, type ProviderCliList,
 } from '@/lib/provider-clis';
 import { copyToClipboard } from '@/lib/clipboard';
@@ -37,13 +37,20 @@ import { HostSignInDialog } from './host-sign-in-dialog';
 import {
   ProviderCliCardsProvider, useProviderCliCards, type ProviderCliCardsMode, type ProviderCliCardsValue, type ProviderCliSignInOutcome,
 } from './provider-cli-context';
+import { ProviderCliRowOrderProvider, type ProviderCliRowOrder } from './provider-cli-row-order';
 import { ProviderCliRows } from './provider-cli-rows';
 
 /** How often a running install is read: often enough for a console to feel live. */
 const POLL_MS = 1000;
+/** Reads missed in a row before an install is said to be lost: a daemon that restarts takes a few seconds. */
+const MAX_MISSED = 15;
 
 type HostProps = {
+  /** Arranges the product's rows; a plugin that takes the slot never sees it. */
+  renderRows?: ProviderCliRowOrder;
   mode: ProviderCliCardsMode;
+  /** The one card this screen repairs, by its CLI's name; every card when the list does not hold it. */
+  only?: string;
   disabled?: boolean;
   /** Every list the daemon answers, for the surface around (the onboarding's "Continue"); `null` when it refused or could not be reached. */
   onBackends?: (backends: ProviderCli[] | null) => void;
@@ -54,7 +61,7 @@ type HostProps = {
  * occupant — the product's cards while no plugin took the slot, or on a page
  * the bundled halves do not reach.
  */
-export function ProviderCliCards({ mode, disabled = false, onBackends }: HostProps): ReactElement {
+export function ProviderCliCards({ mode, only, disabled = false, onBackends, renderRows }: HostProps): ReactElement {
   const [list, setList] = useState<ProviderCliList | null>(null);
   const [jobs, setJobs] = useState<Record<string, InstallJob>>({});
   const [unavailable, setUnavailable] = useState(false);
@@ -88,14 +95,33 @@ export function ProviderCliCards({ mode, disabled = false, onBackends }: HostPro
   useEffect(() => {
     if (!runningKey) return;
     let stopped = false;
+    const missed = new Map<string, number>();
     const timer = setInterval(() => {
       void Promise.all(runningKey.split(',').map(async (name) => {
         try {
           const job = await fetchProviderCliInstall(name);
           if (stopped) return;
+          missed.delete(name);
           setJobs((prev) => ({ ...prev, [name]: job }));
           if (job.state !== 'running') await load(fetchProviderClis);
-        } catch { /* the next tick asks again */ }
+        } catch (error) {
+          if (stopped) return;
+          // The daemon keeps its jobs in memory: once restarted it knows none (404), and waiting
+          // for this one would spin forever. Any other miss is asked again, for a while.
+          const count = (missed.get(name) ?? 0) + 1;
+          missed.set(name, count);
+          const forgotten = error instanceof ProviderCliError && error.status === 404;
+          if (!forgotten && count < MAX_MISSED) return;
+          setJobs((prev) => {
+            const job = prev[name];
+            return job?.state !== 'running' ? prev : {
+              ...prev,
+              [name]: { ...job, state: 'failed', finishedAt: Date.now(), result: { ok: false, command: null, reason: t('providerClis.interrupted') } },
+            };
+          });
+          // It may have finished all the same: the list says so.
+          if (forgotten) await load(fetchProviderClis);
+        }
       }));
     }, POLL_MS);
     return () => { stopped = true; clearInterval(timer); };
@@ -129,9 +155,10 @@ export function ProviderCliCards({ mode, disabled = false, onBackends }: HostPro
     try { await load(read); } finally { setBusy(false); }
   }, [load]);
 
+  const wanted = only ? list?.backends.filter((cli) => cli.name === only) : undefined;
   const value: ProviderCliCardsValue = {
     mode,
-    backends: list?.backends ?? null,
+    backends: wanted?.length ? wanted : list?.backends ?? null,
     unavailable,
     jobs,
     updateCheck: list?.updateCheck ?? false,
@@ -145,7 +172,9 @@ export function ProviderCliCards({ mode, disabled = false, onBackends }: HostPro
   const claimed = useSlotEntries(PROVIDER_CLI_SLOT).length > 0;
   return (
     <ProviderCliCardsProvider value={value}>
-      {claimed ? <SlotSingle name={PROVIDER_CLI_SLOT} /> : <ProductProviderCliCards />}
+      <ProviderCliRowOrderProvider value={renderRows ?? null}>
+        {claimed ? <SlotSingle name={PROVIDER_CLI_SLOT} /> : <ProductProviderCliCards />}
+      </ProviderCliRowOrderProvider>
     </ProviderCliCardsProvider>
   );
 }
@@ -173,7 +202,8 @@ export function ProductProviderCliCards(): ReactElement | null {
       {host.mode === 'recovery' ? (
         <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={host.busy || host.disabled} onClick={() => void host.refresh()}>
           <RefreshCw className={cn('size-3.5', host.busy && 'animate-spin')} aria-hidden />
-          {t('providerClis.retry')}
+          {/* Not "Try again": the screen's own button starts the AI again, this one reads its state. */}
+          {t('chatPage.refresh')}
         </Button>
       ) : null}
       {host.mode === 'settings' && !host.updateCheck ? (
@@ -270,12 +300,12 @@ function ProviderCliCard({ cli, job }: { cli: ProviderCli; job: InstallJob | nul
         ) : null}
       </div>
       {cli.unsupportedVersion && (
-        <p className="text-xs text-amber-700 dark:text-amber-300">{t('providerClis.unsupportedVersion', { name: cli.label, version: cli.version ?? '' })}</p>
+        <p className="text-xs text-warning">{t('providerClis.unsupportedVersion', { name: cli.label, version: cli.version ?? '' })}</p>
       )}
       {cli.updateAvailable && cli.latest && !cli.unsupportedVersion && (
-        <p className="text-xs text-amber-700 dark:text-amber-300">{t('providerClis.updateAvailable', { latest: cli.latest })}</p>
+        <p className="text-xs text-warning">{t('providerClis.updateAvailable', { latest: cli.latest })}</p>
       )}
-      {otherCopy && <p className="text-xs text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300" data-other-copy>{otherCopy}</p>}
+      {otherCopy && <p className="text-xs text-warning [overflow-wrap:anywhere]" data-other-copy>{otherCopy}</p>}
       {cli.path && pathShown && (
         <div className="flex items-center gap-2" data-cli-path>
           <p className="min-w-0 flex-1 break-all text-xs text-muted-foreground">{t('providerClis.path', { path: cli.path })}</p>

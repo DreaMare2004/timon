@@ -15,7 +15,7 @@ import { dropTrashedAgentBrowserProfiles, resolveBrowserProfile } from '../../br
 import { resolveBrowserProject } from '../../browser-project.js';
 import { dropTrashedAgentMemory } from '../../agent-memory-trash.js';
 import { db, dbApi } from '../../db.js';
-import { forbidden, isSessionAuth, rejectIfDenied, rejectIfNotDaemonToken, rejectUnlessAny, requestHasPermission, requireAuth, spawnOwnerOf, viewerFromRequest } from '../../users/identity.js';
+import { forbidden, isPersonAuth, isSessionAuth, rejectIfDenied, rejectIfNotDaemonToken, rejectUnlessAny, requestHasPermission, requireAuth, spawnOwnerOf, viewerFromRequest } from '../../users/identity.js';
 import { agentAvatarSchema, applyAgentAvatar } from '../../agent-avatar.js';
 import { recordWriteOrigin } from '../../write-origin.js';
 import { GLOBAL_INSTRUCTIONS_FILE } from '../../paths.js';
@@ -40,12 +40,14 @@ import { apiPort } from '../../api-url.js';
 import { accountConnectorsLocked, accountConnectorsPolicy, isHiddenAccountConnector } from '../../account-connectors.js';
 import { agentDir, skillFile } from '../../paths.js';
 import { computerUseAllAppsRefusal, computerUseAppsRefusal, computerUseExcludedAppsRefusal, computerUseMachineRefusal, computerUseModeRefusal, findAgentFolder, isValidAgentName, storedComputerUseAllApps, storedComputerUseApps, storedComputerUseMachine, type AgentConfig as StoredAgentConfig } from '../../agent-config.js';
-import { computerMachineOwnerRefusal } from '../computer-use/hosts.js';
+import { computerMachineOwnerRefusal } from '../../computer-use/hosts.js';
 import { normalizeAgentName } from '../../agent-name.js';
 import { agentDisplayNameRefusal, checkAgentDisplayName, type AgentDisplayNameRefusal } from '../../agent-display-name.js';
 import { normalizeAgentNameParam } from '../../agent-name-param.js';
 import { buildInjections } from '../../prompt-injections.js';
+import { isDelegatedJob } from '../../mission-return.js';
 import { chooseMainAgent, mainAgentName, mainSeatRemovalRefusal, mainSeatState, renameAgentKeepingSeat } from '../../main-agent.js';
+import { noteMainAgentAiChoice } from '../../onboarding-main-agent.js';
 import { missionLiveness, type MissionLiveness } from '../../mission-liveness.js';
 import { checkReportsTo, patchDropsReportsTo } from '../../reports-to.js';
 import { orchestratesSchema, mayDelegate } from '../../agent-orchestration.js';
@@ -60,6 +62,7 @@ import {
   planSkillImport, readEntryContent, resolveSkill, SkillImportError, timonSkillPath, writeEntryFile,
 } from '../../skill-registry.js';
 import { isSystemSkillId, SkillExistsError, upsertSkill } from '../../skills.js';
+import { vaultEnabled } from '../../secrets/availability.js';
 import { REDACTION_PLACEHOLDER, redactDeep, redactText } from '../../secrets/redact.js';
 import { recordBrowserRecordingSkill } from '../../browser-recordings.js';
 import {
@@ -872,6 +875,7 @@ export function registerRoutes(app: express.IRouter): void {
     type Entry = {
       name: string;
       state: ActiveState;
+      failed?: boolean;
       mission_id: string;
       /** Latest mission start, for tie-break / "since" rendering. */
       at: number;
@@ -951,6 +955,7 @@ export function registerRoutes(app: express.IRouter): void {
         bump(m.agent_name, {
           name: m.agent_name,
           state: 'done',
+          ...(m.status === 'failed' ? { failed: true } : {}),
           mission_id: m.id,
           at: m.ended_at,
           started_at: m.started_at,
@@ -1100,7 +1105,8 @@ export function registerRoutes(app: express.IRouter): void {
       const mission = query.data.mission_id
         ? scopedDb(viewerFromRequest(req)).getMission(query.data.mission_id)
         : undefined;
-      const overrides = mission && mission.agent_name.toLowerCase() === req.params.name.toLowerCase() ? mission : null;
+      const overrides = mission && mission.agent_name.toLowerCase() === req.params.name.toLowerCase()
+        ? { ...mission, delegated: isDelegatedJob(mission), attended: dbApi.missionAttended(mission.id) } : null;
       res.json(buildInjections(req.params.name, query.data.mission_text ?? '', overrides));
     } catch (err) {
       res.status(500).json(apiError('injections_failed', (err as Error).message, { detail: (err as Error).message }));
@@ -1598,6 +1604,7 @@ export function registerRoutes(app: express.IRouter): void {
         }
       }
       const next = patchAgentConfig(req.params.name, patch);
+      if (patch.backend && isPersonAuth(req.auth)) noteMainAgentAiChoice(next.name);
       journalAllAppsChange(req.params.name, configured, next.computer_use_all_apps);
       if (screenGranted) recordBypassScreenGrant(req, req.params.name, configured, next);
       // Skills, MCP servers and allowed_tools all affect how claude is spawned
@@ -2193,6 +2200,8 @@ export function registerRoutes(app: express.IRouter): void {
       const policy = accountConnectorsPolicy();
       res.json({
         servers: listVisibleMcp(),
+        // Whether a key typed for a server can be kept: the form of a server added by hand asks.
+        vault: vaultEnabled(),
         // The switch over the claude.ai account connectors, for the screens and the CLI to say where it stands.
         account_connectors: {
           policy,

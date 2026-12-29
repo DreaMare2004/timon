@@ -44,8 +44,8 @@ import { closePluginSpawnCards, forgetLivePluginGrants } from './policy.js';
 import { closePluginMcpAttachRequests, withdrawPluginMcpConsents } from './mcp-attach.js';
 import { withdrawPluginUserConnections } from './user-connections-host.js';
 import { revokePluginAccountLinks } from './account-links-store.js';
-import { dropGooglePluginConsentsOf } from '../plugins-bundled/google-connector/plugin-consents.js';
-import { dropGooglePluginGrantsOf } from '../plugins-bundled/google-connector/plugin-grants.js';
+import { dropGooglePluginConsentsOf } from '../google-plugin-consents.js';
+import { dropGooglePluginGrantsOf } from '../google-plugin-grants.js';
 import type { PluginWebhookPublisher } from './webhooks.js';
 
 /**

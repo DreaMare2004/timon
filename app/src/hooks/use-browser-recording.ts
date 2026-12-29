@@ -3,7 +3,7 @@
 /**
  * `useBrowserRecording()` — the recording of the built-in browser an occupant
  * of `browser.toolbar` / `browser.drawer` is painted in (TODO #461). The record
- * button and the review drawer of `@timon/browser-recording` are built on it,
+ * button and the review drawer of the `browser-recording` package are built on it,
  * and a third-party plugin can be too (exported by `@timon/ui`).
  *
  * Reading is free: `live` comes from the browser status, which every viewer of
@@ -25,7 +25,7 @@ import {
   type BrowserRecordingLearnOptions, type LearnedBrowserRecording, type RecordedStep, type StoppedBrowserRecording,
 } from '@/lib/browser-recording';
 
-/** Key of the review drawer of `@timon/browser-recording` in `browser.drawer`. */
+/** Key of the review drawer of the `browser-recording` package in `browser.drawer`. */
 export const BROWSER_RECORDING_REVIEW_DRAWER = 'recording-review';
 
 export type BrowserRecordingHandle = {

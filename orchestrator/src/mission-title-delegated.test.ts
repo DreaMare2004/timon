@@ -84,7 +84,7 @@ test('a parent titled after it delegated names its untitled children, and theirs
     const grandchild = mission(REVIEWER, child);
     assert.deepEqual(title(child), [null, null]);
 
-    // The parent's generated title lands at the end of its first turn.
+    // The parent's generated title lands after it delegated.
     dbApi.setMissionTitleIfUnclaimed(parent, 'Audit des titres', 'generated');
     await titles.idle();
     assert.deepEqual(title(child), ['Audit des titres – coder – #1', 'preset']);

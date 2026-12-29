@@ -30,7 +30,7 @@ export const FIRST_RUN_THEME: Record<Scheme, Palette> = {
     muted: '#544945', // --muted-foreground 18 10% 30%
     border: '#dbd0c5', // --border 30 24% 81.5%
     chip: '#f0eae2', // --surface-chip (--surface-2) 33 30% 91.4%
-    primary: '#b4683f', // --primary 21 48% 47.8%
+    primary: '#a6603a', // --primary 21 48% 44%
     primaryForeground: '#fcf9f5', // --primary-foreground 30 60% 97.5%
   },
 };

@@ -6,8 +6,7 @@
  * comes out of here, and there is no `license_changed` event for plugins.
  */
 import { capabilitiesPayload } from '../kernel/capabilities.js';
-import { entitledTo } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
+import { entitledTo, licenseState } from '../license/index.js';
 import { PluginAdminError, type AdminCallerScope } from './admin-support.js';
 
 import type { PluginEdition } from './sdk-contract/edition.js';

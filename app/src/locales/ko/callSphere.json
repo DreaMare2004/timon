@@ -1,0 +1,25 @@
+{
+  "callSphere": {
+    "title": "통화 구체",
+    "more": "더 보기",
+    "less": "간략히 보기",
+    "choose": "통화 구체 스타일 선택",
+    "from": "{plugin} 제공",
+    "unavailable": "선택한 스타일을 지금 사용할 수 없습니다. 기본 스타일을 사용합니다.",
+    "saveError": "선택을 저장하지 못했습니다.",
+    "styles": {
+      "star": "태양",
+      "quantum": "양자",
+      "bricks": "블록",
+      "dither": "픽셀",
+      "caustics": "물빛",
+      "storm": "폭풍",
+      "terminal": "터미널",
+      "planet": "행성",
+      "radar": "레이더",
+      "tiles": "LED 월",
+      "meadow": "초원",
+      "thermal": "열화상"
+    }
+  }
+}

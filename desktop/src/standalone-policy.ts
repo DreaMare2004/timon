@@ -252,6 +252,8 @@ const badgeSchema = z.strictObject({ count: z.number().int().min(0).max(STANDALO
 const notifySchema = z.strictObject({
   title: z.string().refine((value) => value.trim().length > 0 && codePoints(value) <= STANDALONE_TITLE_MAX && !CONTROL_RE.test(value)),
   body: z.string().refine((value) => codePoints(value) <= STANDALONE_NOTIFY_BODY_MAX).optional(),
+  // During a voice call the page asks for the notification without its sound.
+  silent: z.boolean().optional(),
 });
 
 /** The count of `setBadge`, or `null` for anything but `{ count }`, an integer from 0 to 9999. */
@@ -264,13 +266,13 @@ export function parseBadgeRequest(input: unknown): number | null {
  * The notification of `notify`, or `null`. The title is one line; the body
  * keeps its line breaks, every other control character becomes a space.
  */
-export function parseNotifyRequest(input: unknown): { title: string; body?: string } | null {
+export function parseNotifyRequest(input: unknown): { title: string; body?: string; silent?: true } | null {
   const parsed = notifySchema.safeParse(input);
   if (!parsed.success) return null;
   const title = parsed.data.title.trim();
   // eslint-disable-next-line no-control-regex
   const body = parsed.data.body?.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, ' ').trim();
-  return body ? { title, body } : { title };
+  return { title, ...(body ? { body } : {}), ...(parsed.data.silent ? { silent: true } : {}) };
 }
 
 /** The title the window takes from its page: one line, bounded; the app's name when the page leaves none. */

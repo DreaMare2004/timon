@@ -33,7 +33,8 @@ export type PluginInfo = {
  * - `unlicensed`: the licence does not cover it;
  * - `node-engine`: its `engines.node` excludes the Node Timon runs on;
  * - `migration`: its own database could not be brought to its version;
- * - `revoked` (API 38): the marketplace revoked it. It stays installed with its data, and never runs.
+ * - `revoked` (API 38): the marketplace revoked it. It stays installed with its data, and never runs;
+ * - `dependency` (API 38): something its manifest `requires` is missing, switched off or too old, or the machine lacks one of its `hostCapabilities`. It starts on its own once that runs.
  */
 export type PluginSkipReason =
   | 'skipped:manifest'
@@ -46,4 +47,5 @@ export type PluginSkipReason =
   | 'skipped:unlicensed'
   | 'skipped:node-engine'
   | 'skipped:migration'
-  | 'skipped:revoked';
+  | 'skipped:revoked'
+  | 'skipped:dependency';

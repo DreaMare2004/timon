@@ -11,18 +11,33 @@ export type ShippedFeature = {
   name: string;
   /** The sentence under the name, a key of the locales. */
   textKey: string;
-  /** A mail client drawn by the app, with invented names. */
-  preview?: 'mailbox';
-  /** Files of `app/public`, one per mode; nothing is loaded from elsewhere. */
-  image?: { light: string; dark: string };
+  /**
+   * Its mark and name in one picture, painted for the title. Files of
+   * `app/public`, like `image`: dark ink, then white ink.
+   */
+  logo: { light: string; dark: string };
+  /** A capture with invented data; `dark` when it has one per mode. */
+  image: { light: string; dark?: string };
 };
 
 export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
-  { id: 'timon-mail', name: 'Timon Mail', textKey: 'pluginsDiscover.featuredText.mail', preview: 'mailbox' },
+  {
+    id: 'timon-mail',
+    name: 'Timon Mail',
+    textKey: 'pluginsDiscover.featuredText.mail',
+    logo: { light: '/discover/timon-mail-logo-light.svg', dark: '/discover/timon-mail-logo-dark.svg' },
+    image: { light: '/discover/timon-mail-light.webp', dark: '/discover/timon-mail-dark.webp' },
+  },
   {
     id: 'growth-studio',
     name: 'Growth Studio',
     textKey: 'pluginsDiscover.featuredText.growth',
-    image: { light: '/discover/growth-studio-light.svg', dark: '/discover/growth-studio-dark.svg' },
+    logo: { light: '/discover/growth-studio-logo-light.svg', dark: '/discover/growth-studio-logo-dark.svg' },
+    image: { light: '/discover/growth-studio.webp' },
   },
 ];
+
+/** The logo of a plugin of ours put forward. A lookup, not a field of the card: other plugins have none to give. */
+export function shippedLogo(id: string): ShippedFeature['logo'] | null {
+  return SHIPPED_FEATURES.find((feature) => feature.id === id)?.logo ?? null;
+}

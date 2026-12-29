@@ -1,7 +1,7 @@
 /**
- * The address section of the MCP page follows the daemon's switch
- * (`TIMON_REMOTE_MCP`, off by default): off, absent from an older daemon's
- * capabilities, or not loaded yet, the half registers nothing at all.
+ * The address section of the MCP page, on or off (`TIMON_REMOTE_MCP`, off by
+ * default: the section is then the button that turns it on). Absent from an
+ * older daemon's capabilities, or not loaded yet, the half registers nothing.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -32,12 +32,12 @@ async function registered(c: Capabilities | null): Promise<string[]> {
   return slots;
 }
 
-test('switched off, absent or not loaded: no section is registered', async () => {
-  assert.deepEqual(await registered(caps({ remoteMcp: false })), []);
+test('absent or not loaded: no section is registered', async () => {
   assert.deepEqual(await registered(caps({})), []);
   assert.deepEqual(await registered(null), []);
 });
 
-test('switched on: the section takes its place on the MCP page', async () => {
-  assert.equal((await registered(caps({ remoteMcp: true }))).length, 1);
+test('off as on, the section takes its place at the top of the MCP page', async () => {
+  assert.deepEqual(await registered(caps({ remoteMcp: false })), ['mcp.lead']);
+  assert.deepEqual(await registered(caps({ remoteMcp: true })), ['mcp.lead']);
 });

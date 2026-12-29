@@ -16,6 +16,8 @@ A project's Git repository, its pull requests and the Kanban jobs that land thro
 
 The **Issues**, **PR** and **Jobs** tabs show how many issues are left to import and how many pull requests and jobs they list, even while another tab is in front. A dot on the **PR** or **Jobs** tab means a publication waits for you on one of its rows ([Publish on GitHub](#publish-on-github)); its tooltip says how many. Behind another tab, the **Issues** and **PR** tabs read GitHub again only when what they show is over a minute old; they read it as soon as their tab comes to the front. Each tab is a widget of its own: drag it out of the stack to another column or island, remove it, or add it back from the widget window, like any widget. A plugin that is off on your install simply has no tab. The **lite** configuration preset hides **Publish**.
 
+Git is a plugin that ships with Timon: you can disable it or uninstall it from **Plugins**, and reinstall it later. Without it, the **Branches**, **Graph** and **Publish** tabs, the Git line of a project and the branch above the message box are gone; the code, review and merge tasks of the Kanban keep working.
+
 The branch shown above the message box reads the same state as the Git widgets: switch a branch in one, and the other follows. Git needs to be installed on the machine where Timon's daemon runs.
 
 Git is read again after your own actions (switch, push, fetch, saving a remote), after a turn in the relevant project, and when you come back to the window. The project cards on **Agents** follow the same updates. Automatic refreshes can reuse a recent result for up to five seconds. Click **Refresh** to read changes made in a terminal immediately.

@@ -78,10 +78,6 @@
     "save": "Speichern"
   },
   "notifications": {
-    "bell": {
-      "open": "Benachrichtigungen",
-      "unread": "Benachrichtigungen — {count} ungelesen"
-    },
     "dismiss": "Verwerfen",
     "center": "Benachrichtigungscenter",
     "sure": "Sicher?",
@@ -96,35 +92,7 @@
     "reports": "Berichte",
     "ago": "her",
     "showMore": "Mehr anzeigen",
-    "showLess": "Weniger anzeigen",
-    "feed": {
-      "markRead": "Als gelesen markieren",
-      "markAllRead": "Alle als gelesen markieren",
-      "seeAll": "Alle Benachrichtigungen ansehen",
-      "actionOnly": "Nur was dich braucht",
-      "actionOnlyHint": "Nur die Benachrichtigungen auflisten, die auf eine Aktion von dir warten",
-      "emptyActionOnly": "Nichts wartet auf dich."
-    }
-  },
-  "vault": {
-    "filter": "Notizen filtern…",
-    "closeSearch": "Suche schließen",
-    "graph3d": "3D-Graph",
-    "filterNotes": "Notizen filtern",
-    "enterFullscreen": "Im Vollbild öffnen",
-    "exitFullscreen": "Vollbild beenden",
-    "openFullscreen": "Graph im Vollbild geöffnet",
-    "loadingGraph": "Graph wird geladen…",
-    "graphUnavailable": "Graph nicht verfügbar ({error})",
-    "noNodes": "kein Knoten im Vault",
-    "unknownError": "Unbekannter Fehler",
-    "loadingDisc": "Scheibe wird geladen…",
-    "discError": "Scheibe: {error}",
-    "loadFailed": "Laden fehlgeschlagen",
-    "invalidMarkup": "ungültiges vault-graph-Markup",
-    "closeNote": "Schließen",
-    "noteNotFound": "Notiz nicht gefunden",
-    "loadingNote": "wird geladen…"
+    "showLess": "Weniger anzeigen"
   },
   "multichat": {
     "desktopOnly": "Multichat — nur Desktop",

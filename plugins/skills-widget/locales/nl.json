@@ -1,0 +1,16 @@
+{
+  "panel": {
+    "empty": "Geen skills geïnstalleerd. Maak er een via",
+    "less": "minder",
+    "attached": "Gekoppeld — klik om los te koppelen",
+    "attach": "Klik om aan de agent te koppelen",
+    "native": "Alleen native geladen door Claude Code-agents, niet door andere backends zoals Codex (niet te koppelen)",
+    "notAttachable": "Niet beschikbaar in missies: importeer hem in Timon via Marketplace → Skills om hem te koppelen",
+    "manage": "Beheren",
+    "loading": "Laden…"
+  },
+  "widget": {
+    "title": "Agentskills",
+    "description": "De skills van de agent die in de chat open is, om aan of uit te zetten."
+  }
+}

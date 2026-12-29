@@ -29,8 +29,8 @@
 import { homedir } from 'node:os';
 import { isAutonomousMission, missionToolRules, missionWriteScope } from './agent.js';
 import { bus } from './bus.js';
-import { isFormCardTool } from './ask-mcp.js';
-import { agentRuleMatch, findApproval, type AgentToolRules } from './approval-rules.js';
+import { SESSION_FORM_TOOLS, isFormCardTool } from './ask-mcp.js';
+import { NOT_MCP_KINDS, agentRuleMatch, findApproval, type AgentToolRules } from './approval-rules.js';
 import { PRE_APPROVED_MCP_TOOLS, configuredPreApprovedMcpTools } from './backends/mcp-preapproved.js';
 import {
   editsOnlyUnattendedRefusalMessage, fileEditTargets, judgedUnattendedRefusalMessage, outsideProjectPaths,
@@ -367,11 +367,22 @@ export const PRE_APPROVED_RULE = 'pre-approved';
  * (`agentRuleMatch`), and only in the modes a grant spares the card in: not
  * `plan`, where claude holds even its grants back. The agent's own
  * `disallowed_tools` are read before this and still refuse.
+ *
+ * The form tools (`SESSION_FORM_TOOLS`) are pre-approved for claude on top of
+ * that list, so they were missing here: the first thing a beginner on the free
+ * offer saw was a request to ask its question (27/12/2026). They pass under
+ * their exact name only, not the other spellings an ACP agent may use, which do
+ * not say where the server ends; and only on a mission a person follows, since
+ * a form raised where nobody watches is refused anyway.
  */
 export function preApprovedToolVerdict(input: ModeVerdictInput): { decision: 'allow'; mode: string; rule: string } | { decision: 'none' } {
   if (!input.call || isFormCardTool(input.toolName)) return { decision: 'none' };
   const mode = missionMode(input.missionId);
   if (!mode || !GRANTING_MODES.has(mode)) return { decision: 'none' };
+  if (SESSION_FORM_TOOLS.has(input.toolName) && !NOT_MCP_KINDS.has(input.call.kind ?? '')) {
+    const mission = dbApi.getMission(input.missionId);
+    return mission && !isAutonomousMission(mission) ? { decision: 'allow', mode, rule: PRE_APPROVED_RULE } : { decision: 'none' };
+  }
   const allowed = [...PRE_APPROVED_MCP_TOOLS, ...configuredPreApprovedMcpTools(settingStr('TIMON_PREAPPROVED_MCP_TOOLS'))];
   const match = agentRuleMatch({ allowed, disallowed: [] }, {
     tool_name: input.toolName, input: input.input, acp: { kind: input.call.kind, paths: input.call.paths },

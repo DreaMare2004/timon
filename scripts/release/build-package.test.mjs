@@ -289,7 +289,7 @@ test('inspect: a clean checkout on CI with keys has no blocker', () => {
   assert.ok(lines.every((line) => !line.includes(keys)), 'the plan never prints where the keys are');
   assert.equal(state.google, null);
   assert.ok(lines.some((line) => /^google +no agent client: the Google connector will say it is not available/.test(line)));
-  assert.ok(lines.includes('3. remove any orchestrator/src/plugins-bundled/google-connector/agent-client.generated.json (git-ignored)'));
+  assert.ok(lines.includes('3. remove any orchestrator/src/google-agent-client.generated.json (git-ignored)'));
 });
 
 test('inspect: the Google agent client comes from the build variables, never printed', () => {
@@ -303,7 +303,7 @@ test('inspect: the Google agent client comes from the build variables, never pri
   assert.deepEqual(state.google, { clientId: GOOGLE_ENV[GOOGLE_AGENT_CLIENT_ENV.clientId], clientSecret: GOOGLE_ENV[GOOGLE_AGENT_CLIENT_ENV.clientSecret] });
   const lines = describe(state, opts);
   assert.ok(lines.some((line) => line.startsWith(`google    agent client from ${GOOGLE_AGENT_CLIENT_ENV.clientId}`)));
-  assert.ok(lines.includes('3. write orchestrator/src/plugins-bundled/google-connector/agent-client.generated.json (git-ignored)'));
+  assert.ok(lines.includes('3. write orchestrator/src/google-agent-client.generated.json (git-ignored)'));
   for (const value of Object.values(GOOGLE_ENV)) assert.ok(lines.every((line) => !line.includes(value)), 'a value in the plan');
   // Half a pair, or a value in the wrong variable, stops the build before npm ci.
   const half = inspect(opts, { env: { CI: 'true', [GOOGLE_AGENT_CLIENT_ENV.clientSecret]: 'test-only-secret-0123456789' }, platform: 'linux', arch: 'x64' });

@@ -1,6 +1,6 @@
 # Chrome extension — daemon API
 
-Contract between the daemon (`orchestrator/src/plugins-bundled/chrome-extension/`,
+Contract between the daemon (`plugins/chrome-extension/src/`,
 `orchestrator/src/chrome-extension/`) and the extension. The extension is one
 more client of the daemon's API: it holds a token of its own (`tcx_…`), never
 the daemon token, a session cookie or a device token.
@@ -227,7 +227,8 @@ a larger form is refused in the panel).
 - `201 { kind: "task"|"idea", id, status, title, project, type, screenshot, app_path }`. `screenshot` says whether the
   picture was attached (it is refused without undoing the task when the attachment store refuses it). `app_path` is a path
   of the Timon app (`/kanban`) to open at the daemon's address.
-- `400` invalid body, `404 project_not_found`, `409 no_agent_for_project`; the Kanban's own refusals keep their status.
+- `400` invalid body, `404 project_not_found`, `409 no_agent_for_project`, `409 board_absent` (the Kanban plugin is off or
+  uninstalled: neither a task nor an idea is written); the Kanban's own refusals keep their status.
   The creation is audited (`chrome_extension.task`).
 
 ### `POST /api/chrome-extension/messages/group`
@@ -648,7 +649,8 @@ daemon turns them into a skill. Every route is the extension's, on its token; CO
     the values to ask for, and how to replay with `chrome_tab_act` on a lent tab: take a `snapshot` first, find the element by
     role and text before the selector, adapt, stop and ask when a step no longer makes sense.
   - Permissions of the account: `skills:manage` and `agents:manage` (the attachment rewrites the agent's prompt), plus
-    `triggers:manage` with a `routine`; otherwise `403 permission_denied`. An unknown agent is `404 agent_not_found`.
+    `triggers:manage` with a `routine`; otherwise `403 permission_denied`. An unknown agent is `404 agent_not_found`. A `routine`
+    while the Triggers plugin is off or uninstalled is `409 triggers_absent`, and nothing is written.
 - **List** — `GET …/skills` (`skills:manage`) → `{ skills: [{ id, title, updated_at, start_url, agents, routine }] }`, the skills whose id starts with
   `chrome-`. `routine`: `{ id, cron, tz, enabled, last_run_at, next_run_at }` or `null`.
 

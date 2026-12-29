@@ -37,8 +37,8 @@ const { UserConnectionService, UserConnectionStore } = await import('./user-conn
 import type { StoredUserConnection } from './user-connections.js';
 const { daemonUserConnectionHost, withdrawPluginUserConnections } = await import('./user-connections-host.js');
 const { DestinationRefusedError } = await import('./net-guard.js');
-const { addGooglePluginGrant, getGooglePluginGrant, listGooglePluginGrants } = await import('../plugins-bundled/google-connector/plugin-grants.js');
-const { createGooglePluginConsent, getGooglePluginConsent } = await import('../plugins-bundled/google-connector/plugin-consents.js');
+const { addGooglePluginGrant, getGooglePluginGrant, listGooglePluginGrants } = await import('../google-plugin-grants.js');
+const { createGooglePluginConsent, getGooglePluginConsent } = await import('../google-plugin-consents.js');
 const { UpdateStore } = await import('./marketplace/update-store.js');
 const { marketplaceCacheDir } = await import('./marketplace/store.js');
 const { TIMON_HOME } = await import('../paths.js');
@@ -950,31 +950,34 @@ test('an unsigned package is installed but reported as such', async () => {
   cleanup(f);
 });
 
-// ── Built-in plugins: disable-only ──────────────────────────────────────────
+// ── Built-in plugins: removed through a mark ────────────────────────────────
 
 const QUOTA = join(EXAMPLES, 'plugin-quota-monitor');
 const QUOTA_PKG = '@timon-ai/plugin-quota-monitor';
 const builtins = [{ pkg: QUOTA_PKG, dir: QUOTA, trust: { ok: true as const } }];
 
-test('remove refuses a built-in, by id or npm name, and names `disable`', async () => {
-  const f = fixture();
+test('remove of a built-in, by id or npm name, writes a mark and leaves its files and its options', async () => {
   for (const name of ['quota-monitor', QUOTA_PKG]) {
-    await assert.rejects(
-      removePlugin(name, f.root, { npm: f.npm, config: f.config, builtins }),
-      /built into Timon and cannot be removed — disable it instead: timon plugin disable quota-monitor/,
-    );
+    const f = fixture();
+    writeFileSync(f.config, JSON.stringify({ plugins: { 'quota-monitor': { every: 5 } }, pluginPolicy: { spawn: { approved: ['quota-monitor'] } } }));
+    const removed = await removePlugin(name, f.root, { npm: f.npm, config: f.config, builtins });
+    assert.deepEqual([removed.pkg, removed.spawnApprovals], [QUOTA_PKG, ['quota-monitor']], 'its approvals leave as for any plugin');
+    assert.deepEqual((readJson(f.config) as { plugins: unknown }).plugins, { 'quota-monitor': { every: 5, removed: true } });
+    assert.ok(existsSync(join(QUOTA, 'package.json')));
+    assert.deepEqual(f.calls, [], 'npm is never called');
+    await assert.rejects(removePlugin(name, f.root, { npm: f.npm, config: f.config, builtins }), /not found/, 'once is enough');
+    cleanup(f);
   }
-  assert.deepEqual(f.calls, [], 'npm is never called');
-  cleanup(f);
 });
 
-test('remove takes out a user copy of a built-in, never the built-in', async () => {
+test('remove takes out a user copy of a built-in first, then the built-in', async () => {
   const f = fixture();
   await addPlugin(QUOTA, f.root, { npm: f.npm, config: f.config });
   const removed = await removePlugin('quota-monitor', f.root, { npm: f.npm, config: f.config, builtins });
   assert.equal(removed.pkg, QUOTA_PKG);
   assert.ok(existsSync(join(QUOTA, 'package.json')), 'the built-in files are untouched');
-  await assert.rejects(removePlugin('quota-monitor', f.root, { npm: f.npm, config: f.config, builtins }), /built into Timon/);
+  assert.equal(pluginProvenance('quota-monitor', f.config), null);
+  assert.equal((readJson(f.config) as { plugins?: unknown }).plugins, undefined, 'the built-in was not marked');
   cleanup(f);
 });
 

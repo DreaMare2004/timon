@@ -30,6 +30,7 @@ import { t } from '@/lib/i18n';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { CHAT_FENCE_GRANT_SLOT } from '@/lib/plugin-host/slots';
 import { cn } from '@/lib/utils';
+import { cardFrameClass, useDockedCard } from './docked-card';
 
 /** What a `chat.fence` occupant is rendered for, and the only gestures it has. */
 export type FenceGrantValue = {
@@ -97,6 +98,7 @@ export function ChatFenceGrantSlot({ grant, highlighted = false }: { grant: Fenc
 /** The product's occupant of `chat.fence`. Takes no props: everything comes from `useFenceGrant()`. */
 export function FenceGrantCard(): ReactElement | null {
   const ctx = useFenceGrant();
+  const docked = useDockedCard();
   if (!ctx) return null;
   const { grant, busy, highlighted, allow, allowProject, refuse } = ctx;
   const forProject = allowProject && grant.project ? { project: grant.project, allowProject } : null;
@@ -105,8 +107,8 @@ export function FenceGrantCard(): ReactElement | null {
   return (
     <div
       className={cn(
-        'flex flex-col gap-2 rounded-xl rounded-tl-sm border bg-card px-3.5 py-3 text-[13px] shadow-elev-1 transition-[border-color,box-shadow] duration-200 dark:bg-surface-2',
-        open ? 'border-[hsl(var(--warning)/0.5)]' : grant.status === 'allowed' ? 'border-[hsl(var(--success)/0.5)]' : 'border-border',
+        'flex flex-col gap-2',
+        cardFrameClass(docked, open ? 'border-[hsl(var(--warning)/0.5)]' : grant.status === 'allowed' ? 'border-[hsl(var(--success)/0.5)]' : 'border-border'),
         highlighted && 'ring-2 ring-[hsl(var(--warning))] shadow-[0_0_28px_hsl(var(--warning)/0.55)]',
       )}
       data-fence-grant={grant.status}
@@ -125,14 +127,14 @@ export function FenceGrantCard(): ReactElement | null {
           <p className="text-[11.5px] text-muted-foreground">
             {forProject ? t('fenceGrant.detailProject', { project: forProject.project }) : t('fenceGrant.detail')}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" data-card-actions>
             <Button type="button" size="sm" className="h-7 gap-1.5" disabled={busy} onClick={() => void allow()} data-decision="allow">
               <Check className="size-3" />
               {t('fenceGrant.allow')}
             </Button>
             {forProject && (
               <Button
-                type="button" size="sm" variant="outline" className="h-7 gap-1.5" disabled={busy}
+                type="button" size="sm" variant="flat" className="h-7 gap-1.5" disabled={busy}
                 onClick={() => void forProject.allowProject()} data-decision="allow-project"
                 title={t('fenceGrant.allowProjectTitle', { project: forProject.project })}
               >
@@ -140,7 +142,7 @@ export function FenceGrantCard(): ReactElement | null {
                 {t('fenceGrant.allowProject')}
               </Button>
             )}
-            <Button type="button" size="sm" variant="outline" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void refuse()} data-decision="refuse">
+            <Button type="button" size="sm" variant="flat" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void refuse()} data-decision="refuse">
               <X className="size-3" />
               {t('fenceGrant.refuse')}
             </Button>

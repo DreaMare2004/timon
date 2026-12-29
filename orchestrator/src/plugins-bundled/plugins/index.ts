@@ -13,6 +13,7 @@ import type { ModuleManifest } from '../../kernel/registry.js';
 import { registerRoutes } from './routes.js';
 import { startIntegrationRuntime } from '../../plugins/integration-runtime.js';
 import { registerIntegrationWebhook } from '../../plugins/integration-http.js';
+import { registerIntegrationConnectionRoutes } from '../../plugins/integration-connections-http.js';
 import { registerIntegrationReceiptRoutes } from '../../plugins/integration-receipts-http.js';
 import { registerPluginWebhookRoute } from '../../plugins/webhooks.js';
 import { daemonUserConnectionHost } from '../../plugins/user-connections-host.js';
@@ -35,7 +36,8 @@ export function apply(ctx: Context): void {
   const runtime = startIntegrationRuntime();
   ctx.effect(() => runtime.stop);
   registerIntegrationWebhook(router, runtime.service);
-  registerIntegrationReceiptRoutes(router, runtime.service.store);
+  registerIntegrationReceiptRoutes(router, runtime.service.store, (id) => runtime.service.listeners.status(id));
+  registerIntegrationConnectionRoutes(router, runtime.service);
   const connections = startUserConnections(runtime.service.store.db, daemonUserConnectionHost());
   ctx.effect(() => connections.stop);
   registerUserConnectionRoutes(router, connections.service);

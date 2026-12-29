@@ -245,10 +245,10 @@ try {
 ```js
 const installed = await ctx.plugins.list();   // a request sees what its account may see; a job sees everything
 const modules = await ctx.modules.list();
-await ctx.plugins.setEnabled('@timon/telegram', false);
+await ctx.plugins.setEnabled('@timon/web-push', false);
 ```
 
-`setEnabled` needs the `plugins:manage` right on the account for a bundled module, and a superadmin for a third-party plugin. It is refused in a job and on your own plugin. Mind what that means: a plugin holding `plugins:manage`, in a request made by a superadmin, can switch off another third-party plugin, a monitoring plugin for instance. That is why `plugins:manage` is sensitive and why the operator reads it at install. Core modules cannot be switched off. Installing and removing plugins stays with the operator.
+`setEnabled` needs the `plugins:manage` right on the account for a Timon module, and a superadmin for a plugin, those built into Timon included. It is refused in a job and on your own plugin. Mind what that means: a plugin holding `plugins:manage`, in a request made by a superadmin, can switch off another third-party plugin, a monitoring plugin for instance. That is why `plugins:manage` is sensitive and why the operator reads it at install. Core modules cannot be switched off. Installing and removing plugins stays with the operator.
 
 ## System, backup, browser, docs, license
 

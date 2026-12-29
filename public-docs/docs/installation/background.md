@@ -7,12 +7,12 @@ Timon's daemon runs under your operating system's supervisor, not inside the des
 
 ## Choose whether Timon keeps running when you log out
 
-Setup asks the question once, right after the welcome screen:
+New installations default to **Only while I’m logged in**. On Linux, setup leaves existing user lingering enabled, so your services may keep running after logout.
 
 - **Only while I'm logged in** (recommended): Timon stops when you log out and starts again when you log back in. Locking the screen keeps it running.
 - **Even when I'm logged out**: Timon keeps running with no session open, as long as the computer is on.
 
-Nothing is preselected. To change your answer later, open **Settings › System › Installation**: the **When you log out** row says what the service does now and offers the button that switches it. From a terminal:
+To change this setting, open **Settings › System › Installation**: the **When you log out** row says what the service does now and offers the button that switches it. From a terminal:
 
 ```bash
 timon service session-mode           # shows your answer and what the service does
@@ -28,9 +28,9 @@ What each answer means on each system:
 | macOS | A launchd agent: it stops when you log out. | A launchd daemon: it starts at boot and survives logout. macOS asks for an administrator password, and Claude missions need a long-lived Claude token. | [macOS](macos.md#keep-timon-running-when-you-are-logged-out) |
 | Windows | The `TimonOrchestrator` scheduled task, started when you sign in: Windows ends it when you sign out. | The same task, started at boot under your account: it survives sign-out. After a restart, Timon waits for your first sign-in. | [Windows](windows.md) |
 
-Choosing **Only while I'm logged in** on Linux turns user lingering off for your whole account if it was on, so your other user services also stop when you log out. Setup and Settings say so before you choose. On macOS and Windows, the switch reinstalls the service, and the system asks for permission; from the app, Timon shows the command to run in a terminal (`timon service install`).
+Choosing **Only while I'm logged in** on Linux turns user lingering off for your whole account if it was on, so your other user services also stop when you log out. Settings warns you before you choose. On macOS and Windows, the switch reinstalls the service, and the system asks for permission; from the app, Timon shows the command to run in a terminal (`timon service install`).
 
-An installation made before this question existed keeps the behaviour it had until you choose.
+An existing installation keeps the behaviour it had until you choose.
 
 Check the service at any time with:
 

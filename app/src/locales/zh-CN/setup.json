@@ -183,7 +183,7 @@
     "unsupervisedHint": "此设备没有服务管理器，无法自动重启守护进程。你可以继续，守护进程将在下次启动时读取配置。",
     "continueAnyway": "不重启，继续",
     "doneTitle": "Timon 已就绪",
-    "doneDescription": "守护进程已重启，正在使用你的配置运行。",
+    "doneDescription": "守护进程正在使用你的配置运行。",
     "open": "打开 Timon"
   },
   "setupSteps": {
@@ -247,7 +247,13 @@
         "copied": "命令已复制。请将其粘贴到此设备上的终端，按 Enter，并在浏览器中完成登录。返回此页面时，Timon 会重新检查。",
         "failed": "Timon 无法复制命令。请在此设备上的终端中手动运行。"
       },
-      "signInCommand": "登录命令："
-    }
+      "signInCommand": "登录命令：",
+      "installWait": "正在安装，可能需要几分钟。请保持此页面打开。",
+      "installedReady": "{name} 已安装，无需登录。",
+      "pageOpened": "请从刚打开的页面安装。你返回时，Timon 会重新检查。",
+      "notYet": "Timon 刚刚检查过：尚未就绪。",
+      "checking": "正在检查…"
+    },
+    "interrupted": "Timon 无法继续跟踪此次安装。请重试。"
   }
 }

@@ -11,6 +11,7 @@ export {
   type PluginSetting,
   type PluginWebhookDecl,
   type PluginDictationDecl,
+  type PluginVoiceDecl, type PluginVoiceEngineDecl, type PluginSpeechDecl, type PluginSpeechEngineDecl,
   type PluginDictationEngineDecl,
   type PluginMascotDecl,
   type PluginSecretDecl,
@@ -281,8 +282,23 @@ export type {
   PluginMissionSearchResult, PluginMissionSendResult, PluginMissionSpawnOverrides,
   PluginMissionStartedEvent, PluginMissionSummary, PluginMissionTranscriptDeltaEvent,
   PluginMissionTranscriptEvent, PluginMissionTurnCompleteEvent, PluginMissionTitleChangedEvent, PluginReadOnlyMissionOptions,
+  PluginMissionOutcomeEvent, PluginMissionQuietEvent, PluginJobSettledEvent,
   PluginStopReport, PluginStopScope, PluginTraceOptions,
 } from './contract/missions.js';
+
+/**
+ * The lineage of a piece of work, API 40 (`ctx.missions.lineage`,
+ * `ctx.kanban.lineage`, permissions `missions:read` and `kanban:read`): where a
+ * mission or a task comes from, what it started, and where each part stands,
+ * across projects and within what the caller may read. The events
+ * `mission_outcome` and `mission_quiet` (`missions:read`) say when a delegated job
+ * declares how it stands, or stops without a word; `job_settled` (`missions:read`
+ * and `kanban:read`) says once that a whole job, its chain included, is over or stuck.
+ */
+export type {
+  PluginLineageMission, PluginLineagePage, PluginLineageSeries, PluginLineageTask, PluginMissionLineage,
+  PluginMissionLineageOptions, PluginTaskLineage, PluginTaskLineageOptions, PluginWorkWait,
+} from './contract/lineage.js';
 
 /**
  * Timon's memory, API 10 (`ctx.memory`, permissions `memory:read` /
@@ -487,6 +503,18 @@ export type {
   PluginWorkflowExecutorResult, PluginWorkflowTriggerContext, PluginWorkflowTriggerDefinition,
 } from './contract/integration.js';
 
+/**
+ * Contracts between plugins, API 39 — host half. `ctx.contracts`: the plugin
+ * that defines a contract (`contracts:define`) lists its implementers and calls
+ * the one it chose; an implementer (`contracts:implement`, sensitive, signed
+ * plugins) names the contract in its manifest's `implements`. Errors carry a
+ * `code`.
+ */
+export type {
+  PluginContractCallContext, PluginContractDefinition, PluginContractErrorCode, PluginContractHandler,
+  PluginContractImplementer, PluginContracts,
+} from './contract/integration.js';
+
 /** Per-user connections of a plugin-declared type, available from apiVersion 7. */
 export type {
   PluginConnectionApproval, PluginConnectionField, PluginConnectionSecretField,
@@ -499,6 +527,18 @@ export type {
   PluginConnectionReceipts, PluginConnectionReceiptsOptions, PluginIntegrationReceipt,
   PluginIntegrationReceiptCounts, PluginIntegrationReceiptStatus,
 } from './contract/integration.js';
+
+/** Listening transports, followed conversations, prompts and access, available from apiVersion 41. */
+export type {
+  PluginConnectionAccess, PluginConnectionPerson, PluginConnectionPlace, PluginConnectionStatus,
+  PluginInboundAttachment, PluginInboundResult, PluginListenerState, PluginMessagePlace,
+  PluginMessageSender, PluginPromptChoice, PluginPromptOutcome, PluginReplyProgress,
+  PluginReplyStatus, PluginReplyTarget, PluginSinkErrorCode, PluginTransportPlaces,
+  PluginTransportPost, PluginTransportPrompt, PluginTransportSink,
+} from './contract/integration.js';
+
+/** HTML cards an agent shows, carried to a messaging service and back, available from apiVersion 42. */
+export type { PluginCardAction, PluginCardResult, PluginReplyCard, PluginTransportCards } from './contract/integration.js';
 
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
 export type { AccountUsage, UsageProbeOptions, UsageWindow } from './provider/types.js';
@@ -733,6 +773,8 @@ export type ProjectSettingsSectionOptions = {
 };
 
 import type { DictationEngine } from './dictation.js';
+import type { CallBubbleOptions, CallSphereOptions, VoiceEngine, SpeechEngine } from './voice.js';
+export type * from './voice.js';
 import type { MascotPart } from './contract/mascot.js';
 
 export type { MascotHeadComponent, MascotPart, MascotPartLabel, MascotPoint } from './contract/mascot.js';
@@ -829,10 +871,19 @@ export type ClientContext = {
      * its own in the project's panel, placed after the product section it
      * names; it throws on any other slot. An older host ignores it and paints
      * the row under "Integrations".
+     *
+     * In `call.bubble`, `bubble` (API 40) says whether the component wants a
+     * window outside the call's conversation; it throws on any other slot.
+     *
+     * In `call.sphere.style`, `key` is the style's own name (lowercase letters,
+     * digits and `-`, up to 40) and `sphere` (API 43) its label in the list a
+     * person chooses from. Both are mandatory there, `sphere` throws on any
+     * other slot, and the plugin needs the `call:sphere` permission.
      */
     register(
       options: {
         slot: string; key?: string; widget?: WidgetOptions; island?: IslandContentOptions; view?: AgentsViewOptions;
+        voice?: VoiceEngine; speech?: SpeechEngine; bubble?: CallBubbleOptions; sphere?: CallSphereOptions;
         dictation?: DictationEngine; mascotPart?: MascotPart; section?: ProjectSettingsSectionOptions; children?: SlotChildren;
       },
       Component?: ClientComponent,

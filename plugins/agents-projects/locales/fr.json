@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "archivés · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, one {# projet traité} other {# projets traités}}",
+        "doneWithFailures": "{done} traités · {failed} en échec",
+        "oneByOne": "À confirmer projet par projet",
+        "running": "{done}/{total}…"
+      },
+      "filter": "N'afficher que : {label}",
+      "filterBar": "Filtre actif",
+      "layout": {
+        "cards": "Cartes",
+        "label": "Affichage",
+        "list": "Liste"
+      },
+      "showAll": "Tout afficher",
+      "showing": "{count, plural, one {# projet affiché} other {# projets affichés}}",
+      "signals": {
+        "hide": "Masquer les indications (git, conteneurs…)",
+        "label": "Indications",
+        "show": "Afficher les indications (git, conteneurs…)"
+      },
+      "sort": {
+        "activity": "Activité",
+        "current": "Tri : {mode}",
+        "label": "Tri",
+        "name": "Nom",
+        "urgency": "Urgence"
+      },
+      "title": "À traiter"
+    },
+    "card": {
+      "actions": "Actions du projet {name}",
+      "agentTip": "{name} · {role}",
+      "archived": "Archivé",
+      "atWork": "{count, plural, one {# agent au travail} other {# agents au travail}}",
+      "decideCommands": "Trancher les commandes en attente avec {name}",
+      "decideCommandsHere": "Ouvrir le projet pour voir les commandes en attente",
+      "edit": "Modifier le projet",
+      "hidden": "Masqué de la grille",
+      "moreAgents": "{count, plural, one {# autre agent} other {# autres agents}}",
+      "open": "Ouvrir {name}",
+      "openTerminal": "Ouvrir un terminal dans son dossier",
+      "terminalRefused": "Aucun terminal ne peut s'ouvrir sur cette page."
+    },
+    "filterProject": "Filtrer un projet…",
+    "hiddenProjects": "masqués · {count}",
+    "hideArchivedProjects": "Masquer à nouveau les projets archivés",
+    "hideHiddenProjects": "Masquer à nouveau les projets mis de côté",
+    "hideProject": "Masquer ce projet de la grille",
+    "loading": "Chargement…",
+    "noMatchingProject": "Aucun projet ne correspond au filtre.",
+    "openAgent": "Ouvrir {name}",
+    "showArchivedProjects": "Afficher les projets archivés",
+    "showHiddenProjects": "Afficher les projets masqués",
+    "showProject": "Réafficher ce projet",
+    "workspaceBar": {
+      "all": "Tous",
+      "label": "Workspaces"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "Modification impossible : {error}",
+    "confirmApply": "Valider",
+    "confirmNoPole": "sans workspace",
+    "removedProject": "Le projet {project} n'est plus dans un workspace",
+    "undo": "Annuler",
+    "undone": "Modification annulée"
+  },
+  "agentsViews": {
+    "projects": "Projets",
+    "workspaceActions": "Actions pour {name}"
+  },
+  "confirmDialog": {
+    "delete": "Supprimer"
+  },
+  "nav": {
+    "projects": "Projets"
+  },
+  "projectSections": {
+    "asleepSince": "Aucune activité depuis plus de 30 jours",
+    "collapse": "Replier",
+    "counts": "{projects, plural, one {# projet} other {# projets}} · {agents, plural, one {# agent} other {# agents}}",
+    "curve": "{count, plural, one {# mission} other {# missions}} sur les 7 derniers jours",
+    "edit": "Modifier",
+    "empty": "Aucun projet pour l’instant.",
+    "emptyDrop": "Aucun projet pour l’instant. Déposez ici la carte d’un projet pour le ranger dans ce workspace.",
+    "expand": "Déplier",
+    "fold": "Replier {count, plural, one {# projet endormi} other {# projets endormis}}",
+    "lead": "Agent principal : {name}",
+    "show": "Afficher {count, plural, one {# projet endormi} other {# projets endormis}}",
+    "unsorted": "À ranger",
+    "working": "{count, number} au travail"
+  }
+}

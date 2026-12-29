@@ -170,6 +170,15 @@
     }
   },
   "pluginsPage": {
+    "calls": {
+      "audio": "audio et réponses",
+      "history": "audio, réponses et messages récents",
+      "text": "texte des réponses",
+      "window": "cette fenêtre uniquement",
+      "machine": "machine active",
+      "route": "{engine} · {data} → {destination}",
+      "rtc": "{line} · WebRTC ({service})"
+    },
     "kind": {
       "widget": "Widget",
       "page": "Page",
@@ -181,6 +190,8 @@
       "behavior": "Backend",
       "provider": "Fournisseur",
       "dictation": "Dictée",
+      "voice": "Appels vocaux",
+      "speech": "Synthèse vocale",
       "bundle": "Bundle",
       "team": "Équipe"
     },
@@ -221,6 +232,182 @@
       "agent-import": {
         "label": "Import d’agents",
         "description": "Reprenez vos agents de Hermes, Grok Bot, d’un autre outil ou d’un autre Timon, avec un aperçu avant l’import."
+      },
+      "browser-annotations": {
+        "label": "Annotations du navigateur",
+        "description": "Désignez un élément du navigateur intégré, dites quoi changer et envoyez-le à un agent."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "L'état des conteneurs par projet, et leur marche/arrêt. Demande un moteur de conteneurs."
+      },
+      "discord": {
+        "label": "Discord",
+        "description": "Parlez à un agent en message privé, dans un salon ou un fil Discord, avec votre propre bot ou l’application Timon."
+      },
+      "video-factory": {
+        "label": "Usine vidéo",
+        "description": "Rend une vidéo à partir d'une image et d'un prompt."
+      },
+      "orchestrator-self": {
+        "label": "Daemon",
+        "description": "Redémarrer et reconstruire Timon depuis l'interface."
+      },
+      "terminal-web": {
+        "label": "Terminal intégré",
+        "description": "Un terminal dans Timon, pour les comptes autorisés à en ouvrir un."
+      },
+      "tts": {
+        "label": "Voix",
+        "description": "Lit les réponses à voix haute."
+      },
+      "ui-documents": {
+        "label": "Documents dans le chat",
+        "description": "Affiche des documents interactifs dans une conversation, à part du reste de Timon."
+      },
+      "computer-use": {
+        "label": "Contrôle de l'ordinateur",
+        "description": "Laisse un agent autorisé piloter la souris et le clavier de cette machine via l'application de bureau. Désactivé pour chaque agent tant qu'une personne ne l'active pas."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Permet à vos agents de chercher dans un projet par le sens."
+      },
+      "terminal-native": {
+        "label": "Terminal hôte",
+        "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
+      },
+      "slack": {
+        "label": "Slack",
+        "description": "Parlez à un agent en message privé ou dans un fil avec votre application Slack ou celle de Timon."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Parlez à un agent en message privé, dans un groupe ou un sujet, avec votre propre bot ou l’application Timon."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Parlez à un agent depuis WhatsApp, par le relais de Timon."
+      },
+      "resources-guard": {
+        "label": "Garde-fous ressources",
+        "description": "Empêche les missions de saturer la machine."
+      },
+      "browser-recording": {
+        "label": "Enregistrement du navigateur",
+        "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
+      },
+      "todo-outcomes": {
+        "label": "Issues des TODO",
+        "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
+      },
+      "web-push": {
+        "label": "Push web",
+        "description": "Envoie vos notifications sur votre téléphone."
+      },
+      "mcp-apps": {
+        "label": "Connecteurs officiels",
+        "description": "Connectez GitHub, Linear, Notion et d’autres services à vos agents en un clic."
+      },
+      "routines": {
+        "label": "Routines",
+        "description": "Lance du travail à heures fixes."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Affiche vos notes Obsidian sous forme de graphe."
+      },
+      "call": {
+        "label": "Appels vocaux",
+        "description": "Tient une conversation à voix haute avec un agent, quel que soit le moteur vocal. GPT-Live en a besoin."
+      },
+      "gpt-live": {
+        "label": "Voix GPT-Live",
+        "description": "Parlez de vive voix avec une mission, via OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Rêves",
+        "description": "La nuit, propose ce qu'il faudrait améliorer dans vos projets."
+      },
+      "memory": {
+        "label": "Mémoire",
+        "description": "Ce que vos agents retiennent d'une conversation à l'autre."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
+      },
+      "files-widget": {
+        "label": "Fichiers",
+        "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
+      },
+      "agent-chat": {
+        "label": "Chat d'agent",
+        "description": "Une carte avec la conversation d'un agent."
+      },
+      "company": {
+        "label": "Company",
+        "description": "Organisez vos agents dans un organigramme modifiable."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Le tableau de tâches de vos agents, avec une colonne TO DO pour vos idées."
+      },
+      "kanban-code": {
+        "label": "Pipeline code",
+        "description": "Chaque tâche de code travaille sur sa propre copie du projet, puis est relue et intégrée."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
+      },
+      "agents-projects": {
+        "label": "Agents · Projects",
+        "description": "Vos agents regroupés par projet."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
+      },
+      "google-connector": {
+        "label": "Google pour les agents",
+        "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
+      },
+      "notifications": {
+        "label": "Notifications",
+        "description": "L'endroit où vos agents vous alertent dans Timon."
+      },
+      "telemetry": {
+        "label": "Statistiques d’usage",
+        "description": "Envoie des statistiques d’usage anonymes à l’équipe Timon : fonctionnalités utilisées, déroulé des tours, étape où l’installation s’arrête. Jamais vos contenus, noms ni chemins. Se désactive dans les réglages de confidentialité."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
+      },
+      "triggers": {
+        "label": "Triggers",
+        "description": "Lance du travail à une heure donnée ou quand un événement survient."
+      },
+      "browser-embedded": {
+        "label": "Navigateur embarqué",
+        "description": "Un navigateur propre à chaque projet, dans Timon."
+      },
+      "machines": {
+        "label": "Machines",
+        "description": "Passez l’interface d’une de vos machines Timon à l’autre."
+      },
+      "projects": {
+        "label": "Projets",
+        "description": "Vos projets en un coup d'œil, leur activité et ce qu'ils ont consommé."
+      },
+      "chrome-extension": {
+        "label": "Extension Chrome",
+        "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
       }
     },
     "modules": {
@@ -268,129 +455,9 @@
         "label": "Missions",
         "description": "Lance, suit et conserve les conversations de vos agents."
       },
-      "@timon/projects": {
-        "label": "Projets",
-        "description": "Relie vos dossiers à des projets et à leurs agents."
-      },
-      "@timon/notifications": {
-        "label": "Notifications",
-        "description": "L'endroit où vos agents vous alertent dans Timon."
-      },
-      "@timon/chrome-extension": {
-        "label": "Extension Chrome",
-        "description": "Parlez à vos agents depuis Chrome et prêtez-leur vos onglets."
-      },
-      "@timon/web-push": {
-        "label": "Push web",
-        "description": "Envoie vos notifications sur votre téléphone."
-      },
-      "@timon/memory": {
-        "label": "Mémoire",
-        "description": "Ce que vos agents retiennent d'une conversation à l'autre."
-      },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Le tableau de tâches de vos agents, avec une colonne TO DO pour vos idées."
-      },
-      "@timon/kanban-code": {
-        "label": "Pipeline code",
-        "description": "Chaque tâche de code travaille sur sa propre copie du projet, puis est relue et intégrée."
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Les branches Git et le dépôt GitHub du projet, à côté du chat."
-      },
-      "@timon/todo-outcomes": {
-        "label": "Issues des TODO",
-        "description": "Note comment une idée a abouti et prévient la personne qui l'a demandée."
-      },
-      "@timon/routines": {
-        "label": "Routines",
-        "description": "Lance du travail à heures fixes."
-      },
-      "@timon/triggers": {
-        "label": "Triggers",
-        "description": "Lance du travail à une heure donnée ou quand un événement survient."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Dessinez un enchaînement d'étapes et suivez chaque exécution."
-      },
-      "@timon/dreams": {
-        "label": "Rêves",
-        "description": "La nuit, propose ce qu'il faudrait améliorer dans vos projets."
-      },
-      "@timon/agent-chat": {
-        "label": "Chat d'agent",
-        "description": "Une carte avec la conversation d'un agent."
-      },
-      "@timon/resources-guard": {
-        "label": "Garde-fous ressources",
-        "description": "Empêche les missions de saturer la machine."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Affiche vos notes Obsidian sous forme de graphe."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Permet à vos agents de chercher dans un projet par le sens."
-      },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "L'état des conteneurs par projet, et leur marche/arrêt. Demande un moteur de conteneurs."
-      },
-      "@timon/browser-embedded": {
-        "label": "Navigateur embarqué",
-        "description": "Un navigateur propre à chaque projet, dans Timon."
-      },
-      "@timon/browser-recording": {
-        "label": "Enregistrement du navigateur",
-        "description": "Enregistrez un parcours dans le navigateur intégré, relisez-le, et un agent en fait un skill."
-      },
-      "@timon/browser-annotations": {
-        "label": "Annotations du navigateur",
-        "description": "Désignez un élément du navigateur intégré, dites quoi changer et envoyez-le à un agent."
-      },
-      "@timon/computer-use": {
-        "label": "Contrôle de l'ordinateur",
-        "description": "Laisse un agent autorisé piloter la souris et le clavier de cette machine via l'application de bureau. Désactivé pour chaque agent tant qu'une personne ne l'active pas."
-      },
-      "@timon/terminal-native": {
-        "label": "Terminal hôte",
-        "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
-      },
-      "@timon/terminal-web": {
-        "label": "Terminal intégré",
-        "description": "Un terminal dans Timon, pour les comptes autorisés à en ouvrir un."
-      },
-      "@timon/ui-documents": {
-        "label": "Documents dans le chat",
-        "description": "Affiche des documents interactifs dans une conversation, à part du reste de Timon."
-      },
-      "@timon/orchestrator-self": {
-        "label": "Daemon",
-        "description": "Redémarrer et reconstruire Timon depuis l'interface."
-      },
       "@timon/web-app": {
         "label": "App web",
         "description": "Fait tourner l'interface web de Timon."
-      },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Parlez à un agent depuis Telegram."
-      },
-      "@timon/tts": {
-        "label": "Voix",
-        "description": "Lit les réponses à voix haute."
-      },
-      "@timon/gpt-live": {
-        "label": "Voix GPT-Live",
-        "description": "Parlez de vive voix avec une mission, via OpenAI GPT-Live."
-      },
-      "@timon/video-factory": {
-        "label": "Usine vidéo",
-        "description": "Rend une vidéo à partir d'une image et d'un prompt."
       },
       "@timon/updates": {
         "label": "Mises à jour de Timon",
@@ -399,46 +466,6 @@
       "@timon/marketplace": {
         "label": "Catalogue de plugins",
         "description": "Le catalogue de plugins en ligne. Éteint, Timon ne le contacte jamais."
-      },
-      "@timon/telemetry": {
-        "label": "Statistiques d’usage",
-        "description": "Envoie des statistiques d’usage anonymes à l’équipe Timon : fonctionnalités utilisées, déroulé des tours, étape où l’installation s’arrête. Jamais vos contenus, noms ni chemins. Se désactive dans les réglages de confidentialité."
-      },
-      "@timon/machines": {
-        "label": "Machines",
-        "description": "Passez l’interface d’une de vos machines Timon à l’autre."
-      },
-      "@timon/company": {
-        "label": "Company",
-        "description": "Organisez vos agents dans un organigramme modifiable."
-      },
-      "@timon/agents-projects": {
-        "label": "Agents · Projects",
-        "description": "Vos agents regroupés par projet."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Vos TIMs et les agents de vos projets, regroupés par équipe et par projet, avec le chat de celui que vous choisissez."
-      },
-      "@timon/files-widget": {
-        "label": "Fichiers",
-        "description": "La carte Fichiers du chat : parcourir et modifier les fichiers du dossier de travail de l'agent."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "La carte Skills du chat : activer et désactiver les skills de l'agent."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "La carte MCP du chat : activer et désactiver les serveurs MCP de l'agent."
-      },
-      "@timon/mcp-apps": {
-        "label": "Connecteurs officiels",
-        "description": "Connectez GitHub, Linear, Notion et d’autres services à vos agents en un clic."
-      },
-      "@timon/google-connector": {
-        "label": "Google pour les agents",
-        "description": "Connectez un compte Google pour que vos agents utilisent Gmail, Agenda et Drive par les serveurs de Google, avec l'accès que vous choisissez pour chaque service."
       }
     },
     "install": {
@@ -720,6 +747,7 @@
         "backends": "Lire ou ajouter des fournisseurs d'IA",
         "workflows": "Lire ou lancer des workflows",
         "transports": "Ajouter un moyen d'acheminer des messages",
+        "contracts": "Travailler avec d'autres plugins par un contrat commun",
         "connections": "Lire ou gérer des connexions à des services extérieurs",
         "webhooks": "Recevoir des appels de services extérieurs",
         "agents": "Lire ou gérer des agents",
@@ -737,6 +765,10 @@
         "chat": "Ajouter des médias ou des commandes au chat",
         "onboarding": "Lire vos réponses d'accueil",
         "dictation": "Fournir un moteur de dictée",
+        "voiceEngine": "Écouter votre voix et parler pendant les appels",
+        "speechEngine": "Lire les réponses à voix haute",
+        "callBubble": "Afficher la bulle d’appel et lire les échanges récents",
+        "callSphere": "Dessiner la sphère des appels vocaux",
         "forge": "Lire ou proposer des changements sur des forges de code",
         "google": "Utiliser votre connexion Google"
       },

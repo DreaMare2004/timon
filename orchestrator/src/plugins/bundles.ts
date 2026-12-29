@@ -1,5 +1,4 @@
-import { fixedComposition } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
+import { fixedComposition, licenseState } from '../license/index.js';
 /**
  * Server of the browser halves — `GET /plugins/<id>/client.js?rev=<hash>`
  * (§10.8 of the plan).
@@ -33,18 +32,21 @@ import { licenseState } from '../license/runtime.js';
  * the shape of the id (that of the manifest, which admits neither `.` nor `/`), and the
  * confinement of the declared path within the package folder.
  *
- * No multi-file combo, no source maps: §10.8 rules them out
- * explicitly for v1 (dsh needs them for a graph of 40 packages; we
- * will serve a handful).
+ * No source maps, and one file per plugin, with one exception: a package of
+ * Timon (`timon.system`) may load a heavy screen on demand. Its build names
+ * those files after their content (`client-page-1A2B3C4D.js`,
+ * `scripts/build-package.mjs`), they are listed at registration, and
+ * `GET /plugins/<id>/<part>` serves the listed ones and nothing else.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { isAbsolute, resolve, sep } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import type { Request, Response, Router } from 'express';
 import express from 'express';
 import { viewerFromRequest } from '../users/identity.js';
-import { thirdPartyAssetVisible } from '../users/surfaces.js';
+import { releasePackageOpens, thirdPartyAssetVisible } from '../users/surfaces.js';
 import { apiError } from '../api-error.js';
+import { BRAND } from '../brand.js';
 
 /** Public prefix of the bundles. Outside `/api`: it is an asset, not an API. */
 export const BUNDLE_ROUTE_PREFIX = '/plugins';
@@ -75,6 +77,8 @@ export type Bundle = {
    * `app/src/lib/plugin-host/remote-plugins.ts`).
    */
   digest: string;
+  /** The files the browser half loads on demand: name → absolute path, listed at registration. */
+  parts: ReadonlyMap<string, string>;
   /** URL the UI loads (`import()`), revision included. */
   url: string;
   /** Plugin built into the product: served even under a frozen composition. */
@@ -115,6 +119,17 @@ export function resolveClientEntry(
   return { ok: true, file };
 }
 
+/** What the build calls a part: `client-<name>-<hash of its content>.js`. */
+const PART_RE = /^client-[A-Za-z0-9_.-]{1,80}-[A-Z0-9]{8}\.js$/;
+
+/** The parts beside a browser half, for a package that may have some. */
+function partsOf(packageJson: unknown, entry: string): Map<string, string> {
+  const manifest = (packageJson as Record<string, { system?: unknown } | undefined> | null)?.[BRAND.manifestKey];
+  if (!Array.isArray(manifest?.system)) return new Map();
+  const dir = dirname(entry);
+  return new Map(readdirSync(dir).filter((name) => PART_RE.test(name)).map((name) => [name, join(dir, name)]));
+}
+
 /** See `Bundle.digest`. Only `\r\n` is folded: a lone `\r` is content. */
 export function codeDigest(content: Buffer): string {
   return createHash('sha256').update(content.toString('latin1').replace(/\r\n/g, '\n'), 'latin1').digest('hex');
@@ -150,10 +165,12 @@ export class BundleRegistry {
     if (!resolved.ok) return resolved;
     let rev: string;
     let digest: string;
+    let parts: Map<string, string>;
     try {
       const content = readFileSync(resolved.file);
       rev = createHash('sha256').update(content).digest('hex');
       digest = codeDigest(content);
+      parts = partsOf(packageJson, resolved.file);
     } catch (err) {
       return { ok: false, message: `unreadable browser half (${resolved.file}): ${(err as Error).message}` };
     }
@@ -162,6 +179,7 @@ export class BundleRegistry {
       file: resolved.file,
       rev,
       digest,
+      parts,
       url: `${BUNDLE_ROUTE_PREFIX}/${id}/client.js?rev=${rev}`,
       ...(builtin ? { builtin: true as const } : {}),
     };
@@ -190,6 +208,56 @@ export class BundleRegistry {
   }
 }
 
+/** The bundle this request may read, or `null` once the refusal is sent. */
+function admittedBundle(req: Request, res: Response, registry: BundleRegistry | null, getKinds: PluginKindsOf): Bundle | null {
+  const raw = req.params.id;
+  const id = typeof raw === 'string' ? raw : '';
+  // A built-in ships with the product: a fixed composition keeps serving it.
+  if (fixedComposition(licenseState()) && !(ID_RE.test(id) && registry?.get(id)?.builtin)) {
+    res.status(403).json({ error: 'plugin_composition_fixed' });
+    return null;
+  }
+  // The id is never concatenated to a path; this check is there so that the
+  // answer is frank (named 404) rather than an ambiguous "bundle missing".
+  if (!ID_RE.test(id) || !registry) {
+    res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
+    return null;
+  }
+  const viewer = viewerFromRequest(req);
+  if (!thirdPartyAssetVisible(viewer, id, getKinds(req, id)) && !releasePackageOpens(viewer, { id, shipped: registry.get(id)?.builtin === true })) {
+    res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
+    return null;
+  }
+  const bundle = registry.get(id);
+  if (!bundle) {
+    res.status(404).json(apiError('plugin_asset_not_found', `no browser half served for \`${id}\``));
+    return null;
+  }
+  return bundle;
+}
+
+/**
+ * Serves a part of a bundle. Its name carries the hash of its content, so it
+ * never changes: a tab left open on an older version asks for a name that is
+ * gone, and gets a 404 rather than code of another version.
+ */
+export function sendBundlePart(req: Request, res: Response, registry: BundleRegistry | null, getKinds: PluginKindsOf = () => []): void {
+  const bundle = admittedBundle(req, res, registry, getKinds);
+  if (!bundle) return;
+  const file = bundle.parts.get(typeof req.params.part === 'string' ? req.params.part : '');
+  let body: Buffer | null = null;
+  try {
+    if (file) body = readFileSync(file);
+  } catch { /* gone since registration: same answer as an unknown name */ }
+  if (!body) {
+    res.status(404).json(apiError('plugin_asset_not_found', `no such part of \`${bundle.id}\``));
+    return;
+  }
+  res.set('Content-Type', 'text/javascript; charset=utf-8');
+  res.set('Cache-Control', 'public, max-age=31536000, immutable');
+  res.send(body);
+}
+
 /**
  * Serves an already resolved bundle. `registry` comes from the loader hooked onto the app,
  * never from a path derived from the URL.
@@ -200,28 +268,8 @@ export function sendBundle(
   registry: BundleRegistry | null,
   getKinds: PluginKindsOf = () => [],
 ): void {
-  const raw = req.params.id;
-  const id = typeof raw === 'string' ? raw : '';
-  // A built-in ships with the product: a fixed composition keeps serving it.
-  if (fixedComposition(licenseState()) && !(ID_RE.test(id) && registry?.get(id)?.builtin)) {
-    res.status(403).json({ error: 'plugin_composition_fixed' });
-    return;
-  }
-  // The id is never concatenated to a path; this check is there so that the
-  // answer is frank (named 404) rather than an ambiguous "bundle missing".
-  if (!ID_RE.test(id) || !registry) {
-    res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
-    return;
-  }
-  if (!thirdPartyAssetVisible(viewerFromRequest(req), id, getKinds(req, id))) {
-    res.status(404).json(apiError('plugin_unknown', 'unknown plugin'));
-    return;
-  }
-  const bundle = registry.get(id);
-  if (!bundle) {
-    res.status(404).json(apiError('plugin_asset_not_found', `no browser half served for \`${id}\``));
-    return;
-  }
+  const bundle = admittedBundle(req, res, registry, getKinds);
+  if (!bundle) return;
 
   const rev = typeof req.query.rev === 'string' ? req.query.rev : null;
   if (rev !== null && rev !== bundle.rev) {
@@ -254,7 +302,7 @@ export function sendBundle(
 
 /**
  * The router that serves the bundles. Mounted at the root (`/plugins/...`), it
- * answers only one URL shape. `getRegistry` is read again on each request:
+ * answers two URL shapes, the browser half and one of its parts. `getRegistry` is read again on each request:
  * a disabled plugin disappears from the registry without the route being remounted.
  */
 export function bundleRouter(
@@ -264,6 +312,11 @@ export function bundleRouter(
   const router = express.Router();
   router.get(`${BUNDLE_ROUTE_PREFIX}/:id/client.js`, (req, res) => {
     sendBundle(req, res, getRegistry(req), getKinds);
+  });
+  router.get(`${BUNDLE_ROUTE_PREFIX}/:id/:part`, (req, res, next) => {
+    // Covers and icons live under the same prefix, with their own routes.
+    if (!PART_RE.test(req.params.part)) return next();
+    sendBundlePart(req, res, getRegistry(req), getKinds);
   });
   return router;
 }

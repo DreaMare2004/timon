@@ -12,7 +12,7 @@ import {
   chatCacheEpoch, forgetChatMission, getCachedChatMission, historyDeltaUrl, newestEventId, parseHistoryDelta, putCachedChatMission,
 } from '@/lib/chat-mission-cache';
 import { GOOGLE_CONTENT_FIELD, googleContentGone, holdsGoogleContent, readGoogleContentMark, type GoogleContentMark } from '@/lib/google-content';
-import { openChat } from '@/lib/chat-navigation';
+import { followAppLinks, openChat } from '@/lib/chat-navigation';
 import { textOfBlocksString } from '@/lib/tool-result-blocks';
 import { sharedGet } from '@/lib/shared-read';
 import { markConversationShown, useAfterConversation } from '@/lib/load-priority';
@@ -66,7 +66,12 @@ import { AskUserForm } from '@/components/chat/ask-user-form';
 import { useNoAccountConnectorsToggle } from '@/components/chat/use-no-account-connectors-toggle';
 import type { AccountConnectorsState } from '@/lib/account-connectors';
 import { PermissionCountdown } from '@/components/chat/permission-countdown';
-import { clearAskDraft, loadAskDraft, saveAskDraft, sessionDraftStorage } from '@/lib/ask-user-draft';
+import { AskedLine, WaitingCardDock, type WaitingCard } from '@/components/chat/waiting-card-dock';
+import { cardRequestId, showWaitingCard, waitingCards as waitingCardsOf } from '@/lib/waiting-cards';
+import {
+  changeQuestionForm, closeQuestionForm, DENY_FORM_CANCELLED, reopenQuestionForm, settleQuestionForm, useQuestionForm,
+} from '@/lib/question-forms';
+import { resolveCard, type CardResolution, type DecisionOrigin } from '@/lib/resolve-card';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { accentVars } from '@/lib/accent-color';
@@ -175,6 +180,7 @@ import type { WorkingEnterMode } from '@/components/chat/chat-appearance';
 import { endsStreamingBubble, routeStreamDelta } from '@/lib/stream-delta';
 import { spawnFailureNotice, type SpawnFailedPayload } from '@/lib/spawn-failure-notice';
 import { turnInterruptedNotice, type TurnInterruptedPayload } from '@/lib/turn-interrupted-notice';
+import { SETUP_ANSWERED_CARD } from '@/components/chat/setup-composer';
 import { chatTroubleSignal, type SetupChatSignal } from '@/components/onboarding/setup-trouble';
 import {
   lineOnAbandoned, lineOnOutput, lineOnProviderRetry, lineOnReplayStarted, lineOnResult, retryLineOpen, type RetryLine,
@@ -252,13 +258,10 @@ import {
   belowHistoryFloor, CHAT_FIRST_PAGE, contextWindowsWithShortKeys, cursorAfterPage, historyPageUrl, mergeOlderMessages,
   needsWholePage, NO_HISTORY, OLDER_PAGES_MAX, parseHistoryEvents, parseHistoryPrelude, type HistoryCursor, type HistoryEvent,
 } from '@/lib/chat-history-page';
-import { turnText, type VoiceSpeaker, type VoiceTurn } from '@/lib/gpt-live/bridge';
-import { delegationAnswer, relayStep, type RelayReader, type UndelegatedWatch } from '@/lib/gpt-live/relay';
-import { voiceBubble, withJournaled, withLiveTurns, withoutDelegated } from '@/lib/gpt-live/thread';
-import { useGptLiveStatus } from '@/lib/gpt-live/status';
-import { useGptLive, type LiveHistoryMessage } from '@/lib/gpt-live/use-gpt-live';
-import { GptLiveSilent } from '@/components/chat/gpt-live-silent';
-import { GptLiveStage } from '@/components/chat/gpt-live-stage';
+import { useShownConversation } from '@/lib/voice/shown';
+import { callIsLive, subscribeCall } from '@/lib/voice/lease';
+import { voiceBubble, withJournaled, withLiveTurns, withoutTurns, type CallSpeaker } from '@/lib/voice/thread';
+import { hasUnsentCall, useChatCall, useDraftKey } from './use-chat-call';
 import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
 import { HumanFace, humanSpeaker, parseMissionOwner } from '@/components/chat/human-speaker';
 import type { MissionOwner } from '@/components/chat/chat-types';
@@ -324,7 +327,7 @@ import {
   subagentEventType,
   type SubagentRun,
 } from '@/lib/subagent-runs';
-import { ComposerTrays, composerTrayClass } from '@/components/chat/composer-trays';
+import { ComposerStack, composerTrayClass } from '@/components/chat/composer-stack';
 import { JumpToLatest } from '@/components/chat/jump-to-latest';
 import { useDelegations } from '@/hooks/use-delegations';
 import { copyToClipboard } from '@/lib/clipboard';
@@ -338,7 +341,6 @@ import { planReceiptOf, type PlanReceipt } from '@/lib/series-plan-blocs';
 import {
   askAnswersOf,
   askFormStateFromAnswers,
-  buildAskAnswers,
   type AskUserQuestion,
 } from '@/lib/ask-user-answers';
 import type {
@@ -395,8 +397,10 @@ const PASTILLE_COLONNE =
 /** `pasted`: a shell command card answered "Paste into a terminal" — refused
  *  to the agent, typed (without Enter) in the user's terminal instead.
  *  `late`: the card expired but can still be answered; the answer reaches the
- *  mission as a new message (#142). */
-type PermissionState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted' | 'late';
+ *  mission as a new message (#142).
+ *  `set_aside`: a form nobody answered, closed because the person wrote to the
+ *  agent instead. */
+type PermissionState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted' | 'late' | 'set_aside';
 
 
 /** Tool invocation rendered inside an assistant bubble. We keep the raw id
@@ -489,6 +493,7 @@ const ORIGIN_KIND_KEYS: Record<string, string> = {
   mission_return: 'chatPage.originMissionReturn',
   dispatcher: 'chatPage.originDispatcher',
   fork: 'chatPage.originFork',
+  channel: 'chatPage.originChannel',
   system: 'chatPage.originSystem',
 };
 
@@ -664,27 +669,30 @@ type Msg = {
   compaction?: CompactionTraceView;
   /** Where a rewind cut the thread (role === 'notice', docs/specs/rewind.md). */
   rewindMark?: boolean;
-  /** A turn of a GPT-Live voice conversation: `user` = the user's words as
-   *  transcribed (role `user`), `voice` = what GPT-Live said (role `agent`).
-   *  Never merged with the agent's own bubbles. */
-  voice?: VoiceSpeaker;
-};
-
-/** GPT-Live bubbles in the chat, most recent last, for the session's
- *  startup context. */
-const LIVE_HISTORY_MESSAGES = 20;
-const LIVE_HISTORY_CHARS = 1500;
-
-/** A streamed agent bubble holds its prose as markdown in `text`, not in
- *  `content`: the relay and the session history both render it before
- *  reading it, or the voice hears nothing until a reload fills `content`. */
-const LIVE_RELAY_READER: RelayReader = {
-  markdown: (text) => agentTextHtml(text, currentHighlighterVersion()),
-  plain: (html) => new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '',
+  /** A turn of a voice call: `user` = the user's words as transcribed (role
+   *  `user`), `voice` = what the voice said (role `agent`), shown under the
+   *  agent's name. Never merged with what the agent wrote. */
+  voice?: CallSpeaker;
 };
 
 function voiceBubbleHtml(text: string): string {
   return `<p>${escapeHtml(text.replace(/\s+/g, ' ').trim())}</p>`;
+}
+
+/** The part of a new mission's body that says who answers, and from where. */
+function launchChoices({ model, backend, effort, fresh, sessionId }: {
+  model: string | null; backend: string | null; effort: string | null; fresh: boolean; sessionId: string | null;
+}): Record<string, unknown> {
+  return {
+    ...(model ? { model_override: model } : {}),
+    ...(backend ? { backend_override: backend } : {}),
+    ...(effort ? { reasoning_effort: effort } : {}),
+    // explicit null → orchestrator skips --resume entirely.
+    // A session id pinpoints the one we want to continue (could be older than
+    // the agent's globally-latest if user navigated to a specific mission).
+    // Neither: omit → orchestrator falls back to agent's most-recent session.
+    ...(fresh ? { resume_session_id: null } : sessionId ? { resume_session_id: sessionId } : {}),
+  };
 }
 
 
@@ -792,11 +800,13 @@ function BubbleAvatar({ color, iconUrl, fallback, roleKey, agent }: {
           className="group block rounded-[var(--avatar-radius)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
         >
           {disc}
-          {/* The role picto turns into a pencil on hover, inside a ring that turns. */}
+          {/* The role picto turns into a pencil on hover, inside a ring that turns.
+              Paused until then: one per message, unseen, they had the window
+              repaint sixty times a second. */}
           <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center overflow-hidden rounded-full">
             <span
               aria-hidden
-              className="absolute -inset-2 animate-spin opacity-0 transition-opacity [animation-duration:2.4s] group-hover:opacity-100 group-focus-visible:opacity-100"
+              className="absolute -inset-2 animate-spin opacity-0 transition-opacity [animation-duration:2.4s] [animation-play-state:paused] group-hover:opacity-100 group-hover:[animation-play-state:running] group-focus-visible:opacity-100 group-focus-visible:[animation-play-state:running]"
               style={{ background: 'conic-gradient(from 0deg, transparent 0 55%, hsl(var(--primary)) 100%)' }}
             />
             <span
@@ -1317,6 +1327,7 @@ export function ChatClient({
   onConversationShown,
   onTitleChange,
   keepInView,
+  onThreadShown,
   onAgentSpoke,
   onSetupTrouble,
   routeParams,
@@ -1377,7 +1388,9 @@ export function ChatClient({
    *  another agent in the page's panel, `true` when it did. The view then
    *  keeps its agent and the URL only names the mission (TIM-0140). */
   keepInView?: (missionId: string, owner: string) => boolean;
-  /** Called once the agent's first words are on screen (the setup wizard lifts its loader). */
+  /** Called once the conversation is painted (the setup removes what it drew in its place). */
+  onThreadShown?: () => void;
+  /** `setup` only: called once the agent's first words are on screen. */
   onAgentSpoke?: () => void;
   /** `setup` only: the conversation hit something the agent will not get past
    *  alone (a refused tool, a cut turn, the mission ending) — the wizard then
@@ -1429,21 +1442,33 @@ export function ChatClient({
    *  model) the display depends on. Single request, module-cached. */
   const backendCatalog = useBackendCatalog();
   const [messages, setMessages] = useState<Msg[]>([]);
+  const proposals = useMemo(() => {
+    const cards: LayoutProposalView[] = [];
+    for (const message of messages) if (message.proposal) cards.push(message.proposal);
+    return cards;
+  }, [messages]);
   /** First mounted message of the thread (`lib/thread-window.ts`): a long
    *  mission only mounts its tail. `null` = the tail, not yet pinned. */
   const [threadAnchor, setThreadAnchor] = useState<string | null>(null);
   const threadStart = threadWindowStart(messages, threadAnchor);
-  // The setup conversation opens on the bootstrap turn (the skill, sent by the daemon): the
-  // person must meet an agent that speaks first, not an instruction they never wrote.
+  // The setup conversation starts on the bootstrap turn (the skill, sent by the daemon): the
+  // person must meet their agent, not an instruction they never wrote.
   const firstUserId = setup ? messages.find((m) => m.role === 'user')?.id ?? null : null;
+  const threadShownRef = useRef(false);
+  useEffect(() => {
+    if (threadShownRef.current || !onThreadShown || messages.length === 0) return;
+    threadShownRef.current = true;
+    onThreadShown();
+  }, [messages, onThreadShown]);
   const spokeRef = useRef(false);
   useEffect(() => {
     if (spokeRef.current || !onAgentSpoke) return;
-    // Words, or the form it opens first (the setup skill starts on a `question` card).
-    if (!messages.some((m) => (m.role === 'agent' && hasProse(m)) || m.role === 'permission')) return;
+    // Words, or a form. What stands before the bootstrap turn is Timon's own question, not the agent's.
+    const from = messages.findIndex((m) => m.id === firstUserId);
+    if (from < 0 || !messages.slice(from).some((m) => (m.role === 'agent' && hasProse(m)) || m.role === 'permission')) return;
     spokeRef.current = true;
     onAgentSpoke();
-  }, [messages, onAgentSpoke]);
+  }, [messages, firstUserId, onAgentSpoke]);
   const setupTroubleRef = useRef(onSetupTrouble);
   setupTroubleRef.current = setup ? onSetupTrouble : undefined;
   useEffect(() => {
@@ -1527,6 +1552,10 @@ export function ChatClient({
    *  Cleared by the next bind (picking it again retries) and by "New
    *  conversation". */
   const bindFailed = useRef<string | null>(null);
+  /** Names this conversation for a voice call while it has no mission. */
+  const { draftKey, renew: renewDraftKey } = useDraftKey(agentId, currentMissionId, sendReady);
+  /** Draws again the spoken turns of the call with this conversation. */
+  const redrawCall = useRef<() => void>(() => {});
   // A draft belongs to the conversation on screen: the bound mission, or the
   // pinned or requested one while binding, else the agent's not-yet-started
   // conversation. The page reads the draft when it acts (send, dictation) and
@@ -1596,17 +1625,6 @@ export function ChatClient({
   const audioStreamRef = useRef<MediaStream | null>(null);
   const audioFrameRef = useRef<number | null>(null);
   const audioSessionRef = useRef(0);
-  /** Words of a GPT-Live turn, read once by `send` instead of the draft. */
-  const voiceTurnText = useRef<string | null>(null);
-  /** Spoken exchanges the agent never heard, sent along with that turn. */
-  const voiceTurnContext = useRef<string>('');
-  /** The thread a GPT-Live session writes into. `id` is null while the thread
-   *  has no mission yet (it gets one at the first delegation). Replaced on
-   *  every start and dropped when the user leaves the thread, so late turns
-   *  of a closing session never land in another conversation. */
-  const liveThread = useRef<{ id: string | null } | null>(null);
-  const journalQueue = useRef<Array<{ turn: VoiceTurn; thread: { id: string | null } }>>([]);
-  const gptLiveStopRef = useRef<() => void>(() => {});
   const stopAudioVisualiser = useCallback(() => {
     visualiseurDemandeRef.current = false;
     setVisualiseurActif(false);
@@ -1896,7 +1914,7 @@ export function ChatClient({
   // The list holds only its first rows (`?first=`), the rest on its way: the
   // rail's filters and counts say so instead of "none".
   const [missionsPartial, setMissionsPartial] = useState(false);
-  // A title the daemon writes (generated at the end of a first turn, renamed
+  // A title the daemon writes (generated as a first turn starts, renamed
   // from another tab) lands in the rail at once, without waiting for the poll.
   useEffect(() => sseOn('mission_title_changed', (ev) => {
     const change = parseMissionTitleChange(String(ev.data));
@@ -2157,6 +2175,8 @@ export function ChatClient({
     return () => root.removeEventListener('click', onClick);
   }, [agentId]);
 
+  useEffect(() => followAppLinks(() => scrollRef.current, router), [router]);
+
   // load agent details
   useEffect(() => {
     let cancelled = false;
@@ -2256,7 +2276,7 @@ export function ChatClient({
         }
         if (view.kind !== 'ok') return;
         const rec = body as {
-          windows?: Record<string, { utilization: number; resets_at: string } | null>;
+          windows?: Record<string, { utilization: number; resets_at: string | null } | null>;
           extra?: {
             is_enabled: boolean;
             utilization: number;
@@ -2274,13 +2294,13 @@ export function ChatClient({
         setLiveStats((s) => {
           const merge = (
             cur: RateLimitInfo | undefined,
-            src: { utilization: number; resets_at: string } | null,
+            src: { utilization: number; resets_at: string | null } | null,
           ): RateLimitInfo | undefined => {
             if (!src) return cur;
             // Existing rateLimits.resetsAt is encoded in seconds (the
             // status line multiplies by 1000 before formatting). The
             // OAuth endpoint returns ISO-8601 — convert to seconds.
-            const ms = Date.parse(src.resets_at);
+            const ms = src.resets_at ? Date.parse(src.resets_at) : Number.NaN;
             const resetsAt = Number.isFinite(ms)
               ? Math.floor(ms / 1000)
               : cur?.resetsAt ?? 0;
@@ -3181,8 +3201,8 @@ export function ChatClient({
         activeStream.current = null;
         activeMissionId.current = null;
         hideQueue();
-        liveThread.current = null;
-        gptLiveStopRef.current();
+        // The first conversation of the page is the one a call begun meanwhile is with.
+        if (sendReadyRef.current) renewDraftKey();
         resetThread();
         // The answer being written in the conversation left is not this one's.
         resetStream();
@@ -3378,7 +3398,10 @@ export function ChatClient({
       return bound;
     } finally {
       clearTimeout(timeout);
-      if (bindInFlight.current === mine) bindInFlight.current = null;
+      if (bindInFlight.current === mine) {
+        bindInFlight.current = null;
+        redrawCall.current();
+      }
     }
   }, [bindMissionNow]);
 
@@ -3404,8 +3427,7 @@ export function ChatClient({
     // in the browser under its id and come back with it, never sent into the
     // next mission out of their context.
     hideQueue();
-    liveThread.current = null;
-    gptLiveStopRef.current();
+    renewDraftKey();
     seenEvents.current = new Set();
     turnSeq.current = 0;
     resetStream();
@@ -3442,7 +3464,9 @@ export function ChatClient({
   // was skipped and the view stayed on the old conversation.
   useEffect(() => {
     const target = chatOpening(hostAgentId, missionParam);
-    if (initialFresh && !missionParam) {
+    if (!missionParam && (initialFresh || hasUnsentCall(hostAgentId))) {
+      // Back to a call whose conversation has nothing written yet.
+      if (activeMissionId.current) newConversation();
       setMissionAgent(null);
       freshStart.current = true;
       markConversationShown();
@@ -3550,9 +3574,10 @@ export function ChatClient({
     let raf2 = 0;
     raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
-        const el = document.querySelector(
-          `[data-perm-id="${CSS.escape(target)}"]`,
-        ) as HTMLElement | null;
+        // A card that waits is in the stack above the composer.
+        const waiting = document.querySelector<HTMLElement>(`[data-waiting-card="${CSS.escape(target)}"]`);
+        if (waiting) showWaitingCard(target);
+        const el = waiting ?? document.querySelector<HTMLElement>(`[data-perm-id="${CSS.escape(target)}"]`);
         if (!el) return;
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setHighlightedPermId(target);
@@ -3633,6 +3658,9 @@ export function ChatClient({
       root.scrollTop = root.scrollHeight;
     });
     for (const child of Array.from(root.children)) follow.observe(child);
+    // The box itself too: a card opening above the composer takes its height from
+    // the thread, whose end would slip under it.
+    follow.observe(root);
     return () => follow.disconnect();
   }, [hasMessages]);
 
@@ -3664,6 +3692,22 @@ export function ChatClient({
   // composer's queue when the agent is mid-turn. Documents themselves are not
   // counted: a pending one is precisely what may be shown in full screen.
   const awaitingUser = useMemo(() => messages.some(isPendingCard), [messages]);
+  // Every card left to decide, oldest first: they are stacked above the composer.
+  const waitingCards = useMemo(() => waitingCardsOf(messages), [messages]);
+  const waitingIds = useMemo(() => new Set(waitingCards.map((m) => m.id)), [waitingCards]);
+  /** A form holds the turn: what the person sends now sets it aside and goes through (`form-delivery.ts`). */
+  const formWaits = useRef(false);
+  const drainingQueue = useRef(false);
+  formWaits.current = waitingCards.some((m) => m.perm?.state === 'pending' && isFormTool(m.perm.tool_name));
+  const settleWaitingCard = useCallback((requestId: string, state: PermissionState) => {
+    setMessages((all) => all.map((m) => (m.perm?.request_id === requestId ? { ...m, perm: { ...m.perm, state } } : m)));
+  }, []);
+  /** The daemon no longer held the card: the answer opens a new turn, which a closed stream would not show. */
+  const onLateAnswer = useCallback((requestId: string, state: PermissionState) => {
+    settleWaitingCard(requestId, state);
+    const mid = activeMissionId.current;
+    if (mid && streamIsClosed(activeStream.current)) openStreamLatest.current(mid);
+  }, [settleWaitingCard]);
   // The latest `openStream`: the callback below lives across renders.
   const openStreamLatest = useRef(openStream);
   openStreamLatest.current = openStream;
@@ -3925,18 +3969,20 @@ export function ChatClient({
     // the stream just stops dead, and a response truncated mid-sentence
     // becomes indistinguishable from a crash — even on replay, days
     // later.
-    // A spoken GPT-Live turn, written by the journal route. Not a `user`
+    // A turn of a voice call, written by the journal route. Not a `user`
     // event: it opens no agent turn and raises no "thinking" indicator. The
     // live bubble already on screen carries the same id — keep it.
     if (meta.type === 'voice_transcript') {
       const p = payload as { role?: unknown; text?: unknown; client_id?: unknown; relay?: unknown };
       if ((p.role !== 'user' && p.role !== 'voice') || typeof p.text !== 'string' || !p.text.trim()) return;
-      // GPT-Live reading out an agent answer the thread already shows.
+      // Said about an answer the thread shows in writing.
       if (p.relay === true) return;
-      const speaker: VoiceSpeaker = p.role;
+      const speaker: CallSpeaker = p.role;
       const id = typeof p.client_id === 'string' && p.client_id ? p.client_id : crypto.randomUUID();
       const content = voiceBubbleHtml(p.text);
-      setMessages((m) => withJournaled(m, id, content, () => ({ ...voiceBubble(id, speaker, content), t: fmtTimeAt(meta.timestamp) })));
+      setMessages((m) => withJournaled(m, id, content, () => ({
+        ...voiceBubble(id, speaker, content), t: fmtTimeAt(meta.timestamp),
+      })));
       return;
     }
     // The provider retries on its own (TODO #459): the turn goes on, one line
@@ -4310,8 +4356,9 @@ export function ChatClient({
     }
     if (meta.type === 'permission_resolved') {
       // A paste keeps `behavior: 'deny'` for older readers; `choice` says what was clicked.
-      const p = payload as { id?: string; behavior?: 'allow' | 'deny'; choice?: string; script_changed?: unknown; decision?: unknown };
+      const p = payload as { id?: string; behavior?: 'allow' | 'deny'; choice?: string; script_changed?: unknown; decision?: unknown; origin?: unknown };
       if (!p.id) return;
+      closeQuestionForm(p.id);
       const changed = scriptChangedOf(p.script_changed);
       // What the person answered to a question form: the card keeps showing it.
       const answers = askAnswersOf(p.decision);
@@ -4320,7 +4367,8 @@ export function ChatClient({
       setMessages((m) =>
         m.map((x) => {
           if (!x.perm || x.perm.request_id !== p.id) return x;
-          const state: PermissionState = p.choice === 'paste' ? 'pasted' : p.behavior === 'allow' ? 'allowed' : 'denied';
+          const state: PermissionState = p.choice === 'paste' ? 'pasted' : p.behavior === 'allow' ? 'allowed'
+            : p.origin === 'user_message' ? 'set_aside' : 'denied';
           return { ...x, perm: { ...x.perm, state, ...(changed.length ? { script_changed: changed } : {}), ...(answers ? { answers } : {}), ...(receipt ? { plan_receipt: receipt } : {}) } };
         }),
       );
@@ -4536,6 +4584,8 @@ export function ChatClient({
       const p = payload as { id?: string; late_answerable?: boolean };
       if (!p.id) return;
       const state: PermissionState = p.late_answerable === true ? 'late' : 'expired';
+      if (state === 'late') reopenQuestionForm(p.id);
+      else closeQuestionForm(p.id);
       setMessages((m) =>
         m.map((x) =>
           x.perm && x.perm.request_id === p.id
@@ -4550,6 +4600,7 @@ export function ChatClient({
     if (meta.type === 'permission_late_answered') {
       const p = payload as { id?: string; behavior?: 'allow' | 'deny' };
       if (!p.id) return;
+      closeQuestionForm(p.id);
       const state: PermissionState = p.behavior === 'allow' ? 'allowed' : 'denied';
       setMessages((m) =>
         m.map((x) => (x.perm && x.perm.request_id === p.id ? { ...x, perm: { ...x.perm, state } } : x)),
@@ -5045,10 +5096,10 @@ export function ChatClient({
    * turn wasn't quite finished) puts it back at the head of the queue
    * rather than losing it.
    */
-  async function flushQueuedTurn(): Promise<void> {
+  async function flushQueuedTurn(): Promise<boolean> {
     const mid = activeMissionId.current;
     const { head: next, rest } = takeHead(queuedTurns.current);
-    if (!mid || !next) return;
+    if (!mid || !next) return false;
     setQueue(rest);
     try {
       const body: Record<string, unknown> = {
@@ -5066,7 +5117,7 @@ export function ChatClient({
       });
       if (r.status === 409) {
         setQueue(putBack(queuedTurns.current, next));
-        return;
+        return false;
       }
       // Quota exhausted: the turn stays queued, but we SAY it. The
       // generic toast below promised "it will go out at the next turn",
@@ -5075,21 +5126,39 @@ export function ChatClient({
         const j = await r.json().catch(() => ({}) as Record<string, unknown>);
         setQueue(putBack(queuedTurns.current, next));
         toast.error(i18n('chatPage.quotaExhaustedTitle'), { description: quotaNotice(j) });
-        return;
+        return false;
       }
       if (!r.ok) {
         setQueue(putBack(queuedTurns.current, next));
         toast.error(i18n('chatPage.queuedMessageNotDelivered'), {
           description: i18n('chatPage.queuedMessageRetry', { status: r.status }),
         });
-        return;
+        return false;
       }
       setThinking(true);
       if (streamIsClosed(activeStream.current)) openStream(mid);
       const sw = await r.json().catch(() => ({}) as Record<string, unknown>);
       if (sw.switched) noteBackendSwitch(sw, setMessages);
+      return true;
     } catch {
       setQueue(putBack(queuedTurns.current, next));
+      return false;
+    }
+  }
+
+  /**
+   * Sends the queue in order while the agent takes it: a form was set aside for
+   * the newest message, and the ones written before it go first. What the agent
+   * cannot take during its turn stays queued, as ever.
+   */
+  async function drainQueue(): Promise<void> {
+    // One at a time: a message written meanwhile is at the end of the same queue.
+    if (drainingQueue.current) return;
+    drainingQueue.current = true;
+    try {
+      while (await flushQueuedTurn());
+    } finally {
+      drainingQueue.current = false;
     }
   }
 
@@ -5103,7 +5172,8 @@ export function ChatClient({
     const mid = activeMissionId.current;
     const turn = queuedTurns.current.find((q) => q.id === id);
     if (!mid || !turn) return;
-    if (!thinking) {
+    // While a form holds the turn, an ordinary message is delivered at once, files included.
+    if (!thinking || formWaits.current) {
       setQueue(putBack(removeQueued(queuedTurns.current, id), turn));
       void flushQueuedTurn();
       return;
@@ -5338,10 +5408,26 @@ export function ChatClient({
     }
   }, [stopping, turnResumable]);
 
+  /** The conversation on screen just got its mission. */
+  const showStartedMission = (missionId: string) => {
+    activeMissionId.current = missionId;
+    pinMissionInUrl(missionId, agentId);
+    contextSent.current = true;
+    // The LLM chosen at spawn becomes the mission's: the composer's
+    // selector takes over on these same values.
+    setMissionBackend(pendingBackendOverride ?? missionBackend);
+    setMissionModel(pendingModelOverride ?? missionModel);
+    setMissionReasoningEffort(pendingReasoningEffort ?? missionReasoningEffort);
+    setCurrentMissionId(missionId);
+    freshStart.current = false;
+    openStream(missionId);
+    refreshMissions();
+  };
+
   const send = useCallback(async (mode?: WorkingEnterMode) => {
     // Before the conversation and its agent are known, a send would spawn a
     // new mission instead of writing into the one opening. The draft stays in
-    // the field; a retry, edit or voice turn asked for meanwhile is dropped,
+    // the field; a retry or an edit asked for meanwhile is dropped,
     // or the next Enter would send its text in place of the draft. The same
     // while the rail switches conversation: no mission is bound meanwhile.
     // And after that conversation failed to load: it is the one on screen.
@@ -5349,13 +5435,9 @@ export function ChatClient({
     if (loading || bindFailed.current !== null) {
       editedTurn.current = null;
       replayTurnText.current = null;
-      voiceTurnText.current = null;
-      voiceTurnContext.current = '';
       toast(i18n(loading ? 'chatPage.sendWhenLoaded' : 'chatPage.sendNotLoaded'));
       return;
     }
-    // A GPT-Live turn arrives here with its own words: it must leave the
-    // draft and its attachments exactly where the user left them.
     // Retry after the provider gave up (TODO #459): the same words again, with
     // the draft and its attachments left where the user left them.
     // An edited message goes the same way, with the original's images.
@@ -5363,21 +5445,12 @@ export function ChatClient({
     editedTurn.current = null;
     const replay = edited?.text ?? replayTurnText.current;
     replayTurnText.current = null;
-    const spoken = replay === null ? voiceTurnText.current : null;
-    voiceTurnText.current = null;
-    const voiceContext = spoken === null ? '' : voiceTurnContext.current;
-    voiceTurnContext.current = '';
-    // A delegated turn always says it came by voice: the agent then answers
-    // in a form that can be read aloud.
-    const voiceFields: Record<string, unknown> = spoken === null
-      ? {}
-      : { voiceContext: voiceContext || 'No earlier spoken exchange in this session.' };
-    const keepDraft = spoken !== null || replay !== null;
+    const keepDraft = replay !== null;
     // What another surface deposited for this conversation goes with the
     // draft (TODO #468): its text after the user's words, its images with
     // theirs.
     const boxed = keepDraft ? [] : listPendingAttachments(draftOwner);
-    const draftText = keepDraft ? (replay ?? spoken ?? '') : textWithQuotes(composerDraft.get(), quotes);
+    const draftText = replay !== null ? replay : textWithQuotes(composerDraft.get(), quotes);
     const fromBox = attachmentsForTurn(draftText.trim(), boxed);
     const txt = fromBox.text;
     const imgs: PendingImage[] = edited ? edited.images.map((image) => ({
@@ -5397,7 +5470,7 @@ export function ChatClient({
       })),
     ];
     const files = keepDraft ? [] : pendingFiles;
-    // A spoken or replayed turn is not the one the user armed the reply for.
+    // A replayed turn is not the one the user armed the reply for.
     const replyTo = keepDraft ? null : replyRef.current;
     // Allow attachment-only turns (empty txt but at least one image or file).
     if (!txt && imgs.length === 0 && files.length === 0) return;
@@ -5433,7 +5506,15 @@ export function ChatClient({
     // The agent is working (TODO #488): the message either redirects the turn
     // now or waits for its end, as the user chose — never a parallel turn.
     const workingMid = activeMissionId.current;
-    if (mode && thinking && workingMid && replay === null && spoken === null) {
+    // A form holds the turn: this message is what the person answers to it. The
+    // daemon sets the form aside and delivers at once, after what was queued before.
+    const pastForm = formWaits.current;
+    if (pastForm && workingMid && replay === null && queuedTurns.current.length > 0) {
+      setQueue(enqueue(queuedTurns.current, { txt, imgs, files, reply: replyTo }));
+      await drainQueue();
+      return;
+    }
+    if (mode && thinking && workingMid && replay === null && !pastForm) {
       const queueIt = (notice: string): void => {
         setQueue(enqueue(queuedTurns.current, { txt, imgs, files, reply: replyTo }));
         setMessages((m) => [
@@ -5505,7 +5586,7 @@ export function ChatClient({
     };
     const spawnBody = (): Record<string, unknown> => {
       const body: Record<string, unknown> = {
-        agent: agentId, input: outbound, ...attachmentFields(files), ...voiceFields,
+        agent: agentId, input: outbound, ...attachmentFields(files),
       };
       if (imgs.length) {
         body.images = imgs.map((i) => ({ media_type: i.mediaType, data: i.base64 }));
@@ -5522,30 +5603,14 @@ export function ChatClient({
       // without a word, all while keeping the codex thread's
       // resume_session_id — hence a silent downgrade AND an impossible
       // resume.
-      if (spawnModelOverride) {
-        body.model_override = spawnModelOverride;
-      }
-      if (spawnBackendOverride) {
-        body.backend_override = spawnBackendOverride;
-      }
-      if (spawnEffortOverride) {
-        body.reasoning_effort = spawnEffortOverride;
-      }
-      if (freshStart.current) {
-        // explicit null → orchestrator skips --resume entirely
-        body.resume_session_id = null;
-      } else if (currentSessionId) {
-        // pinpoint the session we want to continue (could be older than the
-        // agent's globally-latest if user navigated to a specific mission)
-        body.resume_session_id = currentSessionId;
-      }
-      // else: omit → orchestrator falls back to agent's most-recent session
-      return body;
+      return Object.assign(body, launchChoices({
+        model: spawnModelOverride, backend: spawnBackendOverride, effort: spawnEffortOverride, fresh: freshStart.current, sessionId: currentSessionId,
+      }));
     };
 
     const sendBody = (): Record<string, unknown> => {
       const body: Record<string, unknown> = {
-        input: outbound + '\n', ...attachmentFields(files), ...voiceFields, ...replyField(replyTo),
+        input: outbound + '\n', ...attachmentFields(files), ...replyField(replyTo),
       };
       if (imgs.length) {
         body.images = imgs.map((i) => ({ media_type: i.mediaType, data: i.base64 }));
@@ -5563,18 +5628,7 @@ export function ChatClient({
         if (!res.ok) throw new Error(await spawnFailure(res));
         const j = await res.json();
         noteSkippedAttachments(j);
-        activeMissionId.current = j.mission_id;
-        pinMissionInUrl(j.mission_id, agentId);
-        contextSent.current = true;
-        // The LLM chosen at spawn becomes the mission's: the composer's
-        // selector takes over on these same values.
-        setMissionBackend(spawnBackendOverride);
-        setMissionModel(spawnModelOverride);
-        setMissionReasoningEffort(spawnEffortOverride);
-        setCurrentMissionId(j.mission_id);
-        freshStart.current = false;
-        openStream(j.mission_id);
-        refreshMissions();
+        showStartedMission(j.mission_id);
       } else {
         const mid = activeMissionId.current;
         const postSend = () => fetch(
@@ -5768,6 +5822,10 @@ export function ChatClient({
       clearDictationTimers();
       recognitionRef.current?.stop();
       stopAudioVisualiser();
+      return;
+    }
+    if (callIsLive()) {
+      toast.error(i18n('voiceCall.dictationBlocked'));
       return;
     }
     if (dictationUnavailable) {
@@ -6018,16 +6076,6 @@ export function ChatClient({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [recording, chatFocused, clearDictationTimers, stopAudioVisualiser, setInput]);
 
-  // ── GPT-Live: the voice carries the conversation, the mission does the work.
-  // Each delegation becomes an ordinary turn of this mission; its answer goes
-  // back to GPT-Live once the turn ends. Oldest delegation answered first.
-  const { status: gptLiveStatus } = useGptLiveStatus();
-  const liveDelegations = useRef<{ id: string; before: Set<string>; started: boolean }[]>([]);
-  // A turn nobody delegated (typed message, ask_user answer, wake) whose
-  // answer GPT-Live must still hear.
-  const undelegatedTurn = useRef<UndelegatedWatch>(null);
-  const messagesRef = useRef(messages);
-  messagesRef.current = messages;
   const sendRef = useRef(send);
   sendRef.current = send;
   /** Retry button of an exhausted retry line: the last human message again,
@@ -6045,152 +6093,65 @@ export function ChatClient({
     if (msg.role === 'user') break;
     if (msg.retryLine) { retryableLineId = msg.retryLine.state === 'exhausted' ? msg.id : null; break; }
   }
-  // Spoken turns wait in `journalQueue` until their thread has a mission to
-  // write into: a conversation opened by voice has none before its first
-  // delegation.
-  const journalBusy = useRef(false);
-  const flushJournal = useCallback(async () => {
-    if (journalBusy.current) return;
-    journalBusy.current = true;
-    try {
-      while (journalQueue.current.length > 0) {
-        const { turn, thread } = journalQueue.current[0]!;
-        if (!thread.id && thread === liveThread.current) thread.id = activeMissionId.current;
-        const missionId = thread.id;
-        if (!missionId) {
-          // Still waiting for its mission, or its thread was left unsaved.
-          if (thread === liveThread.current) return;
-          journalQueue.current.shift();
-          continue;
-        }
-        try {
-          await fetch(`/api/ui/missions/${encodeURIComponent(missionId)}/voice-transcript`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              role: turn.speaker,
-              text: turnText(turn).slice(0, 4000),
-              clientId: turn.id,
-              ...(turn.relay ? { relay: true } : {}),
-              ...(turn.startMs !== null ? { startMs: turn.startMs } : {}),
-              ...(turn.endMs !== null ? { endMs: turn.endMs } : {}),
-            }),
-          });
-        } catch { /* the bubble stays on screen; losing one journal line beats blocking the rest */ }
-        journalQueue.current.shift();
-      }
-    } finally {
-      journalBusy.current = false;
-    }
-  }, []);
-  useEffect(() => { if (currentMissionId) void flushJournal(); }, [currentMissionId, flushJournal]);
-
-  const liveHistory = useCallback((): LiveHistoryMessage[] => {
-    const out: LiveHistoryMessage[] = [];
-    const thread = messagesRef.current;
-    // From the end: only the last messages are sent, and the agent's ones
-    // are converted from markdown here — not the whole thread for twenty.
-    for (let i = thread.length - 1; i >= 0 && out.length < LIVE_HISTORY_MESSAGES; i--) {
-      const message = thread[i]!;
-      if (message.role !== 'user' && message.role !== 'agent') continue;
-      // A peer agent's injected turn is not the user speaking.
-      if (message.role === 'user' && message.origin) continue;
-      const html = message.content + (message.text ? LIVE_RELAY_READER.markdown(message.text) : '');
-      const text = LIVE_RELAY_READER.plain(html).replace(/\s+/g, ' ').trim().slice(0, LIVE_HISTORY_CHARS);
-      if (text) out.push({ role: message.role === 'user' ? 'user' : 'assistant', text });
-    }
-    return out.reverse();
-  }, []);
-
-  const gptLive = useGptLive({
-    onDelegation: ({ id, request, context, consumed, over }) => {
-      // Before the chat can send, `send` would drop the turn while the
-      // delegation stayed queued, and the next typed turn's answer would be
-      // read aloud as its reply: GPT-Live is told at once instead.
-      const loading = !sendReadyRef.current || bindInFlight.current !== null;
-      if (loading || bindFailed.current !== null) {
-        const refusal = i18n(loading ? 'chatPage.sendWhenLoaded' : 'chatPage.sendNotLoaded');
-        toast(refusal);
-        gptLive.reply(id, refusal, false);
-        return;
-      }
-      // The request becomes the mission's user message: its live bubbles go,
-      // or the thread would show the same words twice.
-      setMessages((m) => withoutDelegated(m, { consumed, over }));
-      undelegatedTurn.current = null;
-      liveDelegations.current.push({
-        id,
-        before: new Set(messagesRef.current.map((message) => message.id)),
-        started: false,
-      });
-      voiceTurnText.current = request;
-      voiceTurnContext.current = context;
-      return sendRef.current();
-    },
-    onJournal: (turns) => {
-      const thread = liveThread.current;
-      if (!thread) return;
-      journalQueue.current.push(...turns.map((turn) => ({ turn, thread })));
-      void flushJournal();
-    },
-    // Live bubbles: every turn still open or held is drawn in the thread as it
-    // is heard, at the place it began; the journal echo lands on the same id.
-    onTurns: (visible) => setMessages((m) => withLiveTurns(m, visible, voiceBubbleHtml,
-      (bubble) => ({ ...bubble, t: fmtTimeAt(Date.now()) }))),
-    history: liveHistory,
-    // Only an explicit model is stated, and the backend's own name rather than
-    // the account's label.
-    facts: () => ({
-      agent: agentShown,
+  // ── The voice call of this conversation. It lives outside the page: here it
+  // is told what the conversation is, and its turns are drawn in the thread.
+  const { call, redraw } = useChatCall({
+    who: {
+      agent: agentId,
+      label: agentShown,
+      missionId: currentMissionId,
+      draftKey,
+      // Only an explicit model is stated, and the backend's own name rather
+      // than the account's label.
       backend: backendLabel(backendCatalog, asBackend(effBackend.split('@')[0])),
       model: (currentMissionId ? missionModel : pendingModelOverride) ?? agent.model ?? undefined,
-    }),
+      launch: launchChoices({
+        model: pendingModelOverride ?? missionModel, backend: pendingBackendOverride ?? missionBackend,
+        effort: pendingReasoningEffort ?? missionReasoningEffort, fresh: freshStart.current, sessionId: currentSessionId,
+      }),
+      prefix: contextPrefix && !contextSent.current ? contextPrefix : '',
+      // A conversation the page could not read is not written into behind the
+      // person; one still opening would get a mission of its own.
+      blocked: currentMissionId === null ? (sendReady ? null : 'loading') : bindFailed.current === currentMissionId ? 'failed' : null,
+    },
+    loaded: () => bindInFlight.current === null && (activeMissionId.current !== null || sendReadyRef.current),
+    // Every turn still open or held is drawn as it is heard, at the place it
+    // began; the journal echo lands on the same id.
+    onTurns: (turns) => setMessages((m) => withLiveTurns(m, turns, voiceBubbleHtml,
+      (bubble) => ({ ...bubble, t: fmtTimeAt(Date.now()) }))),
+    onDelegated: (ids) => {
+      setMessages((m) => withoutTurns(m, ids));
+    },
+    onSent: (missionId) => {
+      contextSent.current = true;
+      stickToBottom.current = true;
+      if (activeMissionId.current === null) showStartedMission(missionId);
+      else if (activeMissionId.current === missionId && streamIsClosed(activeStream.current)) {
+        openStream(missionId);
+        refreshMissions();
+      }
+    },
   });
-  const { reply: gptLiveReply, inform: gptLiveInform, expect: gptLiveExpect, state: gptLiveState, start: gptLiveStart, stop: gptLiveStop, turns: gptLiveTurns } = gptLive;
-  gptLiveStopRef.current = gptLiveStop;
-
+  redrawCall.current = redraw;
+  const shellRef = useRef<HTMLDivElement>(null);
+  useShownConversation(shellRef, { missionId: currentMissionId, draftKey });
+  // One microphone at a time: a call beginning ends the dictation, which keeps
+  // what it wrote.
   useEffect(() => {
-    // The daemon is named the mission at once: a locked phone may freeze this
-    // page before the answer, and the daemon then takes it to the voice.
-    const mission = activeMissionId.current;
-    if (mission) for (const item of liveDelegations.current) gptLiveExpect(item.id, mission, i18n('chatSurface.noWrittenAnswer'));
-    const head = liveDelegations.current[0];
-    if (!head) return;
-    if (thinking) { head.started = true; return; }
-    if (!head.started) return;
-    liveDelegations.current.shift();
-    undelegatedTurn.current = null;
-    const text = delegationAnswer(messages, head.before, LIVE_RELAY_READER);
-    gptLiveReply(head.id, text || i18n('chatSurface.noWrittenAnswer'), !!text);
-  }, [thinking, messages, currentMissionId, gptLiveReply, gptLiveExpect]);
-
-  useEffect(() => {
-    const step = relayStep(undelegatedTurn.current, {
-      live: gptLiveState === 'live',
-      thinking,
-      delegationPending: liveDelegations.current.length > 0,
-      messages,
-    }, LIVE_RELAY_READER);
-    undelegatedTurn.current = step.watch;
-    if (step.relay) gptLiveInform(step.relay);
-  }, [thinking, messages, gptLiveState, gptLiveInform]);
-
-  useEffect(() => {
-    if (gptLive.error) toast.error(gptLive.error);
-  }, [gptLive.error]);
-
-  const toggleGptLive = useCallback(() => {
-    if (gptLiveState !== 'idle') { gptLiveStop(); return; }
-    liveDelegations.current = [];
-    undelegatedTurn.current = null;
-    liveThread.current = { id: activeMissionId.current };
-    void gptLiveStart();
-  }, [gptLiveState, gptLiveStop, gptLiveStart]);
-
-  // What a call lacks on this computer, the click says.
-  const composerGptLive = gptLiveStatus?.enabled
-    ? { state: gptLiveState, toggle: toggleGptLive }
-    : null;
+    if (!recording) return;
+    const yieldToCall = () => {
+      // A call publishes several times before the render that ends `recording`.
+      const recognition = recognitionRef.current;
+      if (!callIsLive() || !recognition || manualStopRef.current) return;
+      manualStopRef.current = true;
+      clearDictationTimers();
+      recognition.stop();
+      stopAudioVisualiser();
+      toast(i18n('voiceCall.dictationStopped'));
+    };
+    yieldToCall();
+    return subscribeCall(yieldToCall);
+  }, [recording, clearDictationTimers, stopAudioVisualiser]);
 
   /** In-flight tools = tool_use whose tool_result hasn't arrived yet, in
    *  the last agent bubble.
@@ -6743,7 +6704,7 @@ export function ChatClient({
           />
         )}
 
-        <div className={cn(
+        <div ref={shellRef} className={cn(
           "relative flex h-full min-h-0 flex-col",
           !compact && "chat-thread-layout",
           // Unconditional pl: the vertical nav (VerticalNav) is a fixed
@@ -6812,7 +6773,7 @@ export function ChatClient({
               </h2>
             </div>
           )}
-          <div ref={scrollRef} className={cn(
+          <div ref={scrollRef} data-chat-thread="" className={cn(
             // The bar appears under the pointer and nowhere else. Hidden
             // outright, it read cleanly but left no way to jump to a precise
             // point of a long thread — the wheel only ever moves relative to
@@ -6889,14 +6850,25 @@ export function ChatClient({
                 </button>
               )}
               {messages.slice(threadStart).filter((m) => !(setup && m.id === firstUserId) && !(readOnly && isOwnerOnlyCard(m))).map((m) => (
-                <Message
+                // It waits above the composer: here, only the fact that it was asked.
+                waitingIds.has(m.id) ? (
+                  <AskedLine
+                    key={m.id}
+                    id={cardRequestId(m)!}
+                    agent={agentShown}
+                    form={m.perm !== undefined && isFormTool(m.perm.tool_name)}
+                    title={waitingCardOf(m, currentMissionId, agentShown).title}
+                    onShow={() => showWaitingCard(cardRequestId(m)!, shellRef.current ?? document)}
+                  />
+                ) : <Message
                   key={m.id}
                   msg={m}
+                  proposals={m.proposal ? proposals : undefined}
                   missionId={currentMissionId}
                   agentName={agent.name}
                   accent={accentColor}
                   highlighted={Boolean(
-                    highlightedPermId && (m.perm?.request_id ?? m.cmd?.id ?? m.proposal?.id ?? m.secretRequest?.id ?? m.secretOpening?.id ?? m.fenceGrant?.id ?? m.elicitation?.id) === highlightedPermId,
+                    highlightedPermId && (cardRequestId(m) ?? m.secretOpening?.id) === highlightedPermId,
                   )}
                   terminalScope={terminalScope}
                   iconUrl={avatarIconUrl}
@@ -6957,13 +6929,43 @@ export function ChatClient({
 
           {llmProgress && <LlmSwitchProgressBar progress={llmProgress} compact={dense} />}
 
-          {/* What is running, docked on the composer's tab: the tool in
-              flight, then what the pilot still waits for (the same hook as
-              the rail's card). */}
-          <ComposerTrays compact={dense} wide={larg}>
+          {/* One stack on the composer. First every card the agent waits on,
+              wherever the reader is in the thread; then what is running: the
+              queue, the tool in flight, and what the pilot still waits for
+              (the same hook as the rail's card). */}
+          <ComposerStack compact={dense} wide={larg} setup={setup}>
+            {!readOnly && waitingCards.map((m, i) => (
+              <WaitingCardDock
+                key={m.id}
+                card={waitingCardOf(m, currentMissionId, agentShown)}
+                oldest={i === 0}
+                agent={agentShown}
+                highlighted={highlightedPermId !== null && highlightedPermId === cardRequestId(m)}
+              >
+                {m.perm ? (
+                  <PermissionCard
+                    docked
+                    msg={m}
+                    missionId={currentMissionId}
+                    agentName={agent.name}
+                    accent={accentColor}
+                    iconFallback={avatarFallback}
+                    roleKey={agentRole}
+                    terminalScope={terminalScope}
+                    hideToolNoise={setup}
+                    onGone={(id) => settleWaitingCard(id, 'expired')}
+                    onLateAnswer={onLateAnswer}
+                  />
+                ) : m.cmd ? <CommandRequestCard request={m.cmd} time={m.t} />
+                  : m.proposal ? <LayoutProposalCard proposal={m.proposal} thread={proposals} time={m.t} />
+                    : m.secretRequest ? <ChatSecretRequestSlot request={m.secretRequest} />
+                      : m.fenceGrant ? <ChatFenceGrantSlot grant={m.fenceGrant} />
+                        : m.elicitation ? <ChatElicitationSlot request={m.elicitation} />
+                          : null}
+              </WaitingCardDock>
+            ))}
             <QueuedTurnsPanel
               turns={queuedView}
-              compact={dense}
               onEdit={(id, txt) => setQueue(editText(queuedTurns.current, id, txt))}
               onRemove={(id) => setQueue(removeQueued(queuedTurns.current, id))}
               onMoveUp={(id) => setQueue(moveUp(queuedTurns.current, id))}
@@ -6971,23 +6973,10 @@ export function ChatClient({
               onSendNow={(id) => void sendQueuedNow(id)}
               onClear={() => setQueue(clearQueued())}
             />
-            <RunningToolBar tools={inlineRunning || setup ? [] : barTools} compact={dense} />
-            <SubagentRunsBar runs={subagentRuns} compact={dense} />
-            <DelegationsBar delegations={delegations} compact={dense} />
-          </ComposerTrays>
-
-
-
-          {gptLive.silent && <GptLiveSilent onHear={gptLive.hear} />}
-
-          {gptLiveState !== 'idle' && (
-            <GptLiveStage
-              turns={gptLiveTurns}
-              streams={gptLive.streams}
-              waiting={thinking && liveDelegations.current.length > 0}
-              compact={dense}
-            />
-          )}
+            <RunningToolBar tools={inlineRunning || setup ? [] : barTools} />
+            <SubagentRunsBar runs={subagentRuns} />
+            <DelegationsBar delegations={delegations} />
+          </ComposerStack>
 
           {/* The input, its satellites and the limits banner now live in
               `components/chat/composer.tsx`. What the page used to pass it
@@ -7045,7 +7034,7 @@ export function ChatClient({
               audioLevels,
               visualizerActive: visualiseurActif,
               missionCwd,
-              gptLive: composerGptLive,
+              call,
               thinking,
               stopping,
               turnResumable,
@@ -7642,6 +7631,7 @@ const Message = memo(function Message(props: Parameters<typeof MessageBody>[0]) 
 
 function MessageBody({
   msg,
+  proposals,
   missionId,
   agentName,
   accent,
@@ -7659,6 +7649,7 @@ function MessageBody({
   onRetryTurn,
 }: {
   msg: Msg;
+  proposals?: readonly LayoutProposalView[];
   /** Thread's mission — only permission cards use it (retrieving the
    *  payload of an unrenderable form). */
   missionId: string | null;
@@ -7780,6 +7771,7 @@ function MessageBody({
     return (
       <LayoutProposalCard
         proposal={msg.proposal}
+        thread={proposals}
         time={msg.t}
         highlighted={highlighted}
         avatar={<BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />}
@@ -7936,7 +7928,7 @@ function MessageBody({
               isUser ? 'text-primary' : 'text-foreground',
             )}
           >
-            {isUser ? (human?.name.trim() || 'you') : sender ? sender.label : msg.voice === 'voice' ? 'GPT-Live' : (
+            {isUser ? (human?.name.trim() || 'you') : sender ? sender.label : (
               <button
                 type="button"
                 onClick={() => openAgentEditor({ agent: agentName })}
@@ -7949,11 +7941,11 @@ function MessageBody({
           </span>
           {msg.voice && (
             <span
-              className="inline-flex items-center gap-1 rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 tabular-nums text-[10px] lowercase text-primary"
-              title={i18n(msg.voice === 'user' ? 'gptLive.voiceUserHint' : 'gptLive.voiceAgentHint')}
+              className="inline-flex items-center gap-1 text-[10.5px] lowercase text-muted-foreground/60"
+              title={i18n(msg.voice === 'user' ? 'voiceCall.userHint' : 'voiceCall.agentHint')}
             >
               {msg.voice === 'user' ? <Mic className="size-3" aria-hidden /> : <Volume2 className="size-3" aria-hidden />}
-              {i18n('gptLive.voiceTag')}
+              {i18n('voiceCall.tag')}
             </span>
           )}
           {sender && msg.origin && (
@@ -8039,7 +8031,7 @@ function MessageBody({
           {msg.reply && <ReplyQuote reply={msg.reply} />}
           {html && (
             <div
-              data-chat-quote-source={sender?.label ?? (msg.role === 'agent' ? (msg.voice === 'voice' ? 'GPT-Live' : agentShown) : undefined)}
+              data-chat-quote-source={sender?.label ?? (msg.role === 'agent' ? agentShown : undefined)}
               dangerouslySetInnerHTML={{ __html: html }}
             />
           )}
@@ -8119,19 +8111,45 @@ type AskUserInput = { questions?: AskUserQuestion[]; form?: SeriesPlanFormPayloa
 const DENY_USER_DENIED =
   'Explicit refusal from the user ("Deny" button). Do not retry the same request: '
   + 'pick an alternative that does not need this permission, or escalate.';
-const DENY_FORM_CANCELLED =
-  'The user closed the form without answering ("Cancel" button). This is NOT a refusal '
-  + "of your request: they saw the questions and did not decide. Rephrase more simply, or "
-  + "proceed while clearly stating the assumption you are making for lack of an answer.";
-/** Action behind a decision, as the orchestrator expects it and persists it
- *  in `permission_resolved` (cf. DECISION_ORIGINS server-side). */
-type DecisionOrigin =
-  | 'ui_form_submit'
-  | 'ui_form_cancel'
-  | 'ui_form_unrenderable'
-  | 'ui_card_allow'
-  | 'ui_card_paste'
-  | 'ui_card_deny';
+/** The card of the agent's own forms (`question`, `kanban_plan`), as opposed to a tool that asks permission. */
+const isFormTool = (tool: string): boolean => tool === 'ask_user' || tool === 'AskUserQuestion';
+
+/** What the line of a folded card says, for the cards that are not a permission. */
+function decisionTitle(msg: Msg, agent: string): string {
+  if (msg.cmd) return msg.cmd.command;
+  // Its own title belongs to the kind's renderer, loaded with the card.
+  if (msg.proposal?.note) return msg.proposal.note;
+  if (msg.secretRequest) return i18n('secretRequest.title', { agent: msg.secretRequest.agent, name: msg.secretRequest.name });
+  if (msg.fenceGrant) {
+    const { agent: asker, folder } = msg.fenceGrant;
+    return i18n('fenceGrant.question', { agent: asker, mode: folder.mode, folder: folder.display });
+  }
+  if (msg.elicitation) return msg.elicitation.message || i18n('elicitation.title', { server: msg.elicitation.serverName });
+  return i18n('chatSurface.waitingCard.decide', { agent });
+}
+
+/** What the waiting area says of a card, folded: the question, the plan, the command. */
+function waitingCardOf(msg: Msg, missionId: string | null, agent: string): WaitingCard {
+  const perm = msg.perm;
+  if (!perm) return { id: cardRequestId(msg) ?? msg.id, missionId, title: decisionTitle(msg, agent), questions: [], form: false };
+  const input = perm.input as AskUserInput | undefined;
+  const questions = input?.questions;
+  const title = isFormTool(perm.tool_name)
+    ? input?.form?.chantier ?? questions?.[0]?.question ?? ''
+    : perm.shell_command ?? permissionRequestText(perm.tool_name, perm.input).heading;
+  return {
+    id: perm.request_id,
+    missionId,
+    title: title || i18n('chatSurface.waitingCard.answer', { agent }),
+    questions: isFormTool(perm.tool_name) && !input?.form && Array.isArray(questions) ? questions : [],
+    form: isFormTool(perm.tool_name),
+    late: perm.state === 'late',
+    ...(perm.expires_at === undefined ? {} : { expiresAt: perm.expires_at }),
+  };
+}
+
+/** A form whose answers this page does not hold (refused, set aside): one identity for every render. */
+const NO_ANSWERS: Readonly<Record<string, never>> = {};
 
 const DENY_FORM_UNRENDERABLE =
   'The form could not be displayed on the interface side: the user NEVER saw your questions '
@@ -8149,11 +8167,21 @@ function PermissionCard({
   roleKey,
   terminalScope = null,
   hideToolNoise = false,
+  docked = false,
+  onGone,
+  onLateAnswer,
 }: {
   msg: Msg;
   /** Mission carrying the card — used to re-request the payload from the
    *  server when it hasn't arrived here (cf. recoverPayload). */
   missionId: string | null;
+  /** Inside the waiting area above the composer (`WaitingCardDock`), which
+   *  draws the frame and says who asks: the card is its content alone. */
+  docked?: boolean;
+  /** The daemon no longer knows the card: it is a ghost, not a waiting one. */
+  onGone?: (requestId: string) => void;
+  /** The daemon took the answer for a card its call no longer waited on. */
+  onLateAnswer?: (requestId: string, state: PermissionState) => void;
   /** The terminal "Paste into a terminal" types the command in. */
   terminalScope?: TerminalScope | null;
   agentName: string;
@@ -8209,21 +8237,12 @@ function PermissionCard({
   /** Form expected, but nothing to display: the user must NOT be offered
    *  Approve/Deny on questions they can't read. */
   const askUnrenderable = isAskUser && !seriesForm && askQuestions.length === 0;
-  // A form that expired comes back as a new card: same questions, same
-  // mission → it starts from what the user had already ticked and typed.
-  const [draft] = useState(() => (isAskUser ? loadAskDraft(sessionDraftStorage(), missionId, askQuestions) : null));
-  const [picks, setPicks] = useState<Record<string, string | string[]>>(() => {
-    if (draft) return draft.picks;
-    const init: Record<string, string | string[]> = {};
-    // Nothing ticked by default: a preselected option is a choice the user
-    // never made, and a radio cannot be unticked back to "only my text".
-    for (const q of askQuestions) {
-      init[q.question] = q.multiSelect ? [] : '';
-    }
-    return init;
-  });
-  // Free text typed in each question's own field (its answer, or a remark on the pick).
-  const [custom, setCustom] = useState<Record<string, string>>(() => draft?.custom ?? {});
+  // What is ticked and typed lives outside the card (`question-forms.ts`): a
+  // call that reads the form aloud fills the same one. It starts from the draft
+  // of the same questions, for a form that expired and came back as a new card.
+  const form = useQuestionForm(isAskUser && answerable && !seriesForm && askQuestions.length > 0
+    ? { id: perm.request_id, missionId, questions: askQuestions, late: lateAnswer }
+    : null);
   // A decided card shows the answers its resolution stored, not this state:
   // the state is empty again after a reload, or in another window.
   const sentAnswers = perm.answers;
@@ -8233,12 +8252,6 @@ function PermissionCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isAskUser, answerable, sentAnswers, perm.input, recovered],
   );
-  useEffect(() => {
-    if (!isAskUser || !answerable) return;
-    saveAskDraft(sessionDraftStorage(), missionId, askQuestions, { picks, custom });
-    // `askQuestions` is rebuilt every render; the draft follows what the user changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picks, custom]);
   const [recovering, setRecovering] = useState(false);
   const [recoverFailed, setRecoverFailed] = useState(false);
 
@@ -8255,22 +8268,6 @@ function PermissionCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askUnrenderable, effectiveState]);
 
-  // The recovered payload arrives AFTER mount: the picks initialized
-  // empty must be reseeded, otherwise the first radio button has no
-  // default.
-  useEffect(() => {
-    if (!recovered?.questions) return;
-    setPicks((prev) => {
-      const next = { ...prev };
-      for (const q of recovered.questions ?? []) {
-        if (next[q.question] === undefined) {
-          next[q.question] = q.multiSelect ? [] : '';
-        }
-      }
-      return next;
-    });
-  }, [recovered]);
-
   /**
    * Resolves the permission. `origin` NAMES the action (which button, which
    * view) and `message` the CAUSE of the refusal — both were missing
@@ -8286,43 +8283,42 @@ function PermissionCard({
     if (busy || !answerable) return false;
     setBusy(true);
     try {
-      const r = await fetch(`/api/ui/permissions/${encodeURIComponent(perm.request_id)}/resolve`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          behavior,
-          origin: opts.origin,
-          message: behavior === 'deny' ? opts.message : undefined,
-          updatedInput: opts.updatedInput,
-          scope: behavior === 'allow' ? opts.scope : undefined,
-          // Only read for a card that expired: the daemon finds it through its mission.
-          ...(lateAnswer && missionId ? { mission_id: missionId } : {}),
-        }),
-      });
-      if (r.status === 404) {
-        // Permission map is in-memory only — an orchestrator restart wipes
-        // pending requests, and the underlying subprocess died with it.
-        // The card is a ghost; flip it locally so the user sees what
-        // happened without a generic error toast.
-        setLocalState('expired');
-        toast.info(i18n('chatSurface.requestExpired'));
-        return false;
-      }
-      if (!r.ok) {
-        const j = await r.json().catch(() => ({}));
-        toast.error(i18n('chatSurface.resolveFailed', { error: apiErrorMessage(j, r.statusText) }));
-        return false;
-      }
-      // The orchestrator will emit a permission_resolved event over SSE
-      // which flips state in our store. No optimistic update needed.
-      if (lateAnswer) {
-        const done = (await r.json().catch(() => ({}))) as { delivery?: string };
-        toast.info(i18n(done.delivery === 'notified' ? 'chatSurface.lateAnswerNotified' : 'chatSurface.lateAnswerSent'));
-      }
-      return true;
+      return said(await resolveCard(perm.request_id, {
+        behavior,
+        origin: opts.origin,
+        message: behavior === 'deny' ? opts.message : undefined,
+        updatedInput: opts.updatedInput,
+        scope: behavior === 'allow' ? opts.scope : undefined,
+        ...(lateAnswer && missionId ? { mission_id: missionId } : {}),
+      }, missionId), behavior === 'allow' ? 'allowed' : 'denied');
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Says what became of a decision; true when the daemon took it. */
+  function said(outcome: CardResolution, state: PermissionState): boolean {
+    if (outcome.status === 'gone') {
+      // Permission map is in-memory only — an orchestrator restart wipes
+      // pending requests, and the underlying subprocess died with it.
+      // The card is a ghost; flip it locally so the user sees what
+      // happened without a generic error toast.
+      setLocalState('expired');
+      onGone?.(perm.request_id);
+      toast.info(i18n('chatSurface.requestExpired'));
+      return false;
+    }
+    if (outcome.status === 'failed') {
+      toast.error(i18n('chatSurface.resolveFailed', { error: outcome.error }));
+      return false;
+    }
+    // The orchestrator will emit a permission_resolved event over SSE
+    // which flips state in our store. No optimistic update needed.
+    if (lateAnswer || outcome.delivery) {
+      toast.info(i18n(outcome.delivery === 'notified' ? 'chatSurface.lateAnswerNotified' : 'chatSurface.lateAnswerSent'));
+      onLateAnswer?.(perm.request_id, state);
+    }
+    return true;
   }
 
   /** The agent is refused the tool; the user gets the command at a prompt, without Enter. */
@@ -8342,11 +8338,9 @@ function PermissionCard({
   const offersAllow = !perm.choices || perm.choices.includes('allow');
   const offersPaste = Boolean(perm.shell_command && perm.choices?.includes('paste'));
 
-  async function submitAnswers() {
-    const answers = buildAskAnswers(askQuestions, picks, custom);
-    if (await resolve('allow', { origin: 'ui_form_submit', updatedInput: { answers } })) {
-      clearAskDraft(sessionDraftStorage(), missionId, askQuestions);
-    }
+  async function settleForm(how: 'submit' | 'cancel') {
+    const outcome = await settleQuestionForm(perm.request_id, how);
+    if (outcome.status !== 'busy' && outcome.status !== 'incomplete') said(outcome, how === 'submit' ? 'allowed' : 'denied');
   }
 
   /**
@@ -8389,13 +8383,13 @@ function PermissionCard({
       // Trailing 34px column: no avatar on this side, but the message rows
       // above and below reserve it, so dropping it would push this card
       // 46px further right than the transcript it belongs to.
-      className="grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]"
+      className={docked ? 'min-w-0' : 'grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]'}
       data-perm-id={perm.request_id}
       id={`perm-${perm.request_id}`}
     >
-      <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />
+      {!docked && <BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />}
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
+        {!docked && <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
           <span className="tabular-nums text-[11.5px] font-medium text-foreground">{agentShown}</span>
           {!hideToolNoise && (
             <span className="rounded border border-[hsl(var(--warning)/0.3)] bg-[hsl(var(--warning)/0.08)] px-1.5 py-0.5 tabular-nums text-[10px] lowercase text-[hsl(var(--warning))]">
@@ -8411,9 +8405,12 @@ function PermissionCard({
               {i18n('chatSurface.lateAnswerHint')}
             </span>
           )}
-        </div>
+        </div>}
+        {docked && lateAnswer && (
+          <p className="text-[11.5px] text-muted-foreground">{i18n('chatSurface.lateAnswerHint')}</p>
+        )}
         <div
-          className={cn(
+          className={docked ? 'min-w-0 text-[13px]' : hideToolNoise && isAskUser && !answerable ? SETUP_ANSWERED_CARD : cn(
             'rounded-xl rounded-tl-sm border px-3.5 py-3 text-[13px] transition-[background-color,border-color,box-shadow] duration-200',
             // Neutral surface identical to normal agent text bubbles; the
             // lifecycle is signalled by the BORDER colour only (amber while
@@ -8424,7 +8421,7 @@ function PermissionCard({
               ? 'border-[hsl(var(--warning)/0.5)]'
               : effectiveState === 'allowed' || effectiveState === 'pasted'
                 ? 'border-[hsl(var(--success)/0.5)]'
-                : effectiveState === 'expired' || lateAnswer
+                : effectiveState === 'expired' || effectiveState === 'set_aside' || lateAnswer
                   ? 'border-muted-foreground/40'
                   : 'border-destructive/40',
             highlighted
@@ -8448,7 +8445,7 @@ function PermissionCard({
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="flat"
                     disabled={recovering || busy}
                     onClick={() => void recoverPayload()}
                     className="h-7 gap-1.5"
@@ -8457,7 +8454,7 @@ function PermissionCard({
                   </Button>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="flat"
                     disabled={busy}
                     onClick={() =>
                       resolve('deny', {
@@ -8476,7 +8473,7 @@ function PermissionCard({
                   )}
                 </div>
               ) : (
-                <span className="w-fit rounded border border-muted-foreground/30 bg-muted/50 px-2 py-0.5 tabular-nums text-[10.5px] text-muted-foreground">
+                <span className="w-fit rounded bg-muted/50 px-2 py-0.5 tabular-nums text-[10.5px] text-muted-foreground">
                   {i18n(`chatSurface.permissionState.${effectiveState}`)}
                 </span>
               )}
@@ -8498,17 +8495,16 @@ function PermissionCard({
           ) : isAskUser ? (
             <AskUserForm
               questions={askQuestions}
-              picks={sent?.picks ?? picks}
-              setPicks={setPicks}
-              custom={sent?.custom ?? custom}
-              setCustom={setCustom}
+              picks={sent?.picks ?? form?.picks ?? NO_ANSWERS}
+              setPicks={(change) => { changeQuestionForm(perm.request_id, (now) => ({ picks: change({ ...now.picks }) })); }}
+              custom={sent?.custom ?? form?.custom ?? NO_ANSWERS}
+              setCustom={(change) => { changeQuestionForm(perm.request_id, (now) => ({ custom: change({ ...now.custom }) })); }}
+              {...(form ? { tab: form.tab, setTab: (tab: number) => { changeQuestionForm(perm.request_id, () => ({ tab })); } } : {})}
               state={lateAnswer ? 'pending' : effectiveState}
-              busy={busy}
-              onSubmit={submitAnswers}
-              onCancel={() =>
-                resolve('deny', { origin: 'ui_form_cancel', message: DENY_FORM_CANCELLED })
-              }
-              preamble={!hideToolNoise}
+              busy={form !== null && form.status !== 'open'}
+              onSubmit={() => void settleForm('submit')}
+              onCancel={() => void settleForm('cancel')}
+              preamble={!hideToolNoise && !docked}
             />
           ) : perm.shell_command ? (
             <ShellPermissionBody
@@ -8535,14 +8531,14 @@ function PermissionCard({
               {request.intent && <div className="mt-1 text-muted-foreground">{request.intent}</div>}
               {request.rawName && (
                 // code-font: the tool id, as allow rules and logs name it
-                <code className="mt-1.5 inline-block break-all rounded border border-border bg-muted/40 px-2 py-1 font-mono text-[11.5px]">
+                <code className="mt-1.5 inline-block break-all rounded bg-foreground/[0.06] px-2 py-1 font-mono text-[11.5px]">
                   {request.rawName}
                 </code>
               )}
               {perm.cross_project && <CrossProjectNotice targets={perm.cross_project} />}
               {inputPreview && inputPreview !== '{}' && (
                 // code-font: the call input, JSON
-                <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-muted/30 p-2 font-mono text-[11px] leading-relaxed text-foreground/85">
+                <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-foreground/[0.06] p-2 font-mono text-[11px] leading-relaxed text-foreground/85">
                   {inputPreview}
                 </pre>
               )}
@@ -8550,7 +8546,7 @@ function PermissionCard({
                 <ScriptPreviewList previews={perm.script_previews} />
               )}
               {perm.script_changed && <ScriptChangedNotice paths={perm.script_changed} />}
-              <div className="mt-3 flex items-center gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2" data-card-actions>
                 {answerable ? (
                   <>
                     {offersAllow && (
@@ -8567,7 +8563,7 @@ function PermissionCard({
                       <Button
                         key={scope}
                         size="sm"
-                        variant="outline"
+                        variant="flat"
                         disabled={busy}
                         onClick={() => resolve('allow', { origin: 'ui_card_allow', scope })}
                         title={perm.motif ? i18n('chatPage.allowCovers', { motif: perm.motif }) : undefined}
@@ -8583,7 +8579,7 @@ function PermissionCard({
                     {offersPaste && !lateAnswer && (
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="flat"
                         disabled={busy}
                         onClick={() => void paste()}
                         className="h-7 gap-1.5"
@@ -8593,12 +8589,12 @@ function PermissionCard({
                     )}
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="flat"
                       disabled={busy}
                       onClick={() =>
                         resolve('deny', { origin: 'ui_card_deny', message: DENY_USER_DENIED })
                       }
-                      className="h-7 gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      className="h-7 gap-1.5 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
                     >
                       {i18n('chatPage.permDeny')}
                     </Button>
@@ -8606,12 +8602,12 @@ function PermissionCard({
                 ) : (
                   <span
                     className={cn(
-                      'rounded border px-2 py-0.5 text-[10.5px]',
+                      'rounded px-2 py-0.5 text-[10.5px]',
                       effectiveState === 'allowed' || effectiveState === 'pasted'
-                        ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'
-                        : effectiveState === 'expired'
-                          ? 'border-muted-foreground/30 bg-muted/50 text-muted-foreground'
-                          : 'border-destructive/30 bg-destructive/10 text-destructive',
+                        ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'
+                        : effectiveState === 'expired' || effectiveState === 'set_aside'
+                          ? 'bg-muted/50 text-muted-foreground'
+                          : 'bg-destructive/10 text-destructive',
                     )}
                   >
                     {effectiveState === 'pasted' ? i18n('terminal.request.state.paste') : i18n(`chatSurface.permissionState.${effectiveState}`)}
@@ -8644,10 +8640,8 @@ function PermissionCard({
  */
 const RunningToolBar = memo(function RunningToolBar({
   tools,
-  compact = false,
 }: {
   tools: ToolUse[];
-  compact?: boolean;
 }) {
   // Local timer. Only runs when there's something to display: without
   // this guard, a re-render every second would run permanently on an
@@ -8663,17 +8657,11 @@ const RunningToolBar = memo(function RunningToolBar({
   if (!active) return null;
 
   return (
-    // A strip of `ComposerTrays`: no wider than the composer's tab, docked on
-    // it. OPAQUE background + warning tint — the original `bg-muted/40` let
-    // the page content show through and looked off in practice.
+    // A floor of `ComposerStack`, whose background is OPAQUE, + warning tint —
+    // the original `bg-muted/40` let the page content show through and looked
+    // off in practice.
       <div
-        className={cn(composerTrayClass(compact), 'flex min-w-0 flex-col gap-0.5 px-3 py-1')}
-        style={{
-          backgroundColor: 'hsl(var(--background))',
-          backgroundImage:
-            'linear-gradient(hsl(var(--warning) / 0.14), hsl(var(--warning) / 0.14))',
-          borderColor: 'hsl(var(--warning) / 0.4)',
-        }}
+        className={cn(composerTrayClass(), 'flex min-w-0 flex-col gap-0.5 px-3 py-1 [--tray-strength:1.5] [--tray-tone:var(--warning)]')}
       >
         {tools.map((t) => {
           const elapsed = t.startedAt ? Math.max(0, Math.floor((now - t.startedAt) / 1000)) : null;
@@ -8818,7 +8806,7 @@ const Thinking = memo(function Thinking({
   // Show the current activity (last tool name) when available so the
   // user sees what claude is actually doing between bubbles — otherwise
   // a long stretch of "thinking" looks like a frozen UI.
-  const label = hint ? `running ${toolLabel(hint)}` : 'thinking';
+  const label = hint ? i18n('chatCards.runningTool', { tool: toolLabel(hint) }) : i18n('chatCards.thinking');
   const agentShown = useAgentLabel(agentName);
   // Same skin as the agent bubbles it stands in for: a frame here while the
   // replies are flat made the indicator the only boxed thing in the thread.
@@ -8862,8 +8850,8 @@ function DeclencheurPanneau({ cible, label, ouvert, onClick, children }: {
   onClick: () => void;
   children: React.ReactNode;
 }) {
-  // A faint chip fill, like the composer's controls: bare icons floating
-  // over the thread's last line looked stray rather than like buttons.
+  // At an end of the composer's tab, bare like the tab's own icons. Larger,
+  // for a thumb; the negative margin keeps the tab's height.
   return (
     <button
       type="button"
@@ -8872,7 +8860,7 @@ function DeclencheurPanneau({ cible, label, ouvert, onClick, children }: {
       aria-expanded={ouvert}
       aria-controls={cible}
       onClick={onClick}
-      className="grid size-7 shrink-0 place-items-center rounded-md bg-foreground/[0.05] text-muted-foreground/70 transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
+      className="-my-0.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
     >
       {children}
     </button>

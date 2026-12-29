@@ -21,7 +21,7 @@ const { readManifest, PLUGIN_API_VERSION } = await import('./manifest.js');
 const { createPluginContext, daemonHost, PluginPermissionError } = await import('./context.js');
 const { runPluginRequest } = await import('./als.js');
 const { dbApi } = await import('../db.js');
-const { TodoLinkError } = await import('../plugins-bundled/kanban/todo-api.js');
+const { TodoLinkError } = await import('../kanban/todo-api.js');
 const { listTodoAttachments } = await import('../attachments.js');
 
 const PLUGIN_ID = 'acme-files';

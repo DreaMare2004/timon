@@ -21,6 +21,8 @@ const KIND_CATEGORY: Readonly<Record<string, PluginCategory>> = Object.freeze({
   provider: 'ai',
   theme: 'appearance',
   dictation: 'voice',
+  voice: 'voice',
+  speech: 'voice',
 });
 
 function isKnown(slug: string): slug is (typeof KNOWN_PLUGIN_CATEGORIES)[number] {

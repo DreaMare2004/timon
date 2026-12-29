@@ -11,7 +11,7 @@
  */
 import type express from 'express';
 import { CHAIN_DONE, CHAIN_FAILED, dbApi, type TaskRow } from '../../db.js';
-import { createTaskFromBody } from '../../plugins-bundled/kanban/routes.js';
+import { createTaskFromBody } from '../../kanban/create-task.js';
 import { requestHasPermission, viewerFromRequest, type RequestAuth } from '../../users/identity.js';
 import { isBuiltinPipelineId } from '../../pipeline-modes.js';
 import { getKanbanPipeline } from '../../kanban-pipelines.js';

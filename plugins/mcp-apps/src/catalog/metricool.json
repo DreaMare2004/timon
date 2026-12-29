@@ -1,0 +1,60 @@
+{
+  "slug": "metricool",
+  "name": "Metricool",
+  "publisher": "Metricool",
+  "category": "marketing",
+  "tagline": {
+    "en": "Social media scheduling and analytics",
+    "fr": "Planification et statistiques des réseaux"
+  },
+  "description": {
+    "en": "Lets your agents read the statistics of your social networks and ad campaigns in Metricool, find the best times to post, and schedule, edit or publish posts on your behalf.",
+    "fr": "Vos agents lisent les statistiques de vos réseaux sociaux et campagnes publicitaires dans Metricool, trouvent les meilleurs horaires et programment, modifient ou publient des posts à votre place."
+  },
+  "examples": {
+    "en": [
+      "How did my Reels perform over the last month?",
+      "Schedule this post on LinkedIn tomorrow at the best time",
+      "List the posts already scheduled for this week"
+    ],
+    "fr": [
+      "Quels résultats ont eus mes Reels le mois dernier ?",
+      "Programme ce post sur LinkedIn demain à la meilleure heure",
+      "Liste les posts déjà programmés cette semaine"
+    ]
+  },
+  "mcp": {
+    "url": "https://ai.metricool.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://metricool.com",
+    "privacy": "https://metricool.com/privacy-policy/",
+    "terms": "https://metricool.com/legal-terms/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://metricool.com/metricool-mcp-claude/"
+  },
+  "icon": {
+    "monogram": "Mc",
+    "color": "#E7FF56",
+    "logo": {
+      "viewBox": "8.5 8.5 33 33",
+      "paths": [
+        {
+          "d": "M23.598 23.7816C23.4663 22.8266 23.1427 21.9089 22.647 21.0846C21.9873 19.9538 21.0427 19.0192 19.9091 18.3758C18.7334 17.708 17.4035 17.3657 16.0544 17.3835C14.6189 17.3835 13.3252 17.7143 12.1733 18.3758C11.0358 19.0233 10.0835 19.9564 9.40875 21.0846C8.73528 22.229 8.39851 23.5342 8.39844 25.0004C8.39844 26.4665 8.73521 27.7718 9.40875 28.9161C10.0835 30.0443 11.0358 30.9774 12.1733 31.6249C13.3594 32.2907 14.6971 32.6327 16.0544 32.6172C17.3915 32.6332 18.7101 32.3006 19.8825 31.6517C20.2762 31.426 20.6495 31.166 20.9983 30.8746L26.4015 26.2316C26.5299 27.1795 26.8443 28.0921 27.3264 28.9161C28.0011 30.0443 28.9534 30.9774 30.0909 31.6249C31.2737 32.2716 32.5969 32.6125 33.9421 32.6172C35.2874 32.6219 36.6129 32.2902 37.8001 31.6517C38.9376 31.0042 39.8899 30.0711 40.5646 28.9429C41.2558 27.7807 41.6014 26.4665 41.6016 25.0004C41.6016 23.5342 41.2559 22.2289 40.5646 21.0846C39.9049 19.9538 38.9603 19.0192 37.8267 18.3758C36.651 17.708 35.3211 17.3657 33.972 17.3835C32.5365 17.3835 31.2428 17.7143 30.0909 18.3758C29.7087 18.5925 29.3464 18.8432 29.0085 19.1251C27.6443 20.2754 23.598 23.7816 23.598 23.7816ZM13.9544 28.8356C13.3472 28.4552 12.8517 27.9182 12.5189 27.28C12.1754 26.5707 12.0024 25.7897 12.0138 25.0004C12.0004 24.2194 12.1736 23.4466 12.5189 22.7475C12.8517 22.1093 13.3472 21.5723 13.9544 21.1919C14.5837 20.7959 15.3128 20.5911 16.0544 20.6019C16.7801 20.5861 17.4935 20.7917 18.1014 21.1919C18.705 21.5685 19.1929 22.1071 19.5103 22.7475C19.8726 23.4413 20.0554 24.2162 20.042 25.0004C20.0533 25.7928 19.8707 26.5758 19.5103 27.28C19.5035 27.2934 19.4958 27.3057 19.4889 27.319C19.1718 27.9425 18.6921 28.4669 18.1014 28.8356C17.8472 28.9977 17.573 29.1254 17.2859 29.2155C16.8871 29.34 16.4718 29.4018 16.0544 29.3988C15.3163 29.4101 14.5895 29.2152 13.9544 28.8356ZM37.4279 27.28C37.1105 27.9204 36.6226 28.459 36.019 28.8356C35.4051 29.2193 34.694 29.415 33.972 29.3988C33.2447 29.4174 32.527 29.2284 31.9016 28.8535C31.2761 28.4787 30.7682 27.9333 30.4365 27.28C30.0931 26.5707 29.92 25.7897 29.9314 25.0004C29.9186 24.2294 30.0875 23.4664 30.424 22.774C30.4284 22.7653 30.432 22.7562 30.4365 22.7475C30.7693 22.1093 31.2648 21.5723 31.872 21.1919C32.1401 21.0224 32.4285 20.8879 32.7303 20.7917C33.1319 20.6639 33.5508 20.5999 33.972 20.6019C34.6977 20.5861 35.4111 20.7917 36.019 21.1919C36.6226 21.5685 37.1105 22.1071 37.4279 22.7475C37.7902 23.4413 37.973 24.2162 37.9596 25.0004C37.9709 25.7928 37.7883 26.5758 37.4279 27.28Z",
+          "fill": "#2D1A29"
+        }
+      ],
+      "source": "https://metricool.com/"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

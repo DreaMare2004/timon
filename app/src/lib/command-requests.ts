@@ -1,7 +1,7 @@
 /**
  * A command an agent asks the user to decide (`terminal_propose`), shown as a
  * card in the mission's conversation. Mirrors `CommandRequestView`
- * (orchestrator/src/plugins-bundled/terminal-web/command-requests.ts): the app
+ * (orchestrator/src/command-requests/requests.ts): the app
  * and the daemon are separate packages, no import possible.
  *
  * The daemon persists both the request (`command_request`) and its outcome

@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "archived · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, one {# project done} other {# projects done}}",
+        "doneWithFailures": "{done} done · {failed} failed",
+        "oneByOne": "Confirmed on each project",
+        "running": "{done}/{total}…"
+      },
+      "filter": "Show only: {label}",
+      "filterBar": "Active filter",
+      "layout": {
+        "cards": "Cards",
+        "label": "Layout",
+        "list": "List"
+      },
+      "showAll": "Show all",
+      "showing": "{count, plural, one {# project shown} other {# projects shown}}",
+      "signals": {
+        "hide": "Hide the indications (git, containers…)",
+        "label": "Indications",
+        "show": "Show the indications (git, containers…)"
+      },
+      "sort": {
+        "activity": "Activity",
+        "current": "Sort: {mode}",
+        "label": "Sort",
+        "name": "Name",
+        "urgency": "Urgency"
+      },
+      "title": "To do"
+    },
+    "card": {
+      "actions": "Actions for {name}",
+      "agentTip": "{name} · {role}",
+      "archived": "Archived",
+      "atWork": "{count, plural, one {# agent at work} other {# agents at work}}",
+      "decideCommands": "Decide the waiting commands with {name}",
+      "decideCommandsHere": "Open the project to see the waiting commands",
+      "edit": "Edit the project",
+      "hidden": "Hidden from the grid",
+      "moreAgents": "{count, plural, one {# more agent} other {# more agents}}",
+      "open": "Open {name}",
+      "openTerminal": "Open a terminal in its folder",
+      "terminalRefused": "No terminal can open on this page."
+    },
+    "filterProject": "Filter a project…",
+    "hiddenProjects": "hidden · {count}",
+    "hideArchivedProjects": "Hide archived projects again",
+    "hideHiddenProjects": "Hide the set-aside projects again",
+    "hideProject": "Hide this project from the grid",
+    "loading": "Loading…",
+    "noMatchingProject": "No project matches the filter.",
+    "openAgent": "Open {name}",
+    "showArchivedProjects": "Show archived projects",
+    "showHiddenProjects": "Show hidden projects",
+    "showProject": "Show this project",
+    "workspaceBar": {
+      "all": "All",
+      "label": "Workspaces"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "Could not apply the change: {error}",
+    "confirmApply": "Confirm",
+    "confirmNoPole": "no workspace",
+    "removedProject": "Project {project} is no longer in a workspace",
+    "undo": "Undo",
+    "undone": "Change undone"
+  },
+  "agentsViews": {
+    "projects": "Projects",
+    "workspaceActions": "Actions for {name}"
+  },
+  "confirmDialog": {
+    "delete": "Delete"
+  },
+  "nav": {
+    "projects": "Projects"
+  },
+  "projectSections": {
+    "asleepSince": "No activity for more than 30 days",
+    "collapse": "Collapse",
+    "counts": "{projects, plural, one {# project} other {# projects}} · {agents, plural, one {# agent} other {# agents}}",
+    "curve": "{count, plural, one {# mission} other {# missions}} over the last 7 days",
+    "edit": "Edit",
+    "empty": "No project yet.",
+    "emptyDrop": "No project yet. Drop a project card here to move it into this workspace.",
+    "expand": "Expand",
+    "fold": "Fold {count, plural, one {# sleeping project} other {# sleeping projects}}",
+    "lead": "Lead: {name}",
+    "show": "Show {count, plural, one {# sleeping project} other {# sleeping projects}}",
+    "unsorted": "To sort",
+    "working": "{count, number} at work"
+  }
+}

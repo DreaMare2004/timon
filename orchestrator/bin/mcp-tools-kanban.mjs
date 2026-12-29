@@ -62,7 +62,8 @@ export const tools = [
     title: 'Read a Kanban task',
     description: 'Reads one task with all its fields, its attached files included (id, name, size, type; CLI `timon task get`). ' +
       'A running task whose mission waits on an Allow / Deny card or a question carries `pending_permission` (tool, since, time left). ' +
-      'A ready PENDING task the dispatcher holds (machine load, mission or parallel cap, disk) carries `dispatch_wait` (code, reason, since).',
+      'A ready PENDING task the dispatcher holds (machine load, mission or parallel cap, disk) carries `dispatch_wait` (code, reason, since). ' +
+      '`manual_retry_count` counts the accepted retries of the blocked task (null: unknown, older task), `last_manual_retry_at` dates the last one.',
     inputSchema: { type: 'object', properties: { id: id('Task') }, required: ['id'] },
   },
   {
@@ -157,7 +158,8 @@ export const tools = [
       'pushes to the expected URL, every commit has the repository\'s identity, no task id or TODO number in a commit ' +
       'message, the title or the body, no ignored file (docs/) in the diff, the repository\'s public tree check passes, ' +
       'and a branch already pushed only moves forward (never forced). Then it pushes the integration branch and opens ' +
-      'the pull request. A sec/ branch (embargo) is always refused. Title and body in English, without attribution. ' +
+      'the pull request. If it is already open, new commits of the branch are pushed to it instead (its title and body ' +
+      'stay), or the call is refused when there are none. A sec/ branch (embargo) is always refused. Title and body in English, without attribution. ' +
       'Needs projects:manage.',
     inputSchema: {
       type: 'object',
@@ -379,7 +381,10 @@ export const tools = [
     name: 'routine_create',
     title: 'Create a routine',
     description: 'Creates a routine (CLI `timon routine create`): each due tick creates a Kanban task for `agent_name`. ' +
-      'Created by you, it is SAVED SWITCHED OFF (`needs_activation`): it runs only once the user switches it on in the Triggers page — tell them. ' +
+      'Created by you, it is SAVED SWITCHED OFF (`needs_activation`): only the user switches it on. In a conversation they are in front of, ' +
+      'this call shows a card with the routine, "Turn on" and "Not now": put your question in `message`, do not ask it with another tool, ' +
+      'and their decision comes back to you as a message. Anywhere else (Kanban task, routine, sub-mission) there is no card: it waits in the ' +
+      'Triggers page, say so. The answer\'s `message` tells which. ' +
       'You cannot switch a routine on, and changing what an enabled one does switches it off. Exception: in a mission running in ' +
       'bypassPermissions, it is saved as asked (on by default, `created_unattended`), you may switch it on with `routine_update`, ' +
       'and changing it leaves it on — tell the user what you set up.',
@@ -392,7 +397,7 @@ export const tools = [
         prompt: { type: 'string', description: 'Brief of the task created at each tick.' },
         task_type: { type: 'string', enum: TASK_TYPES },
         project: { type: 'string', description: 'Project slug.' },
-        enabled: { type: 'boolean', description: 'Default true; ignored from an agent (saved switched off), except in a mission running in bypassPermissions, where it is saved as asked.' },
+        enabled: { type: 'boolean', description: 'Default true; from an agent it is saved switched off either way, and false shows no card. In a mission running in bypassPermissions, it is saved as asked.' },
         ...ROUTINE_STRICT,
         ...ROUTINE_EXTRAS,
       },
@@ -403,8 +408,10 @@ export const tools = [
     name: 'routine_update',
     title: 'Edit a routine',
     description: 'Edits a routine (CLI `timon routine update`); pass only what changes. `project: null` detaches it. ' +
-      'From you, switching a routine on is refused and changing what an enabled one does switches it off (`needs_activation`), ' +
-      'except in a mission running in bypassPermissions: you may switch it on, and changing it leaves it on.',
+      'From you, changing what an enabled one does switches it off (`needs_activation`), and `enabled: true` never switches one on: ' +
+      'in a conversation the user is in front of, both show them the card of `routine_create`; elsewhere `enabled: true` is refused. ' +
+      'Changing a routine whose card is still waiting shows a new card, the former one no longer works. ' +
+      'Except in a mission running in bypassPermissions: you may switch it on, and changing it leaves it on.',
     inputSchema: {
       type: 'object',
       properties: {

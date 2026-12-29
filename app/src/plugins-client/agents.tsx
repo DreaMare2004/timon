@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { AlignHorizontalDistributeCenter, ChartNetwork, CircleDotDashed, Network, Waypoints } from 'lucide-react';
 import { t } from '@/lib/i18n';
-import { AGENTS_LEFT_ZONE, AGENTS_RIGHT_ZONE } from '@/app/agents/agents-widget-rails';
+import { AGENTS_LEFT_ZONE } from '@/app/agents/agents-widget-rails';
 import { registerWidget } from './widget';
 import { SKILL_ISLAND_KEY, parseSkillIslandParams } from '@/lib/skill-island-content';
 import type { IslandParams, TabId } from '@/lib/island-tree';
@@ -44,7 +44,6 @@ const ConstellationCanvasStyle = dynamic(() => import('@/app/agents/canvas-const
 const CircleCanvasStyle = dynamic(() => import('@/app/agents/canvas-arrangement-styles').then((m) => m.CircleCanvasStyle), { ssr: false });
 const LineCanvasStyle = dynamic(() => import('@/app/agents/canvas-arrangement-styles').then((m) => m.LineCanvasStyle), { ssr: false });
 const OrgChartCanvasStyle = dynamic(() => import('@/app/agents/canvas-arrangement-styles').then((m) => m.OrgChartCanvasStyle), { ssr: false });
-const QueueRail = dynamic(() => import('@/app/agents/queue-rail').then((m) => m.QueueRail), { ssr: false });
 const NotificationRail = dynamic(() => import('@/app/agents/notification-rail').then((m) => m.NotificationRail), { ssr: false });
 const AgentInjectionsCard = dynamic(() => import('./agent-injections/agent-injections-card').then((m) => m.AgentInjectionsCard), { ssr: false });
 const ProductAgentFolders = dynamic(() => import('@/components/agent-folders/agent-folders-section').then((m) => m.ProductAgentFolders), { ssr: false });
@@ -107,7 +106,6 @@ export const coreAgentsClient: BundledClientPlugin = {
       Component: WorkingAgentsWidget,
     });
     registerWidget(ctx, { key: 'notifications', zone: 'agents.notifications', widget: { title: t('widgetCatalog.notificationCenter.title'), icon: widgetPicto('notificationCenter'), description: t('widgetCatalog.notificationCenter.description'), zone: AGENTS_LEFT_ZONE, height: 520, minHeight: 200, frame: 'none' }, Component: NotificationRail });
-    registerWidget(ctx, { key: 'tasks', widget: { title: t('widgetCatalog.taskQueue.title'), icon: widgetPicto('taskQueue'), description: t('widgetCatalog.taskQueue.description'), zone: AGENTS_RIGHT_ZONE, height: 400, minHeight: 180, frame: 'none' }, Component: QueueRail });
     registerWidget(ctx, { key: 'injections', widget: { title: t('widgetCatalog.injections.title'), icon: widgetPicto('injections'), description: t('widgetCatalog.injections.description'), zone: 'droite', height: 420, minHeight: 200, frame: 'none' }, Component: AgentInjectionsCard });
     registerNavItem(ctx, { href: '/agents', labelKey: 'nav.agents', icon: Waypoints, order: 30, activeRoutes: ['/chat'] });
     // The views of `/agents` this module brings (`agents.view`, keyed; the

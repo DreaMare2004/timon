@@ -1,0 +1,24 @@
+{
+  "name": "@timon-ai/plugin-contract-implementer",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "files": ["lib", "README.md", "SIGNATURE"],
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.43.0"
+  },
+  "timon": {
+    "id": "contract-implementer-example",
+    "apiVersion": 39,
+    "kind": "behavior",
+    "label": "Base64 codec (contract template)",
+    "description": "Template: implements the text codec contract of the contract owner template, in base64. Public SDK only.",
+    "author": "Timon",
+    "requires": { "contract-owner-example": "0.1.0" },
+    "permissions": ["contracts:implement"],
+    "implements": ["contract-owner-example:codec@1"],
+    "license": { "required": false }
+  }
+}

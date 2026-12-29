@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "gearchiveerd · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, one {# project klaar} other {# projecten klaar}}",
+        "doneWithFailures": "{done} klaar · {failed} mislukt",
+        "oneByOne": "Per project te bevestigen",
+        "running": "{done}/{total}…"
+      },
+      "filter": "Alleen tonen: {label}",
+      "filterBar": "Actief filter",
+      "layout": {
+        "cards": "Kaarten",
+        "label": "Weergave",
+        "list": "Lijst"
+      },
+      "showAll": "Alles tonen",
+      "showing": "{count, plural, one {# project getoond} other {# projecten getoond}}",
+      "signals": {
+        "hide": "Aanduidingen verbergen (git, containers…)",
+        "label": "Aanduidingen",
+        "show": "Aanduidingen tonen (git, containers…)"
+      },
+      "sort": {
+        "activity": "Activiteit",
+        "current": "Sortering: {mode}",
+        "label": "Sortering",
+        "name": "Naam",
+        "urgency": "Urgentie"
+      },
+      "title": "Te doen"
+    },
+    "card": {
+      "actions": "Acties voor {name}",
+      "agentTip": "{name} · {role}",
+      "archived": "Gearchiveerd",
+      "atWork": "{count, plural, one {# agent aan het werk} other {# agents aan het werk}}",
+      "decideCommands": "Beslis over de wachtende opdrachten met {name}",
+      "decideCommandsHere": "Open het project om de wachtende opdrachten te zien",
+      "edit": "Project bewerken",
+      "hidden": "Verborgen in het raster",
+      "moreAgents": "{count, plural, one {nog # agent} other {nog # agents}}",
+      "open": "{name} openen",
+      "openTerminal": "Een terminal openen in de projectmap",
+      "terminalRefused": "Op deze pagina kan geen terminal worden geopend."
+    },
+    "filterProject": "Project filteren…",
+    "hiddenProjects": "verborgen · {count}",
+    "hideArchivedProjects": "Gearchiveerde projecten weer verbergen",
+    "hideHiddenProjects": "Opzijgezette projecten weer verbergen",
+    "hideProject": "Dit project in het raster verbergen",
+    "loading": "Laden…",
+    "noMatchingProject": "Geen project komt overeen met het filter.",
+    "openAgent": "{name} openen",
+    "showArchivedProjects": "Gearchiveerde projecten tonen",
+    "showHiddenProjects": "Verborgen projecten tonen",
+    "showProject": "Dit project tonen",
+    "workspaceBar": {
+      "all": "Alle",
+      "label": "Werkruimtes"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "Kan de wijziging niet toepassen: {error}",
+    "confirmApply": "Bevestigen",
+    "confirmNoPole": "geen werkruimte",
+    "removedProject": "Project {project} zit niet meer in een werkruimte",
+    "undo": "Ongedaan maken",
+    "undone": "Wijziging ongedaan gemaakt"
+  },
+  "agentsViews": {
+    "projects": "Projecten",
+    "workspaceActions": "Acties voor {name}"
+  },
+  "confirmDialog": {
+    "delete": "Verwijderen"
+  },
+  "nav": {
+    "projects": "Projecten"
+  },
+  "projectSections": {
+    "asleepSince": "Al meer dan 30 dagen geen activiteit",
+    "collapse": "Inklappen",
+    "counts": "{projects, plural, one {# project} other {# projecten}} · {agents, plural, one {# agent} other {# agents}}",
+    "curve": "{count, plural, one {# missie} other {# missies}} in de laatste 7 dagen",
+    "edit": "Bewerken",
+    "empty": "Nog geen project.",
+    "emptyDrop": "Nog geen project. Zet hier een projectkaart neer om die naar deze werkruimte te verplaatsen.",
+    "expand": "Uitklappen",
+    "fold": "{count, plural, one {# slapend project} other {# slapende projecten}} inklappen",
+    "lead": "Leiding: {name}",
+    "show": "{count, plural, one {# slapend project} other {# slapende projecten}} tonen",
+    "unsorted": "In te delen",
+    "working": "{count, number} aan het werk"
+  }
+}

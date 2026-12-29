@@ -1,0 +1,38 @@
+{
+  "name": "@timon-ai/plugin-docker-supervision",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "docker-supervision",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["widget"],
+    "label": "Docker",
+    "description": "Per-project container status and start/stop. Needs a container engine.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "hostCapabilities": ["containers"],
+    "system": ["host", "http", "identity", "kit", "projects"],
+    "client": {
+      "slots": ["chat.right.widget", "project.signal"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

@@ -1,6 +1,6 @@
 /**
  * Same-origin proxy to a person's decision on a pending approval
- * (`plugins-bundled/kanban/approval-routes.ts`). Authentication: the session
+ * (`plugins/kanban/src/approval-routes.ts`). Authentication: the session
  * cookie only; the daemon accepts a person's session that owns the chain (or
  * a superadmin's) and refuses every token. The proxy never adds the daemon
  * token. A body that is not JSON is refused here and never forwarded.

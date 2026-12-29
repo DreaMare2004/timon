@@ -35,15 +35,19 @@ export function ConnectorEntryRow({ entry, highlight, layout }: {
   layout?: 'card';
 }): ReactElement {
   const router = useRouter();
+  const { account, item } = entry;
+  // A line has its second one for the account, which tells two servers of one service apart.
+  const byAccount = account !== null && layout !== 'card';
   return (
     <PluginBoundary pluginId="items.row">
       <ItemRow
         value={{
-          item: entry.item,
+          item: byAccount ? { ...item, description: account } : item,
           tile: <ItemTile value={connectorTile(entry, 'md')} />,
           meta: [
             // A card keeps its first word for who made it, even when nobody is named.
-            ...(entry.item.author ? [entry.item.author] : layout === 'card' ? [''] : []),
+            ...(byAccount ? (item.description ? [item.description] : [])
+              : item.author ? [item.author] : layout === 'card' ? [''] : []),
             ...(entry.server?.tools_count ? [t('mcpPage.toolCount', { count: entry.server.tools_count })] : []),
           ],
           highlight,

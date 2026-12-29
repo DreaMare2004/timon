@@ -19,11 +19,12 @@
 import type * as Sdk from '../../packages/sdk/src/index.js';
 import type { ApprovalScope } from '../src/lib/approval-scopes';
 import type * as Backends from '../src/lib/backends';
+import type * as Voice from '../src/lib/voice/contract';
 import type * as Dictation from '../src/lib/dictation/contract';
 import type * as Mascot from '../src/lib/mascot/parts-contract';
 import type { IslandParams } from '../src/lib/island-tree';
 import type { PluginEventKind } from '../src/lib/plugin-host/event-kinds';
-import type { clientContext } from '../src/lib/plugin-host/loader';
+import type { ClientContext as AppClientContext } from '../src/lib/plugin-host/loader';
 import type {
   AgentsViewOptions, IslandContentOptions, IslandParamSpec, ProjectSettingsSectionOptions, SlotChildren, SlotKind, WidgetOptions,
 } from '../src/lib/plugin-host/slots';
@@ -45,7 +46,7 @@ type Accepts<B, A> = [A] extends [B] ? true : false;
  * to the loader that unloads.
  */
 type HostOnlyWidgetKeys = 'formerIds' | 'bareIslandOn';
-type HostOnlyIslandKeys = 'tabIcon' | 'bare';
+type HostOnlyIslandKeys = 'tabIcon' | 'bare' | 'typeId';
 type HostOnlyAgentsViewKeys = 'Icon';
 type HostOnlyRegisterKeys = 'order' | 'page';
 type LoaderOnlyContextKeys = 'dispose';
@@ -68,6 +69,30 @@ type _WidgetOptions = Assert<Equals<Omit<WidgetOptions, HostOnlyWidgetKeys>, Sdk
 type _IslandContentOptions = Assert<Equals<Omit<IslandContentOptions, HostOnlyIslandKeys>, Sdk.IslandContentOptions>>;
 type _AgentsViewOptions = Assert<Equals<Omit<AgentsViewOptions, HostOnlyAgentsViewKeys>, Sdk.AgentsViewOptions>>;
 type _ProjectSettingsSectionOptions = Assert<Equals<ProjectSettingsSectionOptions, Sdk.ProjectSettingsSectionOptions>>;
+
+type _VoiceAvailability = Assert<Equals<Voice.VoiceAvailability, Sdk.VoiceAvailability>>;
+type _VoiceErrorCode = Assert<Equals<Voice.VoiceErrorCode, Sdk.VoiceErrorCode>>;
+type _VoiceAccount = Assert<Equals<Voice.VoiceAccount, Sdk.VoiceAccount>>;
+type _VoiceLanguages = Assert<Equals<Voice.VoiceLanguages, Sdk.VoiceLanguages>>;
+type _VoiceMicrophone = Assert<Equals<Voice.VoiceMicrophone, Sdk.VoiceMicrophone>>;
+type _VoiceOutput = Assert<Equals<Voice.VoiceOutput, Sdk.VoiceOutput>>;
+type _VoiceUtterance = Assert<Equals<Voice.VoiceUtterance, Sdk.VoiceUtterance>>;
+type _VoiceEngineEvent = Assert<Equals<Voice.VoiceEngineEvent, Sdk.VoiceEngineEvent>>;
+type _VoiceStartOptions = Assert<Equals<Voice.VoiceStartOptions, Sdk.VoiceStartOptions>>;
+type _VoiceEngineSession = Assert<Equals<Voice.VoiceEngineSession, Sdk.VoiceEngineSession>>;
+type _VoiceEngine = Assert<Equals<Voice.VoiceEngine, Sdk.VoiceEngine>>;
+type _SpeechVoice = Assert<Equals<Voice.SpeechVoice, Sdk.SpeechVoice>>;
+type _SpeechStartOptions = Assert<Equals<Voice.SpeechStartOptions, Sdk.SpeechStartOptions>>;
+type _SpeechSession = Assert<Equals<Voice.SpeechSession, Sdk.SpeechSession>>;
+type _SpeechEngine = Assert<Equals<Voice.SpeechEngine, Sdk.SpeechEngine>>;
+type _CallPhase = Assert<Equals<Voice.CallPhase, Sdk.CallPhase>>;
+type _CallActivity = Assert<Equals<Voice.CallActivity, Sdk.CallActivity>>;
+type _CallBubbleOptions = Assert<Equals<Voice.CallBubbleOptions, Sdk.CallBubbleOptions>>;
+type _CallView = Assert<Equals<Voice.CallView, Sdk.CallView>>;
+type _CallCommands = Assert<Equals<Voice.CallCommands, Sdk.CallCommands>>;
+type _CallBubbleContext = Assert<Equals<Voice.CallBubbleContext, Sdk.CallBubbleContext>>;
+type _CallSphereOptions = Assert<Equals<Voice.CallSphereOptions, Sdk.CallSphereOptions>>;
+type _CallSphereContext = Assert<Equals<Voice.CallSphereContext, Sdk.CallSphereContext>>;
 
 // Dictation (`dictation/contract.ts`).
 type _DictationLanguages = Assert<Equals<Dictation.DictationLanguages, Sdk.DictationLanguages>>;
@@ -108,7 +133,7 @@ type _RemoteExecutionIsolation = Assert<Equals<RemoteExecutionIsolation, Sdk.Plu
 // options are the SDK's plus the host-only keys. `slots.register` is compared
 // through its options only: the host takes a React `ComponentType` where the
 // SDK, which has no React, types the component loosely (`ClientComponent`).
-type AppContext = Omit<ReturnType<typeof clientContext>, LoaderOnlyContextKeys>;
+type AppContext = Omit<AppClientContext, LoaderOnlyContextKeys>;
 type SdkContext = Sdk.ClientContext;
 type AppRegisterOptions = Parameters<AppContext['slots']['register']>[0];
 type SdkRegisterOptions = Parameters<SdkContext['slots']['register']>[0];

@@ -21,6 +21,7 @@ import { daemonMessage } from '../../daemon-message.js';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { isAutonomousMission } from '../../agent.js';
+import { builtInBrowserOn } from '../../browser-mcp.js';
 import { bus } from '../../bus.js';
 import { postCardMessage, splitCardMessage } from '../../chat-post.js';
 import { db, dbApi, type MissionRow } from '../../db.js';
@@ -46,7 +47,7 @@ import {
   type SecretRequestStatus,
 } from '../../secrets/requests.js';
 import { createSecret, SecretStoreError } from '../../secrets/store.js';
-import { proposalOrigin } from '../terminal-web/command-requests.js';
+import { proposalOrigin } from '../../command-requests/requests.js';
 import { raiseOpeningCard } from './agent-path.js';
 
 export const SECRET_REQUEST_EVENT = 'secret_request';
@@ -196,6 +197,10 @@ export function raiseSecretRequest(missionId: string, rawBody: unknown, now = Da
   let brokerSpec: string | null = null;
   let browserOrigin: string | null = null;
   if (input.origin !== undefined) {
+    // The value could only be typed by the built-in browser: asking for it would leave it unused.
+    if (!builtInBrowserOn()) {
+      return { status: 409, body: { error: 'browser_unavailable', status: 'refused', name: input.name, message: 'The built-in browser is off or uninstalled here, so no page can be filled with this secret. Ask for it without `origin`, or tell the user that the Embedded browser plugin is missing.' } };
+    }
     browserOrigin = canonicalRequestOrigin(input.origin);
     if (!browserOrigin) {
       return { status: 400, body: { error: 'invalid_request', message: 'origin must be an http(s) origin without userinfo, like https://app.example.com' } };

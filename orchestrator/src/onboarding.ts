@@ -62,7 +62,7 @@ import type { ExecResult } from './host/types.js';
 
 /** Named gestures. Anything else is refused before it reaches a process. */
 export type OnboardingAction =
-  /** `mode`: the onboarding's answer to "keep running when logged out?", recorded before the install. */
+  /** `mode`: the caller's answer to "keep running when logged out?", recorded before the install. The onboarding screens do not ask and send none. */
   | { action: 'install-service'; mode?: ServiceSessionMode }
   | { action: 'service-status' }
   | { action: 'install-binary'; name: string }
@@ -228,6 +228,12 @@ export type SetupBackend = {
   /** What signs in. Built on the resolved path once installed: a terminal opened
    *  before the install does not have the new PATH, and a bare `claude` fails there. */
   signInCommand: string;
+  /** The provider declares a sign-in. `false` (opencode): installed is enough, there is nothing to sign in to first. */
+  signInNeeded: boolean;
+  /** One of the few AIs "Choose your AI" shows first: the name the public knows it by, and its place; `null` for the others. */
+  featured: { label: string; order: number } | null;
+  /** Only some versions are supported: until `version` is known, nobody can say this copy runs. */
+  versionBound: boolean;
   /** What to type once that command runs, when the CLI does not sign in by itself (`/login`). */
   signInThen: string | null;
   /** A fresh install can seed its main agent on it: the providers the onboarding's chat can start on. */
@@ -246,6 +252,8 @@ type ProviderCli = {
   installDocs: string | undefined;
   installer: boolean;
   seedsMainAgent: boolean;
+  featured: { label: string; order: number } | null;
+  versionBound: boolean;
 };
 
 /**
@@ -267,6 +275,8 @@ export function providerClis(): ProviderCli[] {
       installDocs: declared.installDocs,
       installer: binary.standaloneInstaller !== undefined,
       seedsMainAgent: declared.seedsMainAgent === true,
+      featured: declared.setupCard.featured ?? null,
+      versionBound: declared.updateCheck?.supportedMajor !== undefined,
     }];
   });
 }
@@ -323,6 +333,9 @@ export function setupBackends(
       installCommand: plan?.display ?? null,
       installDocs: cli.installDocs ?? null,
       signInCommand: signInLine([invocation(programPath, program, platform), ...rest].join(' '), cli.signInEnv, platform),
+      signInNeeded: cli.signInCommand !== undefined,
+      featured: cli.featured,
+      versionBound: cli.versionBound,
       signInThen: cli.signInThen ?? null,
       seedsMainAgent: cli.seedsMainAgent,
       host: path ? hostSignInView(cli.provider) : null,
@@ -500,21 +513,29 @@ export function foreignServiceRefusal(opts: ServiceOpts, sourceInstallDir: strin
   return { ok: false, installed: false, lines: refusal.lines, command: null, reason: refusal.reason ?? null };
 }
 
+/** An implicit default must never disable Linux lingering for the entire account.
+ * Only pass an explicit choice (older clients) to the installer as an override. */
+export function onboardingServiceOptions(opts: ServiceOpts, mode?: ServiceSessionMode): ServiceOpts {
+  if (!sessionModeSupported(opts.platform)) return opts;
+  if (mode) {
+    writeServiceSessionMode(opts.timonHome, mode);
+    return { ...opts, sessionMode: mode };
+  }
+  if (!readServiceSessionMode(opts.timonHome)) writeServiceSessionMode(opts.timonHome, 'session');
+  return opts;
+}
+
 let installInFlight: Promise<OnboardingResult> | undefined;
 async function installOnboardingService(mode?: ServiceSessionMode): Promise<OnboardingResult> {
   try {
     const opts = serviceOptsFromEnvironment();
-    // Recorded first: the desktop's upgrade runner reads it again at every
-    // update. Also passed with the install: an answer given now is applied
-    // even where it undoes what the machine had (Linux lingering already on).
-    if (mode && sessionModeSupported(opts.platform)) writeServiceSessionMode(opts.timonHome, mode);
-    const install: ServiceOpts = mode && sessionModeSupported(opts.platform) ? { ...opts, sessionMode: mode } : opts;
     // Not refused here: a release-candidate test on a throwaway home has to get
     // through onboarding. Its script removes the service at the end (#464).
     const temporary = temporaryHomeNotice(opts.timonHome, true);
     if (temporary) console.warn(`[onboarding] ${temporary.lines.join(' ')}`);
-    const refused = foreignServiceRefusal(install, config().daemon.installDir);
+    const refused = foreignServiceRefusal(opts, config().daemon.installDir);
     if (refused) return refused;
+    const install = onboardingServiceOptions(opts, mode);
     return await installWithRuntime(install, config().daemon.installDir, (o) => runInstallService(o));
   } catch (error) {
     return { ok: false, installed: false, lines: [], command: null, reason: (error as Error).message };

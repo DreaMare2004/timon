@@ -1,0 +1,68 @@
+{
+  "slug": "dataforseo",
+  "name": "DataForSEO",
+  "publisher": "DataForSEO",
+  "category": "research",
+  "tagline": {
+    "en": "SERPs, keywords, backlinks and site audits",
+    "fr": "SERP, mots-clés, backlinks et audits de site"
+  },
+  "description": {
+    "en": "Lets your agents query DataForSEO’s live SEO data: search results, keyword volumes, backlinks, on-page audits, business listings and domain data. Calls to the data APIs are billed to your DataForSEO balance.",
+    "fr": "Vos agents interrogent les données SEO en direct de DataForSEO : résultats de recherche, volumes de mots-clés, backlinks, audits de pages, fiches d’établissements et données de domaines. Les appels aux API de données sont débités de votre solde DataForSEO."
+  },
+  "examples": {
+    "en": [
+      "What are the top ten results for “standing desk” in France?",
+      "Search volume and difficulty for these five keywords",
+      "Which domains link to our competitor but not to us?"
+    ],
+    "fr": [
+      "Quels sont les dix premiers résultats pour « bureau assis-debout » en France ?",
+      "Volume de recherche et difficulté de ces cinq mots-clés",
+      "Quels domaines pointent vers notre concurrent mais pas vers nous ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.dataforseo.com/v3/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://dataforseo.com",
+    "privacy": "https://dataforseo.com/privacy-policy",
+    "terms": "https://dataforseo.com/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://dataforseo.com/help-center/connecting-the-remote-dataforseo-mcp-server-using-oauth"
+  },
+  "icon": {
+    "monogram": "DS",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 0.05 512 512",
+      "paths": [
+        {
+          "d": "M229.7 0.3L282.8 0.2 284.3 1.1 315.8 6.3 337.3 12.4 360.3 21.4 382.3 32.6 405.8 47.7 427.8 65.5 447.8 85.8 466 108.8 479.8 130.8 491.2 153.8 501.1 180.3 506.9 203.3 511 229.8 512 256.3 419.3 256.3 418 237.8 415.1 221.3 412 209.8 406.1 193.8 399.1 179.3 391.1 166.3 382.1 154.3 369.2 140.3 359.3 131.4 347.3 122.4 334.3 114.5 319.8 107.4 303.8 101.5 287.8 97.5 273.8 95.4 256.8 94.4 239.3 95.3 225.8 97.3 208.8 101.4 192.3 107.3 177.8 114.4 164.3 122.7 154.8 129.5 141.5 141.3 130.5 153.3 120.4 166.8 113.5 177.8 106.5 191.8 100.7 207.3 96.4 222.8 93.5 240.8 92.7 256.3 0.3 256.5 0.2 230.8 1 229.8 4.3 205.8 10.4 181.3 16.5 163.8 24.7 144.8 38.5 119.8 55.5 95.8 68.5 80.8 80.8 68.5 97.3 54.3 117.8 39.7 137.3 28.3 153.8 20.5 180.8 10.5 199.3 5.5ZM254.7 153.3L263.8 153.5 277.3 155.4 291.3 159.4 300.8 163.5 311.3 169.4 325.8 180.5 340 196.8 350.1 214.3 356 231.3 358.2 243.8 359 256.3 153 256.3 153.3 245.8 155.5 232.8 161.5 214.8 169.7 199.8 182.7 183.8 190.8 176.5 201.8 168.5 217.8 160.5 225.8 157.7 239.8 154.5Z",
+          "fill": "#202D9E"
+        },
+        {
+          "d": "M0 256.8L92.6 256.8 93.4 273.3 97.4 297.3 103.6 316.8 112.4 335.8 122.4 351.8 135.3 367.8 148.8 380.9 161.8 391.1 179.8 402.2 197.3 410.1 219.8 417.1 238.8 420.2 259.3 421.1 281.8 419.1 303.3 414.1 328.8 404.5 391 469.8 392.9 471.8 392.6 472.8 365.3 488 334.8 500 307.8 507.1 290.3 510.1 269.8 511.9 230.8 511.1 198.8 506 180.3 501 165.3 495.9 134.8 482 107.3 464.8 96.8 457 80.3 442.8 66.5 428.8 56.6 417.3 46.4 403.8 35.4 386.8 20.5 357.8 9.6 327.8 4.5 306.8 0.2 280.8ZM153.1 256.8L357.8 256.5 358.9 256.8 358.9 261.3 355.9 281.8 350.1 298.3 340.9 314.8 333.9 323.8 325.8 332.1 311.8 343 299.3 350 291.8 353 272.3 358.1 253.8 359.3 244.8 358.9 232.8 356.9 212.8 350 194.7 339.3 179.6 325.8 168.7 311.3 159.6 293.3 154.5 275.3ZM419.1 256.8L512 256.8 511.1 280.8 508 303.3 504 320.8 497.1 343.3 487 367.3 475.9 387.8 464 405.8 450.8 422.2 387.2 355.8 387.4 354.3 401.2 332.3 411.1 308.3 417 284.3 418.9 266.8Z",
+          "fill": "#FBD000"
+        }
+      ],
+      "source": "https://dataforseo.com/wp-content/uploads/2022/04/cropped-favicon_512-1.png"
+    }
+  },
+  "palette": [
+    "#202D9E",
+    "#FBD000"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic client registration accepted (201) for the local redirect address"
+  }
+}

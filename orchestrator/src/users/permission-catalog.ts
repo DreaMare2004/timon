@@ -24,6 +24,7 @@
  */
 import type { PluginPublic } from '../plugins/public.js';
 import { OWNED_TABLES, ownedReadAllPermission, type OwnedTable } from './owned.js';
+import { PACKAGED_MODULES } from '../kernel/legacy-ids.js';
 import { EXTRA_PAGES, navSlug, shortPluginId } from './surfaces.js';
 import { PROVIDERS_ACCOUNTS, PROVIDERS_MANAGE } from './provider-access.js';
 
@@ -253,10 +254,12 @@ export function permissionCatalog(plugins: readonly PluginPublic[] = []): Permis
   for (const entry of [...PERMISSION_ACTIONS, ...surfaceActions(plugins)]) {
     // A plugin-owned action whose plugin isn't active right now: drop it,
     // same rule as `pluginPermissions` — a disabled module is invisible here.
-    if (entry.pluginId && !activeIds.has(entry.pluginId)) continue;
+    if (entry.pluginId && !activeIds.has(PACKAGED_MODULES[entry.pluginId] ?? entry.pluginId)) continue;
     if (seen.has(entry.permission)) continue;
     seen.add(entry.permission);
-    actions.push(entry);
+    // Under the card of the package its module became.
+    const owner = entry.pluginId && PACKAGED_MODULES[entry.pluginId];
+    actions.push(owner ? { ...entry, pluginId: owner } : entry);
   }
   return {
     actions,

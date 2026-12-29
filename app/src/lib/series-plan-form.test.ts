@@ -273,7 +273,7 @@ test('the Pipeline menu is the app\'s dropdown, in three groups: the pipelines (
   try {
     assert.ok(!document.querySelector('select'), 'not the browser\'s native select');
     const trigger = menu('Card');
-    assert.match(trigger.className, /border-input/, 'a bordered field');
+    assert.match(trigger.className, /\bborder-0\b/, 'a field told by its fill, no outline');
     assert.ok(trigger.querySelector('svg'), 'with its chevron');
     assert.equal(trigger.getAttribute('aria-expanded'), 'false');
     await r.click(trigger);

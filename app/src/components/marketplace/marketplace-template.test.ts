@@ -16,7 +16,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { register, resetSlotsForTests } from '@/lib/plugin-host/slots';
 import { setLocale } from '@/lib/i18n';
 import { MarketplaceCardHost } from './marketplace-card';
-import { MarketplacePageHost } from './plugin-page';
+import { paintPage } from './marketplace-page-fixture';
 import { ENTRY, REVOKED, cardValue, pageValue } from './marketplace-fixture';
 
 // The components are compiled with the classic JSX runtime under the test runner.
@@ -44,7 +44,7 @@ test('the examples/plugin-marketplace-card template paints the cards and a page 
     const revoked = renderToStaticMarkup(createElement(MarketplaceCardHost, { value: cardValue(REVOKED) }));
     assert.match(revoked, /text-destructive/);
     assert.doesNotMatch(revoked, /data-marketplace-card-action/);
-    assert.match(renderToStaticMarkup(createElement(MarketplacePageHost, { value: pageValue() })), /data-marketplace-section="at-a-glance"/);
+    assert.match(paintPage(pageValue()), /data-marketplace-section="at-a-glance"/);
     dispose();
     assert.doesNotMatch(renderToStaticMarkup(createElement(MarketplaceCardHost, { value: cardValue(ENTRY) })), /data-marketplace-card=/);
   } finally {

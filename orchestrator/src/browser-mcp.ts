@@ -9,6 +9,12 @@
  */
 import { fileURLToPath } from 'node:url';
 import { apiBaseUrl } from './api-url.js';
+import { moduleActive } from './kernel/module-state.js';
+
+/** The built-in browser is a package (`plugins/browser-embedded`): its routes, hence its tools, leave with it. */
+export function builtInBrowserOn(): boolean {
+  return moduleActive('@timon/browser-embedded');
+}
 
 /** Key of the server in the MCP config. Deliberately DISTINCT from `chrome-devtools`:
  *  that name stays the user's (their own Chrome, their own server), Timon
@@ -27,12 +33,13 @@ export type McpStdioEntry = { command: string; args: string[]; env?: Record<stri
  * even to `null` for "no browser") gets the server: even a disabled profile
  * overrides any user-scoped Chrome MCP, and the daemon derives the authorized
  * profile from the mission token, never from this config. Without a resolved
- * profile (a probe with no mission behind it), nothing is injected.
+ * profile (a probe with no mission behind it), nothing is injected, nor while
+ * the browser itself is off or uninstalled.
  */
 export function chromeDevtoolsMcpEntry(
   ref: { browser_profile_id?: string | null } | null | undefined,
 ): McpStdioEntry | null {
-  if (ref?.browser_profile_id === undefined) return null;
+  if (ref?.browser_profile_id === undefined || !builtInBrowserOn()) return null;
   return { command: process.execPath, args: [fileURLToPath(new URL('../bin/browser-mcp.mjs', import.meta.url))],
     env: { TIMON_ORCH_URL: apiBaseUrl(), ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
       ...(process.env.TIMON_BROWSER_CLICK_TIMING === '1' ? { TIMON_BROWSER_CLICK_TIMING: '1' } : {}) } };

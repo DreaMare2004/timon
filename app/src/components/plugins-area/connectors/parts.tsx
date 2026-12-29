@@ -7,26 +7,28 @@
  */
 import type { ReactElement } from 'react';
 import Link from 'next/link';
-import { Check, Pencil, Plug, Trash2 } from 'lucide-react';
-import { AppCardHost } from '@/components/app-card/app-card';
+import { Check, Pencil, Trash2 } from 'lucide-react';
+import { glyphOf } from '@/components/agent-avatar';
+import { MarkPicture } from '@/components/app-card/app-card';
 import { Button } from '@/components/ui/button';
+import { isModuleExplicitlyOn, useCapabilities } from '@/lib/capabilities';
 import { t } from '@/lib/i18n';
-import { GOOGLE_CONNECTOR_ROUTE } from '@/plugins-client/google-connector/model';
-import { CARD_GRID } from '@/plugins-client/mcp-apps/connectors-section';
 import type { CoverSource } from '../cover';
 import { itemLook } from '../icon-look';
 import type { ItemTileValue } from '../items/context';
-import { ItemTile } from '../items/pieces';
-import { ProviderWords } from '../provided-by';
-import { useConnectorActions, useOptionalConnectorActions } from './actions-context';
-import { repairOf, type ConnectorRepair } from './model';
+import { useOptionalConnectorActions } from './actions-context';
+import { GOOGLE_CONNECTOR, GOOGLE_CONNECTOR_ROUTE, repairOf, type ConnectorRepair } from './model';
 import type { ConnectorEntry } from './source';
 
-/** The hue of a tile without a publisher's mark. */
-const CONNECTOR_HUE = 220;
+/** The hue of a tile without a publisher's mark: one name, one colour, wherever it was added. */
+function hueOf(name: string): number {
+  let hash = 0;
+  for (const char of name.toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 360;
+}
 
 export function connectorTile(entry: ConnectorEntry, size: ItemTileValue['size']): ItemTileValue {
-  return { kind: 'connector', id: entry.item.id, name: entry.item.name, logo: entry.logo, hue: CONNECTOR_HUE, size };
+  return { kind: 'connector', id: entry.item.id, name: entry.item.name, logo: entry.logo, hue: hueOf(entry.item.name), size };
 }
 
 /** The publisher's mark in one ink, for the watermark; else what the tile would show. */
@@ -38,8 +40,12 @@ function connectorMark(entry: ConnectorEntry): ReactElement {
       </svg>
     );
   }
-  if (entry.logo) return <span className="text-[120px] font-bold leading-none max-[760px]:text-[84px]">{entry.logo.monogram}</span>;
-  return <Plug className="size-full" strokeWidth={1.1} />;
+  if (entry.logo?.image) return <MarkPicture src={entry.logo.image} className="rounded-[22%]" />;
+  return (
+    <span className="text-[120px] font-bold leading-none max-[760px]:text-[84px]">
+      {entry.logo?.monogram ?? glyphOf(entry.item.name)}
+    </span>
+  );
 }
 
 /** The banner of a connector's page: the catalogue's palette, else its tile's colours. */
@@ -50,13 +56,20 @@ export function connectorCover(entry: ConnectorEntry): CoverSource {
     name: entry.item.name,
     imageUrl: null,
     palette: entry.view?.palette,
-    look: itemLook(entry.logo, CONNECTOR_HUE),
+    look: itemLook(entry.logo, hueOf(entry.item.name)),
     mark: connectorMark(entry),
   };
 }
 
-export function repairFor(entry: ConnectorEntry): ConnectorRepair {
-  return repairOf(entry.health, entry.origin, entry.view?.auth.type ?? null, entry.server?.transport_type);
+/** Whether the page that holds the Google accounts exists: its package can be off or uninstalled. */
+export function useGoogleConnector(): boolean {
+  return isModuleExplicitlyOn(useCapabilities(), GOOGLE_CONNECTOR);
+}
+
+export function useRepair(entry: ConnectorEntry): ConnectorRepair {
+  const google = useGoogleConnector();
+  const repair = repairOf(entry.health, entry.origin, entry.view?.auth.type ?? null, entry.server?.transport_type);
+  return repair === 'google' && !google ? null : repair;
 }
 
 /** A server a person, a mission or a plugin declared by address or command: its form is here. */
@@ -85,7 +98,7 @@ export function ConnectorState({ entry }: { entry: ConnectorEntry }): ReactEleme
 /** The one button that repairs this connector, or nothing. */
 export function RepairAction({ entry, size = 'sm' }: { entry: ConnectorEntry; size?: 'sm' | 'default' }): ReactElement | null {
   const actions = useOptionalConnectorActions();
-  const repair = repairFor(entry);
+  const repair = useRepair(entry);
   const { id, name } = entry.item;
   if (!repair) return null;
   const link = (href: string, label: string): ReactElement => (
@@ -117,6 +130,7 @@ export function RepairAction({ entry, size = 'sm' }: { entry: ConnectorEntry; si
 export function ConnectorRowAction({ entry }: { entry: ConnectorEntry }): ReactElement {
   const actions = useOptionalConnectorActions();
   const { id, name } = entry.item;
+  const repair = useRepair(entry);
   if (entry.health === 'available') {
     return (
       <Button asChild size="sm" variant="secondary">
@@ -124,7 +138,6 @@ export function ConnectorRowAction({ entry }: { entry: ConnectorEntry }): ReactE
       </Button>
     );
   }
-  const repair = repairFor(entry);
   const repaired = repair !== null && (!actions || actions.canManage || repair === 'secrets' || repair === 'google' || repair === 'plugin');
   return (
     // On a phone the gestures stand under the state, which leaves the name its room.
@@ -141,50 +154,5 @@ export function ConnectorRowAction({ entry }: { entry: ConnectorEntry }): ReactE
         </span>
       )}
     </span>
-  );
-}
-
-/** The card of a server no entry of the catalogue paints. */
-function ServerCard({ entry }: { entry: ConnectorEntry }): ReactElement {
-  const actions = useConnectorActions();
-  const repair = repairFor(entry);
-  return (
-    <article data-server-card={entry.item.id} className="relative flex min-w-0 flex-col gap-3 rounded-[20px] bg-card p-4 transition-colors hover:bg-muted/60">
-      <div className="flex min-w-0 items-center gap-3">
-        <ItemTile value={connectorTile(entry, 'md')} />
-        <div className="min-w-0">
-          <Link
-            href={entry.href}
-            className="block truncate text-[14.5px] font-semibold after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-          >
-            {entry.item.name}
-          </Link>
-          {entry.item.author && (
-            <div className="truncate text-[12.5px] text-muted-foreground"><ProviderWords item={entry.item} line={entry.item.author} /></div>
-          )}
-        </div>
-      </div>
-      <p className="m-0 line-clamp-2 flex-1 text-[13.5px] text-muted-foreground">{entry.item.description}</p>
-      <div className="flex min-h-[34px] flex-wrap items-center justify-between gap-2">
-        {actions.holders(entry.item.id)}
-        <span className="relative z-[1] ml-auto inline-flex items-center gap-2">
-          {repair && (actions.canManage || repair === 'secrets' || repair === 'google' || repair === 'plugin')
-            ? <RepairAction entry={entry} />
-            : <ConnectorState entry={entry} />}
-        </span>
-      </div>
-    </article>
-  );
-}
-
-/** Cards of connected connectors: the catalogue's through `apps.card`, the others drawn here. */
-export function ConnectorGrid({ entries }: { entries: readonly ConnectorEntry[] }): ReactElement {
-  const actions = useConnectorActions();
-  return (
-    <div className={CARD_GRID}>
-      {entries.map((entry) => (entry.view
-        ? <AppCardHost key={entry.item.id} value={actions.cardValue(entry.view)} />
-        : <ServerCard key={entry.item.id} entry={entry} />))}
-    </div>
   );
 }

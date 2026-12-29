@@ -23,7 +23,8 @@ import { CHAIN_DONE, dbApi, type TaskRow } from '../db.js';
 import { startTaskChain } from '../task-chain.js';
 import { createKanbanPipeline } from '../kanban-pipelines.js';
 import { createStepTemplate } from '../kanban-step-templates.js';
-import { registerRoutes } from '../plugins-bundled/kanban/routes.js';
+import '../../tests/helpers/board.js';
+import { registerRoutes } from '../../../plugins/kanban/src/routes.js';
 import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
 import { pendingRootDefinitionOf } from '../user-pipeline-step.js';
 import { mkAgent } from '../../tests/helpers/kanban-chain.js';
@@ -207,7 +208,7 @@ test('a refused start fails the node: unknown pipeline, unavailable in the proje
 });
 
 test('the end of the chain resumes the node from the task events, once its chaining ran', async () => {
-  // What `@timon/workflows` listens to (`plugins-bundled/workflows/index.ts`).
+  // What the workflows package listens to (`plugins/workflows/src/index.ts`).
   const onEvent = (event: BusEvent) => { if (event.kind === 'task_done' || event.kind === 'task_blocked') scheduleKanbanPipelineCheck(); };
   bus.on('event', onEvent);
   try {

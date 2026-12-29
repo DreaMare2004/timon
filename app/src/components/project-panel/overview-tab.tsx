@@ -17,8 +17,8 @@ import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
 import { STATE_VISUALS } from '@/lib/agent-state';
 import { chatHref } from '@/lib/chat-island-params';
 import { t } from '@/lib/i18n';
-import { humanAge } from '@/app/agents-grid/types';
-import type { ProjectProblem } from '@/app/agents-grid/project-health';
+import { humanAge } from '@/lib/project-records';
+import type { ProjectProblem } from '@/lib/project-health';
 import { ChatAction, IconAction, LinkAction, PanelRow, PanelSection, RowGlyph } from './panel-rows';
 import type { ProjectSectionProps } from './project-tabs';
 

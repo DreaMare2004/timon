@@ -1,0 +1,57 @@
+{
+  "slug": "pandadoc",
+  "name": "PandaDoc",
+  "publisher": "PandaDoc",
+  "category": "business",
+  "tagline": {
+    "en": "Documents, quotes and e-signatures",
+    "fr": "Documents, devis et signatures électroniques"
+  },
+  "description": {
+    "en": "Lets your agents find your PandaDoc documents and templates, create documents and quotes, send them for signature and remind recipients. They can also delete templates and catalog items. Accounts hosted in the EU use another address and cannot connect here.",
+    "fr": "Vos agents retrouvent vos documents et modèles PandaDoc, créent documents et devis, les envoient en signature et relancent les destinataires. Ils peuvent aussi supprimer des modèles et des articles du catalogue. Les comptes hébergés dans l’UE ont une autre adresse et ne se connectent pas ici."
+  },
+  "examples": {
+    "en": [
+      "Which documents are still waiting for a signature?",
+      "Create a proposal for this client from our template",
+      "Remind those who have not signed the contract yet"
+    ],
+    "fr": [
+      "Quels documents attendent encore une signature ?",
+      "Prépare une proposition pour ce client depuis notre modèle",
+      "Relance ceux qui n’ont pas encore signé le contrat"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.pandadoc.com/v1/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.pandadoc.com",
+    "privacy": "https://www.pandadoc.com/legal/privacy-notice/",
+    "terms": "https://www.pandadoc.com/legal/master-services-agreement/"
+  },
+  "registry": {
+    "name": "com.pandadoc.mcp/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Pd",
+    "color": "#248567",
+    "logo": {
+      "viewBox": "3 3 24 24",
+      "paths": [
+        {"d": "m22 10.99-.08.04c-.64-.53-1.47-.87-2.53-.87-1.36 0-2.61.49-3.44 1.48l1.29 1.37c.64-.61 1.32-.95 2.19-.95 1.63.04 2.68 1.29 2.68 2.97S21.01 18 19.35 18c-4.16 0-2.99-7.83-8.58-7.83-2.8 0-4.76 2.09-4.76 4.87v8.48h2v-4.53l.08-.04c.64.53 1.47.87 2.53.87 1.36 0 2.61-.49 3.44-1.48l-1.29-1.37c-.64.61-1.32.95-2.19.95-1.63-.04-2.68-1.29-2.68-2.97s1.1-2.97 2.76-2.97c4.16 0 2.99 7.83 8.58 7.83 2.8 0 4.76-2.09 4.76-4.87V6.5h-2v4.49Z"}
+      ],
+      "source": "https://images.ctfassets.net/a4zep9yar86b/4eqW0p16A4cHs80dWvZvcN/9608620c23febb59a19701f71ffd312e/PandaDoc-mobile.svg"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

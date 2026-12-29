@@ -1,0 +1,64 @@
+{
+  "slug": "kit",
+  "name": "Kit",
+  "publisher": "Kit",
+  "category": "marketing",
+  "tagline": {
+    "en": "Creator newsletters: subscribers and drafts",
+    "fr": "Newsletters de créateurs : abonnés et brouillons"
+  },
+  "description": {
+    "en": "Lets your agents read your Kit subscribers, sequences, broadcasts and tags, add, update and tag subscribers, and draft broadcasts. Sending and scheduling stay in your hands: the server cannot do either.",
+    "fr": "Vos agents lisent les abonnés, séquences, envois et étiquettes Kit, ajoutent, modifient et étiquettent des abonnés et préparent des brouillons. L’envoi et la programmation restent entre vos mains : le serveur ne les fait pas."
+  },
+  "examples": {
+    "en": [
+      "How many subscribers joined this month?",
+      "Draft this week’s newsletter for my engaged readers",
+      "Tag everyone who signed up through the webinar"
+    ],
+    "fr": [
+      "Combien d’abonnés sont arrivés ce mois-ci ?",
+      "Prépare la newsletter de la semaine pour mes lecteurs actifs",
+      "Étiquette toutes les personnes inscrites via le webinaire"
+    ]
+  },
+  "mcp": {
+    "url": "https://app.kit.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://kit.com",
+    "privacy": "https://kit.com/privacy",
+    "terms": "https://kit.com/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developers.kit.com/mcp/kit-mcp"
+  },
+  "icon": {
+    "monogram": "Ki",
+    "color": "#44B1FF",
+    "logo": {
+      "viewBox": "-19.15 -14.91 212.76 212.76",
+      "paths": [
+        {
+          "d": "M109.562 75.142C158.772 84.677 174.05 130.239 174.465 176.072C174.465 177.102 173.634 177.95 172.605 177.95L110.646 177.95C109.616 177.95 108.786 177.12 108.786 176.108C108.605 140.551 102.844 109.183 67.612 107.828C66.564 107.792 65.679 108.623 65.679 109.688L65.679 176.108C65.679 177.138 64.849 177.968 63.819 177.968L1.86 177.968A1.857 1.857 0 0 1 0 176.108L0 6.826C0 5.797 0.831 4.966 1.86 4.966L63.837 4.966C64.867 4.966 65.698 5.797 65.698 6.826L65.698 70.23C65.698 71.169 66.456 71.928 67.395 71.928C68.135 71.928 68.804 71.44 69.02 70.736C84.966 18.438 114.781 5.291 163.196 4.984C164.226 4.984 165.056 5.815 165.056 6.844L165.056 70.086C165.056 71.115 164.226 71.946 163.196 71.946L109.869 71.946C108.966 71.946 108.244 72.668 108.244 73.571C108.244 74.33 108.804 74.998 109.562 75.142Z",
+          "fill": "#1E1E1E"
+        }
+      ],
+      "source": "https://kit.com"
+    }
+  },
+  "palette": [
+    "#44B1FF",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

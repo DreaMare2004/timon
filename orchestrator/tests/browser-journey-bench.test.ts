@@ -14,12 +14,16 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createBrowserProfile } from '../src/browser-profiles.js';
 import { dbApi } from '../src/db.js';
-import { missionLaneId } from '../src/native-browser-lanes.js';
+import { missionLaneId } from '../../plugins/browser-embedded/src/lanes.js';
 import { callNativeBrowser } from '../src/native-browser-provider.js';
-import { registerNativeBrowserRoutes } from '../src/plugins-bundled/browser-embedded/native-routes.js';
+import { registerNativeBrowserRoutes } from '../../plugins/browser-embedded/src/native-routes.js';
 import { createDaemonAuthMiddleware } from '../src/plugins-bundled/http/auth.js';
 import { issueMissionApiToken } from '../src/users/api-tokens.js';
 import { createTestAccount } from './helpers/accounts.js';
+import { useTimon as useBrowserTimon } from '../../plugins/browser-embedded/src/timon.js';
+import { systemApi } from './helpers/system-api.js';
+
+useBrowserTimon(await systemApi('browser-embedded'));
 
 /**
  * One complete journey on a synthetic editor, the way an agent drives it: read the page, fill two

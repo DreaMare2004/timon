@@ -9,8 +9,10 @@
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
 import { forgetAllChatMissions } from './chat-mission-cache';
+import { fakeMedia } from './voice/call-media.fixture';
+import { registerCallControl, type CallControl, type CallControlEvent, type CallControlView, type CallInterlocutor } from './voice/control';
+import type { CallTurn } from './voice/thread';
 
 afterEach(() => forgetAllChatMissions());
 
@@ -125,44 +127,34 @@ const THREAD = {
   ]).flat(),
 };
 
-/**
- * A stand-in for the browser's WebRTC, enough for a GPT-Live session to open:
- * `receive` plays an event from OpenAI.
- */
-function fakeWebRtc() {
-  let onMessage: ((event: { data: string }) => void) | null = null;
-  const channel = {
-    readyState: 'open',
-    close() {},
-    addEventListener(type: string, listener: (event: { data: string }) => void) { if (type === 'message') onMessage = listener; },
+/** The calls of the window, as a package answers for them: what the chat is told, and what it says back. */
+function fakeCalls() {
+  let view: CallControlView = { engine: 'Acme Voice', call: null };
+  let turns: readonly CallTurn[] = [];
+  const listeners = new Set<() => void>();
+  const eventListeners = new Set<(event: CallControlEvent) => void>();
+  const publish = () => { for (const listener of [...listeners]) listener(); };
+  const updates: CallInterlocutor[] = [];
+  const show = (next: CallControlView['call']) => { view = { ...view, call: next }; publish(); };
+  const control: CallControl = {
+    view: () => view,
+    turns: () => turns,
+    subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    onEvent(listener) { eventListeners.add(listener); return () => { eventListeners.delete(listener); }; },
+    start({ missionId, draftKey }) { show({ state: 'live', missionId, draftKey }); },
+    stop() { show(null); },
+    update(who) { updates.push(who); },
   };
-  class FakePeer {
-    iceGatheringState = 'complete';
-    localDescription: { sdp: string } | null = null;
-    addEventListener() {}
-    removeEventListener() {}
-    addTrack() {}
-    createDataChannel() { return channel; }
-    async createOffer() { return { type: 'offer', sdp: 'offer' }; }
-    async setLocalDescription() { this.localDescription = { sdp: 'offer' }; }
-    async setRemoteDescription() {}
-    close() {}
-  }
-  const stream = { getAudioTracks: () => [], getTracks: () => [] };
   return {
-    globals: {
-      RTCPeerConnection: FakePeer,
-      MediaStream: class {},
-      Audio: class { autoplay = false; srcObject: unknown = null; play() { return Promise.resolve(); } },
-      mediaDevices: { getUserMedia: async () => stream },
-    },
-    receive(event: Record<string, unknown>) { onMessage?.({ data: JSON.stringify(event) }); },
+    control,
+    publish,
+    show,
+    say(next: readonly CallTurn[]) { turns = next; publish(); },
+    tell(event: CallControlEvent) { for (const listener of [...eventListeners]) listener(event); },
+    /** The conversation the chat last said it shows. */
+    who: () => updates.at(-1)!,
   };
 }
-
-const transcribed = (speaker: 'input' | 'output', text: string, start_ms: number) => ({
-  type: `${speaker}_transcript.added`, start_ms, end_ms: start_ms + 200, item: { id: `${speaker}_${start_ms}`, text },
-});
 
 /**
  * `agentRead` holds the agent's details back: the chat stays not ready to send until it resolves.
@@ -171,7 +163,7 @@ const transcribed = (speaker: 'input' | 'output', text: string, start_ms: number
 async function chatDom(opts: {
   thread?: typeof THREAD;
   agentRead?: Promise<void>;
-  live?: ReturnType<typeof fakeWebRtc>;
+  calls?: ReturnType<typeof fakeCalls>;
   search?: string;
   /** Browser speech recognition, for dictation. */
   speech?: unknown;
@@ -215,18 +207,7 @@ async function chatDom(opts: {
     dom.window.HTMLElement.prototype.getBoundingClientRect = () =>
       ({ width: 390, height: 800, top: 0, left: 0, right: 390, bottom: 800, x: 0, y: 0, toJSON() { return this; } });
   }
-  if (opts.live) {
-    // jsdom has no WebGL: the live sphere's 3D scene is left out, the session itself is not.
-    const { createRequire } = await import('node:module');
-    const nodeRequire = createRequire(resolve('src/lib/chat-typing-renders.test.ts'));
-    const sphere = nodeRequire.resolve('../components/cockpit/voice-sphere');
-    nodeRequire.cache[sphere] = { id: sphere, filename: sphere, loaded: true, exports: { __esModule: true, default: () => null } } as unknown as NodeJS.Module;
-    const { mediaDevices, ...rest } = opts.live.globals;
-    for (const [key, value] of Object.entries(rest)) install(key, value);
-    Object.defineProperty(dom.window.navigator, 'mediaDevices', { value: mediaDevices, configurable: true });
-    // The live sphere asks the window itself about reduced motion.
-    Object.defineProperty(dom.window, 'matchMedia', { value: globalThis.matchMedia, configurable: true });
-  }
+  const leaveCalls = opts.calls ? registerCallControl(opts.calls.control) : () => {};
   // React reports every commit to this hook, as it does to its DevTools.
   const commits: Renders[] = [];
   let previous = new Set<Fiber>();
@@ -250,10 +231,6 @@ async function chatDom(opts: {
     }
     if (url.startsWith('/api/ui/missions/m1?') && rewound && opts.afterRewind) return opts.afterRewind();
     if (url.startsWith('/api/ui/missions/m1?')) return Response.json(opts.thread ?? THREAD);
-    if (url.startsWith('/api/ui/gpt-live/status') && opts.live) return Response.json({ enabled: true });
-    if (url === '/api/ui/gpt-live/codex/calls') return Response.json({ callId: 'call-1', sdp: 'answer' }, { status: 201 });
-    // The long poll of a call: nothing ever happens on the daemon side.
-    if (url.startsWith('/api/ui/gpt-live/codex/calls/call-1/events')) return new Promise<Response>(() => {});
     if (url.startsWith('/api/ui/auth/me')) return Response.json({ user: { id: 'u-alex', email: 'alex@example.com', name: 'Alex', status: 'active', is_superadmin: false, created_at: 1, last_login_at: null, avatar_url: null } });
     if (url.startsWith('/api/ui/agents/')) await opts.agentRead;
     if (url.startsWith('/api/ui/skills')) return Response.json({ skills: [{ id: 'indigo-notes', title: 'Indigo notes', source: 'timon' }] });
@@ -314,6 +291,7 @@ async function chatDom(opts: {
     },
     async close() {
       await React.act(async () => { root.unmount(); });
+      leaveCalls();
       setLocale(locale);
       dom.window.close();
       for (const [key, descriptor] of saved) {
@@ -424,67 +402,177 @@ test('a streamed fragment renders its bubble, never the chat page nor its thread
 });
 
 test('a voice call renders the page once for new words of the voice, never for words not shown', async () => {
-  const live = fakeWebRtc();
-  const chat = await chatDom({ live });
+  const calls = fakeCalls();
+  const chat = await chatDom({ calls });
   try {
-    const start = document.querySelector<HTMLButtonElement>('button[aria-label="Start a voice conversation (GPT-Live)"]');
-    assert.ok(start, 'the composer offers GPT-Live');
+    const start = document.querySelector<HTMLButtonElement>('button[aria-label="Start a voice conversation"]');
+    assert.ok(start, 'the composer offers a voice call');
     await chat.React.act(async () => { start.click(); });
     await chat.settle();
-    const { waitUntil } = await import('./test-wait');
-    const shows = (text: string) => waitUntil(chat.React.act, () => (document.body.textContent ?? '').includes(text), `"${text}"`);
-    let at = 0;
-    const hear = (speaker: 'input' | 'output', text: string) => chat.React.act(async () => { live.receive(transcribed(speaker, text, at += 200)); });
     const renders = (name: string) => chat.commits.reduce((n, commit) => n + (commit.get(name)?.count ?? 0), 0);
-    await chat.React.act(async () => { live.receive({ type: 'session.started' }); });
 
-    await hear('input', 'Indigo');
-    await chat.settle();
     chat.commits.length = 0;
-    for (const word of [' and', ' Mousse', ' sleep']) await hear('input', word);
-    await chat.settle();
-    assert.equal(renders('ChatClient'), 0, 'the page did not render for a sentence it does not show yet');
+    await chat.React.act(async () => { calls.publish(); calls.publish(); });
+    assert.equal(renders('ChatClient'), 0, 'the page did not render for words it does not show');
 
-    // An answer long enough, well after the sentence: both go on screen.
-    at += 2_000;
+    const asked: CallTurn = { id: 'v1', speaker: 'user', text: 'Indigo and Mousse sleep' };
     let shown = 'Sable and Cannelle go well together';
-    await hear('output', shown);
-    await shows('Indigo and Mousse sleep');
+    const answer = (): CallTurn => ({ id: 'v2', speaker: 'voice', text: shown });
+    await chat.React.act(async () => { calls.say([asked, answer()]); });
     await chat.settle();
     for (const word of [' walks', ' in', ' the', ' garden']) {
       shown += word;
       chat.commits.length = 0;
-      await hear('output', word);
-      await shows(shown);
+      await chat.React.act(async () => { calls.say([asked, answer()]); });
+      assert.ok((document.body.textContent ?? '').includes(shown), shown);
       assert.equal(renders('ChatClient'), 1, `one page render for "${word}"`);
       assert.equal(renders('Message'), 1, 'only the bubble being said rendered');
     }
+
+    // The request is a message now: the bubbles of its words go, the others stay.
+    await chat.React.act(async () => { calls.say([answer()]); calls.tell({ type: 'delegated', ids: ['v1'] }); });
+    assert.doesNotMatch(document.body.textContent ?? '', /Indigo and Mousse sleep/);
+    assert.ok((document.body.textContent ?? '').includes(shown));
   } finally {
     await chat.close();
   }
 });
 
-test('during a voice call the composer recedes, and reads in full while something is written', async () => {
-  const chat = await chatDom({ live: fakeWebRtc() });
+test('the call of another conversation draws nothing here and leaves the button as it is', async () => {
+  const calls = fakeCalls();
+  const chat = await chatDom({ calls });
   try {
-    const dock = () => document.querySelector('[data-composer-dock]')!;
-    const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)!;
-    assert.equal(dock().getAttribute('data-voice-call'), null, 'nothing changes outside a call');
-    await chat.React.act(async () => { button('Start a voice conversation').click(); });
-    await chat.settle();
-    assert.equal(dock().getAttribute('data-voice-call'), 'quiet');
-    assert.ok(document.querySelector('[data-voice-stage]'), 'the sphere is up');
-    await chat.type('a');
-    assert.equal(dock().getAttribute('data-voice-call'), 'writing');
+    await chat.React.act(async () => {
+      calls.show({ state: 'live', missionId: 'elsewhere', draftKey: 'other' });
+      calls.say([{ id: 'v1', speaker: 'user', text: 'Indigo and Mousse sleep' }]);
+    });
+    assert.doesNotMatch(document.body.textContent ?? '', /Indigo and Mousse sleep/);
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'false');
+  } finally {
+    await chat.close();
+  }
+});
 
-    const hangUp = document.querySelector<HTMLButtonElement>('[data-voice-keep]')!;
-    assert.equal(hangUp.getAttribute('aria-pressed'), 'true', 'the button that stays in full ends the call');
-    assert.equal(hangUp.closest('[data-voice-fade]'), null, 'no faded box holds it');
-    assert.ok(document.querySelector('textarea')!.hasAttribute('data-voice-fade'));
+test('without a package for the calls, the composer offers none', async () => {
+  const chat = await chatDom();
+  try {
+    assert.ok(!document.querySelector('[data-call-button]'));
+  } finally {
+    await chat.close();
+  }
+});
 
-    await chat.React.act(async () => { hangUp.click(); });
+test('a conversation begun by voice gets its mission from the first spoken request, and shows it', async () => {
+  const calls = fakeCalls();
+  const chat = await chatDom({ calls, search: 'agent=sable' });
+  try {
+    await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-call-button]')!.click(); });
+    const { missionId, draftKey, blocked, launch } = calls.who();
+    assert.deepEqual([missionId, blocked, launch], [null, null, { resume_session_id: null }]);
+    await chat.React.act(async () => { calls.say([{ id: 'v1', speaker: 'user', text: 'Water the garden' }]); });
+    await chat.React.act(async () => { calls.tell({ type: 'sent', missionId: 'm-other', draftKey: 'another' }); });
+    assert.ok(!FakeStream.opened.some(({ url }) => url.includes('m-other')), 'the request of another conversation changes nothing here');
+
+    calls.show({ state: 'live', missionId: 'm-new', draftKey });
+    await chat.React.act(async () => {
+      calls.tell({ type: 'delegated', ids: ['v1'] });
+      calls.tell({ type: 'sent', missionId: 'm-new', draftKey });
+    });
     await chat.settle();
-    assert.equal(dock().getAttribute('data-voice-call'), null);
+    assert.ok(FakeStream.opened.at(-1)?.url.startsWith('/api/ui/missions/m-new/stream'), 'the answer will show');
+    assert.deepEqual([calls.who().missionId, calls.who().draftKey], ['m-new', draftKey], 'the same conversation');
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'true', 'the call is still this conversation\'s');
+    // A message typed now goes to that mission, not to one of its own.
+    for (const char of 'Also') await chat.type(char);
+    await chat.press('Enter');
+    await chat.settle();
+    assert.ok(chat.postUrls.includes('/api/ui/missions/m-new/send'));
+    assert.ok(!chat.postUrls.includes('/api/ui/missions'));
+  } finally {
+    await chat.close();
+  }
+});
+
+test('a call whose conversation has nothing written yet is found again on the page of its agent', async () => {
+  const calls = fakeCalls();
+  const first = await chatDom({ calls, search: 'agent=sable' });
+  try {
+    await first.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-call-button]')!.click(); });
+    await first.React.act(async () => { calls.say([{ id: 'v1', speaker: 'user', text: 'Water the garden' }]); });
+  } finally {
+    await first.close();
+  }
+  assert.equal(calls.control.view().call?.missionId, null, 'leaving the page ends nothing');
+  const again = await chatDom({ calls, search: 'agent=sable' });
+  try {
+    assert.match(document.body.textContent ?? '', /Water the garden/);
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'true');
+  } finally {
+    await again.close();
+  }
+});
+
+test('a call and the dictation never hold the microphone together', async (t) => {
+  const speech = fakeSpeech();
+  const calls = fakeCalls();
+  const chat = await chatDom({ calls, speech: speech.Recognition });
+  const { media, navigatorOf } = fakeMedia(t);
+  const { announceAccount } = await import('./account-change');
+  const { grantClientPermissions } = await import('./plugin-host/plugin-permissions');
+  const { register } = await import('./plugin-host/slots');
+  const { recordCallDeclarations } = await import('./voice/destination');
+  const { callConsentAsk, callHost, hangUpCall, mountCallStage } = await import('./voice/lease');
+  const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  let leave: Array<() => void> = [];
+  try {
+    media.install('navigator', navigatorOf(window.navigator));
+    recordCallDeclarations([{ id: 'acme', label: 'Acme', state: 'active', client: {}, voice: { engines: [{ id: 'puppet', runtime: 'page', egress: 'daemon' }] } }]);
+    leave = [grantClientPermissions('acme', ['voice:engine']), register({ slot: 'voice.engine', pluginId: 'acme', key: 'puppet', voice: {
+      id: 'puppet', label: 'Acme Voice', languages: { codes: [], mode: 'auto' }, capabilities: { bargeIn: true, verbatim: true },
+      availability: async () => ({ state: 'ready' }), start: async () => ({ say: async () => 'said', interrupt() {}, stop() {} }),
+    } }), mountCallStage({ confirmReplace: async () => true })];
+    announceAccount('rom');
+
+    await chat.React.act(async () => { button('Dictate a message')!.click(); });
+    await chat.React.act(async () => { speech.say('Ask Indigo'); });
+    assert.ok(button('Stop dictation'));
+    const opening = callHost.open({ engine: { pluginId: 'acme', engineId: 'puppet' } });
+    callConsentAsk()?.answer('granted');
+    await chat.React.act(async () => { assert.ok(await opening); });
+    await chat.settle();
+    assert.ok(!button('Stop dictation'), 'the call ends the dictation');
+    assert.equal(chat.textarea().value, 'Ask Indigo', 'what it wrote stays');
+
+    await chat.React.act(async () => {
+      chat.valueSetter.call(chat.textarea(), '');
+      chat.textarea().dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    await chat.React.act(async () => { button('Dictate a message')!.click(); });
+    assert.ok(!button('Stop dictation'), 'none starts during a call');
+    await chat.React.act(async () => { hangUpCall(); });
+    await chat.React.act(async () => { button('Dictate a message')!.click(); });
+    assert.ok(button('Stop dictation'), 'the microphone is free again');
+  } finally {
+    await chat.React.act(async () => { hangUpCall(); for (const off of leave.reverse()) off(); });
+    announceAccount(null);
+    recordCallDeclarations([]);
+    await chat.close();
+  }
+});
+
+test('a call floats over the chat: it takes no room there, and changes nothing but the button that ends it', async () => {
+  const chat = await chatDom({ calls: fakeCalls() });
+  try {
+    const button = () => document.querySelector<HTMLButtonElement>('[data-call-button]')!;
+    const parts = () => Array.from(document.querySelector('[data-chat-shell]')!.children, (node) => node.className);
+    const before = parts();
+    await chat.React.act(async () => { button().click(); });
+    await chat.settle();
+    assert.equal(button().getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(parts(), before);
+    await chat.React.act(async () => { button().click(); });
+    await chat.settle();
+    assert.equal(button().getAttribute('aria-pressed'), 'false');
   } finally {
     await chat.close();
   }
@@ -580,34 +668,20 @@ test('the field grows with the draft', async () => {
   }
 });
 
-test('a voice request handed over before the chat is ready is answered at once, never with a later typed turn', async () => {
+test('a call begun before the chat is ready is told to wait, then with which conversation it is', async () => {
   let release!: () => void;
   const agentRead = new Promise<void>((resolve) => { release = resolve; });
-  const live = fakeWebRtc();
-  const chat = await chatDom({ agentRead, live });
+  const calls = fakeCalls();
+  const chat = await chatDom({ agentRead, calls, search: 'agent=sable' });
   try {
-    const start = document.querySelector<HTMLButtonElement>('button[aria-label="Start a voice conversation (GPT-Live)"]');
-    assert.ok(start, 'the composer offers GPT-Live');
-    await chat.React.act(async () => { start.click(); });
-    await chat.settle();
-    await chat.React.act(async () => {
-      live.receive({ type: 'session.started' });
-      live.receive(transcribed('input', 'Ask Indigo about the garden', 0));
-      live.receive({ type: 'delegation.created', offset_ms: 400, item: { id: 'd1', target: 'client', content: [{ type: 'input_text', text: 'Ask Indigo about the garden' }] } });
-    });
-    await chat.settle();
-    const replies = () => chat.posts.map((body) => JSON.parse(body) as { delegationId?: string; text?: string }).filter((body) => body.delegationId === 'd1');
-    assert.equal(replies().length, 1, 'GPT-Live hears at once that the chat cannot send yet');
-    assert.equal(replies()[0]!.text, 'You can send once the conversation is loaded');
-    assert.equal(chat.posts.some((body) => body.includes('Ask Indigo')), false, 'the request did not reach the mission');
-
+    await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-call-button]')!.click(); });
+    const { draftKey } = calls.who();
+    assert.equal(calls.who().blocked, 'loading', 'a request must not start a mission of its own yet');
     release();
     await chat.settle();
-    for (const char of 'Mousse') await chat.type(char);
-    assert.equal(await chat.press('Enter'), true);
-    await chat.settle();
-    assert.ok(chat.posts.some((body) => body.includes('Mousse')), 'the typed turn goes out');
-    assert.equal(replies().length, 1, 'nothing more is read aloud for the refused request');
+    assert.equal(calls.who().blocked, null);
+    assert.equal(calls.who().draftKey, draftKey, 'still the conversation the call is with');
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'true');
   } finally {
     release();
     await chat.close();

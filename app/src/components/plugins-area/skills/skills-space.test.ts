@@ -208,6 +208,13 @@ test('Discover shows six cards of an origin, its page holds them all', async (t)
   assert.equal(document.querySelectorAll('[data-source]').length, 0, 'one source: nothing to tell apart');
 });
 
+test('Discover always leads to the import, with nothing to import too', async (t) => {
+  const w = await mount(t, { skills: [skill('follow-up')] });
+  await w.show('home', '/plugins/skills');
+  assert.ok(document.querySelector('[data-skill-write]'));
+  assert.equal(document.querySelector('a[href="/plugins/skills/import"]')?.textContent, 'Import');
+});
+
 test('closing the form of a new skill gives the keyboard back to its button', async (t) => {
   const h = await mount(t);
   await h.show('home', '/plugins/skills');

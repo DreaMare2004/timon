@@ -1,0 +1,37 @@
+{
+  "name": "@timon-ai/plugin-google-connector",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "google-connector",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["behavior", "page"],
+    "label": "Google for agents",
+    "description": "Connect a Google account so your agents can use Gmail, Calendar and Drive through Google's own servers, with the access you choose per service.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "route": "/connectors/google",
+    "requires": { "@timon/agents": "0.1.18", "@timon/secrets-vault": "0.1.18" },
+    "system": ["agents", "google", "http", "identity", "kit", "mcp", "missions", "notifications", "oauth", "settings"],
+    "client": {
+      "slots": ["mcp.featured", "page"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": { "required": false }
+  }
+}

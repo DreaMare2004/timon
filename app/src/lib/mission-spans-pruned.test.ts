@@ -36,8 +36,8 @@ async function setup(options: { rebuildOk?: boolean; pruned: number }) {
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { MissionSpansTimeline } = await import('../plugins-client/workflows/mission-spans-timeline');
-  (await import('../plugins-client/workflows/mission-spans')).clearSpanCache();
+  const { MissionSpansTimeline } = await import('@/components/trace/mission-spans-timeline');
+  (await import('@/components/trace/mission-spans')).clearSpanCache();
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => { root.render(React.createElement(MissionSpansTimeline, { missionId: MISSION, live: false, filterable: false })); });
   const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);

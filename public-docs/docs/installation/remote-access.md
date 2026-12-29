@@ -135,7 +135,7 @@ sudo tailscale serve reset
 :::warning Serve, not Funnel
 `tailscale serve` shares with your tailnet only. **Tailscale Funnel** publishes the same service on the public internet: do not use it for Timon's web interface.
 
-If a Funnel does point at Timon, for instance so that Claude or ChatGPT on the web can reach the MCP address, Timon protects itself: a request that arrives through Funnel only reaches `/mcp` and the sign-in steps an AI connector needs (`/oauth/register`, `/oauth/token`, `/oauth/revoke` and the `.well-known` metadata). Every other address, the web interface, the API and the approval page `/oauth/authorize` included, answers `404`. You approve a connector from a device of your tailnet.
+To let Claude or ChatGPT reach Timon, use the button described in [Connect Timon to other AI tools](../usage/connect-ai-tools.md): it opens Funnel on the address you already have, after checking what it exposes. Whenever a Funnel points at Timon, Timon protects itself: a request that arrives through Funnel only reaches `/mcp` and the sign-in steps an AI connector needs (`/oauth/register`, `/oauth/token`, `/oauth/revoke` and the `.well-known` metadata). Every other address, the web interface, the API and the approval page `/oauth/authorize` included, answers `404`. You approve a connector from a device of your tailnet.
 :::
 
 Remove devices you no longer use from the tailnet: every device on it can reach the sign-in page.
@@ -308,7 +308,7 @@ Only now edit `~/.timon/timon.config.json`:
 
 `0.0.0.0` means every interface, public ones included, which is why the firewall had to be right first. [Restart the daemon](#apply-a-configuration-change), then confirm from a machine **outside** the allowed addresses that `http://<server-ip>:3100` does not answer.
 
-If you set a specific address instead (for example `10.0.0.5`), the web interface answers on that address **only**: it no longer answers on `127.0.0.1`. Your SSH tunnel must then target `10.0.0.5:3100`, and integrations that call the web interface on the loopback, such as the Telegram channel, stop working. `0.0.0.0` avoids both.
+If you set a specific address instead (for example `10.0.0.5`), the web interface answers on that address **only**: it no longer answers on `127.0.0.1`. Your SSH tunnel must then target `10.0.0.5:3100`, and integrations that call the web interface on the loopback stop working. `0.0.0.0` avoids both.
 
 **Change `app.listen.host`, not `daemon.listen.host`.** The first one exposes the web interface, which has a sign-in page. The second one exposes the whole daemon API, which is for the command line, agents and the web interface itself. If you set the daemon beyond the loopback anyway, Timon requires authentication (`daemon.auth` cannot be `"off"`), refuses to create the first account without the daemon token, and forces the *Secure* flag on session cookies, which a plain-HTTP page cannot keep. A daemon bound beyond the loopback is for a private network only.
 
@@ -362,12 +362,16 @@ When the desktop app runs its own built-in daemon instead of a background servic
 
 Restart when no mission is running: it interrupts active work. See [Running in the background](background.md) for macOS and Windows, and [Configuration](configuration.md) for the file itself.
 
+## Connect other AI apps
+
+Claude, ChatGPT, Cursor and other AI apps can use Timon's tools from the same address, with `/mcp` at the end. This is off until you turn it on. See [Connect Timon to other AI tools](../usage/connect-ai-tools.md).
+
 ## Keep it safe
 
 - **Accounts first.** Create your account through the tunnel (step 0) before any other method. Check them with `timon user list`. To invite others, use the **Team** page of the Multi-user plugin.
 - **One strong password per person.** Sign-in attempts are throttled and locked out after repeated failures; that slows an attacker down, it does not replace a good password.
 - **Review who holds the terminal permission.** See [Who can open a terminal](../usage/terminal.md#who-can-open-a-terminal).
-- **Revoke what you no longer use:** devices on the tailnet, Access policies, `ufw` rules, tunnels.
+- **Revoke what you no longer use:** devices on the tailnet, AI apps you connected (**Marketplace → MCP connectors → Connected apps**), Access policies, `ufw` rules, tunnels.
 - **Run the check.** **Settings → Access & network → Web interface** shows *Security: Needs attention* when there is no account yet, when login is turned off, or when the daemon listens beyond the loopback without enforced login. `timon doctor` checks the host's tools and configuration.
 
 ## Troubleshooting

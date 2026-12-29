@@ -1,6 +1,6 @@
 'use client';
 
-/** Discover of the Skills space: writing one, then the first skills of each origin. `?new=1` creates one. */
+/** Discover of the Skills space: writing or importing one, then the first skills of each origin. `?new=1` creates one. */
 import type { ReactElement } from 'react';
 import Link from 'next/link';
 import { t } from '@/lib/i18n';

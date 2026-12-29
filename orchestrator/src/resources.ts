@@ -1323,12 +1323,15 @@ type Watched = { high: number; max: number; oomKill: number };
 const lastEvents = new Map<string, Watched>();
 let watchTimer: NodeJS.Timeout | null = null;
 
-/** Injected by index.ts to avoid an import cycle with notifications.ts. */
+/** Injected by the `resources-guard` package, to avoid an import cycle with notifications.ts. */
 type AlertFn = (opts: { title: string; body: string; urgent: boolean; message?: DaemonMessage }) => void;
-let alertSink: AlertFn = ({ title, body }) => console.warn(`[resources] ALERTE ${title} — ${body}`);
+const logAlert: AlertFn = ({ title, body }) => console.warn(`[resources] ALERTE ${title} — ${body}`);
+let alertSink = logAlert;
 
-export function setResourceAlertSink(fn: AlertFn): void {
+/** Returns the undo: without anyone to tell, an alert goes back to the log. */
+export function setResourceAlertSink(fn: AlertFn): () => void {
   alertSink = fn;
+  return () => { if (alertSink === fn) alertSink = logAlert; };
 }
 
 function fmtGb(bytes: number | null): string {
@@ -1398,10 +1401,13 @@ function genericOomAlert(n: number, unit: string, label: string, st: CgroupStats
 /** Injected by the plugin: delivers the notice to the mission still alive
  *  (import cycle otherwise, agent.ts depends on this module). */
 type MissionNoticeFn = (missionPrefix: string, text: string) => void;
-let missionNoticeSink: MissionNoticeFn = () => { /* no plugin: the alert is enough */ };
+const noNotice: MissionNoticeFn = () => { /* no plugin: the alert is enough */ };
+let missionNoticeSink = noNotice;
 
-export function setMissionNoticeSink(fn: MissionNoticeFn): void {
+/** Returns the undo. */
+export function setMissionNoticeSink(fn: MissionNoticeFn): () => void {
   missionNoticeSink = fn;
+  return () => { if (missionNoticeSink === fn) missionNoticeSink = noNotice; };
 }
 
 let scopeSnapshots = new Map<string, ScopeSnapshot>();

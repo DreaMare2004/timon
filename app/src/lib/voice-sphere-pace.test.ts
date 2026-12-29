@@ -72,3 +72,20 @@ test('a screen capped at 30 keeps its quality', () => {
   play(pace, now, 30_000, () => 1000 / 30);
   assert.equal(pace.rung, 0);
 });
+
+test('a sphere made large then small again gets back the pixels its size cost it, and only then', () => {
+  const { pace, now } = opened();
+  pace.resized(700 * 700);
+  const large = play(pace, now, 6_000, () => 60);
+  assert.ok(pace.rung > 0);
+  const { rung } = pace;
+  pace.resized(650 * 650);
+  assert.equal(pace.rung, rung, 'about the same work');
+  pace.resized(200 * 200);
+  assert.deepEqual([pace.rung, pace.frameMs], [0, FULL_FRAME_MS]);
+  play(pace, large.now, 6_000, () => 60);
+  assert.ok(pace.rung > 0);
+  const slow = pace.rung;
+  pace.resized(190 * 190);
+  assert.equal(pace.rung, slow, 'slow at this size: it is not the size');
+});

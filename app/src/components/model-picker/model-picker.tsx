@@ -41,6 +41,7 @@ import {
   accountStateHint,
   CatalogTargetProvider,
   catalogPending,
+  guardedFreeModel,
   isPickable,
   refreshBackendCatalogIfStale,
   useBackendCatalog,
@@ -229,7 +230,7 @@ function PickerCore({
           >
             <BrandMark icon={backend.icon} brand={backend.brand} className="size-3.5" />
             {!isPickable(backend) && (
-              <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-amber-500" />
+              <span aria-hidden className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-warning" />
             )}
           </RailButton>
         ))}
@@ -244,7 +245,7 @@ function PickerCore({
             <BackendLimitsBadge catalog={catalog} backend={opened.id} className="px-1 py-0 text-[9px] normal-case tracking-normal" />
           )}
           {/* A provider that settles its own tool uses, as the old grid said it (6/6). */}
-          {!searching && opened?.selfManagedPermissions && (
+          {!searching && opened?.selfManagedPermissions && !guardedFreeModel(opened, value?.backend === opened.id ? value.model : opened.defaultModel ?? '') && (
             <SelfPermissionsChip className="px-1 py-0 text-[9px] normal-case tracking-normal" />
           )}
           {/* A provider written from its vendor's documentation says so before it is picked. */}
@@ -259,7 +260,7 @@ function PickerCore({
           className="flex max-h-[292px] min-h-0 flex-[1_1_auto] flex-col gap-0.5 overflow-y-auto px-1.5 pb-1.5"
         >
           {!searching && opened && !isPickable(opened) && (
-            <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-[10px] leading-relaxed text-amber-700 dark:text-amber-300">
+            <p className="rounded-md bg-warning/10 px-2 py-1.5 text-[10px] leading-relaxed text-warning">
               {accountStateHint(opened)}
             </p>
           )}

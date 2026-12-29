@@ -1,0 +1,29 @@
+{
+  "line": {
+    "label": "grepai 语义索引"
+  },
+  "state": {
+    "stale": "索引已过时 · 已停止更新 {age}",
+    "upToDate": "已是最新{age}",
+    "neverIndexed": "尚未建立索引",
+    "stopped": "监视器已停止{age}",
+    "crashing": "监视器反复崩溃，已暂停自动重启",
+    "crashingError": "监视器反复崩溃，已暂停自动重启 · {error}"
+  },
+  "action": {
+    "stop": "停止 grepai 监视器",
+    "restart": "重启 grepai 监视器",
+    "rebuild": "重建 grepai 索引",
+    "index": "为项目建立索引（grepai index）"
+  },
+  "problem": {
+    "stopped": "索引监视器已停止",
+    "neverIndexed": "从未建立索引"
+  },
+  "band": {
+    "restartAll": "全部重启（{count}）",
+    "indexAll": "全部建立索引（{count}）",
+    "stopped": "{count, plural, other {个监视器已停止}}",
+    "neverIndexed": "{count, plural, other {个从未建立索引}}"
+  }
+}

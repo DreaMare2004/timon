@@ -1,0 +1,97 @@
+{
+  "agentsGrid": {
+    "archivedProjects": "arquivados · {count}",
+    "band": {
+      "bulk": {
+        "done": "{count, plural, one {# projeto concluído} other {# projetos concluídos}}",
+        "doneWithFailures": "{done} concluídos · {failed} com falha",
+        "oneByOne": "A confirmar em cada projeto",
+        "running": "{done}/{total}…"
+      },
+      "filter": "Mostrar só: {label}",
+      "filterBar": "Filtro ativo",
+      "layout": {
+        "cards": "Cartões",
+        "label": "Visualização",
+        "list": "Lista"
+      },
+      "showAll": "Mostrar tudo",
+      "showing": "{count, plural, one {# projeto exibido} other {# projetos exibidos}}",
+      "signals": {
+        "hide": "Ocultar as indicações (git, contêineres…)",
+        "label": "Indicações",
+        "show": "Mostrar as indicações (git, contêineres…)"
+      },
+      "sort": {
+        "activity": "Atividade",
+        "current": "Ordem: {mode}",
+        "label": "Ordem",
+        "name": "Nome",
+        "urgency": "Urgência"
+      },
+      "title": "A fazer"
+    },
+    "card": {
+      "actions": "Ações de {name}",
+      "agentTip": "{name} · {role}",
+      "archived": "Arquivado",
+      "atWork": "{count, plural, one {# agente trabalhando} other {# agentes trabalhando}}",
+      "decideCommands": "Decidir os comandos em espera com {name}",
+      "decideCommandsHere": "Abra o projeto para ver os comandos em espera",
+      "edit": "Editar o projeto",
+      "hidden": "Oculto na grade",
+      "moreAgents": "{count, plural, one {mais # agente} other {mais # agentes}}",
+      "open": "Abrir {name}",
+      "openTerminal": "Abrir um terminal na pasta dele",
+      "terminalRefused": "Nenhum terminal pode ser aberto nesta página."
+    },
+    "filterProject": "Filtrar um projeto…",
+    "hiddenProjects": "ocultos · {count}",
+    "hideArchivedProjects": "Ocultar novamente os projetos arquivados",
+    "hideHiddenProjects": "Ocultar de novo os projetos deixados de lado",
+    "hideProject": "Ocultar este projeto da grade",
+    "loading": "Carregando…",
+    "noMatchingProject": "Nenhum projeto corresponde ao filtro.",
+    "openAgent": "Abrir {name}",
+    "showArchivedProjects": "Mostrar os projetos arquivados",
+    "showHiddenProjects": "Mostrar projetos ocultos",
+    "showProject": "Mostrar este projeto",
+    "workspaceBar": {
+      "all": "Todos",
+      "label": "Espaços de trabalho"
+    }
+  },
+  "agentsPage": {
+    "actionFailed": "Não foi possível aplicar a alteração: {error}",
+    "confirmApply": "Confirmar",
+    "confirmNoPole": "sem espaço de trabalho",
+    "removedProject": "O projeto {project} não está mais em um espaço de trabalho",
+    "undo": "Desfazer",
+    "undone": "Alteração desfeita"
+  },
+  "agentsViews": {
+    "projects": "Projetos",
+    "workspaceActions": "Ações de {name}"
+  },
+  "confirmDialog": {
+    "delete": "Excluir"
+  },
+  "nav": {
+    "projects": "Projetos"
+  },
+  "projectSections": {
+    "asleepSince": "Sem atividade há mais de 30 dias",
+    "collapse": "Recolher",
+    "counts": "{projects, plural, one {# projeto} other {# projetos}} · {agents, plural, one {# agente} other {# agentes}}",
+    "curve": "{count, plural, one {# missão} other {# missões}} nos últimos 7 dias",
+    "edit": "Editar",
+    "empty": "Nenhum projeto ainda.",
+    "emptyDrop": "Nenhum projeto ainda. Solte aqui o cartão de um projeto para movê-lo para este espaço de trabalho.",
+    "expand": "Expandir",
+    "fold": "Recolher {count, plural, one {# projeto inativo} other {# projetos inativos}}",
+    "lead": "Responsável: {name}",
+    "show": "Mostrar {count, plural, one {# projeto inativo} other {# projetos inativos}}",
+    "unsorted": "A organizar",
+    "working": "{count, number} trabalhando"
+  }
+}

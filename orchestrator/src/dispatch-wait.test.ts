@@ -27,7 +27,8 @@ const { startDispatcher } = await import('./dispatcher.js');
 const {
   DispatchWaitTick, clearDispatchWait, currentDispatchHold, dispatchWaitOf, resetDispatchWaits, setDispatchWaitInterval,
 } = await import('./dispatch-wait.js');
-const { registerRoutes } = await import('./plugins-bundled/kanban/routes.js');
+await import('../tests/helpers/board.js');
+const { registerRoutes } = await import('../../plugins/kanban/src/routes.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 
 const settle = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));

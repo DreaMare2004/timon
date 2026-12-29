@@ -14,7 +14,7 @@ import {
   hasSeriesGraph,
   parseDeps,
   type SeriesTask,
-} from './series-graph.js';
+} from '../../../plugins/kanban/src/series-graph';
 
 const SERIES = 'series-1';
 

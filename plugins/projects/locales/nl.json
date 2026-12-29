@@ -1,0 +1,9 @@
+{
+  "loading": "Laden...",
+  "failed": "Laden mislukt.",
+  "empty": "Nog geen projecten. Maak een project aan.",
+  "widget": {
+    "title": "Projectoverzicht",
+    "description": "Je projecten; een klik opent het project in Agents."
+  }
+}

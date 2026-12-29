@@ -109,7 +109,7 @@ export async function listServerIds(): Promise<string[]> {
 
 /** Whether the secrets vault keeps what is typed; `false` when that cannot be read. */
 export async function readVault(): Promise<boolean> {
-  return send<{ vault?: boolean }>('/api/ui/mcp-apps').then((body) => body.vault === true, () => false);
+  return send<{ vault?: boolean }>('/api/ui/mcp').then((body) => body.vault === true, () => false);
 }
 
 export type CheckedTool = { name: string; title?: string; description?: string };

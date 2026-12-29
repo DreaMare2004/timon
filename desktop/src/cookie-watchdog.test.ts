@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { startCookieWatchdog, type CookieWatchdogDeps } from './cookie-watchdog.js';
+import { COOKIE_WATCHDOG_COOLDOWN_MS, startCookieWatchdog, type CookieWatchdogDeps } from './cookie-watchdog.js';
 
 function watchdog(overrides: Partial<CookieWatchdogDeps> & { probe: CookieWatchdogDeps['probe'] }) {
   const lines: string[] = [];
@@ -48,12 +48,55 @@ test('a store that refuses counts like one that does not answer', async () => {
   assert.equal(relaunches(), 1);
 });
 
-test('after a relaunch the same fault is reported, never relaunched again', async () => {
+/** A relaunched shell whose store and clock the test drives: each tick comes `afterMs` later, on a store that answers or not. */
+function relaunchedShell(cooldownMs?: number) {
+  let time = 1_000_000;
+  let healthy = true;
+  const shell = watchdog({
+    probe: () => (healthy ? Promise.resolve([]) : stuck()), alreadyRelaunched: true, now: () => time, cooldownMs,
+  });
+  const tick = (answers: boolean, afterMs = 0) => { healthy = answers; time += afterMs; return shell.dog.tick(); };
+  return { ...shell, tick };
+}
+
+test('right after a relaunch the same fault is reported, not relaunched again', async () => {
   const { dog, relaunches, lines } = watchdog({ probe: stuck, alreadyRelaunched: true });
-  await dog.tick();
+  assert.equal(await dog.tick(), 'failed');
   assert.equal(await dog.tick(), 'reported');
+  assert.equal(await dog.tick(), 'skipped');
   assert.equal(relaunches(), 0);
   assert.match(lines.join('\n'), /still stuck after a relaunch/);
+});
+
+test('a store healthy for the whole cooldown after a relaunch earns a new relaunch', async () => {
+  const { tick, relaunches, lines } = relaunchedShell();
+  assert.equal(await tick(true), 'ok');
+  for (let i = 0; i < 20; i += 1) assert.equal(await tick(true, COOKIE_WATCHDOG_COOLDOWN_MS / 20), 'ok');
+  assert.equal(lines.filter((line) => line.includes('stayed healthy since the relaunch')).length, 1);
+  assert.equal(await tick(false, 30_000), 'failed');
+  assert.equal(await tick(false, 30_000), 'relaunched');
+  assert.equal(relaunches(), 1);
+});
+
+test('a store healthy for less than the cooldown is still only reported', async () => {
+  const { tick, relaunches } = relaunchedShell(1_000);
+  assert.equal(await tick(true), 'ok');
+  assert.equal(await tick(true, 999), 'ok');
+  assert.equal(await tick(false, 1), 'failed');
+  assert.equal(await tick(false, 1_000), 'reported', 'the time spent stuck does not count');
+  assert.equal(relaunches(), 0);
+});
+
+test('one missed probe restarts the cooldown', async () => {
+  const { tick, relaunches } = relaunchedShell(1_000);
+  assert.equal(await tick(true), 'ok');
+  assert.equal(await tick(true, 900), 'ok');
+  assert.equal(await tick(false, 50), 'failed');
+  assert.equal(await tick(true, 50), 'ok');
+  assert.equal(await tick(true, 900), 'ok', '1900 ms after the first healthy probe, 900 ms after the miss');
+  assert.equal(await tick(false, 50), 'failed');
+  assert.equal(await tick(false, 50), 'reported');
+  assert.equal(relaunches(), 0);
 });
 
 test('nothing is probed while a quit, an update or an uninstall is under way', async () => {

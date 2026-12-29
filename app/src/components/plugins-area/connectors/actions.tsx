@@ -5,7 +5,7 @@
  * catalogue's section (`mcp.featured`): connect, sign in, disconnect, remove,
  * the form of a server, and what the publisher's consent page answered.
  */
-import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import type { AppCardValue } from '@/components/app-card/app-card-context';
@@ -15,7 +15,7 @@ import { getLocale, t } from '@/lib/i18n';
 import { missingPermissionText } from '@/lib/permission-refusal';
 import { CONNECTORS_CONNECTED, connectorHref, connectorsLocation } from '@/lib/plugins-routes';
 import { useReturnFocus } from '@/lib/return-focus';
-import { appCardApp, appStatus, type AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import { appCardApp, appStatus, type AppView } from './catalogue';
 import { useAreaSources } from '../sources';
 import { useMayManageConnectors } from './access';
 import { ConnectorActionsContext, type ConnectorActions, type OAuthOutcome } from './actions-context';
@@ -65,7 +65,9 @@ export function ConnectorActionsProvider({ children }: { children: ReactNode }):
   const [wanted, setWanted] = useState<{ id: string | null } | null>(null);
   const returnFocus = useReturnFocus();
 
-  const entry = useCallback((id: string) => items.find((candidate) => candidate.item.id === id), [items]);
+  // Every card asks for its entry: looked up by id, not searched for in the whole list each time.
+  const byId = useMemo(() => new Map(items.map((candidate) => [candidate.item.id, candidate])), [items]);
+  const entry = useCallback((id: string) => byId.get(id), [byId]);
 
   const announce = useCallback((next: OAuthOutcome): void => {
     setAnnounced({ outcome: next, path: window.location.pathname });

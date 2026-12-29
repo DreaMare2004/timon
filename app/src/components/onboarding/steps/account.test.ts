@@ -111,6 +111,12 @@ async function mount(ctx: TestContext, replies: Record<string, Reply[]>, me: Rec
 test('the form: one column, a disabled button until the address and a matching pair are there, no licence field', async (t) => {
   const w = await mount(t, {});
   const [name, email, password, confirm, extra] = w.inputs();
+  assert.equal(password?.minLength, 8);
+  assert.equal(w.doc.getElementById(password!.getAttribute('aria-describedby')!)?.textContent, 'At least 8 characters.');
+  const links = Array.from(w.doc.querySelectorAll<HTMLAnchorElement>('form [data-legal] a'));
+  const { LEGAL_LINKS } = await import('../llm-choice');
+  assert.deepEqual(links.map((a) => a.getAttribute('href')), [LEGAL_LINKS.terms, LEGAL_LINKS.privacy]);
+  assert.ok(links[1]!.compareDocumentPosition(w.submit()) & 4, 'terms precede the submit button');
   assert.equal(extra, undefined, 'four fields, no licence key');
   assert.equal(name?.autocomplete, 'given-name');
   assert.ok(name?.labels?.[0]?.textContent?.includes('First name'));

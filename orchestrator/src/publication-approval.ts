@@ -5,7 +5,7 @@
  * The approval sits on the job's pull request task (the `merge` task created
  * with `--landing pr`), as a `publish` row of `chain_approvals`, so the board,
  * the notification centre and the approval routes show and decide it like any
- * other (`plugins-bundled/kanban/approval-routes.ts`: a signed-in person who
+ * other (`plugins/kanban/src/approval-routes.ts`: a signed-in person who
  * owns the task, or a superadmin; never an agent).
  *
  * - The dispatcher holds the pull request task while the approval is not

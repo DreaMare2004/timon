@@ -24,10 +24,15 @@ The `timon` field in `package.json` declares the plugin contract. The npm packag
 | `standalone` | The page offered as an app of the person's system, in a window of its own: `enabled`, `route` (relative to `route`), `defaultName`, `icon`, `minSize`, `permissions`. For `kind: page` only; needs `apiVersion: 30`. Unlike the rest of the manifest, an unknown key in it is refused ([Standalone apps](page.md#standalone-apps)) |
 | `modifies` | Informational list of affected surfaces; default `[]` |
 | `contains` | Child manifest IDs for bundles only |
+| `requires` | The plugins and Timon's own parts (`@timon/kanban`), by ID, this plugin cannot run without, each with the oldest version that will do. Needs `apiVersion: 38` ([below](#dependencies)) |
+| `hostCapabilities` | What the machine must offer for this plugin to run, as `timon doctor` names it: `systemd`, `containers`, `gui`, `git`, `grepai`, `uvx`, `keyring`. Needs `apiVersion: 38` ([below](#dependencies)) |
+| `system` | Reserved for packages signed by Timon. Any other plugin that sets it is refused |
 | `team.manifest` | Package-relative path of the `timon-agent-import` document of a [team pack](team.md); required for `kind: team`, refused otherwise. Needs `apiVersion: 21` |
 | `settings` | Declarative fields: `key`, `type`, `label`, optional `default`. On the **Settings** tab of the plugin's page, each field is one row: the first sentence of its `label` is the title, the rest shows below it as secondary text, then the value and one action to change it, so keep the first sentence short |
 | `webhooks` | Incoming webhooks: `name` (lowercase slug) and `auth`, the sender's signature format — `standard` (default), `github`, `gitea`, `forgejo`, `gitlab`, `stripe`, `slack`, `shopify`, `linear`, `discord` or `meta`. Any value other than `standard` needs `apiVersion: 8`. Needs `webhooks:receive` ([Receiving webhooks](webhooks.md)) |
 | `listens` | Business events of other plugins this plugin listens to with `ctx.businessEvents.on`, each by full name `<plugin id>:<name>@<version>`. At most 50, no duplicates. Needs `events:listen` and `apiVersion: 22` ([Listening to another plugin's events](integrations.md#listening-to-another-plugins-events)) |
+| `voice`, `speech` | [Call and speech engines](voice.md), including the destination of audio or reply text. Requires API 40. |
+| `implements` | Contracts of other plugins this plugin implements with `ctx.contracts.implement`, each by full name `<plugin id>:<name>@<version>`, such as `contract-owner-example:codec@1`. At most 50, no duplicates. Needs `contracts:implement` and `apiVersion: 39`. Name the contract's owner in `requires` too, unless your plugin is useful without it ([Contracts between plugins](contracts.md#implement-a-contract)) |
 | `migrations` | Package-relative folder of the migrations of the plugin's own database: `001-name.sql`, `002-name.sql`… Needs `storage:sql` and `apiVersion: 15` ([below](#database-and-migrations)) |
 | `routes.publicPaths` | Routes of the plugin that anyone may call without a session: `{ method, path }`, `GET` or `POST`, at most 10. Needs `http:public` and `apiVersion: 15` ([below](#routes-reachable-without-a-session)) |
 | `license.required` | Whether the licence must explicitly permit the plugin; default `false` |
@@ -36,6 +41,33 @@ The `timon` field in `package.json` declares the plugin contract. The npm packag
 Slot names have lowercase alphanumeric dot-separated segments beginning with a letter. Routes start with `/`, use lowercase alphanumeric or hyphenated segments and contain no query or traversal. Covers and screenshots are confined to the package and accept PNG, WebP, JPG, JPEG or SVG paths.
 
 Unknown manifest keys are ignored. Known fields with invalid values, incompatible kinds/slots or an API version newer than the daemon are refused. Use the real templates' **ESM** mode for browser plugins; an accepted schema option alone does not demonstrate an alternate runtime integration.
+
+## Dependencies
+
+A plugin that cannot run without another one names it in `requires`, with the oldest version it works with (API 38):
+
+```json
+"requires": {
+  "acme-calendar": "1.4.0",
+  "@timon/kanban": "0.1.19"
+}
+```
+
+- A plugin is named by its manifest ID, and what ships with Timon, built-in plugins included, by its `@timon/…` ID, whose version is the version of Timon.
+- The version is a floor of the form `x.y.z`, not a range. A later version is always accepted, and prerelease tags are ignored.
+- A dependency that is missing, switched off, refused or too old leaves your plugin installed, with its data, in the state `skipped:dependency`. It starts on its own as soon as the dependency runs.
+- Dependencies start before the plugins that need them. Plugins that require each other in a loop are all refused.
+- Nothing is installed for the user. The app refuses to uninstall a plugin another one requires, and names it.
+
+`contains` is something else: it lists the plugins a [bundle](bundle.md) brings with it.
+
+What the machine itself must offer goes in `hostCapabilities`:
+
+```json
+"hostCapabilities": ["git"]
+```
+
+On a machine without it, the plugin stays installed in the state `skipped:dependency`, unless the person switches it on by hand.
 
 ## Presentation
 
@@ -72,7 +104,7 @@ From `apiVersion: 38`, an invalid presentation field refuses the manifest, namin
 
 ### Categories
 
-Timon files plugins under `ai`, `communication`, `development`, `publishing`, `agents`, `voice`, `monitoring` and `appearance`. Any other slug is accepted and filed under `other`. A plugin that names no category is filed from its kind: `provider` under `ai`, `theme` under `appearance`, `dictation` under `voice`, and everything else under `other`. Naming a category needs no newer `apiVersion`: an older Timon ignores it.
+Timon files plugins under `ai`, `communication`, `development`, `publishing`, `agents`, `voice`, `monitoring` and `appearance`. Any other slug is accepted and filed under `other`. A plugin that names no category is filed from its kind: `provider` under `ai`, `theme` under `appearance`, `dictation`, `voice` and `speech` under `voice`, and everything else under `other`. Naming a category needs no newer `apiVersion`: an older Timon ignores it.
 
 ### The page's banner
 

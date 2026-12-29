@@ -1,0 +1,106 @@
+{
+  "notifications": {
+    "kind": {
+      "alert": "Alert",
+      "action_required": "Needs you",
+      "report": "Report"
+    },
+    "urgent": "Urgent",
+    "dismissed": "Dismissed",
+    "archiveTitle": "Notifications — Archive",
+    "loading": "Loading…",
+    "empty": "No notifications.",
+    "emptyFiltered": "No notifications of the kinds shown here.",
+    "prefs": {
+      "title": "Bell menu",
+      "hint": "What the bell's menu and the Notifications widget list, for this account.",
+      "types": "Kinds shown",
+      "type": {
+        "action_required": "Need you",
+        "alert": "Alerts",
+        "report": "Reports"
+      },
+      "lastType": "At least one kind stays shown.",
+      "max": "Show at most",
+      "maxRange": "notifications ({min}–{max})"
+    },
+    "sounds": {
+      "title": "Sounds",
+      "hint": "A sound when something happens, for this account. One open tab or window plays it, once you have clicked in it.",
+      "volume": "Volume",
+      "muted": "Muted",
+      "sound": "Sound",
+      "listen": "Listen to {sound}",
+      "enable": "Sound for “{event}”",
+      "event": {
+        "taskStarted": {
+          "label": "Task started",
+          "description": "A Kanban task of yours starts running: once per task, not again when it is retried. Review, merge and doc follow-ups stay silent.",
+          "toast": "Also show a notification",
+          "toastDescription": "An on-screen notice with the task's title, even with the sound off."
+        },
+        "taskDone": {
+          "label": "Task done",
+          "description": "A Kanban task is marked done."
+        },
+        "taskBlocked": {
+          "label": "Task blocked or failed",
+          "description": "A Kanban task stops: blocked, failed, or out of quota."
+        },
+        "missionDone": {
+          "label": "Mission finished",
+          "description": "An agent ends its turn in a conversation you started — not the missions of Kanban tasks, which have their own sounds."
+        },
+        "approval": {
+          "label": "Approval needed",
+          "description": "An agent waits on you: a permission or a question card."
+        }
+      },
+      "toast": {
+        "taskStarted": "Task started"
+      },
+      "custom": {
+        "option": "My file",
+        "browse": "Choose a sound file for “{event}”",
+        "clear": "Remove {name}",
+        "error": {
+          "too_large": "That file is over {kib} KiB.",
+          "too_long": "That sound is longer than {seconds} seconds.",
+          "unsupported": "This browser cannot play that file. Try WAV, MP3, OGG, FLAC or M4A.",
+          "no_audio": "No audio output is available.",
+          "failed": "The sound could not be saved. Try again."
+        }
+      },
+      "name": {
+        "chime": "Chime",
+        "bell": "Bell",
+        "pop": "Pop",
+        "ping": "Ping",
+        "rise": "Rise",
+        "fall": "Fall"
+      }
+    },
+    "bell": {
+      "open": "Notifications",
+      "unread": "Notifications — {count} unread"
+    },
+    "ago": "ago",
+    "feed": {
+      "markRead": "Mark as read",
+      "markAllRead": "Mark all as read",
+      "seeAll": "See all notifications",
+      "actionOnly": "Need you only",
+      "actionOnlyHint": "List only the notifications waiting for you to act",
+      "emptyActionOnly": "Nothing is waiting for you."
+    }
+  },
+  "widgetCatalog": {
+    "bell": {
+      "title": "Notification bell",
+      "description": "A bell with the number of active notifications; the list opens on click."
+    }
+  },
+  "widgets": {
+    "saveError": "Could not save the layout. Please try again."
+  }
+}

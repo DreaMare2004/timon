@@ -1,0 +1,136 @@
+{
+  "name": "Google",
+  "title": "Google per gli agenti",
+  "rowTitle": "Gmail, Calendar e Drive",
+  "breadcrumb": "Posizione",
+  "breadcrumbRoot": "Connettori",
+  "levelFor": "Accesso a {service}",
+  "service": {
+    "gmail": "Gmail",
+    "calendar": "Calendar",
+    "drive": "Drive"
+  },
+  "level": {
+    "none": "Disattivato",
+    "read": "Lettura",
+    "draft": "Bozze",
+    "organize": "Organizzazione",
+    "edit": "Modifica"
+  },
+  "levelHint": {
+    "gmail": {
+      "none": "Nessun accesso",
+      "read": "Cercare e leggere la posta",
+      "draft": "Anche scrivere bozze",
+      "organize": "Anche etichettare, archiviare e cestinare"
+    },
+    "calendar": {
+      "none": "Nessun accesso",
+      "read": "Leggere eventi e orari liberi",
+      "draft": "Anche creare e modificare eventi"
+    },
+    "drive": {
+      "none": "Nessun accesso",
+      "read": "Cercare e leggere file",
+      "draft": "Anche creare file e modificarli"
+    }
+  },
+  "status": {
+    "misconfigured": "Client Google configurato male",
+    "vaultOff": "Richiede la cassaforte dei segreti",
+    "reconnect": "{count, plural, one {# account da ricollegare} other {# account da ricollegare}}",
+    "none": "Nessun account collegato",
+    "accounts": "{count, plural, one {# account collegato} other {# account collegati}}",
+    "testing": "Google chiede di ricollegarsi ogni 7 giorni finché l’accesso di Timon è in revisione"
+  },
+  "section": {
+    "accounts": "Account",
+    "access": "Accesso",
+    "agents": "Agents",
+    "plugins": "Plugins",
+    "account": "Account"
+  },
+  "account": {
+    "connected": "Collegato",
+    "partial": "Collegato, con meno accesso di quello richiesto",
+    "noService": "Nessun servizio",
+    "gone": "Questo account non è più collegato."
+  },
+  "reconnect": {
+    "invalid_grant": "Da ricollegare: Google ha interrotto l’accesso",
+    "no_refresh_token": "Da ricollegare: Google non ha concesso un accesso duraturo",
+    "unauthorized": "Da ricollegare: Google ha rifiutato l’accesso",
+    "client_changed": "Da ricollegare: collegato da un’altra build di Timon",
+    "generic": "Da ricollegare"
+  },
+  "state": {
+    "off": "Disattivato",
+    "notGranted": "Non concesso da Google",
+    "partial": "Solo {level}, {asked} non è stato concesso"
+  },
+  "agents": {
+    "none": "Nessun agente",
+    "unavailable": "Non concesso da Google",
+    "title": "Agenti con {service} di {email}",
+    "noAgent": "Ancora nessun agente a cui darlo."
+  },
+  "plugins": {
+    "none": "Nessun plugin ha accesso",
+    "withdrawTitle": "Revocare {email} a {plugin}?"
+  },
+  "disconnect": {
+    "row": "Scollega questo account",
+    "status": "Revoca l’accesso di Timon presso Google",
+    "title": "Scollegare {email}?",
+    "detail": "Google revoca l’accesso di Timon. Gli agenti perdono subito Gmail, Calendar e Drive, e ciò che hanno letto da questo account viene cancellato da Timon. Le memorie scritte prima a partire da esso non sono rintracciabili."
+  },
+  "connect": {
+    "first": "Collega un account Google",
+    "another": "Collega un altro account",
+    "services": "Gmail, Calendar e Drive per i tuoi agenti",
+    "misconfigured": "Controlla {setting}: non contiene un client Google valido",
+    "vaultOff": "Attiva prima la cassaforte dei segreti",
+    "remote": "Google torna a 127.0.0.1: completa sul computer che esegue Timon."
+  },
+  "consent": {
+    "title": "{plugin} chiede un account Google",
+    "waiting": "In attesa della tua risposta",
+    "request": "Richiesta",
+    "plugin": "Plugin",
+    "account": "Account",
+    "anyAccount": "L’account che scegli su Google",
+    "gone": "Questa richiesta è scaduta o ha già ricevuto risposta.",
+    "back": "Torna agli account",
+    "crumb": "Richiesta di un plugin"
+  },
+  "action": {
+    "connect": "Collega",
+    "reconnect": "Ricollega",
+    "disconnect": "Scollega",
+    "choose": "Scegli",
+    "withdraw": "Revoca",
+    "authorize": "Autorizza",
+    "decline": "Rifiuta",
+    "cancel": "Annulla",
+    "save": "Salva"
+  },
+  "toast": {
+    "connected": "Account Google collegato",
+    "consentFailed": "Google non si è collegato: {error}",
+    "consentOpened": "Completa su Google, nella finestra che si è aperta",
+    "levelsSaved": "Accesso aggiornato",
+    "disconnected": "{email} scollegato",
+    "revocationPending": "{email} scollegato. Impossibile raggiungere Google: Timon proverà di nuovo a revocare l’accesso.",
+    "agentsSaved": "Agenti con {service} aggiornati",
+    "agentsFailed": "Alcuni agenti non sono stati aggiornati: {error}",
+    "withdrawn": "{plugin} non ha più {email}",
+    "declined": "Richiesta di {plugin} rifiutata",
+    "granted": "{plugin} ora ha accesso"
+  },
+  "loading": "Caricamento…",
+  "page": {
+    "unknown": "Nessuna pagina è registrata per {path}.",
+    "loading": "Caricamento dei plugin…"
+  },
+  "unknownError": "Qualcosa è andato storto."
+}

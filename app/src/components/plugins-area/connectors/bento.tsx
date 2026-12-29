@@ -13,9 +13,16 @@ import { ItemTile } from '../items/pieces';
 import { connectorTile } from './parts';
 import type { ConnectorEntry } from './source';
 
-/** The entries the cells are built on, the first of each list the catalogue has. */
-const WIDE = ['app-linear', 'app-github'];
-const NARROW = ['app-notion', 'app-canva'];
+/** The entries the cells are built on, the first of each list among those given. */
+const WIDE = ['app-linear', 'app-github', 'app-atlassian', 'app-stripe', 'app-sentry'];
+const NARROW = ['app-notion', 'app-canva', 'app-airtable', 'app-miro', 'app-todoist'];
+
+export function bentoPicks(entries: readonly ConnectorEntry[]): { wide?: ConnectorEntry; narrow?: ConnectorEntry } {
+  const pick = (ids: readonly string[]): ConnectorEntry | undefined => (
+    ids.map((id) => entries.find((entry) => entry.item.id === id && entry.view)).find(Boolean)
+  );
+  return { wide: pick(WIDE), narrow: pick(NARROW) };
+}
 
 function Cell({ entry, className, title, children }: {
   entry: ConnectorEntry;
@@ -37,11 +44,7 @@ function Cell({ entry, className, title, children }: {
 }
 
 export function ConnectorsBento({ entries }: { entries: readonly ConnectorEntry[] }): ReactElement | null {
-  const pick = (ids: readonly string[]): ConnectorEntry | undefined => (
-    ids.map((id) => entries.find((entry) => entry.item.id === id && entry.view)).find(Boolean)
-  );
-  const wide = pick(WIDE);
-  const narrow = pick(NARROW);
+  const { wide, narrow } = bentoPicks(entries);
   if (!wide && !narrow) return null;
   return (
     <section aria-label={t('connectorsSpace.bento.label')} className="mt-6 grid grid-cols-12 gap-3">

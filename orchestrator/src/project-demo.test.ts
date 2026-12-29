@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-demo-project-'));
@@ -15,7 +15,9 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-demo-project-'));
 const { createDemoProject, DEMO_PROJECT_SLUG } = await import('./project-demo.js');
 await import('../tests/helpers/claude-provider.js');
 
-const { WORKSPACE_DIR } = await import('./paths.js');
+const { ONBOARDING_WORKSPACE_DIR, TIMON_HOME, WORKSPACE_DIR } = await import('./paths.js');
+const { resolveFence } = await import('./host/isolation.js');
+const { config } = await import('./config/load.js');
 const { dbApi } = await import('./db.js');
 const { getAgent } = await import('./agent.js');
 
@@ -25,7 +27,7 @@ test('creates the repository in the working folder and registers the project', (
   const r = createDemoProject();
   assert.equal(r.created, true);
   assert.equal(r.project.slug, DEMO_PROJECT_SLUG);
-  const dir = join(WORKSPACE_DIR, DEMO_PROJECT_SLUG);
+  const dir = join(ONBOARDING_WORKSPACE_DIR, DEMO_PROJECT_SLUG);
   assert.ok(existsSync(join(dir, 'src', 'greet.js')));
   assert.ok(existsSync(join(dir, 'test', 'greet.test.js')));
   assert.ok(dbApi.getProjectRow(DEMO_PROJECT_SLUG));
@@ -49,8 +51,21 @@ test('creates the repository in the working folder and registers the project', (
   }
 });
 
+test('the main agent\'s fence opens the demo: the welcome reads it right after creating it', () => {
+  const { cwd } = createDemoProject().project;
+  assert.ok(cwd);
+  const policy = resolveFence(
+    { ...config(), host: { ...config().host, isolation: { ...config().host.isolation, filesystem: 'auto' } } },
+    { timonHome: TIMON_HOME, cwd: ONBOARDING_WORKSPACE_DIR, agentCwd: ONBOARDING_WORKSPACE_DIR, platform: 'linux' },
+  );
+  // `.native`, as the fence resolves its paths: a Windows short name (`RUNNER~1`) is spelled out only by it.
+  const demo = realpathSync.native(cwd);
+  const opened = policy.rw.filter((dir) => dir !== '/' && (demo === dir || demo.startsWith(join(dir, sep))));
+  assert.ok(opened.includes(realpathSync.native(ONBOARDING_WORKSPACE_DIR)), policy.rw.join(', '));
+});
+
 test('a second call returns the existing project and leaves the files alone', () => {
-  const readme = join(WORKSPACE_DIR, DEMO_PROJECT_SLUG, 'README.md');
+  const readme = join(ONBOARDING_WORKSPACE_DIR, DEMO_PROJECT_SLUG, 'README.md');
   writeFileSync(readme, 'mine\n', 'utf8');
   const r = createDemoProject();
   assert.equal(r.created, false);

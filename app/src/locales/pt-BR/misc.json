@@ -78,10 +78,6 @@
     "save": "Salvar"
   },
   "notifications": {
-    "bell": {
-      "open": "Notificações",
-      "unread": "Notificações — {count} {count, plural, one {não lida} other {não lidas}}"
-    },
     "dismiss": "Dispensar",
     "center": "Central de notificações",
     "sure": "Certeza?",
@@ -96,35 +92,7 @@
     "reports": "Relatórios",
     "ago": "atrás",
     "showMore": "Mostrar mais",
-    "showLess": "Mostrar menos",
-    "feed": {
-      "markRead": "Marcar como lida",
-      "markAllRead": "Marcar todas como lidas",
-      "seeAll": "Ver todas as notificações",
-      "actionOnly": "Só as que precisam de você",
-      "actionOnlyHint": "Listar apenas as notificações que aguardam uma ação sua",
-      "emptyActionOnly": "Nada aguarda você."
-    }
-  },
-  "vault": {
-    "filter": "filtrar notas…",
-    "closeSearch": "Fechar a busca",
-    "graph3d": "Grafo 3D",
-    "filterNotes": "Filtrar notas",
-    "enterFullscreen": "Abrir em tela cheia",
-    "exitFullscreen": "Sair da tela cheia",
-    "openFullscreen": "grafo aberto em tela cheia",
-    "loadingGraph": "carregando o grafo…",
-    "graphUnavailable": "grafo indisponível ({error})",
-    "noNodes": "nenhum nó no vault",
-    "unknownError": "Erro desconhecido",
-    "loadingDisc": "carregando o disco…",
-    "discError": "disco: {error}",
-    "loadFailed": "falha ao carregar",
-    "invalidMarkup": "markup vault-graph inválido",
-    "closeNote": "Fechar",
-    "noteNotFound": "nota não encontrada",
-    "loadingNote": "carregando…"
+    "showLess": "Mostrar menos"
   },
   "multichat": {
     "desktopOnly": "Multichat — somente em desktop",

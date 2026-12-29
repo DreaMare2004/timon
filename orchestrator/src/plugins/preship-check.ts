@@ -18,7 +18,7 @@
 import { getHost } from '../host/index.js';
 import { dictationModelsProblem, hasHostHalf, isPureTeamPack, standaloneIconProblem, teamDocumentProblem } from './loader.js';
 import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange, nodeRangeSatisfied, type NodeRuntimeFacts } from './node-engine.js';
-import { dictationEgressLines, manifestField, readManifest, SENSITIVE_PLUGIN_PERMISSIONS, type PluginManifest } from './manifest.js';
+import { dictationHostProblem, dictationEgressLines, manifestField, readManifest, SENSITIVE_PLUGIN_PERMISSIONS, type PluginManifest } from './manifest.js';
 import {
   checkPluginFolder as runChecks,
   createNpmPackLister,
@@ -66,6 +66,8 @@ export const npmPackLister: PackLister = createNpmPackLister((command, args, opt
 const daemonManifestReader: ManifestReader = (json, dir) => {
   const res = readManifest(json);
   if (!res.ok) return { ok: false, rule: 'manifest', key: manifestField(json) === undefined ? null : 'timon', message: res.message };
+  const problem = dictationHostProblem(res.manifest, hasHostHalf(dir, json, res.manifest));
+  if (problem) return { ok: false, rule: 'manifest', key: 'main', message: problem };
   const models = dictationModelsProblem(dir, res.manifest);
   if (models) return { ok: false, rule: 'manifest', key: 'models', message: models };
   // The team document is checked by the reader admission uses, pack rules included.

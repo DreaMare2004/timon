@@ -2,8 +2,7 @@
 
 /**
  * The account connectors of claude.ai: how many were found, where their global
- * switch stands, and the gesture that moves it. Read by the bottom row of the
- * Connectors page and by the Claude provider's page.
+ * switch stands, and the gesture that moves it. Read by "My connectors" and by the Claude provider's page.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -25,11 +24,13 @@ export function accountConnectorsOf(payload: Payload): AccountConnectors | null 
   return { ...payload.account_connectors, names };
 }
 
-export function useAccountConnectors(): {
+export type AccountConnectorsGate = {
   account: AccountConnectors | null;
   busy: boolean;
   change: (policy: AccountConnectorsPolicy) => Promise<boolean>;
-} {
+};
+
+export function useAccountConnectors(): AccountConnectorsGate {
   const [account, setAccount] = useState<AccountConnectors | null>(null);
   const [busy, setBusy] = useState(false);
   const [changes, setChanges] = useState(0);

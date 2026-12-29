@@ -141,6 +141,82 @@ test('the chat route resolves a renamed principal before mounting the conversati
   }
 });
 
+/** Mounts the chat route on `query` and returns where it redirects. */
+async function routeDestinations(query: string, routes: Record<string, unknown>) {
+  const { JSDOM } = await import('jsdom');
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/chat?' + query });
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  const install = (key: string, value: unknown) => {
+    saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  };
+  install('window', dom.window);
+  install('document', dom.window.document);
+  install('IS_REACT_ACT_ENVIRONMENT', true);
+  const calls: string[] = [];
+  install('fetch', async (input: string | URL | Request) => {
+    const url = String(input);
+    calls.push(url);
+    return url in routes ? Response.json(routes[url]) : Response.json({ error: 'not found' }, { status: 404 });
+  });
+  const React = await import('react');
+  install('React', React);
+  const { createRoot } = await import('react-dom/client');
+  const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
+  const { SearchParamsContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
+  const { ChatRoute } = await import('../app/chat/chat-route');
+  const destinations: string[] = [];
+  const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace(path: string) { destinations.push(path); } };
+  const root = createRoot(document.getElementById('root')!);
+  try {
+    await React.act(async () => {
+      root.render(React.createElement(AppRouterContext.Provider, { value: router },
+        React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams(query) },
+          React.createElement(ChatRoute))));
+    });
+    return { calls, destinations };
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete (globalThis as Record<string, unknown>)[key];
+    }
+  }
+}
+
+for (const status of ['running', 'completed']) {
+  test(`a task link opens the ${status} mission that ran the task, under its owner (#638)`, async () => {
+    // Reassigned since: the mission still belongs to the agent that ran it.
+    const { calls, destinations } = await routeDestinations('task=t1', {
+      '/api/ui/tasks/t1': { task: { agent_name: 'timon.reviewer', mission_id: 'm1' } },
+      '/api/ui/missions/m1?view=status': { id: 'm1', agent_name: 'timon.coder', status },
+    });
+    assert.deepEqual(destinations, ['/chat?mission=m1&agent=timon.coder']);
+    assert.deepEqual(calls, ['/api/ui/tasks/t1', '/api/ui/missions/m1?view=status']);
+  });
+}
+
+test('a task link without a mission opens the task assignee (#638)', async () => {
+  const { calls, destinations } = await routeDestinations('task=t1', {
+    '/api/ui/tasks/t1': { task: { agent_name: 'timon.coder', mission_id: null } },
+  });
+  assert.deepEqual(destinations, ['/chat?task=t1&agent=timon.coder']);
+  assert.deepEqual(calls, ['/api/ui/tasks/t1']);
+});
+
+test('a task link whose mission cannot be read opens the assignee, not a dead mission (#638)', async () => {
+  const { destinations } = await routeDestinations('task=t1', {
+    '/api/ui/tasks/t1': { task: { agent_name: 'timon.coder', mission_id: 'gone' } },
+  });
+  assert.deepEqual(destinations, ['/chat?task=t1&agent=timon.coder']);
+});
+
+test('a link to an unknown task opens the main agent (#638)', async () => {
+  const { destinations } = await routeDestinations('task=gone', { '/api/ui/agents': installWithRenamedMain });
+  assert.deepEqual(destinations, ['/chat?task=gone&agent=Nova']);
+});
+
 test('chat and workspace share an in-flight detail read, then refresh on the next visit', async () => {
   const { fetchAgentDetails } = await import('./chat-entry');
   const original = globalThis.fetch;

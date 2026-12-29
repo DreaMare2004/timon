@@ -4,6 +4,7 @@ import { useAgentLabels } from '@/lib/agent-label';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { missionDisplayTitle } from '@/lib/mission-title';
 import Link from 'next/link';
+import { BoardLink } from '@/components/kanban/board-link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChatLink } from '@/components/chat/chat-link';
 import { ArchiveRestore, FolderInput, Search, X } from 'lucide-react';
@@ -24,7 +25,7 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { MissionTrace } from '@/plugins-client/workflows/mission-trace';
+import { MissionTrace } from '@/components/trace/mission-trace';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ProjectBadge } from '@/components/project-badge';
@@ -864,12 +865,13 @@ export function MissionsClient() {
                   {lineage.task_id && (
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <span>{t('missionsPage.detail.task')}</span>
-                      <Link
+                      <BoardLink
                         href={`/kanban?task=${lineage.task_id}`}
                         className="tabular-nums text-[hsl(var(--info))] hover:underline"
+                        otherwise={<span className="tabular-nums">{lineage.task_id.slice(0, 8)}</span>}
                       >
                         {lineage.task_id.slice(0, 8)}
-                      </Link>
+                      </BoardLink>
                     </div>
                   )}
                   {lineage.children.length > 0 && (

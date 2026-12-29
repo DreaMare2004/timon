@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_PATHS, SOURCE_LOCALE, discoverLocales, leafKeys, lookup, namespaceFiles, readLocaleDictionary,
 } from '../app/scripts/build-locales.mjs';
-import { DEFAULT_CODE_DIR, codeFiles, probablyUnused, scanUsage } from '../app/scripts/i18n-usage.mjs';
+import { DEFAULT_CODE_DIR, codeFiles, probablyUnused, productFiles, scanUsage } from '../app/scripts/i18n-usage.mjs';
 
 const DESKTOP_FILE = 'desktop.json';
 
@@ -81,7 +81,7 @@ export function buildReport({ sourceDir = DEFAULT_PATHS.sourceDir, codeDir } = {
   const report = { languages };
   if (codeDir) {
     const keys = englishFiles.flatMap((entry) => entry.keys);
-    report.unused = probablyUnused(keys, scanUsage(codeFiles(codeDir), { root: codeDir })).sort();
+    report.unused = probablyUnused(keys, scanUsage(codeDir === DEFAULT_CODE_DIR ? productFiles() : codeFiles(codeDir), { root: codeDir })).sort();
   }
   return report;
 }

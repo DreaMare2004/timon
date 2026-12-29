@@ -183,7 +183,7 @@
     "unsupervisedHint": "Deze machine heeft geen dienstbeheerder, dus niets kan de daemon voor je herstarten. Je kunt doorgaan — je configuratie wordt gelezen bij de volgende start.",
     "continueAnyway": "Doorgaan zonder herstarten",
     "doneTitle": "Timon is klaar.",
-    "doneDescription": "De daemon is herstart en draait nu op jouw configuratie.",
+    "doneDescription": "De daemon draait op jouw configuratie.",
     "open": "Timon openen"
   },
   "setupSteps": {
@@ -238,6 +238,23 @@
       "continue": "Doorgaan",
       "needOne": "Installeer Claude, Codex, Grok of Copilot en meld je aan om door te gaan.",
       "anyway": "Toch doorgaan"
-    }
+    },
+    "rows": {
+      "searching": "Zoeken…",
+      "installAndSignIn": "Installeren en aanmelden",
+      "installedNotFound": "Geïnstalleerd, maar Timon kan het programma niet vinden: start Timon opnieuw of stel het pad in op de pagina van de provider.",
+      "signInOutcome": {
+        "terminal": "Getypt in de terminal van Timon: druk daar op Enter en rond af in je browser. Timon controleert opnieuw als je terugkomt.",
+        "copied": "Opdracht gekopieerd: plak deze in een terminal op deze computer, druk op Enter en rond af in je browser. Timon controleert opnieuw als je terugkomt.",
+        "failed": "Timon kon de opdracht niet kopiëren: voer deze zelf uit in een terminal op deze computer."
+      },
+      "signInCommand": "De aanmeldopdracht:",
+      "installWait": "Bezig met installeren: dit kan een paar minuten duren. Houd deze pagina open.",
+      "installedReady": "{name} is geïnstalleerd. Aanmelden is niet nodig.",
+      "pageOpened": "Installeer het via de pagina die net is geopend. Timon controleert opnieuw als je terugkomt.",
+      "notYet": "Timon heeft net gecontroleerd: het is nog niet klaar.",
+      "checking": "Controleren…"
+    },
+    "interrupted": "Timon is deze installatie uit het oog verloren. Probeer het opnieuw."
   }
 }

@@ -174,7 +174,7 @@ export function AgencyApplicationSheet({ open, onOpenChange, accountEmail, onSen
           {failure && <p role="alert" className="text-[13px] text-destructive">{failure}</p>}
         </form>
         <SheetFooter className="gap-2 px-6 pb-6 pt-2">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{t('agencyApplication.cancel')}</Button>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} data-agency-cancel>{t('agencyApplication.cancel')}</Button>
           <Button type="submit" form={formId} disabled={busy} data-agency-submit>
             {busy ? t('agencyApplication.sending') : t('agencyApplication.submit')}
           </Button>

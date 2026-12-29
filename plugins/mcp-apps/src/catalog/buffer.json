@@ -1,0 +1,64 @@
+{
+  "slug": "buffer",
+  "name": "Buffer",
+  "publisher": "Buffer",
+  "category": "marketing",
+  "tagline": {
+    "en": "Schedule social posts and follow their results",
+    "fr": "Programmer des posts et suivre leurs résultats"
+  },
+  "description": {
+    "en": "Lets your agents read your channels, queue and drafts, capture ideas, upload media and pull post analytics. They can publish, schedule, edit and delete posts on your social accounts.",
+    "fr": "Vos agents lisent vos canaux, votre file d’attente et vos brouillons, notent des idées, envoient des médias et relèvent les statistiques. Ils peuvent publier, programmer, modifier et supprimer des posts sur vos réseaux."
+  },
+  "examples": {
+    "en": [
+      "What is waiting in my queue this week?",
+      "Schedule this text on LinkedIn for Tuesday at 9",
+      "Which of last month’s posts got the most engagement?"
+    ],
+    "fr": [
+      "Qu’y a-t-il dans ma file d’attente cette semaine ?",
+      "Programme ce texte sur LinkedIn mardi à 9 h",
+      "Quels posts du mois dernier ont le plus fait réagir ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.buffer.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://buffer.com",
+    "privacy": "https://buffer.com/privacy",
+    "terms": "https://buffer.com/terms"
+  },
+  "registry": {
+    "name": "com.buffer/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Bu",
+    "color": "#231F20",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M1.371 5.476L11.943 0l10.686 5.476-10.686 5.495zm3.36 4.81l7.212 3.547 7.288-3.547 3.398 1.655-10.686 5.202L1.371 11.94zm0 6.171l7.212 3.911 7.288-3.91 3.398 1.815L11.943 24 1.371 18.273z"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=buffer"
+    }
+  },
+  "palette": [
+    "#231F20",
+    "#B0EC9C",
+    "#9FEAE2"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic registration of client TIMON accepted (201)"
+  }
+}

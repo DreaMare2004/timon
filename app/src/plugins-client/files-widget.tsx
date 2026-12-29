@@ -22,9 +22,10 @@ const forgetDocumentDraft = (params: IslandParams, tabId: TabId) => {
  *  file tab, not with the root layout (docs/BUNDLE-SIZE.md). */
 const FileIsland = dynamic(() => import('@/components/chat/file-island').then((m) => m.FileIsland), { ssr: false });
 
-/** Client half of `@timon/files-widget`: a file as a content of the island
- *  workspace — the only form a file opens in. The Files card itself still registers with the chat columns
- *  (`components/chat/chat-rails.tsx`). */
+/** A file as a content of the island workspace, the only form a file opens in:
+ *  from the Files card, the Git panel or a link of the chat. The card is the
+ *  package `files-widget`; the viewer keeps the id of the module they shared,
+ *  which stored workspaces name, and still goes with it. */
 export const filesWidgetClient: BundledClientPlugin = {
   module: FILES_WIDGET,
   apply(ctx) {

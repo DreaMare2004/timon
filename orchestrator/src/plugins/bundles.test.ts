@@ -265,3 +265,34 @@ test('digest ignores CRLF line endings, rev does not, a code change moves both',
     for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the parts of a system package are served by name, behind the same curtain, and nothing else is', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'timon-bundle-parts-'));
+  mkdirSync(join(dir, 'lib'));
+  const part = 'client-page-1A2B3C4D.js';
+  for (const name of ['client.js', part, 'index.js', 'client-notes.js']) writeFileSync(join(dir, 'lib', name), `// ${name}\n`);
+  const registry = new BundleRegistry();
+  assert.ok(registry.register('fixture-ok', dir, pkg({ timon: { system: ['http'] } })).ok);
+  assert.deepEqual([...registry.get('fixture-ok')!.parts.keys()], [part]);
+
+  const open = await serve(registry);
+  const served = await fetch(open.url(`${BUNDLE_ROUTE_PREFIX}/fixture-ok/${part}`));
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  assert.match(served.headers.get('content-type') ?? '', /javascript/);
+  assert.equal(await served.text(), `// ${part}\n`);
+  for (const path of ['index.js', 'client-notes.js', 'client-page-00000000.js', '..%2flib%2findex.js']) {
+    assert.equal((await fetch(open.url(`${BUNDLE_ROUTE_PREFIX}/fixture-ok/${path}`))).status, 404, path);
+  }
+  assert.equal((await fetch(open.url(`${BUNDLE_ROUTE_PREFIX}/absent-plugin/${part}`))).status, 404);
+  await open.close();
+
+  const denied = await serve(registry, { permissions: [] });
+  assert.equal((await fetch(denied.url(`${BUNDLE_ROUTE_PREFIX}/fixture-ok/${part}`))).status, 404, 'a viewer without the plugin');
+  await denied.close();
+
+  // Any other package publishes the one file its manifest declares.
+  assert.ok(registry.register('fixture-ok', dir, pkg()).ok);
+  assert.equal(registry.get('fixture-ok')!.parts.size, 0);
+  rmSync(dir, { recursive: true, force: true });
+});

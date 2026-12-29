@@ -45,12 +45,15 @@ import { isAbsolute, join, parse, resolve } from 'node:path';
 import { loadConfig } from './agent-config.js';
 import { missionWriteScope } from './agent.js';
 import { isFormCardTool } from './ask-mcp.js';
+import { parsedRules, ruleNamesKind, type ParsedRule } from './backends/tool-rules.js';
 import { APPROVAL_SCOPES, type ApprovalScope } from './backends/types.js';
 import {
   inputCommand, inputCommands, isInside, knownRoots, realOrResolved, shellSegments, writeTargetsOf,
   type ProjectRoot, type WriteScope,
 } from './cross-project-writes.js';
 import { dbApi, type ApprovalRuleRow } from './db.js';
+
+export { deniesAcpEditTools } from './backends/tool-rules.js';
 
 /** A tool call as a permission request names it. */
 export type ApprovalCall = {
@@ -408,23 +411,13 @@ export type AgentRuleMatch = { readonly decision: 'allow' | 'deny'; readonly rul
 
 /** claude's shell tools: on Windows, an ACP agent runs its commands through PowerShell. */
 const SHELL_RULE_TOOLS = new Set(['Bash', 'PowerShell']);
-/** Bare rules that name every call of an ACP kind. With a path or a domain, they say what an ACP call cannot be matched on. */
-const KIND_RULES = new Map([
-  ['Edit', ['edit', 'delete', 'move']], ['Write', ['edit', 'delete', 'move']], ['MultiEdit', ['edit', 'delete', 'move']],
-  ['NotebookEdit', ['edit', 'delete', 'move']], ['Read', ['read']], ['WebFetch', ['fetch']],
-]);
-/** ACP kinds a call of an MCP tool can never be: a title that looks like a tool's name is not one there. */
-const NOT_MCP_KINDS = new Set(['execute', 'edit', 'delete', 'move']);
+/** ACP kinds a call of an MCP tool can never be, agy's own form aside (`isAgyMcpToolCall`): a title that looks like a tool's name is not one there. */
+export const NOT_MCP_KINDS: ReadonlySet<string> = new Set(['execute', 'edit', 'delete', 'move']);
 /** Words that run the next one as the command: a refusal looks past them. */
 const RUN_PREFIXES = new Set([
   'env', 'exec', 'command', 'builtin', 'nohup', 'time', 'nice', 'sudo', 'doas', 'call', 'start', 'start-process',
   'invoke-expression', 'iex',
 ]);
-
-function parseToolRule(raw: string): { tool: string; spec: string | null } | null {
-  const match = /^([A-Za-z][\w-]*)(?:\(([\s\S]*)\))?$/.exec(raw.trim());
-  return match?.[1] ? { tool: match[1], spec: match[2]?.trim() ?? null } : null;
-}
 
 /** A program as a grant names it: case and Windows extension left out, its path kept (`./git` is not `git`). */
 function grantedProgram(word: string): string {
@@ -518,18 +511,6 @@ function commandsToGrant(command: string): string[][] | null {
   return segments.map((s) => s.words);
 }
 
-type ParsedRule = { raw: string; tool: string; spec: string | null };
-
-function parsedRules(rules: readonly string[]): ParsedRule[] {
-  return rules.flatMap((raw) => {
-    if (typeof raw !== 'string') return [];
-    // An MCP server's name may hold characters a tool's name does not (`.`).
-    if (raw.trim().startsWith('mcp__')) return [{ raw: raw.trim(), tool: raw.trim(), spec: null }];
-    const parsed = parseToolRule(raw);
-    return parsed ? [{ raw: raw.trim(), ...parsed }] : [];
-  });
-}
-
 /**
  * The names an MCP tool may reach Timon under, from its `mcp__<server>__<tool>`
  * rule: claude's own form, `server/tool`, `mcp_server.tool` and
@@ -574,22 +555,40 @@ function stringField(input: unknown, name: string): string | null {
 }
 
 /**
+ * claude's own `mcp__<server>__<tool>` for agy's `MCP Tool <tool>`, built from
+ * the `ServerName` and `ToolName` its input carries, which say where the server
+ * ends (`timon` against `timon_ask`) when the title cannot. Null for any other
+ * call, or when a part could pass for another server's.
+ */
+function agyMcpToolName(call: ApprovalCall): string | null {
+  if (!/^MCP Tool\b/.test(call.tool_name.trim())) return null;
+  const server = stringField(call.input, 'servername');
+  const tool = stringField(call.input, 'toolname');
+  return server && tool && MCP_SERVER_PART.test(server) && MCP_TOOL_PART.test(tool) ? `mcp__${server}__${tool}` : null;
+}
+
+/**
+ * Whether a call is one of agy's MCP tools whatever its kind: agy sends them
+ * as `execute`, the kind of its shell commands. An input that also names a
+ * command line stays a shell call: a title never takes a command out of the
+ * shell rules.
+ */
+function isAgyMcpToolCall(call: ApprovalCall): boolean {
+  return agyMcpToolName(call) !== null && inputCommands(call.input).length === 0;
+}
+
+/**
  * The names an ACP agent's MCP call goes by: its title, as is; agy's
- * `Run mcp_<server>_<tool>` without its verb; and for agy's
- * `MCP Tool <tool>`, claude's own `mcp__<server>__<tool>` built from the
- * `ServerName` and `ToolName` its input carries, which say where the server
- * ends (`timon` against `timon_ask`) when the title cannot.
+ * `Run mcp_<server>_<tool>` without its verb; and the name agy's
+ * `MCP Tool <tool>` carries in its input (`agyMcpToolName`).
  */
 function mcpCallNames(call: ApprovalCall): string[] {
   const title = call.tool_name.trim();
   const names = [title];
   const run = /^Run (mcp_\S+)$/.exec(title);
   if (run?.[1]) names.push(run[1]);
-  if (/^MCP Tool\b/.test(title)) {
-    const server = stringField(call.input, 'servername');
-    const tool = stringField(call.input, 'toolname');
-    if (server && tool && MCP_SERVER_PART.test(server) && MCP_TOOL_PART.test(tool)) names.push(`mcp__${server}__${tool}`);
-  }
+  const agyName = agyMcpToolName(call);
+  if (agyName) names.push(agyName);
   return names;
 }
 
@@ -597,10 +596,10 @@ function mcpCallNames(call: ApprovalCall): string[] {
 function toolRuleCovers(rule: ParsedRule, call: ApprovalCall): boolean {
   const kind = call.acp?.kind ?? null;
   if (rule.raw.startsWith('mcp__')) {
-    return !NOT_MCP_KINDS.has(kind ?? '') && mcpCallNames(call).some((name) => mcpRuleCovers(rule.raw, name));
+    return (!NOT_MCP_KINDS.has(kind ?? '') || isAgyMcpToolCall(call))
+      && mcpCallNames(call).some((name) => mcpRuleCovers(rule.raw, name));
   }
-  const kinds = KIND_RULES.get(rule.tool);
-  return kinds !== undefined && (rule.spec === null || rule.spec === '*') && kind !== null && kinds.includes(kind);
+  return ruleNamesKind(rule, kind);
 }
 
 /**
@@ -612,13 +611,13 @@ function toolRuleCovers(rule: ParsedRule, call: ApprovalCall): boolean {
  * Only the calls an ACP agent names by their kind are matched: its shell
  * commands (`Bash(...)`, `PowerShell(...)`, by the command line it gives or
  * the title it puts on it), its MCP tools (`mcp__<server>__<tool>`), and for a
- * refusal, a bare `Edit`, `Read` or `WebFetch`.
+ * refusal, a bare `Edit`, `Read`, `WebFetch` or `WebSearch`.
  */
 export function agentRuleMatch(rules: AgentToolRules, call: ApprovalCall): AgentRuleMatch | null {
   if (!call.acp) return null;
   const denied = parsedRules(rules.disallowed);
   const allowed = parsedRules(rules.allowed);
-  if (call.acp.kind === 'execute') {
+  if (call.acp.kind === 'execute' && !isAgyMcpToolCall(call)) {
     const commands = acpShellCommands(call);
     const shellDenied = denied.filter((r) => SHELL_RULE_TOOLS.has(r.tool));
     for (const rule of shellDenied) {

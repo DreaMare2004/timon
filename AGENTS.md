@@ -68,9 +68,11 @@ precedence over this file.
 7. **Interface.** No monospace font outside code (mark a legitimate one with
    `code-font: <reason>`), no horizontal separator line, no vertical line
    between side-by-side areas: separate with spacing, grouping and surface
-   contrast. A picto in a menu item never keeps a colour of its own: it
-   inherits the item's, or hands its own over on hover and focus
-   (`MENU_FOLLOWS` in `app/src/lib/menu-colours.ts`).
+   contrast. A warning takes the theme's `--warning`, never a yellow of its own
+   (`text-warning`, `bg-warning/10`, `border-warning/40`). A picto in a menu
+   item never keeps a colour of its own: it inherits the item's, or hands its
+   own over on hover and focus (`MENU_FOLLOWS` in
+   `app/src/lib/menu-colours.ts`).
    `app/src/lib/ui-style-rules.test.ts` guards it.
 8. **One commit per step**, `type(scope): subject` in English, the body saying
    why. Moving code and changing it are separate commits. A daemon step and an
@@ -78,7 +80,8 @@ precedence over this file.
 9. **A visible change** gets a changelog fragment in `changes/` (one small file,
    format in `changes/README.md`; never an edit of `CHANGELOG.md`, which the
    release writes), from the user's point of view, and its documentation in
-   `public-docs/`. Internal work (refactor, tests) gets no fragment.
+   `public-docs/`. Its pull request description must include a screenshot
+   (made-up data only). Internal work (refactor, tests) gets no fragment.
 10. **No version bump, no new npm dependency** without a maintainer's request.
 11. TypeScript strict, no `any`. Comments explain why.
 12. **Everything reaches `main` through a pull request.** Nobody pushes to

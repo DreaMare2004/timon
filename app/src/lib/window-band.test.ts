@@ -54,6 +54,6 @@ test('the shared menus, selects and tooltips, and the full-window graphs, go thr
   for (const file of ['../components/ui/dropdown-menu.tsx', '../components/ui/select.tsx', '../components/ui/tooltip.tsx']) {
     assert.match(read(file), /collisionPadding=\{withWindowBand\(collisionPadding\)\}/, `${file} keeps clear of the window's buttons`);
   }
-  assert.match(read('../components/series-graph-dialog.tsx'), /<header className="[^"]*pl-\[calc\(1rem\+var\(--timon-window-lights-w,0px\)\)\]/, 'the series graph header clears the traffic lights');
-  assert.match(read('../plugins-client/vault/cockpit-vault-graph-tile.tsx'), /<header className="[^"]*pl-\[var\(--timon-window-lights-w,0px\)\]/, 'the vault graph header clears the traffic lights');
+  assert.match(read('../../../plugins/kanban/src/series-graph-dialog.tsx'), /<header className="[^"]*pl-\[calc\(1rem\+var\(--timon-window-lights-w,0px\)\)\]/, 'the series graph header clears the traffic lights');
+  assert.match(read('../../../plugins/vault/src/cockpit-vault-graph-tile.tsx'), /<header className="[^"]*pl-\[var\(--timon-window-lights-w,0px\)\]/, 'the vault graph header clears the traffic lights');
 });

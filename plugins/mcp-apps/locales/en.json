@@ -1,0 +1,6 @@
+{
+  "loadFailed": "The connectors could not be loaded. Check that Timon is running, then reload the page.",
+  "seeAll": "See all",
+  "seeAllNamed": "See all connectors in {name}",
+  "footer": "Each connector is a remote MCP server hosted by its publisher, which receives what your agents send it. Only the agents you choose get it. Agents on a backend that only loads local MCP servers skip remote connectors."
+}

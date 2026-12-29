@@ -1,0 +1,63 @@
+{
+  "slug": "invideo",
+  "name": "invideo",
+  "publisher": "invideo",
+  "category": "design",
+  "tagline": {
+    "en": "Video editing on a real timeline",
+    "fr": "Montage vidéo sur une vraie timeline"
+  },
+  "description": {
+    "en": "Lets your agents edit a video in the invideo editor while you watch: cuts, titles, captions, colour, audio, and generated images, clips and sound. They export a video or a project for other editing software. Generations may spend your invideo credits.",
+    "fr": "Vos agents montent une vidéo dans l’éditeur invideo sous vos yeux : coupes, titres, sous-titres, couleur, son, et images, plans et audio générés. Ils exportent une vidéo ou un projet pour un autre logiciel de montage. Les générations peuvent consommer vos crédits invideo."
+  },
+  "examples": {
+    "en": [
+      "Cut a 30-second teaser from the footage I give you",
+      "Add word-by-word captions to this talking-head video",
+      "Rebuild this cut as a 9:16 vertical and export it"
+    ],
+    "fr": [
+      "Monte un teaser de 30 secondes avec les images que je te donne",
+      "Ajoute des sous-titres mot à mot à cette vidéo face caméra",
+      "Refais ce montage en vertical 9:16 et exporte-le"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.invideo.io/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://invideo.io",
+    "privacy": "https://invideo.io/privacy-policy/",
+    "terms": "https://invideo.io/terms-of-service/"
+  },
+  "registry": {
+    "name": "io.invideo.mcp/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "iv",
+    "color": "#FEE32D",
+    "logo": {
+      "viewBox": "0 0 100.01 100.01",
+      "paths": [
+        {
+          "d": "M21.5229 57.5355C19.2724 59.1291 16.5088 60.0802 13.5239 60.0802C5.9757 60.0802 0 53.998 0 46.8242C0 39.4944 5.9757 33.5682 13.5239 33.5682C14.4522 33.5682 15.3591 33.6578 16.2358 33.8286C18.3579 34.2422 20.8252 32.9394 21.2179 30.8304C24.4871 13.2711 40.0236 0 59.0816 0C80.5688 0 98.0272 16.8699 98.0272 37.7352C98.0272 54.7314 85.9342 69.575 69.4902 74.0762C68.0469 74.4713 67.0686 75.8252 67.0686 77.31C67.0686 89.5893 56.5709 100 43.6508 100C30.7306 100 20.5021 89.5893 20.5021 77.31C20.5021 71.419 22.7572 66.0577 26.4871 62.0274C27.4439 60.9935 27.6136 59.4277 26.8344 58.2564C25.7279 56.5929 23.1583 56.3775 21.5229 57.5355ZM75.6902 88.1536C75.6902 81.6039 81.03 76.3084 87.7749 76.3084C94.5198 76.3084 100 81.6039 100 88.1536C100 94.5639 94.5198 99.9988 87.7749 99.9988C81.03 99.9988 75.6902 94.5639 75.6902 88.1536ZM51.5 31.25a8.75 8.75 0 1 0 17.5 0a8.75 8.75 0 1 0 -17.5 0ZM74 31.25a8.75 8.75 0 1 0 17.5 0a8.75 8.75 0 1 0 -17.5 0Z"
+        }
+      ],
+      "source": "https://invideo.io/mcp/"
+    }
+  },
+  "palette": [
+    "#141414",
+    "#FEE32D"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

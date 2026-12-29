@@ -5,10 +5,12 @@ import { createContext, useContext, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { t } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import { connectorDomainKey } from '@/lib/plugin-browse';
 import {
   connectorsLocation, PLUGINS_HOME, pluginsLocation, skillsLocation, spaceOfPath, type PluginsLocation,
 } from '@/lib/plugins-routes';
+import { BESIDE_SEARCH, TOUCH_TARGET } from './column';
 import { originLabel } from './skills/source';
 
 export type AreaNav = {
@@ -48,7 +50,7 @@ export function pathLabel(pathname: string): string {
   if (space === 'plugins') return locationLabel(pluginsLocation(pathname));
   if (space === 'connectors') {
     const location = connectorsLocation(pathname);
-    if (location.view === 'connected') return t('pluginsArea.connectors.connected');
+    if (location.view === 'connected') return t('connectorsSpace.tabs.mine');
     if (location.view === 'category') return t(connectorDomainKey(location.category));
     return location.view === 'search' ? t('pluginsArea.sidebar.results') : t('pluginsArea.types.mcp');
   }
@@ -58,16 +60,26 @@ export function pathLabel(pathname: string): string {
   return location.view === 'search' ? t('pluginsArea.sidebar.results') : t('nav.skills');
 }
 
-export function AreaBackButton(): ReactElement {
-  const { previous, back } = useAreaNav();
+/** The way back at the top of a screen, on the search's line: first in its screen, or the line would cover what precedes it. */
+export function BackLine({ label, onBack }: { label: string; onBack: () => void }): ReactElement {
   return (
-    <button
-      type="button"
-      onClick={back}
-      className="-ml-1.5 inline-flex h-8 items-center gap-1.5 rounded-lg pl-1.5 pr-2.5 text-[13px] text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <ArrowLeft className="h-4 w-4" aria-hidden />
-      {pathLabel(previous ?? PLUGINS_HOME)}
-    </button>
+    <div className={cn('flex min-h-10 items-center', BESIDE_SEARCH)}>
+      <button
+        type="button"
+        onClick={onBack}
+        className={cn(
+          '-ml-1.5 inline-flex h-8 min-w-0 items-center gap-1.5 rounded-lg pl-1.5 pr-2.5 text-[13px] text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          TOUCH_TARGET,
+        )}
+      >
+        <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="truncate">{label}</span>
+      </button>
+    </div>
   );
+}
+
+export function AreaBackLine(): ReactElement {
+  const { previous, back } = useAreaNav();
+  return <BackLine label={pathLabel(previous ?? PLUGINS_HOME)} onBack={back} />;
 }

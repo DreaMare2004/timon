@@ -21,15 +21,6 @@ import ts from 'typescript';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-/**
- * A few kilobytes read whole by a renderer that has no `t()` (the vault
- * graph's own markup). Each entry is a deliberate exception, not a pattern.
- */
-const DICTIONARY_IMPORTS_ALLOWED = new Set([
-  'vendor/vault-graph/markup.ts',
-  'plugins-client/vault/brain-disc.tsx',
-]);
-
 /** The product's translator: what `t()` reads from. */
 const TRANSLATOR = /from\s+['"](?:@\/lib\/i18n|\.{1,2}\/(?:\.\.\/)*(?:lib\/)?i18n)['"]/;
 const READERS = new Set(['t', 'sourceText', 'hasKey']);
@@ -47,7 +38,6 @@ const FILES = sources(SRC).map((path) => ({ path, name: relative(SRC, path).spli
 
 test('no source imports a dictionary file: every language is fetched', () => {
   const offenders = FILES
-    .filter((file) => !DICTIONARY_IMPORTS_ALLOWED.has(file.name))
     .filter((file) => /from\s+['"](?:@\/locales\/|(?:\.\.\/)+locales\/)(?!\.generated\/catalog['"])/.test(file.text) || /locales\/\.generated\/en['"]/.test(file.text))
     .map((file) => file.name);
   assert.deepEqual(offenders, [], 'a dictionary imported here goes back into the bundle; read it through t()');

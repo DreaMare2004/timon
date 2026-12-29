@@ -593,7 +593,7 @@ test('the coarse-pointer font-size checks reject unguarded or malformed sub-16px
 });
 
 test('company client stylesheet raises input and select font-size to >= 16px under coarse pointer only', () => {
-  const companyFile = join(SRC_ROOT, 'plugins-client', 'company', 'client.tsx');
+  const companyFile = join(SRC_ROOT, '..', '..', 'plugins', 'company', 'src', 'company-view.tsx');
   const source = readFileSync(companyFile, 'utf8');
   const sf = ts.createSourceFile(companyFile, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let cssText: string | null = null;
@@ -608,7 +608,7 @@ test('company client stylesheet raises input and select font-size to >= 16px und
       }
     }
   }
-  assert.ok(cssText, 'expected const CSS stylesheet in plugins-client/company/client.tsx');
+  assert.ok(cssText, 'expected const CSS stylesheet in plugins/company/src/company-view.tsx');
 
   const root = postcss.parse(cssText);
   const resolveControlFontPx = (tag: 'input' | 'select', inheritedPx: number, env: MediaEnv): number => {

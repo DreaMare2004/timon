@@ -1,0 +1,61 @@
+{
+  "slug": "withings",
+  "name": "Withings",
+  "publisher": "Withings",
+  "category": "productivity",
+  "tagline": {
+    "en": "Your weight, sleep, activity and blood pressure",
+    "fr": "Votre poids, sommeil, activité et tension"
+  },
+  "description": {
+    "en": "Lets your agents read the health data you measure with Withings, such as weight, body composition, sleep, activity and blood pressure, and, with your approval, log a measurement or save a note to your Health Memory. Requires a Withings+ membership. The answers are not medical advice.",
+    "fr": "Vos agents lisent les données de santé que vous mesurez avec Withings, comme le poids, la composition corporelle, le sommeil, l’activité et la tension, et, avec votre accord, notent une mesure ou une remarque dans votre mémoire santé. Abonnement Withings+ requis. Les réponses ne valent pas un avis médical."
+  },
+  "examples": {
+    "en": [
+      "How has my weight changed since June?",
+      "Sum up three months of blood pressure for my doctor",
+      "Did I sleep better on the days I walked more?"
+    ],
+    "fr": [
+      "Comment mon poids a-t-il évolué depuis juin ?",
+      "Résume trois mois de tension pour mon médecin",
+      "Ai-je mieux dormi les jours où j’ai plus marché ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.withings.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.withings.com",
+    "privacy": "https://www.withings.com/en-us/policies/privacy-policy",
+    "terms": "https://www.withings.com/en-us/policies/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://static.withings.com/content/v2/app/mcp/en/index.html"
+  },
+  "icon": {
+    "monogram": "Wg",
+    "color": "#0F0F0F",
+    "logo": {
+      "viewBox": "-4.39 -7.53 35.12 35.12",
+      "paths": [
+        {
+          "d": "M0 1.16134H3.36838L7.57165 14.2606L11.9189 1.10376H14.5387L18.8859 14.2606L23.0892 1.16134H26.3424L20.1815 18.9533H17.504L13.1856 6.25709L8.83839 18.9533H6.16096L0 1.16134Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://static.withings.com/content/v2/app/mcp/assets/favicon.svg"
+    }
+  },
+  "palette": ["#6784FE", "#0F0F0F"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic registration 201 with the localhost callback"
+  }
+}

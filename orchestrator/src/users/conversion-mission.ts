@@ -83,7 +83,7 @@ export function conversionAgentRefusal(agent: string): string | null {
   return conversionBackendRefusal(backend);
 }
 
-/** The spawn of a conversion names its recording in the mission's source (`browser-recording/routes.ts`). */
+/** The spawn of a conversion names its recording in the mission's source (`plugins/browser-recording/src/routes.ts`). */
 function recordingNamedBy(sourceMeta: string | null | undefined): string | null {
   if (!sourceMeta) return null;
   try {

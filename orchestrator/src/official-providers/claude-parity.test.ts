@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { jsonOption } from '../../tests/helpers/claude-settings.js';
 import { BACKGROUND_GUIDANCE, FILE_EDIT_GUIDANCE } from '../../official-providers/provider-claude/lib/claude.js';
 const { mountOfficialProviders, buildUnderSeal } = await import('../../tests/helpers/official-providers.js');
 await mountOfficialProviders();
@@ -34,11 +35,11 @@ test('Claude launch preserves arguments, stdin and the system prompt of the old 
     // Bypass carries no write guard and no deny rule (decision of 06/12/2026): its settings only cut
     // the account connectors, blocked by default.
     if (c.name === 'bypass') {
-      assert.deepEqual(JSON.parse(args[settingsAt + 1]!), { disableClaudeAiConnectors: true }, 'bypass blocks no command');
+      assert.deepEqual(jsonOption(args[settingsAt + 1]!), { disableClaudeAiConnectors: true }, 'bypass blocks no command');
       args.splice(settingsAt, 2);
     } else {
       assert.notEqual(settingsAt, -1, 'the product\'s deny list travels in the settings');
-      const settings = JSON.parse(args[settingsAt + 1]!) as {
+      const settings = jsonOption(args[settingsAt + 1]!) as {
         hooks?: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] };
         permissions: { allow?: string[]; deny: string[] };
       };
@@ -63,7 +64,7 @@ test('Claude launch preserves arguments, stdin and the system prompt of the old 
     const systemPrompt = appended.slice(0, -guidance.length);
     args[promptIndex] = '<PROMPT_FILE>';
     const mi = args.indexOf('--mcp-config') + 1;
-    const mcp = JSON.parse(args[mi]!) as { mcpServers: Record<string, { env?: Record<string, string> }> };
+    const mcp = jsonOption(args[mi]!) as { mcpServers: Record<string, { env?: Record<string, string> }> };
     // Identity travels in the process env, inherited by MCP children. New facade references may not enter argv.
     for (const s of Object.values(mcp.mcpServers)) {
       if (s.env) for (const k of ['TIMON_API_TOKEN', 'TIMON_MISSION_ID', 'TIMON_AGENT']) delete s.env[k];

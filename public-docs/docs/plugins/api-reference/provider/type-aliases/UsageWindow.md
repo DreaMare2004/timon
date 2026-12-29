@@ -13,6 +13,9 @@ without touching this definition, and the UI iterates over what it gets.
 
 `utilization` is a PERCENTAGE in [0, 100], not a 0..1 ratio.
 
+`resets_at` is an ISO-8601 instant, or `null` when the provider states the
+consumption without a reset time (a reserve nobody has drawn on yet).
+
 `group`: the quota group this window measures, for a provider whose account
 holds several independent reserves (one per family of models). An opaque id
 the provider chooses, shared by every window of the group and by
@@ -28,7 +31,7 @@ the provider chooses, shared by every window of the group and by
 
 ### resets\_at
 
-> **resets\_at**: `string`
+> **resets\_at**: `string` \| `null`
 
 ***
 

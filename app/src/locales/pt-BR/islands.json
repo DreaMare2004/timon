@@ -158,12 +158,5 @@
       "later": "Mover {title} para a direita",
       "moved": "{title} movido"
     }
-  },
-  "terminal": {
-    "island": {
-      "marker": "Abrir no espaço de trabalho",
-      "openedThere": "Esta sessão está aberta no espaço de trabalho.",
-      "show": "Mostrar"
-    }
   }
 }

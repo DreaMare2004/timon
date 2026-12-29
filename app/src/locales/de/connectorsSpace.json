@@ -72,11 +72,17 @@
       "connectNamed": "{name} verbinden",
       "reconnectNamed": "{name} neu verbinden"
     },
+    "tabs": {
+      "label": "Ansichten der Konnektoren",
+      "discover": "Entdecken",
+      "mine": "Meine Konnektoren",
+      "toFix": "{count, plural, one {# einzurichten} other {# einzurichten}}"
+    },
     "home": {
       "title": "Deine Agents arbeiten in deinen Werkzeugen",
       "manage": "Verwalten",
-      "nothing": "Noch nichts verbunden. Wähle unten einen Dienst oder füge deinen eigenen MCP-Server hinzu.",
-      "nothingReadOnly": "Noch nichts verbunden. Bitte einen Administrator, einen Dienst zu verbinden."
+      "known": "Bekannte Dienste",
+      "nothingLeft": "Alle offiziellen Konnektoren sind bereits hinzugefügt. Du kannst weiterhin deinen eigenen MCP-Server hinzufügen."
     },
     "bento": {
       "label": "Wozu Konnektoren dienen",
@@ -86,6 +92,19 @@
     },
     "connected": {
       "empty": "Noch nichts verbunden"
+    },
+    "mine": {
+      "toFix": "Einzurichten",
+      "timon": "In {brand}",
+      "claude": "Von Claude",
+      "claudeHint": "Was Claude auf diesem Computer und in deinem claude.ai-Konto bereits hat.",
+      "discover": "Konnektoren entdecken"
+    },
+    "about": {
+      "claude": "Für deine Agents, die mit Claude laufen.",
+      "gmail": "Deine Agents arbeiten mit den E-Mails dieses Kontos.",
+      "calendar": "Deine Agents arbeiten mit dem Kalender dieses Kontos.",
+      "drive": "Deine Agents arbeiten mit den Dateien dieses Kontos."
     },
     "outcome": {
       "done": "{name} ist verbunden.",

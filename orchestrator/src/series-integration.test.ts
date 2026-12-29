@@ -14,10 +14,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import express from 'express';
+import { resetConfig } from './config/load.js';
 import { dbApi } from './db.js';
 import { ensureIntegrationBranch } from './git-integration.js';
 import { agentDir } from './paths.js';
-import { registerPrRoutes } from './plugins-bundled/kanban/pr-routes.js';
+import '../tests/helpers/board.js';
+import { registerPrRoutes } from '../../plugins/kanban/src/pr-routes.js';
 import { updateProjectIntegration } from './project-integration.js';
 import { prepareSeriesBranch, SERIES_WORKTREES_ROOT } from './series-integration.js';
 
@@ -25,6 +27,7 @@ import { prepareSeriesBranch, SERIES_WORKTREES_ROOT } from './series-integration
 // lets missions write: the daemon's git refuses such a local remote unless no
 // filesystem fence is configured (`host/git-neutral.ts`).
 writeFileSync(join(process.env.TIMON_HOME!, 'timon.config.json'), JSON.stringify({ host: { isolation: { filesystem: 'off' } } }));
+resetConfig(); // an import above may have read it already
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', ['-C', cwd, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], {

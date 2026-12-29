@@ -1273,7 +1273,9 @@ The four rules the helpers make easy, and the bench checks:
   returns `null` for a value outside that range, and `percentOf(used, limit)` clamps
   and returns `null` without a usable limit.
 - `resets_at` is an **ISO 8601 instant**. `usageWindow` accepts a `Date`, an ISO
-  string or epoch **milliseconds**; multiply epoch seconds first.
+  string or epoch **milliseconds**; multiply epoch seconds first. When your provider
+  states the consumption without a reset time, build the window yourself with
+  `resets_at: null`; a reader of `usage.list()` must expect it.
 - **Unknown is `null`.** A window you cannot state is `null`; a probe that cannot
   answer at all resolves `null`. A zero would be drawn as an empty gauge, which
   tells the user they have a full quota.

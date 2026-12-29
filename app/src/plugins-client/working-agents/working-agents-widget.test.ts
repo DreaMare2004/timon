@@ -113,6 +113,14 @@ test('on a line (the top bar) the tabs sit side by side, pinned first, options o
   });
 });
 
+test('the top strip names the failure of a finished mission', async () => {
+  await mount({ orientation: 'horizontal', compact: true }, null, async ({ host }) => {
+    const tab = host.querySelector('[data-agent-tab="blog.coder"]')!;
+    assert.match(tab.textContent!, /failed/);
+    assert.match(tab.querySelector('a')!.title, /failed/);
+  }, [{ ...FEED[2], failed: true }]);
+});
+
 test('in a narrow column (the nav rail) the faces are stacked, pin and close moved to the menu', async () => {
   await mount({ orientation: 'vertical', compact: true }, null, async ({ host }) => {
     assert.ok(host.querySelector('[data-working-agents="avatar"]'));
@@ -144,6 +152,25 @@ test('all agents: the ones at rest too, and none can be hidden', async () => {
     assert.deepEqual(tabNames(host), ['shop.coder', 'shop.orchestrator', 'blog.coder', 'nova']);
     assert.ok(!host.querySelector('[data-chip-close]'));
   });
+});
+
+test('grouped by project: show a failure once no agent needs attention or is working', async () => {
+  const failed = { ...FEED[0], state: 'done', failed: true };
+  const options = { groupByProject: true };
+  await mount({ orientation: 'horizontal', compact: true }, { options }, async ({ host, until }) => {
+    await until(() => !!host.querySelector('[data-project-tab="shop"]'), 'the project tab');
+    const shop = host.querySelector('[data-project-tab="shop"]')!;
+    assert.match(shop.querySelector('.text-destructive')?.textContent ?? '', /failed/);
+    assert.match(shop.querySelector('a')!.title, /failed/);
+    assert.doesNotMatch(shop.textContent!, /0\/2/);
+    assert.doesNotMatch(host.querySelector('[data-project-tab="blog"]')!.textContent!, /failed/);
+  }, [{ ...FEED[1], state: 'done', pending_count: 0 }, failed, FEED[2]]);
+  await mount({ orientation: 'horizontal', compact: true }, { options }, async ({ host, until }) => {
+    await until(() => !!host.querySelector('[data-project-tab="shop"]'), 'the project tab');
+    const shop = host.querySelector('[data-project-tab="shop"]')!;
+    assert.match(shop.textContent!, /needs you/);
+    assert.doesNotMatch(shop.textContent!, /failed/);
+  }, [failed, FEED[1]]);
 });
 
 test('grouped by project: one tab per project, its agents listed on hover', async () => {

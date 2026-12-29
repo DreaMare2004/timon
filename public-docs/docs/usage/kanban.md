@@ -3,6 +3,8 @@ title: Kanban
 sidebar_position: 4
 ---
 
+The Kanban is a plugin that ships with Timon, and **Code pipeline**, which gives each code task its own copy of the project, is another. You can [uninstall them](find-and-install-plugins.md#uninstall-a-plugin) and reinstall them: your tasks, pipelines and TO DO ideas are kept. While the Kanban is off or uninstalled, no task starts, its page and widgets disappear, and your missions and conversations carry on.
+
 ## Give work a durable brief
 
 A Kanban task carries a title, detailed description, assignee, type and priority. Add dependencies when one result must exist before another task starts. A task that depends on a `code` task of the default pipeline waits for that task's review **and** merge, not just for the code to be written. If that code task never gets a merge (no changes to review, no reviewer, or a branch you merged by hand), the dependent task waits indefinitely: remove the dependency to release it. Schedule work only after checking the intended date and timezone.
@@ -353,7 +355,8 @@ A tester's report (`TIM-0001 · …`) or suggestion (`SUG-0001 · …`) usually
 deserves an answer. Outcomes come with the **TODO outcomes** plugin and are
 off by default: turn on **Idea outcomes** in Settings → Plugins → TODO
 outcomes. The idea's detail then shows an **Outcome** block with its own
-**Save outcome** button.
+**Save outcome** button. The plugin can be uninstalled and reinstalled later:
+the outcomes you gave are kept.
 
 Pick the idea's **outcome**: fixed, declined,
 duplicate, needs info, in progress or planned. *Fixed*, *declined* and
@@ -432,7 +435,7 @@ pipelines](#custom-pipelines)).
 | `code-self` | Code and self-merge | The coding agent integrates its own branch and supplies the merge SHA |
 | `code-group` | Code in parts, one grouped merge | Coding tasks form a group integrated by a designated final merge task |
 
-![Full pipeline: code, then review when the code has a diff, then merge on a pass verdict, then doc when an agent holds the librarian role. Changes requested return to another code round, three rounds at most, then the task is blocked. code-self and code-group have no automatic review.](/img/diagrams/kanban-pipeline.svg)
+![With changes in Git, full runs code, review, merge and optional docs. A review can send changes back for up to three coding rounds. The other built-ins skip automatic review. Job integration can keep a branch, merge it or open a pull request.](/img/diagrams/kanban-pipeline.svg)
 
 In the `full` pipeline, Timon creates at most one automatic review per coding round. If the reviewer requests changes, the next coding round gets its own review. See [How Timon works](how-timon-works.md#the-kanban-pipeline) for each stage.
 
@@ -443,6 +446,16 @@ first task and use **Mark as merged** with the merge commit: the task is done an
 the tasks that depend on it start. Otherwise, create a new coding task with the
 latest review feedback and point dependent tasks at the new task. The original
 chain keeps its reports and reviews.
+
+To have the coder answer the last review instead, run
+`timon task continue TASK_ID` in a terminal, with the id of any task of the
+chain. Timon creates one repair round on the same branch with the latest
+feedback, and merges only if its new review passes. The tasks that depend on the
+chain stay attached and keep waiting. The limit does not move: if that review
+also requests changes, the chain stops again, and you can continue it once more.
+Running the command twice never starts two rounds. Only a person can continue a
+chain, so Timon refuses the command from an agent. In a custom pipeline, a chain
+stopped by a step's visit budget cannot be continued.
 
 A project can also land its jobs through a pull request instead of a local merge: see [Land a job through a pull request](pull-requests.md).
 
@@ -473,13 +486,15 @@ The board works without Git installed, but the `code`, `review` and `merge` task
 
 Every task agent receives the `timon-task` skill, and the `timon-worktree` skill when its task runs in a worktree: they tell it how to close its task, write a review verdict and integrate a branch. Each is a short text pasted into the task, with reference files next to it (`references/…`: creating and scheduling tasks, pipelines, landing, the merger's steps) that the agent reads only when its task needs them. Both ship with Timon and appear in **Marketplace → Skills**; Timon never overwrites a copy you edited, nor a reference file you edited, and puts back one you deleted.
 
-Inspect a task with `timon task get TASK_ID` and its Git context with `timon worktree info TASK_ID`. Record a precise completion comment; for longer text use `--comment-file`.
+Inspect a task with `timon task get TASK_ID` and its Git context with `timon worktree info TASK_ID`. Both also accept the start of the id, 8 characters or more, when it matches only one task you can see. Record a precise completion comment; for longer text use `--comment-file`.
 
 ```bash
 timon task done TASK_ID --comment-file result.md --merged-sha FULL_MERGE_SHA
 ```
 
 Only close work after it is actually complete. A `code-self` task requires the full 40-character merge SHA: without it the task stays blocked, and `timon task done` / `timon task mark-as-done` print its real status and the reason, then exit with an error. Use `timon task block TASK_ID --reason "…"` when a real blocker remains.
+
+When a mission ends without its agent closing the task, Timon closes it as done, with a comment saying so. If tool calls were refused during that mission (by its permission mode, by a rule, by you, or because nobody answered the permission card in time), the task is **Blocked** instead, and its reason names the refused tools: allow what the work needs, then move the task back to Pending.
 
 Timon checks a `merge` task before closing it as done: the branch it integrates must be in its base branch, and the merge SHA must be in the base, contain that branch and not be recorded already on another task. Otherwise the closing is refused with what to do. When the branch was already in the base before the merge task started, close it with the full SHA of the branch head.
 
@@ -923,7 +938,9 @@ reset model lets the agent running the step use its own again:
 
 ```bash
 timon task step update security-review --reset backend,model --version 2
-``` Agents read the templates with the tools
+```
+
+Agents read the templates with the tools
 `kanban_step_list` and `kanban_step_get`, and propose new ones; as for
 pipelines, writing is the CLI's and the editor's only.
 
@@ -1649,6 +1666,18 @@ Each return is a card:
 
 Everything written for the orchestrator (task id, full comment, review JSON) sits behind **Details**. The orchestrator still receives all the returns of a batch together, in one message, once the reviews and merges that follow its coding tasks are done too.
 
+The orchestrator is not woken for every finished task. It is woken when it has something to decide or to launch:
+
+- a task is blocked, or a review does not pass;
+- a chain stops before its next step, or a merge has no commit to show for it;
+- a sequence of dependent tasks reaches its end and nothing that follows it is on the board yet;
+- the whole batch is finished: it then gets one summary;
+- the last independent task of a series ends.
+
+Independent tasks of one series, with no `group_id` and no dependency, count as a batch: when one ends well while others still run, its return waits for them. An orchestrator that starts new work after each result therefore hears of them together, later than before. A task that is alone in its series, or in no series, is reported as soon as its chain ends. Documentation tasks and tasks scheduled for later do not make a finished task wait, and two series of the same orchestrator do not wait for each other.
+
+The other returns wait and arrive with the next one of these. If nothing in the series can move on by itself any more, for example because the remaining tasks wait behind a blocked one or for a person, they are delivered without waiting. Mirrored tickets and queued tasks whose account is suspended do not delay delivery. Even without a series or a pilot mission, a blocked task brings along the waiting returns from its own batch.
+
 Returns go to the orchestrator of the task's series, and so does the alert of a task blocked before any agent started it (a branch that already exists, for example), even when another orchestrator is your main agent. A task an orchestrator creates with `kanban_add`, or with `timon task create` from its own terminal, belongs to its series. A task created otherwise (from the board, or by a raw call to the API) belongs to none: its returns go to the project's orchestrator, or to your main agent when the project has none, and its reviews use the project's roles instead of the series' ones. Your main agent also hears of a series task when its orchestrator is gone (mission or agent deleted); the message then says who piloted the series, so that it does not take another orchestrator's work for its own. An agent a project role pins to a task type (`timon project set-role`) is never taken for the project's orchestrator, and an agent created without a role is an orchestrator: give a coder or a reviewer its role with `timon agent create|update --role`. To attach such a task to a series, with the reviews, merge and documentation tasks of its chain, run `timon task attach TASK_ID --series SERIES_ID` (the series id, or the id of the orchestrator mission piloting it; `--series current` from inside that mission), or ask the orchestrator to use `kanban_attach_series`.
 
 
@@ -1661,6 +1690,8 @@ An agent that ends its turn with its task still open is asked twice whether it i
 An agent can no longer restart such a task as it is: it has to change its agent, backend or model in the same update (clearing a backend or model the task was pinned to counts, the project's default then applies), and its restart waits a few minutes. After six failures, only you can restart it, by setting it back to Pending from the Kanban or with `timon task update <id> --status PENDING` in a terminal. Your restart starts at once and gives the task a fresh set of retries. Fix the cause shown in the reason first: restarting a task without changing anything gives the same failure.
 
 A task blocked by a usage limit waits for the quota to reopen, and restarts on its own after that. To run it now instead, run `timon task retry TASK_ID` (agents: `kanban_retry`): the task goes back to Pending at once, the wait is cleared, and it keeps its place in its chain (review round, series, branch and worktree). Add `--agent NAME` to run it on another agent, or `--backend NAME --model SLUG` (both, taken from `timon backends`) to run it on another backend. Only a Blocked task can be retried; any other status is refused. A retry from an agent follows the same limits as a restart through `timon task update` (see below).
+
+`timon task get TASK_ID` (agents: `kanban_get`) says how often that was done: `manual_retry_count` is the number of accepted retries, from you or from an agent, and `last_manual_retry_at` the time of the last one, in milliseconds since 1970. A refused retry, an automatic restart, a review round or a move back to Pending from the board or with `timon task update` does not change them, and they stay once the task is done. On a task created before Timon kept this count, `manual_retry_count` is `null`: unknown, not zero.
 
 Interruptions caused by a usage limit, an account without credit or a backend that is unavailable are not counted: those tasks move to their fallback plan, or restart on their own once the backend reopens. The exception is a task whose mission keeps stopping while its backend is out of quota, with no sign of the limit in that mission's own output: after three such stops, the next ones count as ordinary failures.
 

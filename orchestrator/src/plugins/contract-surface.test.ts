@@ -131,7 +131,12 @@ const standaloneTypes = describeTypeExports(join(dirname(fileURLToPath(import.me
  * repository; `PluginManifest` itself dates from contract 1, so its fields grow
  * under that `since` and each says its own number in the SDK's JSDoc.
  */
-const PLUGIN_TYPE_NAMES = ['PluginManifest', 'PluginPresentation', 'PluginSkipReason'];
+const PLUGIN_TYPE_NAMES = ['PluginManifest', 'PluginPresentation', 'PluginSkipReason',
+  'PluginVoiceDecl', 'PluginSpeechDecl', 'PluginVoiceEngineDecl', 'PluginSpeechEngineDecl', 'VoiceHostApi',
+  'VoiceAvailability', 'VoiceErrorCode', 'VoiceAccount', 'VoiceLanguages', 'VoiceMicrophone', 'VoiceOutput',
+  'VoiceUtterance', 'VoiceEngineEvent', 'VoiceStartOptions', 'VoiceEngineSession', 'VoiceEngine',
+  'SpeechVoice', 'SpeechStartOptions', 'SpeechSession', 'SpeechEngine', 'CallPhase',
+  'CallActivity', 'CallBubbleOptions', 'CallView', 'CallCommands', 'CallBubbleContext', 'CallSphereOptions', 'CallSphereContext'];
 const pluginTypes = describeTypeExports(join(dirname(fileURLToPath(import.meta.url)), '../../..', 'packages/sdk/src/index.ts'), PLUGIN_TYPE_NAMES, true);
 
 /** Types of the provider kit that authors write against (the rest of the kit's types are plumbing). */
@@ -247,6 +252,10 @@ function fullContext() {
   const res = readManifest({
     timon: {
       id: 'surface-probe', apiVersion: PLUGIN_API_VERSION, permissions: [...PLUGIN_PERMISSIONS],
+      kind: ['voice', 'speech', 'overlay'],
+      client: { slots: ['voice.engine', 'speech.engine', 'call.bubble', 'call.sphere.style'] },
+      voice: { engines: [{ id: 'full', runtime: 'page', egress: 'none' }] },
+      speech: { engines: [{ id: 'speak', runtime: 'page', egress: 'none' }] },
       // `google:use` comes with the scopes it asks for.
       google: { scopes: ['gmail.readonly'] },
       // `mcp:attach` comes with a server a person could consent to.

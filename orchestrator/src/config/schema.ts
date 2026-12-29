@@ -402,7 +402,7 @@ export const AuthThrottleSchema = z.object({
 });
 
 /**
- * Anonymous usage statistics (`@timon/telemetry`). The value accepts anything
+ * Anonymous usage statistics (the `telemetry` package). The value accepts anything
  * on purpose: a typed one would refuse the whole file over a `null` or a
  * `"maybe"`, while the telemetry itself (`parseToggle`) reads anything that is
  * not a clear yes or no as NO. Fail-closed for this switch, without taking the
@@ -462,6 +462,8 @@ export const TimonConfigSchema = z.object({
    * nuance: a plugin missing from this table is ACTIVE. Installing a plugin is
    * already an explicit act; requiring a second declaration for it to run
    * would make `timon plugin add` a command with no visible effect.
+   * `removed: true` marks a shipped plugin the person uninstalled
+   * (`plugins/removed-builtins.ts`); its options wait beside it.
    */
   plugins: z.record(z.string(), ModuleSettingSchema).default({}).describe("Third-party manifest IDs mapped to enabled state or plugin options; absent installed plugins are enabled."),
   developer: DeveloperSchema.prefault({}).describe("Developer-mode preferences."),

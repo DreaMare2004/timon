@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { launchSettings } from '../../tests/helpers/claude-settings.js';
 import { createProviderContext, defineConformanceTests, dialectConformance } from '../../../packages/provider-testing/src/index.js';
 import { createClaudeProvider } from '../../official-providers/provider-claude/lib/claude.js';
 import { createClaudeToken } from '../../official-providers/provider-claude/lib/token.js';
@@ -104,8 +105,7 @@ test('Z.ai follows the claude dialect: the product\'s deny list in every guarded
       agentName: 'zai.contract', systemPrompt: 'contract', message: 'ping', resumeSession: null,
       missionId: `mission-zai-deny-${permission_mode}`, cfg: { cwd: scratch.path, permission_mode, mcp_servers: [], model: 'glm-5.4' },
     } as never, { id: 'zai', cmd: 'claude', env } as never);
-    const at = spec.args.indexOf('--settings');
-    return at < 0 ? undefined : (JSON.parse(spec.args[at + 1]!) as { permissions?: { deny?: string[] } }).permissions?.deny;
+    return (launchSettings(spec.args) as { permissions?: { deny?: string[] } }).permissions?.deny;
   };
   for (const mode of ['plan', 'default', 'acceptEdits']) assert.ok((await denyOf(mode))?.includes('Bash(timon service *)'), mode);
   assert.equal(await denyOf('bypassPermissions'), undefined);

@@ -17,8 +17,9 @@ await mountOfficialProviders();
 
 const { dbApi } = await import('../db.js');
 const accounts = await import('../backends/accounts.js');
-const kanbanRoutes = await import('../plugins-bundled/kanban/routes.js');
-const projectRoutes = await import('../plugins-bundled/projects/routes.js');
+await import('../../tests/helpers/board.js');
+const kanbanRoutes = await import('../../../plugins/kanban/src/routes.js');
+const projectRoutes = await import('../plugins-bundled/agents/project-routes.js');
 const { writeMeta, readRoles } = await import('../projects.js');
 const { agentConfigRefusal, RESTRICTED } = await import('./privileged-overrides.js');
 const { accountInstanceRefusal } = await import('../backends/account-launch.js');
@@ -51,7 +52,7 @@ async function call(method: string, path: string, caller: Caller, body: Record<s
     next();
   });
   kanbanRoutes.registerRoutes(app);
-  projectRoutes.registerRoutes(app);
+  projectRoutes.registerProjectRoutes(app);
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const { port } = server.address() as AddressInfo;

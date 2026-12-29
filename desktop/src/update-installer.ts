@@ -129,10 +129,32 @@ export const NSIS_SERVICE_PAUSE_FAILED = 6;
  */
 export const NSIS_FILES_IN_USE = 7;
 
-/** Written by the Windows watcher beside the installer when it did not end with 0; the next launch reads it. */
+/** Written by the Windows watcher beside the installer when the update did not go through; the next launch reads it. */
 export const WINDOWS_RESULT_FILE = 'install-result.txt';
 /** What the watcher writes when the installer never ran: its bytes changed, or Windows would not start it. */
 export const WINDOWS_NOT_STARTED = 'not-started';
+/** What the watcher writes when the installer ended with 0 but Timon.exe does not carry its version (issue #426). */
+export const WINDOWS_NOT_UPDATED = 'not-updated';
+
+/**
+ * The watcher's check of an installer that ended with 0: `$outcome` becomes
+ * `WINDOWS_NOT_UPDATED` when `$app` is not of the version `$installer` carries.
+ * electron-builder stamps the same numeric product version on both; it leaves
+ * out a pre-release suffix, so two candidates of one version read as equal.
+ * A version that cannot be read proves nothing: the exit code then stands.
+ */
+export const WINDOWS_VERSION_CHECK = [
+  'function Get-Release([string]$file) {',
+  ' $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($file)',
+  " if ($v.ProductVersion) { '{0}.{1}.{2}' -f $v.ProductMajorPart, $v.ProductMinorPart, $v.ProductBuildPart }",
+  '}',
+  "if ($outcome -eq '0') {",
+  ' try {',
+  '  $wanted = Get-Release $installer; $present = Get-Release $app',
+  `  if ($wanted -and $present -and $present -ne $wanted) { $outcome = '${WINDOWS_NOT_UPDATED}' }`,
+  ' } catch { }',
+  '}',
+].join('\n');
 
 /**
  * Windows watcher, run ELEVATED by PowerShell (`windowsWatcherScript` puts the
@@ -169,7 +191,9 @@ export const WINDOWS_NOT_STARTED = 'not-started';
  * ended with 0, and the Timon that starts next reports it (`takeWindowsInstallFailure`).
  * Without that, an update the installer refused (the previous service could
  * not be stopped) only looked like an app that closed and opened again on the
- * same version.
+ * same version. A 0 is not taken at its word: an installer has ended with it
+ * without replacing anything, so Timon.exe must also carry the new version
+ * (`WINDOWS_VERSION_CHECK`).
  */
 const WATCHER_XAML = '<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" SizeToContent="Height" Width="480" Topmost="True" WindowStartupLocation="CenterScreen" UseLayoutRounding="True">'
   + '<Border Name="frame" Margin="20" CornerRadius="16" Padding="24"><Border.Effect><DropShadowEffect BlurRadius="24" ShadowDepth="3" Opacity="0.3"/></Border.Effect><StackPanel>'
@@ -297,6 +321,8 @@ export const WINDOWS_WATCHER = [
   '  while (-not $process.WaitForExit(0)) { Read-Feed; Show-Steps; Pump 100 }',
   '  $process.WaitForExit()',
   '  $outcome = [string]$process.ExitCode',
+  // Still inside the hold: the version is read from the very file that was hashed and run.
+  WINDOWS_VERSION_CHECK,
   '} catch {',
   '} finally {',
   '  if ($hold) { $hold.Dispose() }',
@@ -565,7 +591,7 @@ export function windowsResultFile(installer: string): string {
 
 export type WindowsInstallFailure = { version: string; outcome: string; reason: string };
 
-/** What a silent Windows installer that did not end with 0 means, in words the person can act on. */
+/** What a silent Windows installation that did not go through means, in words the person can act on. */
 export function windowsInstallFailureReason(outcome: string): string {
   if (outcome === String(NSIS_SERVICE_STILL_RUNNING)) {
     return 'Timon was still running in the background and could not be stopped, so nothing was installed. '
@@ -580,6 +606,7 @@ export function windowsInstallFailureReason(outcome: string): string {
       + 'Install the update again; if it fails again, restart the computer first.';
   }
   if (outcome === WINDOWS_NOT_STARTED) return 'The installer could not be started. Nothing was installed.';
+  if (outcome === WINDOWS_NOT_UPDATED) return 'The installer ended without an error, but Timon.exe does not carry the new version.';
   return `The installer ended with code ${outcome}. Nothing may have been installed.`;
 }
 
@@ -601,8 +628,8 @@ export function takeWindowsInstallFailure(updatesRoot: string): WindowsInstallFa
     let outcome: string;
     try { outcome = readFileSync(file, 'utf8').trim(); } catch { continue; }
     rmSync(file, { force: true });
-    // Only what the watcher writes: an exit code, or its "never ran" word.
-    if (!/^-?\d{1,10}$/.test(outcome) && outcome !== WINDOWS_NOT_STARTED) continue;
+    // Only what the watcher writes: an exit code, or one of its own two words.
+    if (!/^-?\d{1,10}$/.test(outcome) && outcome !== WINDOWS_NOT_STARTED && outcome !== WINDOWS_NOT_UPDATED) continue;
     found = { version, outcome, reason: windowsInstallFailureReason(outcome) };
   }
   return found;

@@ -97,6 +97,8 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   'kanban.todo.badge': 'list',
   // Head of the MCP tab of Capabilities (the official connectors).
   'mcp.featured': 'list',
+  // Above what Discover offers, under its head (API 42).
+  'mcp.lead': 'list',
   // The built-in browser's chrome (TODO #461).
   'browser.toolbar': 'list',
   'browser.drawer': 'keyed',
@@ -105,6 +107,8 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   'mission.card.badge': 'list',
   'sidebar.left.widget': 'list',
   'sidebar.right.widget': 'list',
+  'chat.left.widget': 'list',
+  'chat.right.widget': 'list',
   // The top bar's line of widgets (bell, quota ring). Mirrors the app's
   // `UI_LAYOUT_CHILD_SLOTS`; admission there also asks for a flat form.
   'topbar.widget': 'list',
@@ -113,6 +117,10 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   // Speech-to-text engines, keyed by engine (`kind: dictation`, API 14, TODO #484).
   // Declared at boot: an engine registers long before anyone dictates.
   'dictation.engine': 'keyed',
+  'voice.engine': 'keyed',
+  'speech.engine': 'keyed',
+  'call.bubble': 'single',
+  'call.sphere.style': 'keyed',
 };
 
 const FALLBACK: BundledIdentity = {
@@ -158,9 +166,9 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
   '@timon/ui-layout': identity(['layout', 'widget'], { slots: ['root', 'cockpit.widget'], declares: LAYOUT_DECLARES }),
   '@timon/ui-theme': identity('theme', { slots: ['theme', 'settings.section'] }),
   '@timon/backends': identity('behavior', { slots: ['settings.section', 'settings.provider.section', 'model.picker', 'providers.cli', 'providers.row'] }),
-  // No chat card left: Files, Skills and MCP are `@timon/files-widget`,
-  // `@timon/skills-widget` and `@timon/mcp-widget` (TODO #356, #357), which
-  // still read the routes served here.
+  // No chat card left: Files, Skills and MCP are the packages `files-widget`,
+  // `skills-widget` and `mcp-widget` (TODO #356, #357), which still read the
+  // routes served here.
   '@timon/agents': identity(['page', 'widget'], {
     route: '/agents',
     // `agent.mascot`: the meerkat, default occupant of the boot slot.
@@ -172,90 +180,13 @@ export const BUNDLED_IDENTITY: Readonly<Record<string, BundledIdentity>> = Objec
     // `skills.*`: who receives a skill, and the agents it can be given to.
     slots: ['nav.item', 'cockpit.widget', 'settings.agenttrash', 'agent.mascot', 'agent.lookstyler', 'agent.folders', 'agents.view', 'agents.canvas.style', 'agents.action.menu', 'agents.workspace.selector', 'agents.node.card', 'items.tile', 'items.row', 'items.page', 'skills.recipients', 'skills.holders', 'connectors.access'],
   }),
-  '@timon/company': page('/company', ['page', 'agents.view']),
-  // The Projects view of `/agents`, picked in the page's view selector.
-  '@timon/agents-projects': page('/agents?view=projects', ['agents.view']),
-  // The view and its rail of bots, a card `/bots` shows in an island of its
-  // own and that can be dropped on any view.
-  '@timon/bots': identity(['page', 'widget'], { route: '/bots', slots: ['nav.item', 'page', 'cockpit.widget'] }),
-  // The chat's Files card, its own plugin so that `widget:files-widget` opens
-  // it and nothing else does (TODO #356). `-widget`: a plugin that is only the
-  // card of a rail, not the system it shows (`docs/PLUGINS.md`).
-  '@timon/files-widget': widget(['chat.left.widget']),
-  // The chat's Skills and MCP cards, same reasoning (TODO #357).
-  '@timon/skills-widget': widget(['chat.right.widget']),
-  '@timon/mcp-widget': widget(['chat.right.widget']),
-  // The official connectors: a section at the head of the MCP tab, and the
-  // `apps.card` slot its cards are painted by. `/apps` is gone (it redirects).
-  '@timon/mcp-apps': identity('behavior', { slots: ['mcp.featured', 'apps.card'] }),
-  // Accounts and tokens only for now: its page comes with the interface step.
-  '@timon/google-connector': identity('behavior'),
   '@timon/missions': identity(['page', 'widget'], { route: '/missions', slots: ['nav.item', 'cockpit.widget', 'chat.media', 'chat.fence', 'chat.elicitation'] }),
-  // No menu entry of its own any more: `/projects` redirects to the Projects
-  // view of `/agents`. The route stays named, so a grant written for it
-  // (`page:/projects`) still opens the module's card.
-  '@timon/projects': identity(['page', 'widget'], { route: '/projects', slots: ['cockpit.widget'] }),
-  // The bell (top bar) and the same list as a movable card.
-  '@timon/notifications': identity(['page', 'widget'], { route: '/notifications', slots: ['cockpit.widget'] }),
-  '@timon/web-push': identity('behavior'),
-  '@timon/chrome-extension': identity('behavior'),
-  '@timon/memory': page('/memory'),
-  // The "TO DO" column has been its own since volet 2/4: it occupies the
-  // `kanban.column` socket it declares, as any plugin would. Volet
-  // 4/4 adds the two tiles of the notebook — hence `widget` as a second
-  // `kind`, and `cockpit.widget` among its sockets.
-  '@timon/kanban': identity(['page', 'widget'], {
-    route: '/kanban',
-    slots: ['nav.item', 'kanban.column', 'cockpit.widget', 'task.form', 'kanban.card', 'todo.form', 'kanban.todo.landing', 'kanban.job.dialog', 'forge.publish.dialog', 'forge.conflict.dialog', 'kanban.pull.dialog', 'kanban.pipeline.editor', 'project.settings'],
-  }),
-  // Occupies the TO DO detail of the Kanban with the outcome block, nothing else.
-  '@timon/todo-outcomes': identity('behavior', { slots: ['kanban.todo.detail'] }),
-  // Worktrees, review and merge of code tasks: no surface left. Its `/git`
-  // page is gone (c69d708b), its Git cards moved to `@timon/git` (TODO #275)
-  // and its Files card to `@timon/files-widget` (TODO #311, #356).
-  '@timon/kanban-code': identity('behavior'),
-  // Git status and Git remote cards of the chat rails (TODO #275), and the
-  // git line of a project's card and panel (`project.signal`).
-  '@timon/git': widget(['chat.left.widget', 'chat.right.widget', 'project.signal']),
-  // The Triggers page (TODO #216) is the former Routines page, renamed:
-  // `/routines` stays a route (it redirects there), so a grant written for it
-  // still names something, and the routines half stands in for the page when
-  // `@timon/triggers` is off.
-  '@timon/triggers': page('/triggers'),
-  '@timon/routines': page('/routines'),
-  '@timon/workflows': identity(['widget', 'page'], { route: '/workflows', slots: ['nav.item', 'cockpit.widget'] }),
-  '@timon/dreams': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/dreams' }),
-  '@timon/agent-chat': widget(),
-  '@timon/resources-guard': identity('behavior'),
-  '@timon/vault': identity(['widget', 'page'], { slots: ['nav.item', 'cockpit.widget'], route: '/brain' }),
-  // Each also paints its line on a project's card and panel (`project.signal`).
-  '@timon/grepai': widget(['project.signal']),
-  '@timon/docker-supervision': widget(['chat.right.widget', 'project.signal']),
-  '@timon/browser-embedded': identity('behavior'),
-  // The record button and its pill in the browser's address bar, the review drawer over the page.
-  '@timon/browser-recording': identity('behavior', { slots: ['browser.toolbar', 'browser.drawer'] }),
-  // The ✎ button and its pill, the annotation drawer, and the layer that points and highlights on the PWA's picture.
-  '@timon/browser-annotations': identity('behavior', { slots: ['browser.toolbar', 'browser.drawer', 'browser.surface'] }),
-  '@timon/computer-use': identity('behavior'),
-  '@timon/terminal-native': identity('behavior'),
-  '@timon/terminal-web': identity('behavior'),
-  // The chat card arrives with volet 3 of MCPUI: until then, routes and the ui_render tool only.
-  '@timon/ui-documents': identity('behavior', { slots: ['chat.document'] }),
-  '@timon/orchestrator-self': widget(['chat.right.widget']),
   '@timon/web-app': identity('behavior'),
-  '@timon/telegram': identity('behavior'),
-  '@timon/tts': identity('behavior'),
-  '@timon/gpt-live': identity('behavior'),
-  '@timon/video-factory': widget(['chat.right.widget']),
   // Its client half is a source of `notices`: a newer version and the end of this build, as one card;
   // and the default occupant of `updates.dialog`, the update window that card opens.
   '@timon/updates': identity('behavior', { slots: ['notices', 'updates.dialog'] }),
   // Its client half is the default occupant of a catalog card and of a plugin's page in the app.
   '@timon/marketplace': identity('behavior', { slots: ['marketplace.card', 'marketplace.page'] }),
-  // Its client half paints the Privacy pane of the settings.
-  '@timon/telemetry': identity('behavior', { slots: ['settings.section'] }),
-  // Host half only for now: the settings page and the switcher come with its client half (P3d).
-  '@timon/machines': identity('behavior'),
 });
 
 export function bundledIdentity(id: string): BundledIdentity {

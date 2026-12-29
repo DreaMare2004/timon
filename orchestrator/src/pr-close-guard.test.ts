@@ -27,10 +27,11 @@ import { pollOpenIntegrations } from './integration-poller.js';
 import { claimIntegrationBusy, reconcilePullRequest, type PrOpenDeps } from './pr-open.js';
 import { updateProjectIntegration } from './project-integration.js';
 import { notifyIntegrationOutcome } from './wake.js';
-import { registerLandingRoutes } from './plugins-bundled/kanban/landing-routes.js';
-import { registerPrRoutes } from './plugins-bundled/kanban/pr-routes.js';
-import { registerRoutes } from './plugins-bundled/kanban/routes.js';
-import { registerRoutes as registerCodeRoutes } from './plugins-bundled/kanban-code/routes.js';
+import '../tests/helpers/board.js';
+import { registerLandingRoutes } from '../../plugins/kanban/src/landing-routes.js';
+import { registerPrRoutes } from '../../plugins/kanban/src/pr-routes.js';
+import { registerRoutes } from '../../plugins/kanban/src/routes.js';
+import { registerRoutes as registerCodeRoutes } from '../../plugins/kanban-code/src/routes.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
 await import('../tests/helpers/claude-provider.js');
 

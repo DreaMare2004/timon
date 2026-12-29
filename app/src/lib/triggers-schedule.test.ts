@@ -4,7 +4,15 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cronFromDraft, describeCron, draftFromCron, nextRuns, parseCron, switchMode, type ScheduleDraft } from '../plugins-client/triggers/schedule';
+import type * as Schedule from '../../../plugins/triggers/src/schedule';
+import { packagePart } from './package-client-test-dom';
+
+type ScheduleDraft = Schedule.ScheduleDraft;
+let { cronFromDraft, describeCron, draftFromCron, nextRuns, parseCron, switchMode } = {} as typeof Schedule;
+// In a hook, not at the top level: the modules a package source is bound to load after this file.
+test.before(async () => {
+  ({ cronFromDraft, describeCron, draftFromCron, nextRuns, parseCron, switchMode } = await packagePart<typeof Schedule>('triggers', ['schedule.ts']));
+});
 
 test('the five fields are read as cron reads them, anything else is refused', () => {
   assert.deepEqual(parseCron('*/15 9-17 * * 1-5'), {

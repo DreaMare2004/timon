@@ -23,6 +23,8 @@
  * @typedef {import('@timon-ai/sdk/provider').AcpAgentSpec} AcpAgentSpec
  * @typedef {import('@timon-ai/sdk/provider').BuildSpawnOpts} BuildSpawnOpts
  */
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { manifestBackend } from './manifest.js';
 
 const QWEN = manifestBackend('qwen');
@@ -80,13 +82,134 @@ export function qwenApprovalMode(spawn) {
   return Object.hasOwn(APPROVAL_MODES, canonical) ? APPROVAL_MODES[/** @type {keyof typeof APPROVAL_MODES} */ (canonical)] : 'plan';
 }
 
+/**
+ * The names `disallowed_tools` carries (Claude Code's) → Qwen Code's own (`tool-names.ts`, 0.28.4 to
+ * 0.29.3). Qwen Code widens some of them itself: refusing `edit` also removes `write_file` and
+ * `notebook_edit`, and refusing `read_file` also removes `grep_search`, `glob` and `list_directory`.
+ */
+const TOOL_NAMES = Object.freeze({
+  Bash: 'run_shell_command',
+  Read: 'read_file',
+  Write: 'write_file',
+  Edit: 'edit',
+  MultiEdit: 'edit',
+  NotebookEdit: 'edit',
+  Grep: 'grep_search',
+  Glob: 'glob',
+  LS: 'list_directory',
+  WebFetch: 'web_fetch',
+  WebSearch: 'web_search',
+  Agent: 'agent',
+  Task: 'agent',
+  TodoWrite: 'todo_write',
+  AskUserQuestion: 'ask_user_question',
+  Skill: 'skill',
+});
+
+/**
+ * The tools Qwen Code must not declare to the model at all, by its own names: refused only when called,
+ * their definitions still weigh on every request. Only a refusal of the whole tool counts. A rule on
+ * some of its calls (`Bash(rm *)`) must not take the tool away, and an MCP tool (`mcp__…`) is none of
+ * Qwen Code's: both stay with the daemon's gate, which reads the same list.
+ *
+ * @param {BuildSpawnOpts} spawn
+ * @returns {string[]}
+ */
+export function qwenExcludedTools(spawn) {
+  /** @type {Set<string>} */
+  const excluded = new Set();
+  for (const raw of spawn.cfg?.disallowed_tools ?? []) {
+    if (typeof raw !== 'string') continue;
+    const rule = raw.trim();
+    if (Object.hasOwn(TOOL_NAMES, rule)) excluded.add(TOOL_NAMES[/** @type {keyof typeof TOOL_NAMES} */ (rule)]);
+    else if (/^[a-z][a-z0-9_]*$/.test(rule) && !rule.startsWith('mcp__')) excluded.add(rule);
+  }
+  return [...excluded];
+}
+
+/**
+ * The host's own system settings file, where Qwen Code would look for it (`storage-paths-lite.ts`).
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {NodeJS.Platform} [platform]
+ * @returns {string}
+ */
+export function hostSystemSettingsPath(env = process.env, platform = process.platform) {
+  if (env.QWEN_CODE_SYSTEM_SETTINGS_PATH) return env.QWEN_CODE_SYSTEM_SETTINGS_PATH;
+  if (platform === 'darwin') return '/Library/Application Support/QwenCode/settings.json';
+  if (platform === 'win32') return 'C:\\ProgramData\\qwen-code\\settings.json';
+  return '/etc/qwen-code/settings.json';
+}
+
+/** @param {unknown} value @returns {Record<string, unknown>} */
+function record(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? /** @type {Record<string, unknown>} */ (value) : {};
+}
+
+/**
+ * The host's system settings, comments allowed as Qwen Code allows them. A missing or broken file is
+ * no settings: it must not keep the mission from starting.
+ *
+ * @param {string} path
+ * @returns {Record<string, unknown>}
+ */
+function readSystemSettings(path) {
+  try {
+    const text = readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
+    return record(JSON.parse(text.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g, (_, string) => string ?? ' ')));
+  } catch (err) {
+    if (/** @type {NodeJS.ErrnoException} */ (err).code !== 'ENOENT') {
+      console.warn(`[timon] qwen: system settings ${path} cannot be read, the mission starts without them`);
+    }
+    return {};
+  }
+}
+
+/**
+ * Environment that turns off what Qwen Code asks its model on its own after every answer: a follow-up
+ * suggestion nobody reads in a mission, and its automatic memory, when Timon has its own. Each one sends
+ * the conversation again, and holds a local engine that serves one request at a time.
+ *
+ * No flag does it, and the user's and the project's `.qwen/settings.json` are theirs: the settings go in
+ * a file of the mission's temporary folder, given as Qwen Code's system settings, which win over both.
+ * That file replaces the host's own, so it carries what the host set there. Qwen Code also looks for
+ * `system-defaults.json` next to it: the host's is named when there is one.
+ *
+ * @param {BuildSpawnOpts} spawn
+ * @returns {Record<string, string>}
+ */
+export function qwenSessionEnv(spawn) {
+  if (!spawn.tmpDir) return {};
+  const hostPath = hostSystemSettingsPath();
+  const host = readSystemSettings(hostPath);
+  const settings = {
+    ...host,
+    ui: { ...record(host.ui), enableFollowupSuggestions: false },
+    memory: { ...record(host.memory), enableManagedAutoMemory: false, enableManagedAutoDream: false },
+  };
+  mkdirSync(spawn.tmpDir, { recursive: true });
+  const settingsPath = join(spawn.tmpDir, 'qwen-system-settings.json');
+  // The mission writes in this folder: a link it left there must not lead the daemon's write elsewhere.
+  rmSync(settingsPath, { recursive: true, force: true });
+  writeFileSync(settingsPath, JSON.stringify(settings, null, 2), { flag: 'wx', mode: 0o600 });
+  const defaultsPath = join(dirname(hostPath), 'system-defaults.json');
+  return {
+    QWEN_CODE_SYSTEM_SETTINGS_PATH: settingsPath,
+    ...(!process.env.QWEN_CODE_SYSTEM_DEFAULTS_PATH && existsSync(defaultsPath) ? { QWEN_CODE_SYSTEM_DEFAULTS_PATH: defaultsPath } : {}),
+  };
+}
+
 /** @type {AcpAgentSpec} */
 export const QWEN_AGENT = Object.freeze({
   id: 'qwen',
   // The approval mode always comes with the launch (`launchArgs`): left out, a `yolo` in the user's
   // `tools.approvalMode` would run every tool unasked.
   args: ['--acp'],
-  launchArgs: (spawn) => ['--approval-mode', qwenApprovalMode(spawn)],
+  launchArgs: (spawn) => {
+    const excluded = qwenExcludedTools(spawn);
+    return ['--approval-mode', qwenApprovalMode(spawn), ...(excluded.length ? ['--exclude-tools', excluded.join(',')] : [])];
+  },
+  env: qwenSessionEnv,
   permissionsByAgent: false,
   // The same table as the session mode, should a session reopen in another one (`session/load`).
   sessionModes: APPROVAL_MODES,

@@ -1,0 +1,60 @@
+{
+  "slug": "cartesia",
+  "name": "Cartesia",
+  "publisher": "Cartesia",
+  "category": "automation",
+  "tagline": {
+    "en": "Speech, voices and voice agents",
+    "fr": "Synthèse vocale, voix et agents vocaux"
+  },
+  "description": {
+    "en": "Lets your agents turn text into speech, transcribe audio, pick or clone voices, and build and test Cartesia voice agents. The agent can place calls, provision phone numbers, and delete voices, agents and documents. Usage is billed to your Cartesia account.",
+    "fr": "Vos agents transforment un texte en voix, transcrivent de l’audio, choisissent ou clonent des voix, et créent et testent des agents vocaux Cartesia. L’agent peut passer des appels, activer des numéros et supprimer voix, agents et documents. L’usage est facturé sur votre compte."
+  },
+  "examples": {
+    "en": [
+      "Read this text aloud in a warm English voice",
+      "Transcribe this audio recording",
+      "Build a voice agent that books appointments, and give me the link to try it"
+    ],
+    "fr": [
+      "Lis ce texte à voix haute avec une voix française chaleureuse",
+      "Transcris cet enregistrement audio",
+      "Crée un agent vocal qui prend des rendez-vous et donne-moi le lien pour l’essayer"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.cartesia.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.cartesia.ai",
+    "privacy": "https://www.cartesia.ai/legal/privacy",
+    "terms": "https://www.cartesia.ai/legal/terms"
+  },
+  "registry": {
+    "name": "ai.cartesia/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Ca",
+    "color": "#309D4B",
+    "logo": {
+      "viewBox": "0 -3.54 89.13 89.13",
+      "paths": [
+        {
+          "d": "M89.1256 28.6346V51.252H77.9183L76.4474 49.2161L72.9215 44.3358L70.5208 41.0131L66.4165 35.3331L67.6578 41.0131L69.4514 49.2161L69.8956 51.252L71.245 57.4192L72.9215 65.092L73.0376 65.6225L74.8301 73.8241L76.6237 82.0274H51.3153L49.5216 73.8241L48.6137 69.6692L47.7291 65.6225L45.9355 57.4192L44.5874 51.252L43.2394 57.4192L41.4457 65.6225L40.5122 69.8934L39.6532 73.8241L37.8595 82.0274H12.5021L14.2958 73.8241L16.0393 65.8445V65.8435L16.2042 65.7215L16.339 65.6225L24.3069 59.7214L27.4162 57.4192L32.4095 53.7207L35.7439 51.252H0V28.6346H24.1731L24.3069 28.0255L25.0544 24.6081L26.8469 16.405L28.6406 8.2019L30.4331 0H58.6925L60.485 8.2019L60.8605 9.9186L56.7162 12.9875L52.1007 16.405L48.6137 18.9878L41.0246 24.6081L40.5122 24.987L35.5868 28.6346H89.1256Z",
+          "fill": "#F4F4F1"
+        }
+      ],
+      "source": "https://www.cartesia.ai/favicon.svg"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted on 2026-12-26"
+  }
+}

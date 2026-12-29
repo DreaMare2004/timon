@@ -1,8 +1,8 @@
 /**
  * The words a line of state is read in. `Signal` is the one sentence the
- * panel shows for the code index, git and the containers, in the card's
- * words (`agentsGrid.*`); `PastilleTone` the colour the card gave each of
- * them, which a line's picto takes.
+ * panel shows for git, in the card's
+ * words (`agentsGrid.*`); `PastilleTone` the colour the card gave it,
+ * which a line's picto takes.
  */
 
 import type { ProjectSignalLineTone } from '@/components/project-signal/signal-line';

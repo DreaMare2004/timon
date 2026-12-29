@@ -18,10 +18,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative, resolve, sep, extname } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { officialPackages } from './official-packages.mjs';
 import { checkedManifests, isCheckedManifest, npmScriptProblem } from './portability-npm-scripts.mjs';
 
 const ROOT = join(fileURLToPath(import.meta.url), '..', '..');
-const TREES = ['orchestrator/src', 'orchestrator/tests', 'app/src', 'desktop/src', 'packages/sdk/src', 'packages/sdk/scripts', 'packages/provider-testing/src', 'packages/provider-testing/scripts', 'packages/plugin-check/src', 'packages/plugin-check/scripts'];
+const TREES = ['orchestrator/src', 'orchestrator/tests', 'app/src', 'desktop/src', 'packages/sdk/src', 'packages/sdk/scripts', 'packages/provider-testing/src', 'packages/provider-testing/scripts', 'packages/plugin-check/src', 'packages/plugin-check/scripts', 'packages/messaging-kit/src', 'packages/messaging-kit/testing', 'packages/messaging-kit/example/src', ...officialPackages().map((name) => `plugins/${name}/src`)];
 const EXT = new Set(['.ts', '.tsx', '.mts', '.js', '.mjs']);
 const HOST_DIR = join('orchestrator', 'src', 'host') + sep;
 const PRAGMA = /\/\/\s*portability:/;

@@ -32,7 +32,7 @@ import { dbApi } from '../db.js';
 import { DEFAULT_COMPUTER_USE_EXCLUDED_APPS } from '../agent-config.js';
 import { loosestComputerUseMode, stricterComputerUseMode, type ComputerUseMode } from '../computer-use-mode.js';
 import { callNativeComputer, computerErrorBody, NativeComputerError } from '../native-computer-provider.js';
-import { commandTimeout, isComputerCommand, isGuardedComputerCommand, journalArgs, parseGuardedComputerCommand, SCHEMAS } from '../plugins-bundled/computer-use/routes.js';
+import { commandTimeout, isComputerCommand, isGuardedComputerCommand, journalArgs, parseGuardedComputerCommand, SCHEMAS } from '../computer-use/commands.js';
 import { machineRequest, type MachineResolver } from './client.js';
 import { pendingConsentAgents, recordConsentRequest } from './computer-consent.js';
 import {
@@ -459,7 +459,7 @@ export class ComputerHostRelay {
 
 let running: ComputerHostRelay | null = null;
 
-/** Started by the `@timon/machines` module; the returned function stops it. */
+/** Started by the `machines` package; the returned function stops it. */
 export function startComputerHost(opts: ComputerHostOptions = {}): () => void {
   running?.stop();
   const relay = new ComputerHostRelay(opts);

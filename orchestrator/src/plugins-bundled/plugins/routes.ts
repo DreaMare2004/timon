@@ -25,7 +25,7 @@ import { z } from 'zod';
 import { bundleRouter } from '../../plugins/bundles.js';
 import { registerInstallRoutes } from './install-routes.js';
 import { registerDeveloperModeRoutes } from './developer-routes.js';
-import { registerUninstallRoutes } from './uninstall-routes.js';
+import { registerUninstallRoutes, reinstallable } from './uninstall-routes.js';
 import { registerProviderRoutes } from './provider-routes.js';
 import { registerAcpRegistryRoutes } from './acp-registry-routes.js';
 import { registerPluginPermissionRoutes } from './permission-routes.js';
@@ -40,8 +40,8 @@ import { dbApi } from '../../db.js';
 import { isSealed } from '../../secrets/box.js';
 import { sealPluginKvValue } from '../../secrets/plugins.js';
 import { forbidden, rejectIfDenied, rejectIfNotSuperadmin, viewerFromRequest, isPersonAuth } from '../../users/identity.js';
-import { filterGallery, pluginVisible, thirdPartyPluginVisible } from '../../users/surfaces.js';
-import { LicenseCapabilityError } from '../../license/capabilities.js';
+import { AGENTS_VIEW, filterGallery, paintsOnlyProjectLines, pluginVisible, PROJECT_LINE, thirdPartyPluginVisible } from '../../users/surfaces.js';
+import { LicenseCapabilityError } from '../../license/index.js';
 import { collectUsage } from '../../usage.js';
 import {
   PluginWebhookSecretError, pluginWebhookStatus, revokePreviousPluginWebhookSecret, rotatePluginWebhookSecret,
@@ -68,7 +68,13 @@ function pluginKindsOf(req: { app: { get(key: string): unknown; set(key: string,
   // `list()`, not `publicPlugins()`: this runs on every asset request (a
   // gallery page fires one per card), and building the public shape of every
   // installed plugin to read one `kind` would pay N times for one lookup.
-  return loader.list().find((s) => s.id === id)?.manifest?.kind ?? [];
+  const manifest = loader.list().find((s) => s.id === id)?.manifest;
+  return manifest ? [
+    ...manifest.kind,
+    ...(manifest.route ? [`page:${manifest.route}`] : []),
+    ...(paintsOnlyProjectLines(manifest.client?.slots ?? []) ? [PROJECT_LINE] : []),
+    ...(manifest.client?.slots.includes(AGENTS_VIEW) ? [AGENTS_VIEW] : []),
+  ] : [];
 }
 
 function settingKvKey(key: string): string {
@@ -108,7 +114,8 @@ export function registerRoutes(router: Router): void {
 
   router.get('/api/plugins', (req, res) => {
     const viewer = viewerFromRequest(req);
-    res.json({ plugins: filterGallery(galleryPlugins(loaderFromApp(req.app)), viewer) });
+    // `removed`: apart from the list, since a removed plugin is not a switched-off one.
+    res.json({ plugins: filterGallery(galleryPlugins(loaderFromApp(req.app)), viewer), removed: reinstallable(req) });
   });
 
   router.get('/api/plugins/:id', (req, res) => {

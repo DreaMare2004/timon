@@ -91,7 +91,7 @@ import {
   MAX_HASH_BYTES, scriptPreviews, scriptsChanged, type ScriptCheck, type ScriptPreview, type ScriptPreviews,
 } from './script-preview.js';
 import type { PushFanoutResult } from './notifications.js';
-import { ownerCanPaste, pasteReply, shellCommandOf, takeCommandGrant } from './plugins-bundled/terminal-web/command-requests.js';
+import { ownerCanPaste, pasteReply, shellCommandOf, takeCommandGrant } from './command-requests/requests.js';
 import { listElicitations } from './elicitations.js';
 import { emitQuestionEvent, type FormQuestionKind, type FormQuestionSnapshot, type QuestionActor, type QuestionSnapshot } from './question-bus.js';
 import { formMessageOf, postAgentMessage, withoutFormMessage } from './chat-post.js';
@@ -231,6 +231,11 @@ type Pending = {
   script_too_large?: string[];
   /** Cf. `RequestInput.crossProject`: the other projects' files this call would write. */
   cross_project?: readonly { project: string; path: string }[];
+  /** The message a form was opened with. It is posted in the thread, not drawn in
+   *  the card: a voice that reads the form aloud starts with it. */
+  form_message?: string;
+  /** Cf. `RequestInput.relaysDeny`. */
+  relaysDeny?: boolean;
   created_at: number;
   /** Auto-deny delay ACTUALLY applied (0 = never). May be extended along the
    *  way if the push reaches a device — cf. `adaptTimeoutToPush`. */
@@ -278,11 +283,12 @@ function resolvedKey(missionId: string, toolUseId: string): string {
 }
 
 /** A pending card as it can be shown: no callback, no host path. */
-type PendingView = Omit<Pending, 'resolve' | 'onPaste' | 'script_checks' | 'acp' | 'script_too_large'>;
+type PendingView = Omit<Pending, 'resolve' | 'onPaste' | 'script_checks' | 'acp' | 'script_too_large' | 'relaysDeny'>;
 
 function viewOf(p: Pending): PendingView {
   const {
-    resolve: _, onPaste: _onPaste, script_checks: _checks, acp: _acp, script_too_large: _large, personOnly: _personOnly, ...rest
+    resolve: _, onPaste: _onPaste, script_checks: _checks, acp: _acp, script_too_large: _large, personOnly: _personOnly,
+    relaysDeny: _relaysDeny, ...rest
   } = p;
   return rest;
 }
@@ -294,6 +300,36 @@ export function listPending(missionId?: string): PendingView[] {
     out.push(viewOf(p));
   }
   return out;
+}
+
+/** A form a mission waits on, as the delivery of a message sees it. */
+export type PendingForm = {
+  id: string;
+  /** Its waiter hands a refusal's text to the agent, and is still there to do it. */
+  relaysDeny: boolean;
+};
+
+/**
+ * The forms a mission waits on (`question`, `kanban_plan`), oldest first. Never
+ * an Allow/Deny card: what somebody writes is neither consent nor a refusal.
+ */
+export function pendingForms(missionId: string): PendingForm[] {
+  return [...PENDING.values()]
+    .filter((p) => p.mission_id === missionId && p.tool_name === 'ask_user')
+    .sort((a, b) => a.created_at - b.created_at)
+    .map((p) => ({ id: p.id, relaysDeny: p.relaysDeny === true && !DETACH_TIMERS.has(p.id) }));
+}
+
+/**
+ * Closes forms because the person wrote to the agent instead of answering. The
+ * agent gets a result that says so. `carried`: the message, for the one form
+ * whose result is the way it reaches the agent.
+ */
+export function setAsideForms(forms: readonly PendingForm[], by: QuestionActor, carried?: { id: string; message: string }): void {
+  for (const { id } of forms) {
+    const message = carried?.id === id ? formSetAsideBy(carried.message) : DENY_REASONS.formSetAside;
+    resolvePermission(id, { behavior: 'deny', message }, 'user_message', by);
+  }
 }
 
 /**
@@ -524,6 +560,15 @@ export const DENY_REASONS = {
     + 'of your request: they saw the questions and did not decide. Rephrase more simply, or '
     + 'proceed while clearly stating the assumption you are making for lack of an answer.',
   /**
+   * The human wrote (or said) something while the form was open. Nothing was
+   * chosen: reading an answer into it would be inventing one. Their message
+   * reaches the agent on its own, right behind this result.
+   */
+  formSetAside:
+    'The person did not answer the form: they wrote you a message instead, and it follows in this '
+    + 'conversation. The form is closed. This is neither a refusal nor a choice among your options. '
+    + 'Read their message and act on it; ask again only if you still need the answer.',
+  /**
    * The card existed but the UI could not render the form (payload missing at
    * display time) and the human asked for the agent to re-ask. They never saw
    * the questions.
@@ -539,6 +584,16 @@ export const DENY_REASONS = {
 } as const;
 
 /**
+ * `DENY_REASONS.formSetAside` for an agent that has no other way to read the
+ * message before its turn ends: the message itself is in the result.
+ */
+export function formSetAsideBy(message: string): string {
+  return 'The person did not answer the form: they wrote you the message below instead. The form is closed. '
+    + 'This is neither a refusal nor a choice among your options. Read their message and act on it now, it will '
+    + `not be sent again; ask again only if you still need the answer.\n\nTheir message:\n${message}`;
+}
+
+/**
  * Origin of a decision: WHICH action, in WHICH view. Without this trace, there
  * was no way to know afterwards whether the incident's card had even been
  * rendered — that is what made the diagnosis impossible. Persisted in the
@@ -551,6 +606,8 @@ export const DECISION_ORIGINS = [
   'ui_form_cancel',
   /** ask_user card displayed WITHOUT its payload → the human asked to re-ask. */
   'ui_form_unrenderable',
+  /** The human sent a message while the form was open: nobody answered it. */
+  'user_message',
   /** Generic Allow/Deny card — "Allow" button. */
   'ui_card_allow',
   /** Generic Allow/Deny card — "Deny" button. */
@@ -793,6 +850,11 @@ export type RequestInput = {
    * waits for a reconnecting shim.
    */
   retireAtOnce?: boolean;
+  /**
+   * The waiter gives the agent the text of a refusal, word for word (the MCP
+   * shim, whose tool result it is). A session driver may only answer "closed".
+   */
+  relaysDeny?: boolean;
   /** Requires an authenticated person and expires with the original call. */
   personOnly?: { expiresAt: number };
   /**
@@ -1373,6 +1435,8 @@ export function requestPermission(input: RequestInput): Promise<PermissionDecisi
       ...(remembers && input.acp ? { acp: input.acp } : {}),
       ...(scripts?.tooLarge.length ? { script_too_large: scripts.tooLarge } : {}),
       ...(crossProject ? { cross_project: crossProject.map((w) => ({ project: w.project, path: w.path })) } : {}),
+      ...(formMessage && 'text' in formMessage ? { form_message: formMessage.text } : {}),
+      ...(input.relaysDeny ? { relaysDeny: true } : {}),
       created_at: Date.now(),
       timeout_ms: timeoutMs,
       resolve,

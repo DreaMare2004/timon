@@ -93,9 +93,14 @@ export type BuiltinDeclarations = Omit<ProviderDeclarations, 'binary'> & {
   readonly seedsMainAgent?: true;
   /**
    * How the first-run screen shows the CLI: a short name and its place among the cards. `suggested` is
-   * the one offered when none is installed (the one Timon can install unattended).
+   * the one offered when none is installed (the one Timon can install unattended). `featured`: one of
+   * the few AIs the "Choose your AI" screen shows before "See more", in that order, under the name the
+   * public knows (`ChatGPT`, which the Codex CLI runs).
    */
-  readonly setupCard?: { readonly label: string; readonly order: number; readonly suggested?: true };
+  readonly setupCard?: {
+    readonly label: string; readonly order: number; readonly suggested?: true;
+    readonly featured?: { readonly label: string; readonly order: number };
+  };
   /**
    * The model-name fragments the UI recognises this provider's models by, for the logo of a model
    * listed by an aggregator (a `kimi-…` served under another sign): first fragment found, in the order
@@ -175,7 +180,10 @@ const ProductBackendSchema = z.object({
   signInThen: COMMAND.optional(),
   signInEnv: z.object({ linux: SIGN_IN_VARS.optional(), darwin: SIGN_IN_VARS.optional() }).strict().optional(),
   seedsMainAgent: z.literal(true).optional(),
-  setupCard: z.object({ label: LABEL, order: z.number().int(), suggested: z.literal(true).optional() }).strict().optional(),
+  setupCard: z.object({
+    label: LABEL, order: z.number().int(), suggested: z.literal(true).optional(),
+    featured: z.object({ label: LABEL, order: z.number().int() }).strict().optional(),
+  }).strict().optional(),
   modelBrands: z.array(z.object({ match: LABEL, brand: LABEL }).strict()).max(16).optional(),
   readOnlyTools: z.literal(true).optional(),
   minimalContext: z.literal(true).optional(),

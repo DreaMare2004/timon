@@ -82,7 +82,7 @@ A route is the path of the page on this site (`/usage/cli`); a `.md` suffix or a
 
 ## Workflows
 
-`timon workflow` drives the workflows of the Workflows module from a terminal: graphs of nodes (agents, conditions, waits…) that run from a **published** version.
+`timon workflow` drives the workflows of the Workflows plugin from a terminal: graphs of nodes (agents, conditions, waits…) that run from a **published** version.
 
 ```bash
 timon workflow list                         # the workflows you can see

@@ -7,6 +7,8 @@ sidebar_position: 4.9
 
 Timon reads only the folders you declare. Nothing is detected on its own: with no vault declared, Brain is empty and says so.
 
+Brain is a plugin that ships with Timon: you can [uninstall it](find-and-install-plugins.md#uninstall-a-plugin) and reinstall it. Your list of vaults is kept.
+
 ## Declare vaults
 
 You can keep as many vaults as you like, for example a personal one and one per client. Each has a name and a folder.

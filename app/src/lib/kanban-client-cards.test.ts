@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { waitUntil } from './test-wait';
 import test from 'node:test';
+import { boardSource } from './kanban/board-test-dom';
 
 /**
  * The Kanban card as rendered by the real `KanbanClient`: the agent's own
@@ -67,7 +68,7 @@ test('a card shows its agent, model, idea tags, schedule and dependency counts',
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const { resetSlotsForTests } = await import('./plugin-host/slots');
   resetSlotsForTests();
-  const { KanbanClient } = await import('../plugins-client/kanban/kanban-page');
+  const { KanbanClient } = await boardSource('kanban-page');
 
   const router = { bfcacheId: 'test', back() {}, forward() {}, refresh() {}, prefetch() {}, push() {}, replace() {} };
   const root = createRoot(document.getElementById('root')!);

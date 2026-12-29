@@ -23,11 +23,7 @@
       "removeFilter": "Remove the filter {name}",
       "clearAll": "Clear all",
       "showResults": "See the results",
-      "server": { "title": "An MCP server", "text": "Paste an address or a command" },
-      "file": { "title": "A plugin file", "text": "From this device" },
-      "modules": { "title": "Timon's modules", "text": "Turn a part of Timon on or off" },
-      "skill": { "title": "A new skill", "text": "Write how you do something" },
-      "import": { "title": "Import skills", "text": "Copy those of your other tools" }
+      "file": { "title": "A plugin file", "text": "From this device" }
     },
     "categories": {
       "ai": { "name": "AI providers", "text": "Connect your subscriptions and keys. Your agents run on them." },
@@ -41,7 +37,10 @@
       "productivity": { "name": "Productivity", "text": "Documents, tasks and the tools of the day." },
       "data": { "name": "Data", "text": "Databases, figures and what you measure." },
       "design": { "name": "Design", "text": "Mock-ups, images and the tools of designers." },
-      "payments": { "name": "Payments", "text": "Billing, subscriptions and money." },
+      "payments": { "name": "Finance", "text": "Payments, accounting and back office." },
+      "marketing": { "name": "Marketing and sales", "text": "Customers, email, social media and support." },
+      "research": { "name": "Research", "text": "Web search, data collection, SEO and knowledge." },
+      "automation": { "name": "Automation", "text": "Workflows and tools for your agents." },
       "other": { "name": "Others", "text": "Everything that fits nowhere else." }
     },
     "pieces": {
@@ -87,7 +86,7 @@
       "create": "Create a skill",
       "import": "Import",
       "importSubtitle": "Skills of other tools on this computer. Copy one into {brand} to give it to your agents.",
-      "none": "No skills yet. Create one with “Create a skill”: it is stored at {path}.",
+      "none": "No skills yet. Create one with “Write it yourself”: it is stored at {path}.",
       "noneHere": "No skill here yet.",
       "originLabel": "Origin",
       "origin": {

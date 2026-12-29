@@ -7,13 +7,16 @@
  */
 import type { CSSProperties, ReactElement } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Plug, ScrollText, Users } from 'lucide-react';
+import { ScrollText, Users } from 'lucide-react';
 import { glyphOf } from '@/components/agent-avatar';
+import { MarkPicture, PICTURE_TILE } from '@/components/app-card/app-card';
 import { t } from '@/lib/i18n';
 import { ITEMS_PAGE_SLOT, ITEMS_ROW_SLOT, ITEMS_TILE_SLOT } from '@/lib/plugin-host/slots';
 import { cn } from '@/lib/utils';
+import { BackLine } from '../area-nav';
 import { CardShell, KindTag } from '../card-shell';
-import { HeadingBar, TileOnCover } from '../cover-heading';
+import { TOUCH_TARGET } from '../column';
+import { HeadingActions, HeadingBar, HeadingTitle, TileOnCover } from '../cover-heading';
 import { FaceRow } from '../face-row';
 import { itemLook } from '../icon-look';
 import { LOGO_TILE, Piece } from '../pieces';
@@ -49,26 +52,25 @@ export function ProductItemTile(): ReactElement | null {
       <span
         aria-hidden
         data-item-tile={tile.id}
-        className={cn('grid shrink-0 place-items-center rounded-[26%] font-semibold', LOGO_TILE, box, letters)}
+        className={cn('grid shrink-0 place-items-center rounded-[26%] font-semibold', tile.logo.image ? PICTURE_TILE : LOGO_TILE, box, letters)}
         style={{ backgroundColor: look.fill, color: look.ink }}
       >
         {tile.logo.mark ? (
           <svg viewBox={tile.logo.mark.viewBox} className={glyph} focusable="false">
             {tile.logo.mark.paths.map((path, index) => <path key={index} d={path.d} fill={path.fill ?? look.ink} />)}
           </svg>
-        ) : tile.logo.monogram}
+        ) : tile.logo.image ? <MarkPicture src={tile.logo.image} /> : tile.logo.monogram}
       </span>
     );
   }
-  const Icon = tile.kind === 'skill' ? ScrollText : Plug;
   return (
     <span
       aria-hidden
       data-item-tile={tile.id}
-      className={cn('timon-plugin-tile grid shrink-0 place-items-center rounded-[26%]', box)}
+      className={cn('timon-plugin-tile grid shrink-0 place-items-center rounded-[26%] font-semibold', box, letters)}
       style={{ '--tile-h': tile.hue } as CSSProperties}
     >
-      <Icon className={glyph} />
+      {tile.kind === 'skill' ? <ScrollText className={glyph} /> : glyphOf(tile.name)}
     </span>
   );
 }
@@ -191,18 +193,11 @@ export function ProductItemPage(): ReactElement | null {
   const { item, tabs, tab } = page;
   return (
     <div data-item-page={item.id} data-kind={item.kind}>
-      <button
-        type="button"
-        onClick={page.back.run}
-        className="-ml-1.5 inline-flex h-8 items-center gap-1.5 rounded-lg pl-1.5 pr-2.5 text-[13px] text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden />
-        {page.back.label}
-      </button>
-      <div className="mt-3">{page.cover}</div>
+      <BackLine label={page.back.label} onBack={page.back.run} />
+      <div className="mt-4">{page.cover}</div>
       <HeadingBar>
         <TileOnCover>{page.tile}</TileOnCover>
-        <div className="min-w-0 flex-1 basis-[200px] pt-11">
+        <HeadingTitle>
           <h1 className="m-0 break-words text-[26px] font-semibold leading-tight -tracking-[0.018em] max-[680px]:text-[22px]">{item.name}</h1>
           {(item.author || item.usedBy.length > 0) && (
             <p className="m-0 mt-1 flex flex-wrap gap-x-3 text-[13px] text-muted-foreground">
@@ -210,8 +205,8 @@ export function ProductItemPage(): ReactElement | null {
               {item.usedBy.length > 0 && <span>{item.usedBy.map((agent) => agent.name).join(', ')}</span>}
             </p>
           )}
-        </div>
-        {page.action && <div className="flex items-center gap-2 pt-11 max-[680px]:w-full max-[680px]:pt-0">{page.action}</div>}
+        </HeadingTitle>
+        {page.action && <HeadingActions>{page.action}</HeadingActions>}
       </HeadingBar>
       {item.description && <p className="m-0 mt-4 max-w-[70ch] break-words text-[15px]">{item.description}</p>}
       {item.note && <p className="m-0 mt-3 rounded-lg bg-warning/10 px-3 py-2 text-[13px] text-warning">{item.note}</p>}
@@ -226,6 +221,7 @@ export function ProductItemPage(): ReactElement | null {
               onClick={() => page.selectTab(entry.id)}
               className={cn(
                 'inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-[13.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                TOUCH_TARGET,
                 tab === entry.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-card hover:text-foreground',
               )}
             >

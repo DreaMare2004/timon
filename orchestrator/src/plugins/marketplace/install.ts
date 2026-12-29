@@ -35,6 +35,7 @@ import { PluginSourceError, type PluginInstallSources, type PluginPreview } from
 import { ArchiveError } from './archive.js';
 import { CatalogError } from './client.js';
 import type { CatalogIndexPayload, IndexPlugin, IndexVersion, MarketplaceChannel } from './contract.js';
+import { licensedArchive } from './licensed.js';
 import { ProDownloadError, type ProRefusalCode } from './pro-download.js';
 import { subjectOfIndexVersion, type RevocationSubject, type RevocationVerdict } from './revocation.js';
 
@@ -189,7 +190,7 @@ export type CatalogInstallerDeps = {
   revocations: OfferContext['revocations'];
   /** `MarketplaceClient.archive`: the bytes at `url`, `max` at most. */
   download: (url: string, max: number) => Promise<Buffer>;
-  /** The archive of a Pro version (`fetchProArchive`); absent, no Pro plugin is downloaded. */
+  /** The archive of a Pro version, or of one served under licence (`LicensedCatalog.archive`); absent, none is downloaded. */
   downloadPro?: (entry: IndexVersion) => Promise<Buffer>;
   /** The module's switch and `TIMON_OFFLINE`, read at every call. */
   online: () => boolean;
@@ -276,7 +277,7 @@ export class CatalogInstaller {
     if (refusal) throw new CatalogInstallError(422, refusal.code, refusal.message, refusal.requires);
     if (entry.size > this.deps.maxArchiveBytes) throw new CatalogInstallError(413, 'too-large', `${id}@${entry.version} is larger than an archive Timon installs`);
 
-    const bytes = plugin.access === 'pro' ? await this.downloadPro(entry) : await this.download(entry);
+    const bytes = plugin.access === 'pro' || licensedArchive(entry.url) ? await this.downloadPro(entry) : await this.download(entry);
     if (bytes.length !== entry.size) throw new CatalogInstallError(422, 'size-mismatch', `the archive of ${id}@${entry.version} is not the size the catalog announced`);
     const digest = sha256(bytes);
     // The bytes were only in memory: refused here, nothing of them remains.

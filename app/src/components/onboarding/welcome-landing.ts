@@ -10,9 +10,12 @@ import { authLanding } from '@/lib/auth-landing';
 import { forgetAllChatMissions } from '@/lib/chat-mission-cache';
 import { stepHref } from './onboarding-flow';
 
-export async function signedInTarget(me: Pick<AuthMe, 'welcome' | 'emailCodeRequired'>, landing: () => Promise<string> = authLanding): Promise<string> {
+type SigninContext = Pick<AuthMe, 'welcome' | 'emailCodeRequired'> & { resumeAgent?: boolean };
+
+export async function signedInTarget(me: SigninContext, landing: () => Promise<string> = authLanding): Promise<string> {
   if (me.emailCodeRequired) return VERIFY_EMAIL_PATH;
-  return me.welcome === 'mascot' ? stepHref('mascot') : landing();
+  if (me.welcome === 'mascot') return stepHref('mascot');
+  return me.resumeAgent ? stepHref('agent') : landing();
 }
 
 /**
@@ -20,7 +23,7 @@ export async function signedInTarget(me: Pick<AuthMe, 'welcome' | 'emailCodeRequ
  * anonymously, and every viewer-scoped store and stream has to start again
  * under the new session.
  */
-export async function landAfterSignin(me: Pick<AuthMe, 'welcome' | 'emailCodeRequired'>): Promise<void> {
+export async function landAfterSignin(me: SigninContext): Promise<void> {
   const target = await signedInTarget(me);
   forgetAllChatMissions();
   window.location.replace(target);

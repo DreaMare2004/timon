@@ -20,7 +20,7 @@ const { AGENTS_DIR } = await import('../paths.js');
 const { createProject } = await import('../projects.js');
 const { registerProjectMembershipSource } = await import('./project-access.js');
 await import('./agent-access.js');
-const { installTaskProjectResolver } = await import('../plugins-bundled/kanban/project-fence.js');
+const { installTaskProjectResolver } = await import('../kanban/project-fence.js');
 installTaskProjectResolver();
 
 const alice = createTestAccount(dbApi, { email: 'folder-alice@test.local', name: 'Alice', passwordHash: 'unused' });

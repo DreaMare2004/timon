@@ -1,0 +1,17 @@
+{
+  "enable": "启用语音通话模式",
+  "toggleFailed": "无法更改此设置。",
+  "pace": "语速",
+  "paceCalm": "舒缓",
+  "paceNormal": "正常",
+  "paceFast": "较快",
+  "codexChecking": "正在检查 Codex…",
+  "codexUnavailable": "无法读取 Codex 的状态。",
+  "codexCliMissing": "这台电脑上未安装 Codex CLI。",
+  "codexCliOutdated": "Codex {version} 版本过旧：请更新到 {required} 或更高版本。",
+  "codexNoAccount": "您没有可用的 Codex 账号。",
+  "hostAccount": "此电脑上的 Codex",
+  "codexSignedOut": "Codex 尚未使用 ChatGPT 登录。",
+  "codexReady": "已就绪：使用您的 ChatGPT 登录（Codex {version}）。",
+  "disabled": "GPT-Live 已在设置中关闭。"
+}

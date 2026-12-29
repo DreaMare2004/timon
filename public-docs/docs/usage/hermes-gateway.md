@@ -69,6 +69,7 @@ To change a gateway's address, profile, key or *local network* setting, choose *
 - **The gateway restarts**: Hermes ends the answer in progress. The chat says so, shows what Hermes had already written, and you send your message again to continue.
 - When the gateway is busy (too many answers at once), your message waits for a free slot.
 - **Skills** checked on a Hermes agent are sent to the gateway whole, with every prompt: Hermes cannot read them from Timon on demand. Only the `SKILL.md` goes, not the files beside it.
+- **On the same machine**, when the gateway's address is `localhost`, `127.0.0.1` or `[::1]`, Hermes is told the id of the mission it is answering, so it can name it to the `timon` command. This is an identifier, not an access: Timon sends no token, and a gateway at any other address does not receive it.
 
 ## What does not work
 

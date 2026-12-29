@@ -124,7 +124,7 @@ export function endLease(missionId: string): void {
  * tab, 75 s without presence (the side panel closed: what really says the person is gone), or a
  * revoked extension token.
  */
-export function onConversationEvent(_ev: { kind: string; missionId?: string; status?: string }): void {
+export function onConversationEvent(_ev: { kind: string; missionId?: string | null; status?: string }): void {
   // Intentionally empty: see above.
 }
 

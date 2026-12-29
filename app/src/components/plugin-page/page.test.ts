@@ -68,10 +68,11 @@ function paint(id: string, query = '', extra: Partial<PluginsArea> = {}): string
   return renderToStaticMarkup(framed(createElement(PluginScreen, { id }), area(extra), query));
 }
 
-test('the header: one Open action for a running page plugin, its switch, and the tabs', () => {
+test('the header: one Open action for a running page plugin, the rest behind its menu, and the tabs', () => {
   const html = paint('acme-mail');
   assert.match(html, /data-testid="page-open"[^>]*>Open acme-mail</);
-  assert.match(html, /role="switch"/);
+  assert.match(html, /aria-label="More actions for acme-mail"/);
+  assert.doesNotMatch(html, /role="switch"|data-testid="page-turn-on"|data-testid="page-standing"/);
   assert.match(html, /data-tab="overview".*data-tab="settings".*data-tab="permissions".*data-tab="versions"/s);
   assert.match(html, /data-testid="page-where"/);
   assert.match(html, /With its own entry in the navigation: \/mail/);
@@ -79,6 +80,28 @@ test('the header: one Open action for a running page plugin, its switch, and the
   assert.match(html, /In the same category/);
   assert.match(html, /data-plugin-id="other-chat"/);
   assert.doesNotMatch(html, /data-testid="page-install"|data-testid="page-update"/);
+});
+
+test('the header of a plugin turned off: one gesture, turning it on, for who may', () => {
+  const off = plugin('acme-mail', { ...MAIL, state: 'disabled' });
+  const extra = { installed: [off], views: pluginViews([off], []) };
+  const html = paint('acme-mail', '', extra);
+  assert.match(html, /data-testid="page-standing"[^>]*>Turned off</);
+  assert.match(html, /data-testid="page-turn-on"[^>]*>Turn on</);
+  assert.doesNotMatch(html, /data-testid="page-(?:open|settings|more)"/);
+  const fixed = paint('acme-mail', '', { ...extra, toggle: undefined });
+  assert.match(fixed, /data-testid="page-standing"/);
+  assert.doesNotMatch(fixed, /data-testid="page-turn-on"/);
+});
+
+test('the header of a plugin without a page: its settings when it has some, else nothing but the menu', () => {
+  const settings = [{ key: 'folder', type: 'string', label: 'Folder' }] as unknown as PluginPublic['settings'];
+  const set = plugin('other-chat', { settings });
+  assert.match(paint('other-chat', '', { installed: [set], views: pluginViews([set], []) }), /data-testid="page-settings"[^>]*>Settings</);
+  const bare = paint('other-chat');
+  assert.doesNotMatch(bare, /data-testid="page-(?:open|settings)"/);
+  assert.match(bare, /data-testid="page-more"/);
+  assert.doesNotMatch(paint('other-chat', '', { toggle: undefined, canInstall: false }), /data-testid="page-more"/, 'nothing this viewer may do: no empty menu');
 });
 
 test('the banner: the declared cover once, never again as the first still', () => {
@@ -124,9 +147,9 @@ test('warnings: a missing signature and the refusal of the daemon', () => {
   assert.match(html, /data-testid="page-blocked"[^>]*>No signature\./);
 });
 
-test('uninstalling is offered for a package the person added, never for the product\'s own', () => {
+test('uninstalling is offered for every package, the product\'s own included, never for a module of the core', () => {
   assert.match(paint('acme-mail', 'tab=settings'), /data-testid="page-uninstall"/);
-  assert.doesNotMatch(paint('shipped-thing', 'tab=settings'), /data-testid="page-uninstall"/);
+  assert.match(paint('shipped-thing', 'tab=settings'), /data-testid="page-uninstall"/);
   assert.doesNotMatch(paint('acme-mail', 'tab=settings', { canInstall: false }), /data-testid="page-uninstall"/);
   const module = paint('@timon/memory', 'tab=settings');
   assert.doesNotMatch(module, /data-testid="page-uninstall"|data-tab="permissions"|data-tab="versions"/);
@@ -152,7 +175,8 @@ test('the product\'s own occupant of marketplace.page adds nothing under its pag
   ));
   assert.match(html, /data-testid="page-open"/);
   assert.doesNotMatch(html, /data-testid="plugin-manage"/);
-  assert.equal(html.match(/role="switch"/g)?.length, 1, 'one switch, the one of the page');
+  assert.equal(html.match(/data-testid="page-more"/g)?.length, 1, 'one menu, the one of the page');
+  assert.doesNotMatch(html, /role="switch"/);
   dispose();
 });
 

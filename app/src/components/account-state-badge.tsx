@@ -20,7 +20,7 @@ export function AccountStateBadge({ backend, className }: {
     <span
       title={accountStateHint(backend) ?? undefined}
       className={cn(
-        'shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-medium text-amber-700 dark:text-amber-300',
+        'shrink-0 rounded bg-warning/10 px-1.5 py-0.5 text-[9px] font-medium text-warning',
         className,
       )}
     >

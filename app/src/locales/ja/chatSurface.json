@@ -1,8 +1,20 @@
 {
   "chatSurface": {
+    "activeState": { "failed": "失敗" },
     "permission": "許可",
     "permissionToUse": "エージェントが {tool} の使用許可を求めています",
+    "waitingCard": {
+      "answer": "{agent} が回答を待っています",
+      "decide": "{agent} があなたの判断を待っています",
+      "left": "残り {count} 問",
+      "fold": "折りたたむ",
+      "unfold": "開く",
+      "asked": "{agent} から質問があります。メッセージ欄の上で回答してください。",
+      "askedDecision": "{agent} があなたの判断を待っています。メッセージ欄の上で回答してください。",
+      "setAside": "保留: 代わりにメッセージを送信しました"
+    },
     "permissionState": {
+      "set_aside": "保留",
       "pending": "保留中",
       "allowed": "許可済み",
       "denied": "拒否",

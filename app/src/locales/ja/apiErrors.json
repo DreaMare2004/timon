@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "この通話の球体のスタイルは無効です。",
     "account_link_not_found": "このプラグインのリンクは存在しないか、あなたのものではありません。",
     "account_link_already_accepted": "このリクエストはすでに承諾されています。",
     "account_link_ended": "このリクエストは取り下げられたか、すでに回答済みです。",
@@ -30,6 +31,7 @@
     "agent_name_taken": "{name} という名前のエージェントはすでに存在します。大文字と小文字、またはアクセントの符号化だけが異なる名前は同じエージェントです。",
     "mission_not_found": "このミッションはもう存在しません。",
     "mission_not_running": "このミッションを実行中のエージェントはありません。",
+    "mission_report_refused": "このミッションには報告する結果がありません。",
     "todo_not_found": "このアイデアはもう存在しません。",
     "pipeline_not_found": "パイプラインが見つかりません。",
     "pipeline_read_only": "これは共有のシステムパイプラインです。変更・削除できるのはスーパー管理者だけです。",

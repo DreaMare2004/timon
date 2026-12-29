@@ -261,6 +261,7 @@ for (const [label, status, error, expected] of [
   });
 }
 
+/** The package, as the capabilities name it. */
 const MACHINES = '@timon/machines';
 
 test('a code from another machine opens the Machines form when the module runs here', async () => {
@@ -275,7 +276,7 @@ test('a code from another machine opens the Machines form when the module runs h
       await render(React.createElement(DevicesSettings));
       await settle(React);
       await React.act(async () => { button('Enter a code from another machine').click(); });
-      assert.deepEqual(navigations.map((path) => new URL(path, 'http://localhost').searchParams.get('settings')), [`plugins/${MACHINES}`]);
+      assert.deepEqual(navigations.map((path) => new URL(path, 'http://localhost').searchParams.get('settings')), ['plugins/machines']);
       const { takeAddRequest } = await import('@/lib/machines/add-request');
       assert.equal(takeAddRequest(), true, 'the pane opens with its form');
     });
@@ -304,7 +305,7 @@ test('a Machines module the licence leaves out is explained, with its card in Ma
       assert.match(help.textContent ?? '', /not included in your licence/);
       assert.match(help.textContent ?? '', /Settings → Plugins → Machines → Add a machine/);
       const link = Array.from(help.querySelectorAll('a')).find((a) => a.textContent === 'Open Machines in Marketplace');
-      assert.equal(link?.getAttribute('href'), '/plugins/modules?q=%40timon%2Fmachines');
+      assert.equal(link?.getAttribute('href'), '/plugins/catalog/machines');
     });
   } finally {
     Object.defineProperty(globalThis, 'fetch', { value: realFetch, configurable: true, writable: true });

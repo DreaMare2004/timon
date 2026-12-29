@@ -57,6 +57,9 @@ app.use((req, _res, next) => {
 registerRoutes(app, { setupPolicy: 'free' });
 registerCustomBackendRoutes(app);
 const server = app.listen(0, '127.0.0.1');
+// The CLI runs between two direct calls can outlast the server's 5 s idle timer on Windows: without this,
+// it closes the kept-alive socket just as fetch reuses it ("fetch failed").
+server.keepAliveTimeout = 0;
 await once(server, 'listening');
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -408,6 +411,11 @@ test('test reports each outcome, with an exit code a script can use', async () =
   assert.equal(dead.code, 1);
   assert.match(dead.stdout, /^unreachable/);
   assert.doesNotMatch(dead.stdout + dead.stderr, LEAK);
+
+  const management = fakeDeps({ httpRaw: async () => ({ ok: true, status: 200, body: { outcome: 'management-key', status: 200 } }) });
+  await cmdBackend(['test', 'cli-box'], management.deps);
+  assert.equal(management.log.exit, 1);
+  assert.match(management.log.out, /^management key — .*create a regular API key/);
 
   assert.equal((await timon(['test', 'nobody-here'])).code, 2);
   // A saved key goes to its saved address only: said before any prompt, as the route would.

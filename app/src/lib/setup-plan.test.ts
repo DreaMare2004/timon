@@ -357,14 +357,11 @@ test('the agent step is the service step, and only it: the welcome that follows 
 
 test('the preparation starts past the welcome, and the card steps aside on the service steps', () => {
   assert.equal(preparationStarts('splash', true), false);
-  assert.equal(preparationStarts('background', true), false, 'the install carries the answer of this step: it waits for it');
-  assert.equal(preparationVisible('background', true, true), false, 'reached again through "Back": no card over the question');
   assert.equal(preparationStarts('account', true), true);
   for (const step of ['signin', 'mascot']) assert.equal(preparationStarts(step, true), false, `${step}: an install that already runs`);
   assert.equal(preparationVisible('account', false, true), false, 'not before it started');
   for (const step of ['account', 'llm', 'profile']) assert.equal(preparationVisible(step, true, true), true, step);
-  for (const step of ['splash', 'agent', 'discover']) assert.equal(preparationVisible(step, true, true), false, step);
-  assert.equal(preparationStarts('discover', true), false, 'after the agent: the service is already there, a reload reads nothing again');
+  for (const step of ['splash', 'agent', 'signin', 'mascot']) assert.equal(preparationVisible(step, true, true), false, step);
 });
 
 test('the wait for an account is asked again on a timer, only while it waits and on a page that stays', () => {
@@ -431,10 +428,10 @@ test('the guard waits, blocks, configures, then opens', () => {
 
 test('the guard writes /setup defaults, and resumes a home that already holds work', () => {
   assert.deepEqual(setupAnswers({ supervisor: 'launchd', desktop: true }), {
-    edition: 'expert', supervisor: 'launchd', appEnabled: true, binaries: {}, vaultPath: '',
+    edition: 'expert', supervisor: 'launchd', appEnabled: true, binaries: {}, vaultPath: '', withoutAi: true,
   });
   assert.deepEqual(setupAnswers({ supervisor: null, desktop: false }), {
-    edition: 'expert', supervisor: 'none', appEnabled: false, binaries: {}, vaultPath: '',
+    edition: 'expert', supervisor: 'none', appEnabled: false, binaries: {}, vaultPath: '', withoutAi: true,
   });
   assert.equal(setupAnswers(null).supervisor, 'none');
   assert.deepEqual(configureTarget(false, '/onboarding?step=agent'), { endpoint: '/api/ui/setup', next: '/onboarding?step=agent' });

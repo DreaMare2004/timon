@@ -145,7 +145,7 @@ async function withWidget(reply: Reply, body: (m: Awaited<ReturnType<typeof moun
   const m = await mount(reply);
   const client = await loadClient();
   const { clientContext } = await import('@/lib/plugin-host/loader');
-  const { pickStackProject } = await import('@/plugins-client/kanban/git-stack-project');
+  const { pickStackProject } = await import('@/components/kanban/git-stack-project');
   const streams: Streams = new Map();
   const sse = ((name: string, handler: (event: { data: string }) => void) => {
     streams.set(name, handler);
@@ -344,7 +344,7 @@ test('stacked, the count goes to the tab, the reload to the menu, and a hidden t
   const m = await mount();
   const client = await loadClient();
   const { clientContext } = await import('@/lib/plugin-host/loader');
-  const { pickStackProject } = await import('@/plugins-client/kanban/git-stack-project');
+  const { pickStackProject } = await import('@/components/kanban/git-stack-project');
   const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
   const dispose = client.apply(clientContext(manifest.timon.id, manifest.timon.client.slots));
   const realNow = Date.now;
@@ -405,7 +405,7 @@ test('a hidden Issues tab remounted after a change of account reads its own list
   const m = await mount();
   const client = await loadClient();
   const { clientContext } = await import('@/lib/plugin-host/loader');
-  const { pickStackProject } = await import('@/plugins-client/kanban/git-stack-project');
+  const { pickStackProject } = await import('@/components/kanban/git-stack-project');
   const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
   const dispose = client.apply(clientContext(manifest.timon.id, manifest.timon.client.slots));
   try {
@@ -467,7 +467,7 @@ test('a hidden Issues tab reads its list again once it has aged, without being b
   const m = await mount();
   const client = await loadClient();
   const { clientContext } = await import('@/lib/plugin-host/loader');
-  const { pickStackProject } = await import('@/plugins-client/kanban/git-stack-project');
+  const { pickStackProject } = await import('@/components/kanban/git-stack-project');
   const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
   const dispose = client.apply(clientContext(manifest.timon.id, manifest.timon.client.slots));
   const realNow = Date.now;
@@ -519,7 +519,7 @@ for (const [code, status] of [['not_configured', 409], ['unavailable', 502]] as 
     const m = await mount(({ url }) => (url === `${BASE}candidates?project=acme` ? Response.json({ error: code }, { status }) : undefined));
     const client = await loadClient();
     const { clientContext } = await import('@/lib/plugin-host/loader');
-    const { pickStackProject } = await import('@/plugins-client/kanban/git-stack-project');
+    const { pickStackProject } = await import('@/components/kanban/git-stack-project');
     const { WidgetSelfProvider } = await import('@/components/widget-host/widget-self');
     const dispose = client.apply(clientContext(manifest.timon.id, manifest.timon.client.slots));
     const realNow = Date.now;

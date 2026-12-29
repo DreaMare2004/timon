@@ -1,0 +1,37 @@
+{
+  "name": "@timon-ai/plugin-projects",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "projects",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["widget"],
+    "label": "Projects",
+    "description": "Your projects at a glance, their activity and what they consumed.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "system": ["http", "identity", "kit", "projects"],
+    "client": {
+      "slots": ["cockpit.widget"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

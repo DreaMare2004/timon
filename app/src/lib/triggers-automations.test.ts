@@ -7,8 +7,8 @@ import test from 'node:test';
 import {
   agendaRuns, countBy, filterFromSearch, filterToSearch, groupAutomations, matchesFilter, matchesQuery, mergeAutomations,
   type LastDelivery, type RoutineRow, type ViewFilter,
-} from '../plugins-client/triggers/automations';
-import type { TriggerPublic } from '../plugins-client/triggers/model';
+} from '../../../plugins/triggers/src/automations';
+import type { TriggerPublic } from '../../../plugins/triggers/src/model';
 
 const routine = (fields: Partial<RoutineRow>): RoutineRow => ({
   id: 'rt', name: 'Routine', agent_name: 'ops', prompt: 'Check the disk', task_type: 'other', cron_expr: '0 9 * * *',

@@ -18,7 +18,7 @@
  * Pure node, no dependency: the report runs from the repository root, where
  * the app's packages do not resolve.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +42,13 @@ export function codeFiles(dir = DEFAULT_CODE_DIR) {
     else if (CODE_FILE.test(name) && !NOT_CODE.test(name)) out.push(path);
   }
   return out;
+}
+
+/** The interface code of the app, and of the packages shipped with it that read their words from the app's: those without a `strings.ts`. */
+export function productFiles() {
+  const plugins = resolve(appDir, '..', 'plugins');
+  const sources = existsSync(plugins) ? readdirSync(plugins).sort().map((name) => join(plugins, name, 'src')) : [];
+  return [...codeFiles(), ...sources.filter((dir) => existsSync(dir) && !existsSync(join(dir, 'strings.ts'))).flatMap((dir) => codeFiles(dir))];
 }
 
 function lineOf(source, index) {
@@ -113,7 +120,7 @@ export function objectKeys(source, start) {
  *  - `quoted`: every quoted dotted string, wherever it stands — a key picked
  *    from a table (`{ ok: 'x.ok' }`) is used even if no `t(` precedes it.
  */
-export function scanUsage(files = codeFiles(), { root = DEFAULT_CODE_DIR } = {}) {
+export function scanUsage(files = productFiles(), { root = DEFAULT_CODE_DIR } = {}) {
   const calls = [];
   const prefixes = new Set();
   const quoted = new Set();

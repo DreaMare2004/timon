@@ -1,0 +1,55 @@
+{
+  "slug": "hospitable",
+  "name": "Hospitable",
+  "publisher": "Hospitable",
+  "category": "productivity",
+  "tagline": {
+    "en": "Short-term rentals: bookings, guests, payouts",
+    "fr": "Locations courte durée : réservations, voyageurs, revenus"
+  },
+  "description": {
+    "en": "Lets your agents read your Hospitable properties, reservations, calendars, transactions, owner statements and tasks, and send messages to guests from your account. Not included in the Essentials plan.",
+    "fr": "Vos agents lisent les logements, réservations, calendriers, transactions, relevés propriétaires et tâches Hospitable, et envoient des messages aux voyageurs depuis votre compte. Non inclus dans l’offre Essentials."
+  },
+  "examples": {
+    "en": [
+      "Which guests arrive this week?",
+      "Send the check-in instructions to tomorrow’s guest",
+      "What did the beach flat earn last month?"
+    ],
+    "fr": [
+      "Quels voyageurs arrivent cette semaine ?",
+      "Envoie les consignes d’arrivée au voyageur de demain",
+      "Combien a rapporté l’appartement de la plage le mois dernier ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.hospitable.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://hospitable.com",
+    "privacy": "https://hospitable.com/legal/privacy-policy",
+    "terms": "https://hospitable.com/legal/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://help.hospitable.com/en/articles/14424057-connect-an-ai-agent-to-hospitable-using-mcp"
+  },
+  "icon": {
+    "monogram": "Ho",
+    "color": "#E1295A",
+    "image": {
+      "type": "webp",
+      "data": "UklGRuYNAABXRUJQVlA4TNoNAAAvf8AfEFWD4rZtI3n/sYvmTt4RMQFkK21ZRdo0KYEe+XR2vnFjE2pryyth9dTFmmc2cGpJtbZNclJOmDK87/czIyAqogfxmSv/t399sO5lTCClpGCid60DD6UBBxGABlygAxOlKmYoF7VqBSCgRcTKqKGVIAAN0cDUa1yxjQiMjCsc9fkt9B4VkRARDBGCkvLSFiDHtt22UZOuR2rDLeRI/PvexwcUba+8cz2AFEmSI6nB7G9URuSIPY1i8Az0kwTbtmlXeTe2bdu207Jt22bPtm0n37Zt2zYv1gRYkf9flTZnGcMQZmZmZmZmZmZmZmZmZmZmZmZmxnO6b987Pvtol2o3dVuOjoxLvf6RU5GJio2KIvfIo88Wxl/7d2F0rww9FZcNxI27PrCCjj0yi2jdLol8a2wYtkAu0bHjX9f2kfGPvnbWMDsI2ddNZQOcLGJcy1Pj0luIo3ap6siBBYQZFKq4qV/F3YrNGo49OnL8qKlq/cqQTFRWwJwBdfYQcG3bjh1/wzvgHXCyg9cmEAMAINBk267Ztm3btm3btm0v2ziLYQCARcNN2bbNqf5PgFZcOAwOSTN/P5KWdTCbQFJPMcTIHHAb8hDgGOEIIxdgL0Neju5jkjMkRx51nhDnYPvh1tLEhIHdzO8lJGnxYbBrjdl6COnCW0Ssk2bpbpp3tAjHIpx37IVTUYRZNI3NIspN0xQ/9sJpR0PL0DwzsWHZyJn24tYwW4O1qmzd7Mr2g6DJ5eyzq98HwmWHpSCAEZoBVRGoNurTqmpLK3H1Uly97rDyjkGENFxFrfm3Vdu6RwbWBYCsGDClkwlInW8/tOrypfdZWtm62Rm15qIONvx49Vx0SOjS1fZ8y0YfX6FmqpapxbfFiaM/rIpO6S4CsrDuB75vphpKGgrbpsXq5/F56TCQbJi+vK5VavJJk7uHQdj/xEVyaa9TuryzxZZ9qrPdYNVCWHH158BO6XTv6m3HPCaonsyckaT5YgmdvGJAW0lDvnk+EbFq0Cvd7g3mbZru3JeTwY0wy7R+MaDCeWcgD2k+a0jxnwKl32mXkY9HDJKK1rEy7ULxhGjZqzybFrBZECtF61m1B+yEeqzx7QxmEeKWDeFaW0DdDXl/nFxrYI8DXlgHvm2/Bry3BK6lMZW7gHebaeFSZu0iJNRa67M+8O0msYsU00WKmaEFK/mClHwBaj5/jaguUMVnpEVImDORjyC+MEWZf2tUfQKDHNcsGzMu4edbxtuz/IdrxTfnCu+uZT/fS/p+aSK9yMY3yh65yC+AX6PcKVMfzyQn1Mt3bnhx2kNVcZRo/8wOxsXI5HIYdDUouBZIuQYYXAkJL0Ek5+Lqxwnx9lWYbXZiWMn1uRAFG9f8z08r7CLF1B+An3mLzMQ6kSz97dnqYHfMcG/MdQBKrleDwjM6GburKVZ7svdKZALPutqEerG64+2gGfGl8RjAtUDgmmDlmmCgrw1UxLWBALEQqQw1gPhE/s6mpseFytkEBmFVsJm+bOWXx5FiAwFIKZBrrCWAMzibm5oeerVFiWiQVfoXI6R7K82/A0iBPGsNnCDQXenVmURRUFk1juVfy976EkDCy1TjSki0w/a6syAlN8EUUWmH7U2Ia0BADI8lcNQof/G/3/y03AVRtBA5X4Ba/BdI4b24BgTgbHbGCu7P/krwRAtR8N4RYwM0BQqyiUsQ8SrPj2IlaCxVjxTro4lClbgkAU8xkU66yKihQ6aEaCJXIUOptZahTHOBxPmZ6pK/3u6zqFSSnTVXaCJHqcEtBR9CnNLTnhESFkFEXGOdm4uQMZ8GcBkcPrGfs4/ibFu97aanho3NjZucHrcy1P3wyDHBedkaACm40MT+c5PEBIedcXF/32ehwSs0xLHCvM1MDkv5fDtZUmoMJVnJrPFg219eeik8BjQXQmxsbmqYwHDZgbJiSPBq4BgR3uqO92JpwQoWOXODzrQ75aW9P3uqyK+EhJBcQlyIpi5aRO/SioTqrOFwCzV4JS5JxMOLnUWKqbHEqVw9W8H9dcIAF5oHEnsvyTIXiahzwgAHkkfiNG7Wsl6eslGUq63MX8N7+yxKoWMOkV4JCf85GAWC6l/H1goNTokpFyWmtQrlU9lxLHKnzRUkB0IcICcpu0BYpJgWPwrJkeK0ruZfu4bya93Y1n/XdSVCDiGugIbvXJCS2QCw1X9+BzErFRcnkXfWDOW7pcYz/XeAZkFix61V5gLAJbuuLxGCrbGhpSmpUP7tTyd7ukhZGq/t2gCwg6+FZkkcPj5IKuRlJdnkzAgOxHLVp0ct8p2tDrsKHEIwYjHn63uRJ6Q6J/OxIVkhdt5UZc53JtnaQAcJpsRXS468NaVNzIzQLIljh3r9yncumQUhK8X6Vuei8Yja6nwsDSkjxQXp6rR38Z3tTQnNELgwlSxG+LVbXrny/vIShIwYf1nZ5TF75DN7l8X+f0+HYEgcIS4oGfLaNDY2N0IzoLGR+alh/NZdztM9J0eInbRUmfPMVoddHQIQMyS2092Unc+i2qQCMUNj1obxrm+xQnphmoqUEWL31UXmN9WZA5xCrOFw7yjPyNbP5GhAc7wsMT4zxfWsL0gZMfQqLo5aVADd07paXAfMTnynBta2syIuuNO5mMHSmQOcAmvZ3QaUd9Q+B19HyvGQzPksmv2pKWKGxPCS8czO+IUPQ3DsorGcxm+2Pu9lsRiCEWKPlXnmPItqk8ZgS7xgBuMz+rw9N0dDypA4brDbrzwzyRsgWQJ3nNAgld/UwPEDXUiGwJh569YrNfoY4T6HwJzLfbwGrd9c9geEDEhsebhLnEd2QSr+/CugEAQjxdRt8joHagKD/DMES2OqauSRK98XEkyJQ6VEMxjf2fpSP94xEAykmHXIeWLvcpOLUNU4ZWlscaQPAFLFkUKyNM7sYM5I1otFC+nj9lyeQ4MZ46owsPz7q2r955ItjPXQLEj8YSzbv2jh50Gl+LGrwqAWLBkfLdJvKPJfq2+yj8eCFUuxoaU5mzNvprvYf/o8aLA1XlkyAUAu+wokC0JM/rFszjy5Lj0bEuxUnJurm3YrCGz3PldAIyFYSHFpPF7L7vo4E+Wj8ulp54EEp8R2u5qyoyAgl+2rMEXIgRTfuVnS/evCpSwXR9kUZ3I0EYJTxw/9a9sGg/3pFx4sBAcE8IhlvdzTdI2xDKsWKWHt0kLkbMet9VXgABK8Em8bMhQM5JK/IeSBSHFZLNptbTFbo1QlZYxRrQUr2YR6Wa7c+kaABq/EWwcUBQWpgZGQPIAEJj9iXHCrF1MnSZLiT+d7y1c+B2gBXiEuh8H/rEbBYReoEiMuQiXQXBASwHPOxdWOF+QeLiE8eFp8yJRo5GvrAHQKfonhSYWCg9yEerHW3fUZqeAChJRgizBFjk18LXMUJFTJtjDaQws+ACKVN6gFcm5i+on00lKwkMl+Ay1yyX8Txw71+/oCh0y29YEWkAUhJG7TXrCCK4oOmfLG5sbLoxGaBSCB93b6FAUQLUr0JSu7PG+JWHskQlwFDl+QtCIKJKrUon0XpIDUHggJnNLT+n1iWhRQpNrJdKfwsoFUivxoCdx2+53NjJ0KFXKhkTUD3eGnczUBSClyEDoE8OG9lmUjyqQoyIiULY3ayML4oCsjIADIUEqttZRhKADgdK7W++ZLFqTkFSpwHxCZVmMinVjew73tnuYXF6ES8L/01O7WHqryB9TLdWdpEoDIqMFkQr1Y/O+32uN9i6P9Nw6dHB0z3D+Zt31yb/sz35t+n0XZb9a5uS7j9elmnZazVPg+IbJG9XWSclLs9aq1Urk8um6dIl/6hohsZJxR1trIOKcs+dVPsfSH9XISwUSj6h6Ss0Fnbak2Yunvz9Le35frvdSPh5K6ilv0v8HNj/XzXIqAbzEm7/8/q72x++p8KZ/P/LRcBZldiJypY4R78PrrT+2YAIseewdcAwKk8DJt4rZL+3jrNrBUccMLE5rwuolDJ4clE1im9CkReibEmMfc3EaqRX1nsTeQegaBR3dUrNrRcwtjuoGgIjX6eEGekJ7FeMawahQrkzwZTc8kTu5l9yzFyrbt1Lg6FMTeSI11bSwDKrBI1W56EaoKaOkhgB211SVDBfa6QiLTme3w8eEj4aWYav0r81BEhfbraZ5IDY5+1EYWpnvm/wM3HlVUZe4eWIKUJ4pUtZHkv1QjQ/n7kjMia7yMqODTuI/gfe4CNo37JK99a20WkFf7Y98aypMkd72DPEg43bSuFZCrwO3CtWqPpBeye69y7QyyDJj1Y+pZG0rADQjbZm+CJjCOpRHELzqa17XyQzy1Kkhov6bhWAZ4fpLtBhtwcNDzqzcA1EqgZlYylJRbiZZm+nvOp6oWHwa72Jg6AZBeISAH3GhQna2HmNg2ydC+v9/6VG1TPpppl9BwosW7wS6gd0NLsYXxqDXBWEly26w1lLRwGBxCJP/qZcfP1h8E9O9mvhmlWktrISgMp6LbcebFjo3CZik0YpXNPw4tn62bXdbWYI6+uXrd0Z4nP1KvHFj16VzTTfe0cq3wNiuyu2DHYqubGFDT9jilmKV03FbTcnzC6n/2DuKlsqq12lpi15HlOLuvuntnYYpXXTMYnZ7G6fR09Ln7v9n78dmSJ1YOkE1fyh5udq0+2z/EUDI+xILjRVtpyRTEsY/A5ww+QP4g/IX4H6UE+Q/wn/Ad4h2DJ4TbkIcsMmamEONwfiNl62bP1j9LywM=",
+      "source": "https://framerusercontent.com/images/JXdZWJdlR7H6AvJLRxqTcU8Qqo.png"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (200)"
+  }
+}

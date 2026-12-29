@@ -15,9 +15,9 @@ import { catalogMediaProxyUrl, fetchCatalogPlugin, type CatalogPluginAnswer } fr
 import { SHIPPED_PRO, shippedWords, type ProStanding } from '@/lib/plugin-pro';
 import type { PluginView } from '@/lib/plugin-view';
 import { pluginHref } from '@/lib/plugins-routes';
-import { AreaBackButton } from './area-nav';
+import { AreaBackLine } from './area-nav';
 import { PluginCover } from './cover';
-import { HeadingBar, TileOnCover } from './cover-heading';
+import { HeadingActions, HeadingBar, HeadingTitle, TileOnCover } from './cover-heading';
 import { PluginTile } from './pieces';
 import { pluginCoverSource, type PluginFace } from './plugin-banner';
 import { ProComingSoon, ProGate, ProUpgradeActions } from './pro-actions';
@@ -111,8 +111,8 @@ export function ProPluginCard({ id, view, standing }: { id: string; view: Plugin
 export function ShippedProPage({ id, standing }: { id: string; standing: ProStanding }): ReactElement {
   const shipped = SHIPPED_PRO[id]!;
   return (
-    <Screen testId="plugins-plugin" reading>
-      <AreaBackButton />
+    <Screen testId="plugins-plugin">
+      <AreaBackLine />
       <div className="mt-4 flex flex-col gap-5">
         <div>
           <PluginCover source={pluginCoverSource(proFace(id, null, null))} />
@@ -120,17 +120,17 @@ export function ShippedProPage({ id, standing }: { id: string; standing: ProStan
             <TileOnCover>
               <PluginTile value={tile(id, null, 'lg')} />
             </TileOnCover>
-            <div className="min-w-0 flex-1 basis-[200px] pt-11">
+            <HeadingTitle>
               <h1 className="m-0 flex flex-wrap items-center gap-3 text-[30px] font-semibold leading-tight -tracking-[0.018em] max-[680px]:text-[24px]">
                 {proName(id, null)}
                 <ProBadge />
               </h1>
               <p className="m-0 mt-1.5 text-[13.5px] text-muted-foreground">{t('pluginsPage.catalog.publisher', { publisher: 'Timon' })}</p>
-            </div>
-            <div className="pt-11 max-[680px]:w-full max-[680px]:pt-0">
+            </HeadingTitle>
+            <HeadingActions>
               {standing.licensed === false && <ProUpgradeActions standing={standing} />}
               {standing.licensed === true && <ProComingSoon />}
-            </div>
+            </HeadingActions>
           </HeadingBar>
         </div>
         <p className="m-0 max-w-[62ch] text-[16.5px] leading-normal">{description(id, null)}</p>

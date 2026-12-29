@@ -219,7 +219,7 @@ export function ProductSkillRecipients(): ReactElement | null {
       {open && (
         <div className="mt-1.5 max-h-72 space-y-2.5 overflow-y-auto rounded-md bg-muted/30 p-2.5">
           <p className="text-muted-foreground">{t('skillAttach.hint')}</p>
-          {locked && <p className="text-amber-600 dark:text-amber-400">{locked}</p>}
+          {locked && <p className="text-warning">{locked}</p>}
           {failed && <p className="text-destructive">{t('skillAttach.loadFailed')}</p>}
           {count === null && !failed && <p className="text-muted-foreground">{t('skillAttach.loading')}</p>}
           {count !== null && groups.length === 0 && <p className="text-muted-foreground">{t('skillAttach.empty')}</p>}

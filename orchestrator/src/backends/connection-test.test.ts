@@ -97,3 +97,61 @@ test('effort capabilities are read on the Anthropic protocol only', async () => 
   const out = await testBackendConnection({ protocol: 'openai-responses', baseUrl: 'https://a.test/v1', key: KEY }, fetch);
   assert.deepEqual(out, { outcome: 'ok', status: 200, models: ['m'] });
 });
+
+/** OpenRouter as it answers: a public model listing, and `/api/v1/key` behind the key. */
+function fakeOpenRouter(keyAnswer: () => Response): ReturnType<typeof fakeFetch> {
+  return fakeFetch((url) => (new URL(url).pathname.endsWith('/key') ? keyAnswer() : Response.json({ data: [{ id: 'm-1' }] })));
+}
+const OPENROUTER = { protocol: 'openai-responses', baseUrl: 'https://openrouter.ai/api/v1', key: KEY } as const;
+
+test('OpenRouter: a regular key is checked on /api/v1/key, whatever the shape of the base URL', async () => {
+  const targets = [
+    ['openai-responses', 'https://openrouter.ai/api/v1', 'https://openrouter.ai/api/v1/key'],
+    ['openai-responses', 'https://openrouter.ai/api/v1/', 'https://openrouter.ai/api/v1/key'],
+    ['openai-responses', 'https://OpenRouter.ai/v1', 'https://openrouter.ai/api/v1/key'],
+    ['anthropic', 'https://openrouter.ai/api', 'https://openrouter.ai/api/v1/key'],
+    ['openai-responses', 'https://eu.openrouter.ai/api/v1', 'https://eu.openrouter.ai/api/v1/key'],
+  ] as const;
+  for (const [protocol, baseUrl, keyUrl] of targets) {
+    const { fetch, calls } = fakeOpenRouter(() => Response.json({ data: { label: KEY, is_management_key: false, is_provisioning_key: false } }));
+    const out = await testBackendConnection({ protocol, baseUrl, key: KEY }, fetch);
+    assert.deepEqual(out, { outcome: 'ok', status: 200, models: ['m-1'] }, baseUrl);
+    assert.deepEqual(calls.map((call) => call.url), [modelsUrl(protocol, baseUrl), keyUrl]);
+    assert.equal((calls[1]!.init.headers as Record<string, string>)['authorization'], `Bearer ${KEY}`);
+    assert.equal(calls[1]!.init.redirect, 'manual', 'the key was given for one host');
+  }
+});
+
+test('OpenRouter: a key refused by /api/v1/key is refused, although the model listing answered 200', async () => {
+  for (const status of [401, 403]) {
+    const { fetch } = fakeOpenRouter(() => new Response(`User not found ${KEY}`, { status }));
+    assert.deepEqual(await testBackendConnection(OPENROUTER, fetch), { outcome: 'key-refused', status });
+  }
+});
+
+test('OpenRouter: a management or provisioning key is told apart from one that can generate', async () => {
+  for (const body of [
+    { data: { label: KEY, is_management_key: true } },
+    { data: { label: KEY, is_management_key: false, is_provisioning_key: true } },
+    { is_management_key: true },
+    { is_provisioning_key: true },
+  ]) {
+    const { fetch } = fakeOpenRouter(() => Response.json(body));
+    assert.deepEqual(await testBackendConnection(OPENROUTER, fetch), { outcome: 'management-key', status: 200 });
+  }
+});
+
+test('OpenRouter: a key that could not be checked is never reported as accepted', async () => {
+  const down = fakeOpenRouter(() => new Response('', { status: 503 }));
+  assert.deepEqual(await testBackendConnection(OPENROUTER, down.fetch), { outcome: 'unexpected-status', status: 503 });
+  const cut = fakeOpenRouter(() => { throw new TypeError(`fetch failed for Bearer ${KEY}`); });
+  assert.deepEqual(await testBackendConnection(OPENROUTER, cut.fetch), { outcome: 'unreachable' });
+});
+
+test('any other host is asked for its model listing only', async () => {
+  for (const baseUrl of ['https://a.test/v1', 'https://notopenrouter.ai/api/v1', 'https://openrouter.ai.a.test/api/v1', 'https://a.test/openrouter.ai/api/v1']) {
+    const { fetch, calls } = fakeOpenRouter(() => new Response('', { status: 401 }));
+    assert.equal((await testBackendConnection({ protocol: 'openai-responses', baseUrl, key: KEY }, fetch)).outcome, 'ok');
+    assert.deepEqual(calls.map((call) => call.url), [`${baseUrl}/models`]);
+  }
+});

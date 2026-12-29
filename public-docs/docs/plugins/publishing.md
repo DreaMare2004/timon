@@ -16,7 +16,43 @@ First make sure the plugin runs without you: [Ship to someone else](distribution
 
 The source examples are private npm packages. Their names are not a promise that they are published in a registry. Remove `private` only in your own package when you intend to publish it, under a scope you control.
 
-## Sign the final contents
+## Publish on the marketplace
+
+The [plugin catalog](../usage/find-and-install-plugins.md) of Timon is filled through an API. You need two things, both from your publisher page on timon-ai.com: an **API token**, and a **signing key** whose public half you have registered. Your code can live anywhere, in a public or a private repository.
+
+Publishing is by invitation for now: until Timon has allowed your publisher profile, a package is refused with a message that says so.
+
+The folder [`examples/publishing-repository`](https://github.com/ai-timon/timon/tree/main/examples/publishing-repository) is a repository to copy, with a small plugin to try it. It holds a script, `scripts/publish-plugin.mjs`, that needs only Node 22 or later, npm and tar, and works on its own in a repository you already have:
+
+```bash
+# Builds, checks, packs and signs. Sends nothing.
+node scripts/publish-plugin.mjs plugins/my-plugin --dry-run --key publisher-key.pem --out .
+
+# The same, then sends the package and waits for the checks.
+TIMON_PUBLISH_TOKEN=tmk_… node scripts/publish-plugin.mjs plugins/my-plugin --key publisher-key.pem
+```
+
+With the token in the environment, `--dry-run` also asks the site whether it accepts it. The exit code is `0` when the checks have passed, `1` when the version is refused, `2` when it is still being checked: follow it then with `--status <uploadId>` rather than sending it again.
+
+### From a GitHub release
+
+The template's workflow, `.github/workflows/publish.yml`, runs the script when you publish a GitHub release:
+
+1. In your repository, open **Settings → Environments** and create `marketplace`, with two secrets: `TIMON_PUBLISH_TOKEN`, and `TIMON_PUBLISHER_KEY`, the whole private key file. Allow only the tags `*-v*` and your main branch to use it.
+2. Run the workflow by hand from **Actions**: it is a rehearsal, nothing is sent.
+3. Raise `version` in the plugin's `package.json`, then publish a release with the tag `<plugin id>-v<version>`, for example `my-plugin-v1.2.0`. Its text becomes the release notes.
+
+The plugin's build and its dependencies run in a job that holds no secret; another job signs and sends what the first one made.
+
+### What to know before you send
+
+- The package is named `@<your publisher handle>/<name>`, and has `engines.node`, a `license` and a `README.md`.
+- A version is `x.y.z`, or `x.y.z-beta.N` for the beta channel, and higher than the last one of its channel.
+- **A version number is used up by the first upload that gets in**, even when the checks refuse it afterwards. Run [`timon plugin check . --strict`](distribution.md#pre-ship-check) first: the marketplace applies the same rules.
+- The marketplace may accept an older plugin API than the newest Timon. The script says so before it sends anything.
+- Publishing never changes who can get a plugin. A new plugin stays private until Timon opens it.
+
+## Sign for another distributor {#sign-the-final-contents}
 
 Timon verifies Ed25519 signatures over package contents. The authorised signing workflow creates `SIGNATURE`; changing a covered file afterward invalidates it. A present but invalid signature is refused rather than treated as simply unsigned.
 
@@ -29,7 +65,7 @@ The signature covers exactly the files `npm pack --dry-run` lists for the folder
 - List `SIGNATURE` in `files` (`"files": ["lib", "README.md", "SIGNATURE"]`), then sign. Otherwise the archive ships without it, and the command warns.
 - Ship the archive made by `npm pack` after signing, or its extracted folder. A working folder installed by path is linked by npm as it stands, `node_modules` included, and does not match its signature.
 
-This command requires an authorised local private key. A plugin author does not automatically possess that key or the ability to create a signature trusted by every installation. Coordinate signing with the distributor; no public submission endpoint is specified here.
+This command requires an authorised local private key. A plugin author does not automatically possess that key or the ability to create a signature trusted by every installation. Coordinate signing with the distributor. It is not the signature the marketplace asks for: the script above makes that one, and Timon adds its own when it publishes the version.
 
 :::danger Never ship signing credentials
 Do not commit, package or send a private key with your plugin. Sign the final package contents and retest the exact artifact you distribute. No lifecycle script runs during installation, so a `postinstall` cannot finish a missing build.

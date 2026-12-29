@@ -11,7 +11,7 @@ import { PluginPageView } from '@/components/plugin-page/view';
 import { t } from '@/lib/i18n';
 import { SHIPPED_PRO_PLUGINS } from '@/lib/plugin-pro';
 import { usePluginsArea } from '../area-data';
-import { AreaBackButton } from '../area-nav';
+import { AreaBackLine } from '../area-nav';
 import { PluginEmptyState } from '../pieces';
 import { useProStanding } from '../pro-actions';
 import { ShippedProPage } from '../pro-plugin';
@@ -31,7 +31,7 @@ export function PluginScreen({ id }: { id: string }): ReactElement {
   // Until the catalog answers, a local page would be painted then replaced.
   const waiting = installed === null || (listable && !view?.entry && catalog.status === null && catalog.error === null);
 
-  if (waiting) return <Screen testId="plugins-plugin" reading><Loading /></Screen>;
+  if (waiting) return <Screen testId="plugins-plugin"><Loading /></Screen>;
   // A Pro plugin neither installed nor listed keeps the page Timon ships for it.
   if (!view && SHIPPED_PRO_PLUGINS.includes(id)) return <ShippedPro id={id} />;
   if (listable && (view?.entry || !view)) {
@@ -53,8 +53,8 @@ export function PluginScreen({ id }: { id: string }): ReactElement {
     );
   }
   return (
-    <Screen testId="plugins-plugin" reading>
-      <AreaBackButton />
+    <Screen testId="plugins-plugin">
+      <AreaBackLine />
       <PluginEmptyState title={t('pluginsPlugin.unknown')} />
     </Screen>
   );

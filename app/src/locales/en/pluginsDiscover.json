@@ -35,28 +35,6 @@
       "transcribe": "Transcribe a video",
       "release": "Ship to production",
       "quote": "Chase a quote"
-    },
-    "mailPreview": {
-      "folders": {
-        "inbox": "Inbox",
-        "studio": "Studio",
-        "shop": "Shop",
-        "toReview": "To review"
-      },
-      "senders": {
-        "orders": "Shop",
-        "invoice": "Web host"
-      },
-      "subjects": {
-        "quote": "Quote signed, do we start Monday?",
-        "mockups": "The home page mock-ups",
-        "orders": "Three orders to ship",
-        "invoice": "Your December invoice"
-      },
-      "tags": {
-        "replyReady": "Reply ready",
-        "sorted": "Sorted by Nora"
-      }
     }
   }
 }

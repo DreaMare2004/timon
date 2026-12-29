@@ -25,7 +25,7 @@ const LEAVE_MS = 650;
 export function SplashStep(): ReactElement {
   const { goTo, setLanguage } = useOnboarding();
   // An install whose account was made before this onboarding signs in after the welcome (`Upgrade welcome`).
-  const returning = useRef(false);
+  const destination = useRef(afterSplash(false));
   const avalanche = useRef<MascotAvalancheHandle>(null);
   const roller = useRef<HTMLDivElement>(null);
   const leaving = useRef<number | null>(null);
@@ -35,7 +35,7 @@ export function SplashStep(): ReactElement {
 
   useEffect(() => {
     let alive = true;
-    void fetchMe().then((me) => { if (alive) returning.current = !me.user && me.welcome === 'returning'; });
+    void fetchMe().then((me) => { if (alive) destination.current = me.user ? 'llm' : afterSplash(me.welcome === 'returning'); });
     return () => { alive = false; };
   }, []);
 
@@ -48,7 +48,7 @@ export function SplashStep(): ReactElement {
     };
   }, []);
 
-  const next = (): void => goTo(afterSplash(returning.current));
+  const next = (): void => goTo(destination.current);
 
   const start = (): void => {
     if (leaving.current !== null) return;

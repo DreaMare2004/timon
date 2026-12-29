@@ -131,7 +131,7 @@ export function BlockBadges({ block, reads = null }: {
   );
 }
 
-const NEVER_READ_STYLE = 'shrink-0 rounded border border-amber-500/50 bg-amber-500/15 px-1 text-[10px] font-medium tabular-nums text-amber-300';
+const NEVER_READ_STYLE = 'shrink-0 rounded border border-warning/40 bg-warning/10 px-1 text-[10px] font-medium tabular-nums text-warning';
 const QUIET_READ_STYLE = 'shrink-0 rounded border border-border px-1 text-[10px] tabular-nums text-muted-foreground';
 
 /** How often the agent's missions read a catalogue skill; a skill never read stands out. */
@@ -293,7 +293,7 @@ export function BlockDetail({ agent, block, onSaved, reads = null }: { agent: st
         </div>
         {block.source_path && <SourcePath path={block.source_path} />}
         {masking && (
-          <p role="note" className={cn('text-[11px] leading-snug', masking === 'sent' ? 'text-muted-foreground' : 'text-amber-300/90')}>
+          <p role="note" className={cn('text-[11px] leading-snug', masking === 'sent' ? 'text-muted-foreground' : 'text-warning')}>
             {t(`agentInjections.masking.${masking}`)}
           </p>
         )}
@@ -319,7 +319,7 @@ export function BlockDetail({ agent, block, onSaved, reads = null }: { agent: st
                 )}
               </div>
               {readState?.kind === 'never' && (
-                <p className="text-[11px] leading-snug text-amber-300/90">{t('agentInjections.skillReads.neverHint', { days: readState.days })}</p>
+                <p className="text-[11px] leading-snug text-warning">{t('agentInjections.skillReads.neverHint', { days: readState.days })}</p>
               )}
               {it.skill_promoted && (
                 <p className="text-[11px] leading-snug text-muted-foreground">{t('agentInjections.skillPromotedHint')}</p>

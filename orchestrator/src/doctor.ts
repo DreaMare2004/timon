@@ -41,7 +41,9 @@ import type { TimonConfig } from './config/schema.js';
 import { TIMON_HOME } from './paths.js';
 import { formatBytes, freeBytes, LOW_DISK_BYTES } from './storage-failure.js';
 import { CATALOG } from './kernel/catalog.js';
-import { degradation } from './kernel/degradation.js';
+import { degradation, PACKAGE_RECOMMENDS } from './kernel/degradation.js';
+import { presentBuiltinManifests } from './plugins/removed-builtins.js';
+import { formerModuleId } from './kernel/legacy-ids.js';
 import { checkDaemonNode, nodelessBackends, nodelessBackendText } from './host/launch-path.js';
 import { missingRequiredBinaries, packagedStandIn, REQUIRED_BINARIES } from './host/blocking-facts.js';
 import { nodePtyStatus } from './terminal-host/pty.js';
@@ -53,6 +55,7 @@ import type { ProviderBinaryIdentity } from './backends/provider-declarations.js
 import { declaredBinary } from './host/declared-binaries.js';
 import { usableProviders } from './backends/usable.js';
 import { isRemoteDialect } from './backends/types.js';
+import { builtInBrowserOn } from './browser-mcp.js';
 import { builtInBrowserLatest } from './built-in-browser.js';
 import { moduleActive } from './kernel/module-state.js';
 import { GREPAI_MODULE_ID } from './grepai-module.js';
@@ -318,7 +321,7 @@ export function diagnose(options: { refreshBrowser?: boolean } = {}): DoctorRepo
 
   // What the shared probe last learned: `diagnose()` answers an HTTP route and must not wait on systemd.
   // Nothing learned yet: no section this time; with `refreshBrowser` the probe starts for the next report.
-  const builtInBrowser: DoctorReport['builtInBrowser'] = builtInBrowserLatest(options.refreshBrowser === true);
+  const builtInBrowser: DoctorReport['builtInBrowser'] = builtInBrowserOn() ? builtInBrowserLatest(options.refreshBrowser === true) : undefined;
 
   const free = freeBytes(TIMON_HOME);
   const storage = { path: TIMON_HOME, freeBytes: free, low: free !== null && free < LOW_DISK_BYTES };
@@ -399,8 +402,10 @@ export function missionIsolationNow(cfg: TimonConfig = config()): ReturnType<typ
 /** What the missing capabilities cost, module by module (see `DoctorReport.modules`). */
 export function moduleNotes(capabilities: readonly string[]): string[] {
   const have = new Set(capabilities);
-  return CATALOG.flatMap((m) => {
-    const missing = (m.requires ?? []).filter((c) => !have.has(c));
+  // A plugin shipped with Timon says the same in its manifest; the ones that were modules keep that name here.
+  const shipped = presentBuiltinManifests().map((m) => ({ id: formerModuleId(m.id) ?? m.id, requires: m.hostCapabilities, recommends: PACKAGE_RECOMMENDS[m.id] }));
+  return [...CATALOG, ...shipped].flatMap((m) => {
+    const missing = ((m.requires ?? []) as readonly string[]).filter((c) => !have.has(c));
     if (missing.length) return [`${m.id} off: host capability unavailable: ${missing.join(', ')}`];
     const warning = degradation(m, have);
     return warning ? [`${m.id} reduced: ${warning}`] : [];

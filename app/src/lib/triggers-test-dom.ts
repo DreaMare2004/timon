@@ -5,7 +5,8 @@
  * `*.test.ts` files.
  */
 import assert from 'node:assert/strict';
-import type { ReactElement } from 'react';
+import type { ComponentType, ReactElement } from 'react';
+import { packagePart } from './package-client-test-dom';
 
 export type FetchCall = { url: string; method: string; body: unknown };
 export type FakeRoute = (call: FetchCall) => Response | undefined;
@@ -57,7 +58,7 @@ export async function triggersDom(options: {
   install('React', React);
   const { createRoot } = await import('react-dom/client');
   const { fetchCapabilities, resetCapabilitiesCacheForTests } = await import('./capabilities');
-  const { TriggersPage } = await import('../plugins-client/triggers/triggers-page');
+  const { TriggersPage } = await packagePart<{ TriggersPage: ComponentType }>('triggers', ['triggers-page.tsx']);
 
   const modules = options.modules ?? { routines: true, triggers: true };
   const calls: FetchCall[] = [];

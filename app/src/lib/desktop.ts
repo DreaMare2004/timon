@@ -88,7 +88,7 @@ declare global {
        */
       standaloneApp?: {
         setBadge: (count: number) => Promise<unknown>;
-        notify: (notification: { title: string; body?: string }) => Promise<unknown>;
+        notify: (notification: { title: string; body?: string; silent?: boolean }) => Promise<unknown>;
         /** The app as this computer's email app: `set(true)` asks the person in the desktop's dialog. Resolves to `{ active }`. */
         mailHandler?: {
           get: () => Promise<unknown>;

@@ -1,14 +1,14 @@
 import './test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 
-const { CONFIG_FILE } = await import('./config/load.js');
+const { CONFIG_FILE, config } = await import('./config/load.js');
 const { db, dbApi } = await import('./db.js');
 const {
   RESTART_STEP_KEY, armRestartForFirstSetup, clearRestartPending, markRestartPending, onboardingStepsPending,
   embeddedInDesktop, performSelfRestart, restartCommand, restartForOnboarding, restartOnboardingPending, restartStatus,
-  selfRestartRefusal, setSelfRestartPortForTests,
+  selfRestartRefusal, setSelfRestartPortForTests, startupChanges,
 } = await import('./onboarding-restart.js');
 const { MAIN_AGENT_STEP_KEY } = await import('./onboarding-main-agent.js');
 const { TEAM_STATE_KEY } = await import('./onboarding-team-state.js');
@@ -46,12 +46,78 @@ test('the step is pending for the process that wrote the config, and for no othe
   assert.equal(restartOnboardingPending(), false);
 });
 
-test('the end of a FIRST setup arms the step, and capabilities says so', () => {
+/** What the onboarding posts (`setupAnswers`, app/src/lib/setup-plan.ts), per machine. */
+const onboardingAnswers = (supervisor: string) => ({
+  edition: 'expert', supervisor, appEnabled: false, binaries: {}, vaultPath: '',
+});
+
+test('what the onboarding writes needs no restart, whatever supervises the machine', () => {
+  for (const supervisor of ['systemd-user', 'launchd', 'windows', 'none']) {
+    reset();
+    const written = applySetup(onboardingAnswers(supervisor));
+    assert.equal(written.firstSetup, true);
+    assert.equal(armRestartForFirstSetup(written), false, supervisor);
+    assert.equal(restartOnboardingPending(), false, supervisor);
+    assert.equal(capabilitiesPayload().restartOnboarding, false, supervisor);
+  }
+});
+
+test('an answer read only at startup still asks for the restart', () => {
+  const cases: [string, Parameters<typeof applySetup>[0]][] = [
+    ['edition', { edition: 'lite' }],
+    ['profile', { profile: config().profile === 'windows' ? 'macos' : 'windows' }],
+    ['host.binaries.claude', { binaries: { claude: '/opt/claude' } }],
+    ['app.enabled', { appEnabled: !config().app.enabled }],
+    ['settings.TIMON_BRAIN_VAULT', { vaultPath: '/srv/vault' }],
+    ['daemon.listen.port', { envDecisions: { daemonPort: config().daemon.listen.port + 1 } }],
+  ];
+  for (const [path, answer] of cases) {
+    reset();
+    const written = applySetup({ ...onboardingAnswers('none'), ...answer });
+    assert.ok(startupChanges().includes(path), `${path} not in ${startupChanges().join(', ')}`);
+    assert.equal(armRestartForFirstSetup(written), true, path);
+    assert.equal(restartOnboardingPending(), true, path);
+  }
+  reset();
+});
+
+test('exposure and modules written in the file are startup values, except what is applied live', () => {
+  reset();
+  const paths = (file: object) => {
+    writeFileSync(CONFIG_FILE, JSON.stringify({ version: 1, ...file }));
+    return startupChanges();
+  };
+  try {
+    assert.deepEqual(paths({}), []);
+    assert.deepEqual(paths({ daemon: { listen: { host: '0.0.0.0' } } }), ['daemon.listen.host']);
+    assert.deepEqual(paths({ app: { listen: { host: '0.0.0.0', port: config().app.listen.port } } }), ['app.listen.host']);
+    assert.deepEqual(paths({ modules: { '@timon/witness': false } }), ['modules.@timon/witness']);
+    // The plugin loader watches the file for the modules that became packages.
+    assert.deepEqual(paths({ modules: { '@timon/video-factory': false } }), []);
+    // What the file asks of the machine: this process never reads it.
+    assert.deepEqual(paths({ daemon: { supervisor: 'none' } }), []);
+  } finally {
+    reset();
+  }
+});
+
+test('a configuration that cannot be read back keeps the restart', () => {
+  reset();
+  const written = applySetup(onboardingAnswers('none'));
+  writeFileSync(CONFIG_FILE, '{ not json');
+  try {
+    assert.equal(armRestartForFirstSetup(written), true);
+  } finally {
+    reset();
+  }
+});
+
+test('the end of a FIRST setup that changes a startup value arms the step, and capabilities says so', () => {
   reset();
   assert.equal(capabilitiesPayload().restartOnboarding, false);
   // Writing alone no longer arms anything: the caller says whether this write
   // was a first setup, and the arming function is what decides.
-  const written = applySetup({ edition: 'expert', supervisor: 'none' });
+  const written = applySetup({ edition: 'lite', supervisor: 'none' });
   assert.equal(written.firstSetup, true);
   assert.equal(restartOnboardingPending(), false, 'the write on its own arms nothing');
   assert.equal(armRestartForFirstSetup(written), true);
@@ -62,7 +128,7 @@ test('the end of a FIRST setup arms the step, and capabilities says so', () => {
 
 test('a re-save over an existing configuration is not a first setup', () => {
   reset();
-  armRestartForFirstSetup(applySetup({ edition: 'expert', supervisor: 'none' }));
+  assert.equal(armRestartForFirstSetup(applySetup({ edition: 'expert', supervisor: 'none', binaries: { claude: '/opt/claude' } })), true);
   clearRestartPending();
   // The wizard replayed, or a configuration saved again: the instance is alive,
   // its agents are the daemon's children, and nothing here asks for a restart.
@@ -74,7 +140,7 @@ test('a re-save over an existing configuration is not a first setup', () => {
 
 test('a config written elsewhere arms nothing: only the real file is the daemon\'s', () => {
   reset();
-  const probe = applySetup({ edition: 'expert', supervisor: 'none' }, `${CONFIG_FILE}.probe`);
+  const probe = applySetup({ edition: 'lite', supervisor: 'none' }, `${CONFIG_FILE}.probe`);
   assert.equal(probe.firstSetup, false);
   assert.equal(armRestartForFirstSetup(probe), false);
   assert.equal(restartOnboardingPending(), false);

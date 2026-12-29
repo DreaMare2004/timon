@@ -17,10 +17,12 @@
  *
  * The decision is in `@/lib/first-run-gate`, where the flow is tested.
  */
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { isPageSurfaceAllowed, useCapabilities } from '@/lib/capabilities';
-import { firstRunTarget, SETUP_PATH } from '@/lib/first-run-gate';
+import { firstRunTarget, SETUP_PATH, WELCOME_PATH } from '@/lib/first-run-gate';
+import { pluginsSynced, subscribePluginSync } from '@/lib/plugin-host/loader';
+import { useSlotEntry } from '@/lib/plugin-host/render';
 import { SETUP_LANDING, setupLanding } from '@/app/setup/agent/setup-landing';
 
 export function FirstRunGate(): null {
@@ -28,7 +30,11 @@ export function FirstRunGate(): null {
   const pathname = usePathname();
   const router = useRouter();
   const canConfigure = caps === null ? undefined : isPageSurfaceAllowed(caps, SETUP_PATH);
-  const welcomeAvailable = caps === null ? undefined : setupLanding(caps) === SETUP_LANDING;
+  // The package may be on and its page missing all the same (its files did not
+  // load): holding the reader there would lock them on an unknown route.
+  const synced = useSyncExternalStore(subscribePluginSync, pluginsSynced, () => false);
+  const unmounted = useSlotEntry('page', WELCOME_PATH) === null && synced;
+  const welcomeAvailable = caps === null ? undefined : !unmounted && setupLanding(caps) === SETUP_LANDING;
 
   useEffect(() => {
     const target = firstRunTarget({

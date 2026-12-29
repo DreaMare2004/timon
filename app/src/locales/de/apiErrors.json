@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "Dieser Stil der Anrufkugel ist ungültig.",
     "account_link_not_found": "Diese Plugin-Verknüpfung existiert nicht oder gehört nicht dir.",
     "account_link_already_accepted": "Diese Anfrage wurde bereits angenommen.",
     "account_link_ended": "Diese Anfrage wurde zurückgezogen oder bereits beantwortet.",
@@ -30,6 +31,7 @@
     "agent_name_taken": "Ein Agent namens {name} existiert bereits. Namen, die sich nur in Groß- und Kleinschreibung oder in der Kodierung von Akzenten unterscheiden, bezeichnen denselben Agenten.",
     "mission_not_found": "Diese Mission existiert nicht mehr.",
     "mission_not_running": "Für diese Mission läuft kein Agent.",
+    "mission_report_refused": "Diese Mission hat kein Ergebnis zu melden.",
     "todo_not_found": "Diese Idee existiert nicht mehr.",
     "pipeline_not_found": "Pipeline nicht gefunden.",
     "pipeline_read_only": "Diese Pipeline ist eine gemeinsame Systempipeline: Nur ein Superadmin kann sie ändern oder löschen.",

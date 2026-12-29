@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { ComponentType } from 'react';
+import { packagePart } from './package-client-test-dom';
 import type { PluginPermissionScope } from './plugin-permission-requests';
 
 /**
@@ -7,6 +9,15 @@ import type { PluginPermissionScope } from './plugin-permission-requests';
  * recent notifications was wanted. The bell now opens a dropdown — recent
  * list, mark as read, a link to the archive — and the same body is a widget.
  */
+
+type Centre = Record<'NotificationBell' | 'NotificationFeedSettings', ComponentType> & Record<'NotificationsWidget' | 'BellWidget', ComponentType<Record<string, unknown>>> & {
+  resetNotificationPrefsForTest(): void;
+};
+let loading: Promise<Centre> | null = null;
+/** The surfaces of the package, bound to the app's modules: read once a window is there. */
+const centre = (): Promise<Centre> => loading ??= packagePart<Centre>('notifications', [
+  'use-notification-prefs.ts', 'notification-bell.tsx', 'notification-feed-settings.tsx', 'notifications-widget.tsx', 'bell-widget.tsx',
+]);
 
 type Dom = { window: Window & typeof globalThis };
 
@@ -137,15 +148,12 @@ async function renderBell(
     const savedFetch = globalThis.fetch;
     globalThis.fetch = fakeFetch(calls, opts) as unknown as typeof fetch;
     // Each test is a fresh document: nothing read by the previous one.
-    const { resetNotificationPrefsForTest } = await import('@/hooks/use-notification-prefs');
+    const { resetNotificationPrefsForTest, NotificationBell, NotificationFeedSettings, NotificationsWidget } = await centre();
     const { forgetStoredLayouts } = await import('@/hooks/use-stored-layout');
     const { refreshMe } = await import('@/hooks/use-me');
     resetNotificationPrefsForTest();
     forgetStoredLayouts();
     const { createRoot } = await import('react-dom/client');
-    const { NotificationBell } = await import('@/components/notification-bell');
-    const { NotificationFeedSettings } = await import('@/plugins-client/notifications/notification-feed-settings');
-    const { NotificationsWidget } = await import('@/plugins-client/notifications/notifications-widget');
     const host = document.getElementById('root')!;
     const root = createRoot(host);
     try {
@@ -470,12 +478,11 @@ test('in a sidebar the bell widget is its button only; the list opens beside it 
     const calls: Call[] = [];
     const savedFetch = globalThis.fetch;
     globalThis.fetch = fakeFetch(calls) as unknown as typeof fetch;
-    const { resetNotificationPrefsForTest } = await import('@/hooks/use-notification-prefs');
+    const { resetNotificationPrefsForTest, BellWidget } = await centre();
     const { forgetStoredLayouts } = await import('@/hooks/use-stored-layout');
     resetNotificationPrefsForTest();
     forgetStoredLayouts();
     const { createRoot } = await import('react-dom/client');
-    const { BellWidget } = await import('@/plugins-client/notifications/bell-widget');
     const host = document.getElementById('root')!;
     const root = createRoot(host);
     const grip = React.createElement('button', { type: 'button', 'data-grip': '' }, 'grip');

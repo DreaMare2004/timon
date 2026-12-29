@@ -13,7 +13,7 @@ import type { Request } from 'express';
 export type RouteBodyLimit = (req: Request) => string | undefined;
 
 /**
- * A plugin with a `runtime: daemon` dictation engine receives audio blocks as
+ * A plugin with a `runtime: daemon` audio engine receives audio blocks as
  * base64 JSON through `ctx.api`. 1 MB is ~23 s of 16 kHz 16-bit PCM per
  * request: a block, never a whole dictation.
  */

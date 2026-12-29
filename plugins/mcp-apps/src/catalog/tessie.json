@@ -1,0 +1,67 @@
+{
+  "slug": "tessie",
+  "name": "Tessie",
+  "publisher": "Tessie",
+  "category": "automation",
+  "tagline": {
+    "en": "Check and control your Tesla",
+    "fr": "Consulter et commander votre Tesla"
+  },
+  "description": {
+    "en": "Lets your agents read your vehicle’s data through Tessie, such as charge, location and lock status, and control it: door locks, trunks, windows, charging, climate and Sentry Mode. Connects with a Tessie access token, which gives control of the car: only give the connector to agents you trust.",
+    "fr": "Vos agents lisent les données de votre véhicule via Tessie, comme la charge, la position et le verrouillage, et le commandent : portes, coffres, vitres, recharge, climatisation et mode Sentinelle. La connexion se fait avec un jeton Tessie, qui donne la main sur la voiture : ne l’ouvrez qu’aux agents de confiance."
+  },
+  "examples": {
+    "en": [
+      "What is the battery level of my car?",
+      "Is the car locked? Lock it if it is not",
+      "Turn on the climate in the car"
+    ],
+    "fr": [
+      "Quel est le niveau de batterie de ma voiture ?",
+      "La voiture est-elle verrouillée ? Sinon verrouille-la",
+      "Lance la climatisation de la voiture"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.tessie.com",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "key",
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "help_url": "https://dash.tessie.com/settings/developer",
+    "label": {
+      "en": "Access token",
+      "fr": "Jeton d’accès"
+    }
+  },
+  "links": {
+    "website": "https://www.tessie.com",
+    "privacy": "https://www.tessie.com/privacy",
+    "terms": "https://www.tessie.com/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developer.tessie.com/reference/mcp"
+  },
+  "icon": {
+    "monogram": "Te",
+    "color": "#000000",
+    "image": {
+      "type": "webp",
+      "data": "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",
+      "source": "https://cdn.prod.website-files.com/636438cc25b4915a5b7bc573/6552b78d94db7398c3281d27_square_crop_centered.png"
+    }
+  },
+  "palette": [
+    "#245BD6",
+    "#000000",
+    "#8BB5FF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "key: anonymous initialize refused (401), Bearer token as the publisher documents it"
+  }
+}

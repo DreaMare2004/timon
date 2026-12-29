@@ -10,7 +10,7 @@ Whatever backend an agent runs on, Timon hands it its built-in MCP servers. You 
 | `timon` | Acting on Timon: the Kanban, missions, other agents, memory, this documentation. |
 | `timon_ask` | Asking **you**: forms that open in the chat and wait for your answer. |
 | `timon-browser` | Driving the project's built-in browser, while it is running. |
-| `grepai` | Searching the project's semantic index, when the project has one. The agent editor names it only while the grepai module is on. |
+| `grepai` | Searching the project's semantic index, when the project has one. The agent editor names it only while the grepai plugin is on. |
 
 They do not appear in the list of the agent editor's **MCP** tab, which only holds the servers you added: the tab shows them on a separate, read-only line. Nothing you select there, and no MCP override on a Kanban task or a mission (`extra_mcp_servers`, an empty list included), removes them. What an agent may do with some `timon` tools (creating agents or projects, declaring MCP servers) depends on the permissions of the account it acts for, set in **Settings → Users**, not on the agent's MCP servers.
 
@@ -69,13 +69,14 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Read whether agents get the [connectors of your claude.ai account](connectors.md#connectors-of-your-claudeai-account) (only you change it) | `mcp_account_connectors` |
 | Create or edit a project, list the workspaces and the project's roles | `project_create`, `project_update`, `workspace_list`, `project_list`, `project_roles`, `project_set_role` |
 | Read or change how a project's Kanban jobs land (local merge or pull request) and check which GitHub account gh signs in as | `project_integration_get`, `project_integration_set` |
-| Open the pull request of a job that lands through one, after Timon's checks ([Land a job through a pull request](pull-requests.md)) | `pr_open` |
+| Open the pull request of a job that lands through one, after Timon's checks, or push the job's new commits to the one already open ([Land a job through a pull request](pull-requests.md)) | `pr_open` |
 | Adopt a pull request opened or merged directly on GitHub for a job's branch ([Adopt a pull request opened on GitHub](pull-requests.md#adopt-a-pull-request-opened-on-github)) | `pr_reconcile` |
 | Land a job whose work was kept on its branch: merged into the local target, or its pull request opened ([Land a branch you kept](pull-requests.md#land-a-branch-you-kept)) | `pr_land` |
 | Get the integration branch of a job run sequentially, and a working folder on it ([Land a job through a pull request](pull-requests.md#a-job-run-sequentially)) | `pr_branch` |
 | Create the demo project (a small sample repository to try the agents on) | `project_demo_create` |
 | Read or record the onboarding profile you chose (developer, automation, beginner) | `onboarding_profile_get`, `onboarding_profile_set` |
-| Follow a mission and write to it: `mission_send` never stops the running turn, `mission_steer` redirects it now ([Writing while the agent works](missions.md#writing-while-the-agent-works)) | `mission_wait`, `mission_status`, `mission_send`, `mission_steer`, `mission_kill`, `stop_scope`, `mission_summarize`, `mission_fork`, `mission_permission_mode_get`, `mission_permission_mode_set` |
+| Follow a mission and write to it: `mission_send` never stops the running turn, `mission_steer` redirects it now ([Writing while the agent works](missions.md#writing-while-the-agent-works)) | `mission_wait`, `mission_status`, `mission_send`, `mission_steer`, `mission_kill`, `stop_scope`, `mission_rename`, `mission_summarize`, `mission_fork`, `mission_permission_mode_get`, `mission_permission_mode_set` |
+| Tell the agent that delegated this mission how the job stands: done, blocked, or waiting for a decision | `mission_report` |
 | Read the browser recording a **Learn** mission was started for ([Teach an agent by recording a browser flow](browser-recording.md)) | `browser_recording_get` |
 | Read the annotations you sent from the built-in browser, and mark each one resolved or dismissed ([Point at a page and tell the agent what to change](browser-annotations.md)) | `browser_annotations_get`, `browser_annotations_resolve` |
 | Run legacy multi-agent pipeline templates (deprecated: use the Kanban pipelines below) | `pipeline_list`, `pipeline_get`, `pipeline_create`, `pipeline_run`, `pipeline_run_status`, `pipeline_delete` |
@@ -100,6 +101,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Read this documentation (from a terminal: `timon docs search` and `timon docs read`) | `docs_search`, `docs_read` |
 | Post a message in the chat: a report, a comparison table, a step report during a long job | `chat_post_message` |
 | Show you an image or a video in the chat | `chat_show_media` |
+| Write to a messaging service, in a place you opened to agents there, through a connection of yours; sending follows the agent's permission mode | `connection_places`, `connection_post` |
 | Show you a table, a chart, a preview or a form as an HTML card in the chat, and read your answer ([HTML cards in the chat](html-cards.md)) | `ui_render`, `ui_document_get` |
 | Work in the browser tabs you lent from the Chrome side panel, on a message typed there ([Lend a tab](chrome-extension.md#lend-a-tab-to-an-agent)) | `chrome_tabs`, `chrome_tab_act` |
 | Browse in a Chrome window of your own, in any conversation, once you switched on [Autonomous agents](chrome-extension.md#autonomous-agents) in the extension | `mcp__chrome__tabs_context`, `tabs_create`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`, `form_input`, `upload_file`, `handle_dialog`, `wait_for`, `downloads`, `console_messages`, `network_requests`, `javascript_exec`, `list_profiles`, `switch_profile`, `tabs_close` |
@@ -117,7 +119,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 
 ### The explanation above a card
 
-Every tool that shows you a card takes an optional `message`, like the two forms of the [`timon_ask` server](#the-explanation-before-the-form): `terminal_propose`, `ui_render`, `secret_request`, `computer_use_propose`, `widgets_propose`, `islands_propose`, `nav_propose`, `ui_navigate`, `workflow_propose`, `kanban_pipeline_propose`, `kanban_step_propose`, and `trigger_create` when the trigger runs a script. Timon posts it as an ordinary agent message, in markdown, right above the card and before you decide: why the agent asks, what the command or the change does, what to check. A card that does not open (a refused call, a secret already asked for, a page opened at once during a guided tour) posts no message, and a message is never posted twice.
+Every tool that shows you a card takes an optional `message`, like the two forms of the [`timon_ask` server](#the-explanation-before-the-form): `terminal_propose`, `ui_render`, `secret_request`, `computer_use_propose`, `widgets_propose`, `islands_propose`, `nav_propose`, `ui_navigate`, `workflow_propose`, `kanban_pipeline_propose`, `kanban_step_propose`, `routine_create` when it shows a card, and `trigger_create` when the trigger runs a script. Timon posts it as an ordinary agent message, in markdown, right above the card and before you decide: why the agent asks, what the command or the change does, what to check. A card that does not open (a refused call, a secret already asked for, a page opened at once during a guided tour) posts no message, and a message is never posted twice.
 
 Agents are told to put every explanation there rather than in their reply: text an agent writes just before a card can stay in its reasoning, and text written after a card that waits for you only arrives once you answered. A card a plugin raises has no such message: it is not the agent speaking.
 
@@ -276,6 +278,8 @@ Starting a mission with `mission_spawn` can also set `model`, `backend`, `extra_
 
 The parent mission receives a delegated mission's report once per turn. If delivery is retried or the child process exits after reporting, the parent gets no extra copy. Sending the child a follow-up starts a new turn with its own report. For a Kanban task, the completion or blockage report also covers the child process exiting.
 
+A delegated mission without a Kanban task calls `mission_report` once, at the end of its job, with an `outcome` (`done`, `blocked` or `needs_decision`) and a `summary` of a few lines. The parent receives these instead of the child's whole last answer, with the command that opens the full report. A mission can only report on its own job: another mission, a browser session or a mission nobody delegated is refused, and a Kanban task is closed with `kanban_mark_as_done` or `kanban_mark_as_failed` instead. See [when each outcome reaches the parent](missions.md#what-state-a-mission-is-in).
+
 The built-in browser is driven by its own `timon-browser` tools (`navigate_page`, `take_snapshot`, `click`, `fill`, `take_screenshot`…, plus the debugging tools `list_console_messages`, `list_network_requests`, `emulate` and `performance_start_trace`), not by the `timon` server. It needs no start: the Timon app runs it, or a background service on a Linux server. Agents read a page through `take_snapshot` first, run the steps they already know with `run_sequence` (see [The built-in browser](missions.md#the-built-in-browser)), and turn to screenshots or scripts only when the page structure does not show what they need.
 
 The optional browser pilot helps the agent choose between links or tabs. For example, when looking for help, the agent can ask `choose_navigation` to compare “Home” and “Support”. The pilot suggests one target. The agent checks it against the current page before acting. Known steps and exact matches need no extra model call, and a `run_sequence` never asks the pilot.
@@ -360,7 +364,9 @@ back to the mission that asked. A plain `msg`, a `notification` and a `response`
 that answers nothing are informational: they wait in the recipient's inbox
 (`agent_recv_messages`) and never start or resume a turn. A plain `msg` stays
 there until the agent reads it, however long that takes. Use `request` when you
-need the other agent to act.
+need the other agent to act. When the conversation a `request` goes to is in the
+middle of a turn, or waiting for you to answer a card, the request waits for that
+turn to end, however long that takes.
 Two agents that keep messaging each other with no input from you are stopped:
 past 30 requests and answers between them within 30 minutes (both directions counted),
 their next messages are held in the Inbox with the status **Held**, neither
@@ -425,11 +431,11 @@ A **step template** is one step written once and reused by Kanban pipelines (a p
 
 Inside a mission, an agent **proposes** a pipeline or a step template instead of writing it. `kanban_pipeline_propose` takes a `rationale` (shown on the card, 500 characters at most) and either a new pipeline (`name`, `steps`, an optional `id`) or a change of one of the account's pipelines (`pipeline_id`, the `version` it starts from, and the new `name` and/or `steps`); `kanban_step_propose` takes the same `rationale` and either a new template (its fields in a `template` object, as `kanban_step_get` returns them) or a change (`template_id`, `version`, the fields to change in `template`, `reset`). Each is checked as a save would be (a refusal names the faulty step and field) and becomes a card in the conversation; nothing is stored until you click **Create** or **Apply**, which stores it as yours, under your own rights. The decision comes back to the agent as a message, and `kanban_proposal_get` reads it (`pending`, `accepted` with the id and version stored, `dismissed`, or `expired` after 7 days). The CLI equivalents are `timon task pipeline propose`, `timon task step propose` and `timon task proposal get`; see [An agent proposes a pipeline or a step](kanban.md#an-agent-proposes-a-pipeline-or-a-step).
 
-A **routine** is a cron expression that creates a Kanban task for an agent on each due tick. `routine_create` takes a `name`, an `agent_name`, a `cron` expression and the `prompt` that becomes the task's brief, plus an optional `task_type`, `project` slug and `enabled` flag (on by default), and the `extra_mcp_servers`, `extra_skills` and `extra_allowed_tools` copied onto every task it opens (a task starts with no MCP server; from an agent, only what the routine's agent already holds, never a stdio server or a tool it lacks). A routine an agent creates is saved switched off: it runs once you switch it on in **Triggers**, and an agent cannot switch one on (changing the agent, prompt, schedule, type, project or extras of an enabled routine switches it off too). In a conversation running in **Bypass**, the routine is saved as asked (switched on by default) and a line in the conversation names it; the agent can switch one on, and changing it leaves it on. A routine runs at most once a minute. `routine_update` changes only the fields you pass (`project: null` detaches the routine from its project, an empty or null extras list clears it); `routine_list` and `routine_delete` complete the set. The CLI equivalents are `timon routine list|create|update|delete`. For a routine that does more than create a task, see [Triggers](triggers.md).
+A **routine** is a cron expression that creates a Kanban task for an agent on each due tick. `routine_create` takes a `name`, an `agent_name`, a `cron` expression and the `prompt` that becomes the task's brief, plus an optional `task_type`, `project` slug and `enabled` flag (on by default), and the `extra_mcp_servers`, `extra_skills` and `extra_allowed_tools` copied onto every task it opens (a task starts with no MCP server; from an agent, only what the routine's agent already holds, never a stdio server or a tool it lacks). A routine an agent creates is saved switched off, and an agent cannot switch one on (changing the agent, prompt, schedule, type, project or extras of an enabled routine switches it off too). In a conversation you are in, the call shows you a card with the routine, **Turn on** and **Not now**, under the optional `message` of the agent; your choice comes back to the agent as a message. `routine_update` shows a new card when the agent asks for the routine to be on, changes what an enabled one does, or changes one whose card still waits. Anywhere else (a Kanban task, a routine, a mission started by another), there is no card: the routine waits in **Triggers**. See [Turning a routine on from the conversation](triggers.md#for-agents). In a conversation running in **Bypass**, the routine is saved as asked (switched on by default) and a line in the conversation names it; the agent can switch one on, and changing it leaves it on. A routine runs at most once a minute. `routine_update` changes only the fields you pass (`project: null` detaches the routine from its project, an empty or null extras list clears it); `routine_list` and `routine_delete` complete the set. The CLI equivalents are `timon routine list|create|update|delete`. For a routine that does more than create a task, see [Triggers](triggers.md).
 
 ### Workflows
 
-A workflow is a graph of nodes (agents, conditions, waits…) that you build in the Workflows module. A run starts from a **published** version of the workflow. An agent can read and run workflows, and propose changes to one, but it never publishes or applies a change itself.
+A workflow is a graph of nodes (agents, conditions, waits…) that you build in the Workflows plugin. A run starts from a **published** version of the workflow. An agent can read and run workflows, and propose changes to one, but it never publishes or applies a change itself.
 
 - `workflow_list` lists the workflows you can see, and `workflow_get` returns one by id or slug with its current draft. Read the draft right before proposing a change: it may have moved since it was described to the agent.
 - `workflow_node_types` returns the live catalogue of node types, their output ports and the JSON schema of their config. It is the only authority on which types and ports exist; an agent should not guess them.
@@ -498,10 +504,10 @@ Right after installation, your main agent builds itself in a conversation with y
 - `setup_set_soul` writes the agent's character (`SOUL.md`, plain markdown, at most 20 000 characters) from the card you made for it, with an optional `objective` (one or two sentences, at most 2 000 characters) on what you expect of it. It can be called again to refine. It never touches the agent's technical instructions.
 - `setup_recruit_team` creates two teammates once you said yes: a coder and a reviewer, reporting to your main agent, on its working folder and its model. It takes their two first names; a name already used by another agent is refused. Calling it again returns the same two.
 - `setup_create_tim` creates one more TIM once you said yes to the name and the job it proposed: on your main agent's working folder and model, reporting to it. It takes a first `name`, a `role` of the Agents page (`research`, `ops`, `librarian`, `coder`, `reviewer` or one of your own roles; never `orchestrator`) and an optional `job` (one or two sentences, at most 300 characters). A name already used by another agent is refused; calling it again with the same name returns the same TIM. It creates three TIMs at most; beyond, and once the conversation is finished, the **New TIM** button under the TIMs list does it.
-- `setup_finish` ends the conversation: the agent's card appears on your cockpit and the setup moves on. With `tour: false` (you chose to get to work), the guided tour does not start.
+- `setup_finish` ends the welcome, once the agent has delivered its first result: its card appears on your cockpit and the setup moves on. With `tour: false` (you chose to get to work), the guided tour does not start.
 - `setup_request_avatar` asks you for a picture: a card with a file picker opens in the conversation. The setup conversation no longer uses it (your agent already has its mascot); a picture can be set from the agent's page.
 
-The routines and triggers the agent offers during that conversation are made with the usual `routine_create` and `trigger_create`, after your yes, and are saved switched off.
+The routines and triggers the agent offers during that conversation are made with the usual `routine_create` and `trigger_create` and are saved switched off: you turn a routine on from its card in the conversation, and a trigger in the **Triggers** page.
 
 The CLI counterparts are `timon setup soul`, `timon setup team --coder NAME --reviewer NAME`, `timon setup tim --name NAME --role ROLE [--job TEXT]`, `timon setup finish [--no-tour]` and `timon setup avatar`. See [First run](../installation/first-run.md) for the conversation from your side.
 
@@ -593,7 +599,7 @@ The Allow / Deny card that appears when an agent wants to run something sensitiv
 Some `timon` tools never raise a card, whatever the backend, in the **Default**, **Accept edits** and **Auto** modes (**Bypass** asks nothing anyway), on a mission nobody watches too:
 
 - the tools that only read: `kanban_list`, `kanban_get`, `mission_status`, `mission_wait`, `mission_search`, `trace_get`, `project_list`, `skill_list`, `workflow_list`, `pipeline_list`, `mcp_server_get`, `docs_read` and the others of the same kind. Timon answers each one only with what the agent's account may see, and an MCP server's secrets come back masked;
-- `kanban_mark_as_done` and `kanban_mark_as_failed`, which close only the agent's own task;
+- `kanban_mark_as_done` and `kanban_mark_as_failed`, which close only the agent's own task, and `mission_report`, which reports only on its own job;
 - the cheap writes and the proposals you settle yourself: Kanban tasks and ideas, chat messages and cards, the proposals to rearrange your screen or open a page, `terminal_propose`, `secret_request`.
 
 `doctor`, which runs programs on your machine, and `project_integration_get`, whose check runs `gh`, still ask. So do the reads of agents, memory and skills (`agent_list`, `agent_doc_get`, `memory_search`, `memory_show`, `skill_get`…), as well as the tools that create, change or delete agents, projects, skills or MCP servers, and `mission_spawn`. An agent's own **Denied tools** still refuse any of these. To let agents call another server's tools without a card, list them in **MCP tools allowed without asking** ([Skills and tools](agents.md#skills-and-tools)).
@@ -635,7 +641,8 @@ brings them back.
 `ui_navigate` asks you to go to a page of the app: the Kanban, an agent's
 settings, a given mission. Nothing moves until you click **Go there** on the
 card shown in the conversation; the agent is told your answer. (While you run a
-guided tour with an agent, its pages open at once; you can end the tour any time.) It can only name
+guided tour with an agent, its pages open at once; you can end the tour any time.
+So does a page you ask for [during a voice conversation](./settings.md#voice-conversation-gpt-live).) It can only name
 a page of Timon, never an outside address.
 
 ## Secrets an agent creates

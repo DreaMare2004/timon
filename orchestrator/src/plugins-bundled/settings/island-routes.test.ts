@@ -123,6 +123,20 @@ test('an agent reads its owner\'s workspace: the default tree, the types and the
   assert.ok(theirs.json.warning);
 });
 
+test('a type named after a module that became a package follows the package', async () => {
+  const listed = async () => ((await call('GET', '/api/islands', asAgent)).json.types as Array<{ type: string }>).map((t) => t.type);
+  try {
+    plugins = [plugin('terminal-web'), plugin('@acme/board')];
+    assert.deepEqual(await listed(), ['host:route', '@timon/terminal-web:session']);
+    plugins = [plugin('terminal-web', 'disabled'), plugin('@acme/board')];
+    assert.deepEqual(await listed(), ['host:route']);
+    plugins = [plugin('@acme/board')];
+    assert.deepEqual(await listed(), ['host:route'], 'removed');
+  } finally {
+    plugins = ALL();
+  }
+});
+
 test('a mission without an owner, or acting for another account, is refused', async () => {
   assert.equal((await call('GET', '/api/islands', { kind: 'api-token', missionId: 'i-orphan' })).status, 409);
   assert.equal((await call('GET', '/api/islands', { kind: 'api-token', userId: stranger.id, missionId: 'i-mission' })).status, 403);

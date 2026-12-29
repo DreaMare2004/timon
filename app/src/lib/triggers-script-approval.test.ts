@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { needsScriptApproval } from '../plugins-client/triggers/model';
+import { needsScriptApproval } from '../../../plugins/triggers/src/model';
 import { triggerRow, triggersDom } from './triggers-test-dom';
 
 test('only a script without approval, or changed since, asks for an action', () => {

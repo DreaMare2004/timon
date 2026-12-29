@@ -18,6 +18,8 @@ export type NotificationLinkFields = {
 export type NotificationLinkViewer = {
   /** The viewer's level of the Providers screen: a provider page is a link only at `full`. Absent = linked. */
   providers?: ProviderAccess | null;
+  /** Whether the Kanban runs: a manual step waits on its page. Absent = linked. */
+  board?: boolean;
 };
 
 export function notificationHref(n: NotificationLinkFields, viewer: NotificationLinkViewer = {}): string | null {
@@ -28,6 +30,7 @@ export function notificationHref(n: NotificationLinkFields, viewer: Notification
     return `/chat?mission=${encodeURIComponent(n.mission_id)}${anchor}`;
   }
   const human = n.anchor ? HUMAN_STEP_ANCHOR.exec(n.anchor) : null;
+  if (human && viewer.board === false) return null;
   if (human) return `/kanban?human-step=${encodeURIComponent(human[1]!)}`;
   if (n.task_id) return `/chat?task=${encodeURIComponent(n.task_id)}`;
   // Neither mission nor task, but a page anchor: go straight there. Without

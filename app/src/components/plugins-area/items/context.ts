@@ -45,7 +45,7 @@ export type AreaItem = {
 };
 
 /** A connector's mark, as the catalog draws it: path data on the publisher's colour. */
-export type ItemLogo = { color: string; monogram: string; mark: AppCardLogo | null };
+export type ItemLogo = { color: string; monogram: string; mark: AppCardLogo | null; image?: string };
 
 export type ItemTileValue = {
   kind: ItemKind;

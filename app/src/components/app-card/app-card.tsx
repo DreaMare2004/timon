@@ -39,9 +39,18 @@ export function monogramInk(hex: string): '#000000' | '#FFFFFF' {
   return luminance > 0.4 ? '#000000' : '#FFFFFF';
 }
 
+/** The edge of a tile a picture fills: an inset ring would be painted under it. */
+export const PICTURE_TILE = 'ring-1 ring-black/[0.06] dark:ring-white/10';
+
+/** A publisher's own icon, filling the tile that holds it: a `data:` address from the catalogue. */
+export function MarkPicture({ src, className }: { src: string; className?: string }): ReactElement {
+  // eslint-disable-next-line @next/next/no-img-element -- already in hand: next/image has nothing to fetch.
+  return <img src={src} alt="" draggable={false} className={cn('size-full rounded-[inherit] object-cover', className)} />;
+}
+
 /**
- * The brand tile of an app: the publisher's logo when the catalogue ships one,
- * its monogram otherwise. The logo is drawn from path data, never injected markup.
+ * The brand tile of an app: the publisher's mark when the catalogue ships one,
+ * its monogram otherwise. A logo is drawn from path data, never injected markup.
  */
 export function AppIcon({ icon, size = 'md' }: { icon: AppCardApp['icon']; size?: 'xs' | 'md' | 'lg' }): ReactElement {
   const ink = monogramInk(icon.color);
@@ -50,7 +59,8 @@ export function AppIcon({ icon, size = 'md' }: { icon: AppCardApp['icon']; size?
       aria-hidden
       className={cn(
         // The ring keeps a white tile visible on a light card.
-        'inline-flex shrink-0 items-center justify-center font-semibold tracking-tight ring-1 ring-inset ring-black/[0.06] dark:ring-white/10',
+        'inline-flex shrink-0 items-center justify-center font-semibold tracking-tight',
+        icon.image ? PICTURE_TILE : 'ring-1 ring-inset ring-black/[0.06] dark:ring-white/10',
         size === 'lg' ? 'size-12 rounded-xl text-[17px]' : size === 'xs' ? 'size-4 rounded-[4px] text-[8px]' : 'size-11 rounded-[26%] text-[14px]',
       )}
       style={{ backgroundColor: icon.color, color: ink }}
@@ -59,7 +69,7 @@ export function AppIcon({ icon, size = 'md' }: { icon: AppCardApp['icon']; size?
         <svg viewBox={icon.logo.viewBox} className={size === 'lg' ? 'size-6' : size === 'xs' ? 'size-2.5' : 'size-5'} focusable="false">
           {icon.logo.paths.map((path, i) => <path key={i} d={path.d} fill={path.fill ?? ink} />)}
         </svg>
-      ) : icon.monogram}
+      ) : icon.image ? <MarkPicture src={icon.image} /> : icon.monogram}
     </span>
   );
 }

@@ -26,7 +26,7 @@ const { refreshPluginWorkflowTriggers, startPluginWorkflowTriggers } = await imp
 const { parseWorkflowDefinition, parseWorkflowDraft, parseStoredWorkflowDefinition } = await import('./schema.js');
 const { workflowNodeSpec } = await import('./nodes/registry.js');
 const { pluginExecutorActive } = await import('./plugin-executors.js');
-const { registerRoutes } = await import('../plugins-bundled/workflows/routes.js');
+const { registerRoutes } = await import('../../../plugins/workflows/src/routes.js');
 const { agentDir } = await import('../paths.js');
 const { mkdirSync, writeFileSync } = await import('node:fs');
 const { join } = await import('node:path');
@@ -442,6 +442,9 @@ test('HTTP node discovery respects plugin visibility, publishes registered nodes
     req.auth = { kind: 'session', user, isSuperadmin: false };
     next();
   });
+  const { useTimon } = await import('../../../plugins/workflows/src/timon.js');
+  const { systemApi } = await import('../../tests/helpers/system-api.js');
+  useTimon(await systemApi('workflows'));
   registerRoutes(app);
   const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

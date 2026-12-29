@@ -1,0 +1,22 @@
+{
+  "fieldResolution": "outcome",
+  "resolutionHint": "Each change is announced to the author in their channel, with the public note. Click the active outcome to clear it.",
+  "resolutionClosesHint": "This outcome also closes the idea. It is announced to the author in their channel, with the public note.",
+  "fieldDuplicateOf": "duplicate of",
+  "duplicateOfInvalid": "Expected TIM-0001 or SUG-0001.",
+  "fieldPublicNote": "public note",
+  "publicNotePlaceholder": "A short word for the author: what changed, what is missing…",
+  "publicNoteWarning": "Visible to the author, wherever the idea came from. Keep private details in the description.",
+  "noteOnlyWarning": "The note will be saved but not announced to the author — to notify them, set the outcome at the same time.",
+  "resolution": {
+    "fixed": "Fixed",
+    "declined": "Declined",
+    "duplicate": "Duplicate",
+    "needs_info": "Needs info",
+    "in_progress": "In progress",
+    "planned": "Planned"
+  },
+  "save": "Save outcome",
+  "saved": "Outcome saved",
+  "saveError": "Could not save the outcome"
+}

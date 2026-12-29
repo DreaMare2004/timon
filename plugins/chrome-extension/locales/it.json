@@ -1,0 +1,139 @@
+{
+  "description": "Parla con i tuoi agenti dal pannello laterale di Chrome. Autorizza l’estensione una volta: questa pagina le assegna un token tutto suo, che puoi revocare in qualsiasi momento.",
+  "authorize": {
+    "title": "Autorizza l’estensione Chrome",
+    "notChrome": "Questo browser non può raggiungere l’estensione. Apri questa pagina in Chrome o usa un codice monouso qui sotto.",
+    "idLabel": "ID dell’estensione (32 lettere, dalla a alla p)",
+    "nameLabel": "Nome (facoltativo)",
+    "namePlaceholder": "Chrome sul mio portatile",
+    "submit": "Autorizza",
+    "working": "Autorizzazione in corso…",
+    "success": "L’estensione è autorizzata.",
+    "errors": {
+      "invalid_id": "L’ID di un’estensione è composto da 32 lettere dalla a alla p.",
+      "unavailable": "Questo browser non può inviare messaggi alle estensioni. Apri questa pagina in Chrome o usa un codice monouso.",
+      "no_extension": "L’estensione non ha risposto. Controlla il suo ID e che sia installata e attivata, poi riprova.",
+      "rejected": "L’estensione ha rifiutato l’abbinamento. Controlla che provenga da questo Timon.",
+      "rejected_origin": "L’estensione ha rifiutato l’abbinamento: questa pagina non è una pagina locale di Timon.",
+      "rejected_verify": "L’estensione non ha potuto confermare il token con il daemon di Timon. Riprova o usa un codice monouso.",
+      "rejected_unreachable": "L’estensione non ha potuto raggiungere il daemon di Timon. Controlla che sia in esecuzione, poi riprova.",
+      "rejected_existing": "L’estensione è già connessa a un altro Timon. Disconnettila prima nell’estensione, poi autorizzala di nuovo.",
+      "request": "Timon non ha potuto autorizzare l’estensione. Riprova."
+    }
+  },
+  "code": {
+    "title": "Codice monouso",
+    "hint": "Se il pulsante qui sopra non funziona, genera un codice e digitalo nell’estensione. È valido 5 minuti e funziona una sola volta.",
+    "generate": "Genera un codice",
+    "error": "Impossibile generare il codice. Possono essercene al massimo 5 in attesa.",
+    "address": "Indirizzo da inserire nell’estensione:",
+    "expires": "Scade: {date}",
+    "remoteAddress": "Un Chrome su un altro computer usa invece questo indirizzo:",
+    "remoteHint": "In quel Chrome, apri l’estensione Timon, scegli «Timon su un altro computer» e inserisci questo indirizzo HTTPS e il codice. Un Timon su questo computer potrà allora leggere e agire in quel Chrome, secondo le tue impostazioni: attiva l’autonomia solo per un Chrome di cui ti fidi."
+  },
+  "list": {
+    "title": "Estensioni abbinate",
+    "empty": "Nessuna estensione abbinata.",
+    "loadError": "Impossibile caricare le estensioni abbinate.",
+    "extensionId": "ID {id}",
+    "lastSeen": "Ultima attività {date}",
+    "neverSeen": "Ancora nessuna attività",
+    "revoke": "Revoca",
+    "revoked": "Estensione revocata.",
+    "revokeError": "Impossibile revocare l’estensione.",
+    "remote": "Chrome su un altro computer · {origin}"
+  },
+  "all": {
+    "requestsTitle": "Un profilo Chrome chiede di connettersi",
+    "requestText": "Il profilo Chrome «{label}» chiede di connettersi a Timon su questo computer.",
+    "allow": "Consenti",
+    "deny": "Rifiuta",
+    "requestGone": "Questa richiesta è già stata decisa o è scaduta."
+  },
+  "connect": {
+    "title": "Connetti Chrome",
+    "intro": "Timon lavora nel tuo Chrome tramite una piccola estensione. Aggiungila a ogni profilo che usi: un clic per profilo, niente da digitare.",
+    "none": "Nessun profilo Chrome trovato su questo computer. Installa Chrome, aprilo una volta, poi torna qui.",
+    "loadError": "Timon non ha potuto leggere i tuoi profili Chrome.",
+    "refresh": "Aggiorna",
+    "state": {
+      "connected": "Connesso",
+      "paired": "Connesso (finestra chiusa)",
+      "installed": "Estensione installata, non connessa",
+      "not_installed": "Estensione non aggiunta",
+      "removed": "Estensione rimossa da questo profilo"
+    },
+    "action": {
+      "add": "Aggiungi a questo profilo",
+      "pair": "Connetti questo profilo",
+      "waiting": "In attesa dell’estensione…",
+      "retry": "Riprova"
+    },
+    "waitingHint": "Aggiungi l’estensione in quel profilo (Chrome ti chiede di attivarla): questa riga passa da sola a «Connesso».",
+    "failedHint": "L’estensione non è comparsa in tempo.",
+    "browserProfile": "{name} ({browser})",
+    "store": {
+      "title": "Dal Chrome Web Store",
+      "body": "«Aggiungi a questo profilo» apre la pagina dell’estensione Timon in quel profilo."
+    },
+    "provisional": {
+      "title": "Provvisorio: non ancora sul Chrome Web Store",
+      "body": "Finché l’estensione non è pubblicata, «Aggiungi a questo profilo» apre una pagina di aiuto per i collaboratori (Modalità sviluppatore, Carica estensione non pacchettizzata). Non è ancora pensata per tutti."
+    },
+    "autonomy": {
+      "title": "Lascia che i miei agenti navighino da soli",
+      "intro": "Un solo interruttore per tutti i tuoi profili connessi. Attivo per impostazione predefinita; disattivalo quando vuoi.",
+      "on": "Gli agenti possono navigare da soli in ogni profilo connesso.",
+      "off": "Gli agenti non possono navigare da soli.",
+      "applied": "{count} profili connessi su {total} lo applicano.",
+      "enable": "Attiva…",
+      "disable": "Disattiva",
+      "consentTitle": "Che cosa potranno fare gli agenti",
+      "consentBody": "Gli agenti avviati da Timon (routine, attività, altri agenti) apriranno siti in una finestra propria nei tuoi profili Chrome connessi, con gli account a cui hai effettuato l’accesso lì, e faranno clic e scriveranno senza che tu sia davanti allo schermo. Non scrivono mai in un campo password e non vedono mai le tue altre schede.",
+      "guardrails": "I tuoi limiti: bloccare siti, chiedere prima di ogni nuovo sito, disattivare JavaScript, sospendere o fermare tutto dall’estensione. Un agente non può mai attivarlo da solo: solo tu, qui o nell’estensione.",
+      "agree": "Ho capito e accetto",
+      "confirm": "Attiva",
+      "cancel": "Annulla",
+      "error": "Impossibile modificare l’impostazione."
+    },
+    "advanced": {
+      "title": "Avanzate",
+      "hint": "Autorizzazione tramite ID dell’estensione ed estensioni abbinate da revocare. La maggior parte delle persone non ne ha mai bisogno."
+    },
+    "card": {
+      "title": "Connetti Chrome",
+      "body": "Lascia che i tuoi agenti lavorino nel tuo browser. Basta un minuto e non c’è niente da digitare.",
+      "action": "Connetti Chrome",
+      "pending": "Un profilo Chrome chiede di connettersi. Consentilo qui sotto."
+    },
+    "everywhere": {
+      "title": "Tutti i miei profili insieme",
+      "intro": "Un clic propone l’estensione a ogni profilo dei browser basati su Chrome su questo computer. Chrome ti chiederà di attivare l’estensione in ogni profilo; man mano che lo fai, ogni riga qui sotto passa a «Connesso».",
+      "unavailable": "Disponibile non appena l’estensione sarà pubblicata sul Chrome Web Store.",
+      "add": "Aggiungi a tutti i miei profili",
+      "placed": "Fatto: ora i tuoi browser propongono l’estensione in ogni profilo.",
+      "waiting": "In attesa che tu la attivi. Profili: {count}.",
+      "remove": "Rimuovi da tutti i miei profili",
+      "removeHint": "L’estensione non verrà più proposta. Un’estensione già installata resta finché non la rimuovi da Chrome (chrome://extensions).",
+      "error": "Impossibile aggiornare i browser."
+    },
+    "remote": {
+      "label": "{name} · su un altro computer ({origin})",
+      "note": "Questo Chrome è su un altro computer: si possono controllare solo i suoi profili connessi. Timon non può aprire o aggiungere profili lì."
+    }
+  },
+  "pair": {
+    "title": "Connetti un browser",
+    "connected": "Un browser è connesso.",
+    "another": "Connetti un altro browser",
+    "step1": "1. Genera un codice.",
+    "step2": "2. Nell’estensione Timon, inserisci questo indirizzo e questo codice.",
+    "step2Wait": "L’indirizzo e il codice compaiono qui.",
+    "regenerate": "Nuovo codice",
+    "addressLabel": "Indirizzo:",
+    "codeLabel": "Codice:",
+    "copy": "Copia",
+    "copied": "Copiato.",
+    "copyError": "Impossibile copiare."
+  }
+}

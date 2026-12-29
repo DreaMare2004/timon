@@ -98,6 +98,10 @@
           "setupCard": {
             "label": "GPT",
             "order": 1,
+            "featured": {
+              "label": "ChatGPT",
+              "order": 2
+            },
             "suggested": true
           },
           "modelBrands": [

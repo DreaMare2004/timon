@@ -66,7 +66,7 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   'mcp__timon__tool_list',
   'mcp__timon__tool_get',
   // Closing the mission's OWN task: the daemon resolves the task from the token's
-  // mission binding only (`plugins-bundled/kanban/own-task.ts`), never from what the
+  // mission binding only (`kanban/own-task.ts`), never from what the
   // caller names, so these tools close nothing else. The dispatcher already grants
   // them to a task's agent (`CLOSURE_ALLOWED_TOOLS`); listed here so a backend that
   // does not read the agent's `allowed_tools` cannot leave a task hanging on a card.
@@ -145,6 +145,8 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   // runs `gh` and calls GitHub, and one tool name cannot be allowed for half its
   // arguments), `agent_extra_dirs` (the same tool adds and removes folders),
   // `chrome_tabs` (a tab lent from the side panel, on a turn the person typed).
+  // `connection_post` sends words off the machine, to people: the place is open,
+  // the message is still judged. `connection_places` only serves it.
   // `project_todo_promote` is NOT pre-allowed: promoting CREATES a task
   // immediately eligible for dispatch — exactly the gesture we want to see
   // go through a decision, and the incident of 2026-09-11 in person.
@@ -171,6 +173,9 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   // Posting a message in ITS chat: the daemon writes it only into the mission
   // the token belongs to, bounded (zod) and drawn by the markdown renderer.
   'mcp__timon__chat_post_message',
+  // Reporting the outcome of ITS own delegated job: the daemon takes it from the
+  // mission's own token only, and it wakes the agent that is waiting for it.
+  'mcp__timon__mission_report',
   // Reading back one message of a conversation the mission's token may read
   // (a reply's target, `reply-to.ts`): a read, scoped by the daemon.
   'mcp__timon__mission_message_get',

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { t as i18n } from '@/lib/i18n';
 import { copyToClipboard } from '@/lib/clipboard';
+import { isModuleOn, useCapabilities } from '@/lib/capabilities';
 import { desktopBridge } from '@/lib/desktop';
 import { iconFor } from '@/lib/file-icons';
 import { revealOnDesktop } from '@/lib/reveal-entry';
@@ -52,6 +53,8 @@ export function FileBrowser({ agentId }: { agentId: string }) {
   // The agent has no folder (a fresh install's main agent): an empty state, not
   // an error, and no action that needs a folder.
   const [noFolder, setNoFolder] = useState(false);
+  // Shown by a plugin that can be uninstalled, and needs a graphical session on the daemon's machine.
+  const canReveal = isModuleOn(useCapabilities(), '@timon/terminal-native');
   // Absolute path of the agent's folder, from the root listing ('' has no entry to carry it).
   const [rootAbs, setRootAbs] = useState<string | null>(null);
   // Every file opens as an island of the workspace (lib/file-viewer).
@@ -320,7 +323,7 @@ export function FileBrowser({ agentId }: { agentId: string }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={WIDGET_TOOLBAR}>
         <span className={WIDGET_TOOLBAR_LABEL}>{agentId}/</span>
-        {!noFolder && <WidgetButton onClick={() => void revealEntry('')} title={i18n('chatPage.openRootInExplorer')} aria-label={i18n('chatPage.openRootInExplorer')} icon={<FolderSymlink className="size-3.5" />} />}
+        {!noFolder && canReveal && <WidgetButton onClick={() => void revealEntry('')} title={i18n('chatPage.openRootInExplorer')} aria-label={i18n('chatPage.openRootInExplorer')} icon={<FolderSymlink className="size-3.5" />} />}
         <WidgetButton onClick={() => void refreshAll()} title={i18n('chatPage.refreshFiles')} aria-label={i18n('chatPage.refreshFiles')} icon={<RefreshCw className="size-3.5" />} />
         {!noFolder && <WidgetButton onClick={() => startCreate('file')} title={i18n('fileSurface.newFile')} aria-label={i18n('fileSurface.newFile')} icon={<FilePlus className="size-3.5" />} />}
         {!noFolder && <WidgetButton onClick={() => startCreate('dir')} title={i18n('fileSurface.newFolder')} aria-label={i18n('fileSurface.newFolder')} icon={<FolderPlus className="size-3.5" />} />}
@@ -374,7 +377,7 @@ export function FileBrowser({ agentId }: { agentId: string }) {
             { key: 'copy-path', label: i18n('chatPage.fileMenu.copyPath'), icon: <Copy className="size-4" aria-hidden />, onSelect: () => void copyPath(absOf(menu.path)) },
             { key: 'copy-rel-path', label: i18n('chatPage.fileMenu.copyRelativePath'), icon: <Copy className="size-4" aria-hidden />, onSelect: () => void copyPath(menu.path || '.') },
             { key: 'rename', label: i18n('chatPage.fileMenu.rename'), icon: <Pencil className="size-4" aria-hidden />, onSelect: () => setEdit({ mode: 'rename', path: menu.path, kind: menu.kind }) },
-            { key: 'reveal', label: i18n('chatPage.fileMenu.reveal'), icon: <FolderSymlink className="size-4" aria-hidden />, onSelect: () => void revealEntry(menu.path) },
+            ...(canReveal ? [{ key: 'reveal', label: i18n('chatPage.fileMenu.reveal'), icon: <FolderSymlink className="size-4" aria-hidden />, onSelect: () => void revealEntry(menu.path) }] : []),
             { key: 'delete', label: i18n('chatPage.fileMenu.delete'), icon: <Trash2 className="size-4" aria-hidden />, danger: true, onSelect: () => void deleteEntry(menu.path) },
           ]}
         />

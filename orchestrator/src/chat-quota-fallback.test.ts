@@ -148,6 +148,7 @@ test('quota rejection resumes the same chat once, with its history and permissio
     assert.match(new BackendExhaustedError('claude').message, /^backend claude is sidelined by the circuit breaker until .+ — turn refused before spawn$/);
     noteBackendRateLimit('claude', { kind: 'rate_limit', window: 'five_hour', resetsAt: Date.now() + 3600_000, source: 'event', pending: false });
     assert.equal(new BackendExhaustedError('claude').message, 'backend claude has no quota — turn refused before spawn');
+    assert.equal(new BackendExhaustedError('claude').model, null, 'the model stays optional for existing callers');
 
     const disabled = await create('quota-disabled');
     process.env.TIMON_FALLBACK_ENABLED = '0';

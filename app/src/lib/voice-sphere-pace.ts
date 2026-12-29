@@ -33,6 +33,8 @@ export type Pace = {
   rest(): void;
   /** The shaders are to be compiled again. */
   warmUp(): void;
+  /** The box to fill, in CSS pixels. One much smaller than the one that cost it its quality gets the full rendering back. */
+  resized(area: number): void;
 };
 
 export function createPace(rung: number): Pace {
@@ -43,6 +45,9 @@ export function createPace(rung: number): Pace {
   let warming: number[] | null = [];
   let screenMs = FULL_FRAME_MS;
   let quick = 0;
+  let area = 0;
+  /** The area that was too much for this device. */
+  let tooMuch: number | null = null;
 
   return {
     get rung() { return governor.rung; },
@@ -69,6 +74,7 @@ export function createPace(rung: number): Pace {
       const before = governor.rung;
       if (lastImage !== null) governor = governFrame(governor, { elapsedMs, screenMs }, PIXEL_RATIOS.length);
       lastImage = now;
+      if (governor.rung !== before) tooMuch = area;
       return { elapsedMs, allowedMs, lowered: governor.rung !== before };
     },
     rest() {
@@ -79,6 +85,12 @@ export function createPace(rung: number): Pace {
     },
     warmUp() {
       warming = [];
+    },
+    resized(next) {
+      area = next;
+      if (tooMuch === null || area > tooMuch / 2) return;
+      tooMuch = null;
+      governor = startGovernor(0);
     },
   };
 }

@@ -46,7 +46,7 @@ export function SkillContent({ skill }: { skill: Skill }): ReactElement {
       {!failed && body !== null && (body.trim() === ''
         ? <p className="m-0 text-[13px] text-muted-foreground">{t('pluginsArea.skills.emptyFile')}</p>
         // Sanitized by `mdToSafeHtml`: a skill's file is anybody's text.
-        : <div className="chat-bubble min-w-0 break-words text-[14px] leading-relaxed" onClick={copyCode} dangerouslySetInnerHTML={{ __html: mdToSafeHtml(body) }} />)}
+        : <div className="chat-bubble min-w-0 break-words text-[14px] leading-relaxed [&>:is(p,ul,ol,blockquote)]:max-w-[88ch]" onClick={copyCode} dangerouslySetInnerHTML={{ __html: mdToSafeHtml(body) }} />)}
     </section>
   );
 }

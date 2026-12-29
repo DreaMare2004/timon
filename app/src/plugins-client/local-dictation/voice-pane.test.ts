@@ -64,10 +64,13 @@ async function mount(options: {
   const install = (key: string, v: unknown) => Object.defineProperty(globalThis, key, { value: v, configurable: true, writable: true });
   for (const key of [
     'window', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'HTMLButtonElement', 'Element', 'Node', 'DocumentFragment',
-    'Event', 'MouseEvent', 'KeyboardEvent', 'localStorage', 'getComputedStyle',
+    'Event', 'MouseEvent', 'KeyboardEvent', 'NodeFilter', 'MutationObserver', 'CustomEvent', 'FocusEvent', 'localStorage', 'getComputedStyle',
+    'requestAnimationFrame', 'cancelAnimationFrame', 'DOMRect', 'SVGElement', 'ShadowRoot',
   ] as const) {
     install(key, (dom.window as unknown as Record<string, unknown>)[key]);
   }
+  install('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  dom.window.Element.prototype.scrollIntoView = () => {};
   install('IS_REACT_ACT_ENVIRONMENT', true);
   if (options.stored) dom.window.localStorage.setItem('timon.dictation.local', JSON.stringify(options.stored));
 
@@ -135,10 +138,17 @@ async function mount(options: {
   const { resetVoiceSettingsCache, updateVoiceSettings } = await import('./voice-settings');
   resetVoiceSettingsCache();
   const { LocalDictationSettings } = await import('./local-dictation-settings');
+  const { DictationSettingsPageProvider } = await import('@/lib/dictation/settings-page');
+  function Panel() {
+    const [isOpen, setOpen] = React.useState(false);
+    return React.createElement(DictationSettingsPageProvider, {
+      value: { isOpen, open: () => setOpen(true), back: () => setOpen(false) },
+    }, React.createElement(LocalDictationSettings));
+  }
   const { LocalModelConsentCard } = await import('./consent-card');
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => {
-    root.render(options.card ? React.createElement(LocalModelConsentCard, { onClose: () => {} }) : React.createElement(LocalDictationSettings));
+    root.render(options.card ? React.createElement(LocalModelConsentCard, { onClose: () => {} }) : React.createElement(Panel));
   });
   for (let i = 0; i < 3; i += 1) await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
@@ -155,9 +165,15 @@ async function mount(options: {
     await React.act(async () => { emit({ type: 'model-state', state }); });
   };
   const settle = async () => { await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); };
+  const manage = async () => {
+    await click(options.locale === 'fr' ? 'Gérer' : 'Manage');
+    await settle();
+    assert.ok(!document.querySelector('[role="dialog"], #dictation-language'));
+    assert.ok(document.querySelector('#root details'));
+  };
   const unmount = async () => { await React.act(async () => { root.unmount(); }); dom.window.close(); resetVoiceSettingsCache(); };
   return {
-    calls, fetched, click, setModel, settle, unmount, updateVoiceSettings, React,
+    calls, fetched, click, manage, setModel, settle, unmount, updateVoiceSettings, React,
     text: () => document.body.textContent ?? '',
     stored: () => JSON.parse(dom.window.localStorage.getItem('timon.dictation.local') ?? 'null') as unknown,
   };
@@ -166,8 +182,10 @@ async function mount(options: {
 test('a Parakeet-only install in French: French by default, the precise model offered with its size, downloaded only on the click', async () => {
   const pane = await mount({ locale: 'fr' });
   try {
-    assert.match(pane.text(), /Langue de dictée/);
-    assert.match(pane.text(), /La dictée se fait en français/);
+    assert.equal(document.querySelector('#dictation-language')?.textContent, 'Français');
+    assert.match(pane.text(), /Parakeet TDT v3/);
+    assert.doesNotMatch(pane.text(), /Un modèle plus précis/);
+    await pane.manage();
     assert.match(pane.text(), /Un modèle plus précis en français \(207\sMo\)/);
     assert.match(pane.text(), /Canary 180M Flash reconnaît cette langue/);
     assert.match(pane.text(), /Utilisé pour : Français/);
@@ -182,18 +200,35 @@ test('a Parakeet-only install in French: French by default, the precise model of
 test('Auto drops the precise card; the language and the provisional text are kept by this client', async () => {
   const pane = await mount({ stored: { v: 1, language: 'auto', interim: 'auto', models: {} } });
   try {
-    assert.match(pane.text(), /Auto lets the model guess the language/);
+    assert.equal(document.querySelector('#dictation-language')?.textContent, 'Auto');
+    await pane.React.act(async () => { document.querySelector<HTMLButtonElement>('#dictation-interim')!.click(); });
+    const final = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find((item) => item.textContent === 'Final only');
+    assert.ok(final);
+    await pane.React.act(async () => { final.click(); });
+    await pane.manage();
     assert.doesNotMatch(pane.text(), /A more precise model/);
-    await pane.click('Final only');
     assert.deepEqual(pane.stored(), { v: 1, language: 'auto', interim: 'final-only', models: {} });
     await pane.React.act(async () => { pane.updateVoiceSettings((current) => ({ ...current, language: 'fr' })); });
     assert.match(pane.text(), /A more precise model for French \(207\sMB\)/);
   } finally { await pane.unmount(); }
 });
 
+test('the model row reports other downloads and failures while the catalog is closed', async () => {
+  const pane = await mount({ canary: 'downloading' });
+  try {
+    assert.match(pane.text(), /Parakeet TDT v3/);
+    assert.match(pane.text(), /Canary 180M Flash/);
+    assert.ok(document.querySelector('[role="progressbar"]'));
+    await pane.setModel({ modelId: CANARY_ID, status: 'error', receivedBytes: 0, totalBytes: 207_170_046, error: 'network' });
+    assert.match(pane.text(), /The download failed/);
+    assert.ok(!document.querySelector('[role="dialog"]'));
+  } finally { await pane.unmount(); }
+});
+
 test('the catalog: size, memory, languages and licence of each model; a plugin\'s model says where it comes from, never vouched for', async () => {
   const pane = await mount();
   try {
+    await pane.manage();
     assert.match(pane.text(), /Installed/);
     assert.match(pane.text(), /670\sMB · 630\sMB of memory at peak · 5 languages · CC-BY-4\.0/);
     assert.match(pane.text(), /207\sMB · 630\sMB of memory at peak · English, Spanish, German, French · CC-BY-4\.0/);
@@ -205,6 +240,17 @@ test('the catalog: size, memory, languages and licence of each model; a plugin\'
   } finally { await pane.unmount(); }
 });
 
+test('deleting a model stays on the catalog page', async () => {
+  const pane = await mount();
+  try {
+    await pane.manage();
+    await pane.click('Delete');
+    assert.deepEqual(pane.calls, [`cancel:${PARAKEET_ID}`, `delete:${PARAKEET_ID}`]);
+    assert.ok(!document.querySelector('[role="dialog"]'));
+    assert.ok(document.querySelector('#root details'));
+  } finally { await pane.unmount(); }
+});
+
 test('an import the desktop cannot place asks for the kind of model, then picks the folder again with the answer', async () => {
   const pane = await mount({
     importAnswers: [
@@ -213,7 +259,9 @@ test('an import the desktop cannot place asks for the kind of model, then picks 
     ],
   });
   try {
+    await pane.manage();
     await pane.click('Add a local model…');
+    assert.ok(!document.querySelector('[role="dialog"]'));
     assert.match(pane.text(), /Which kind of model does this folder hold\?/);
     const pickAgain = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Choose the folder again');
     assert.equal(pickAgain?.disabled, true);
@@ -241,6 +289,7 @@ test('the first-dictation card offers the model of the dictation language: Canar
 test('Cohere, the precise model: its tier, 2.9 GB, 3.6 GB of memory at peak; Download first says what it costs, Cancel downloads nothing', async () => {
   const pane = await mount({ locale: 'fr', cohere: 'absent' });
   try {
+    await pane.manage();
     assert.match(pane.text(), /Cohere Transcribe 03-2026 \(14 languages\)Précis/);
     assert.match(pane.text(), /2,9\sGo · 3,6\sGo de RAM au pic · 14 langues · Apache-2\.0/);
     assert.match(pane.text(), /Demande une langue de dictée : il ne sait pas la deviner \(pas d'Auto\)\./);
@@ -251,6 +300,7 @@ test('Cohere, the precise model: its tier, 2.9 GB, 3.6 GB of memory at peak; Dow
 
     await pane.click(/^Télécharger 2,9\sGo$/);
     assert.deepEqual(pane.calls, [], 'the first click only asks');
+    assert.ok(!document.querySelector('[role="dialog"]'));
     assert.match(pane.text(), /Cohere Transcribe 03-2026 \(14 languages\) pèse 2,9\sGo\. Il se télécharge une seule fois et demande jusqu'à 3,6\sGo de RAM pendant la dictée\./);
     await pane.click('Annuler');
     assert.deepEqual(pane.calls, []);
@@ -265,6 +315,7 @@ test('Cohere, the precise model: its tier, 2.9 GB, 3.6 GB of memory at peak; Dow
 test('a model under a gigabyte downloads on the first click, as before', async () => {
   const pane = await mount({ cohere: 'absent' });
   try {
+    await pane.manage();
     await pane.click(/^Download 820\sMB$/);
     assert.deepEqual(pane.calls, ['download:acme.fr-large']);
   } finally { await pane.unmount(); }
@@ -273,6 +324,7 @@ test('a model under a gigabyte downloads on the first click, as before', async (
 test('a model an active plugin offers is shown before it is added; Add names it to the desktop, never hands it over, then downloads', async () => {
   const pane = await mount({ pack: BETA_PACK, packAnswers: [{ ok: true, modelId: 'beta.de-small', state: { modelId: 'beta.de-small', status: 'absent', receivedBytes: 0, totalBytes: 150_000_000, error: null } }] });
   try {
+    await pane.manage();
     assert.match(pane.text(), /Beta DE small/);
     assert.match(pane.text(), /150\sMB · 200\sMB of memory · German · CC-BY-4\.0/);
     assert.match(pane.text(), /From the plugin beta\./);
@@ -290,6 +342,7 @@ test('a model an active plugin offers is shown before it is added; Add names it 
 test('an offer the desktop refuses says why, and a declined box says nothing', async () => {
   const pane = await mount({ locale: 'fr', pack: BETA_PACK, packAnswers: [{ ok: false, code: 'not-found', message: 'x' }, { ok: false, code: 'declined', message: 'x' }] });
   try {
+    await pane.manage();
     await pane.click(/^Ajouter et télécharger 150\sMo…$/);
     assert.match(pane.text(), /Le plugin ne propose plus ce modèle\./);
     await pane.click(/^Ajouter et télécharger 150\sMo…$/);

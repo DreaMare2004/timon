@@ -13,7 +13,8 @@ import { t } from '@/lib/i18n';
 import { useReturnFocus } from '@/lib/return-focus';
 import { useMobileFilters } from './mobile-filters';
 import { AddSheet, FilterSheet } from './mobile-sheets';
-import { SidebarSearch } from './sidebar-search';
+import { AreaSearch } from './area-search';
+import { RAISED_CONTROL } from './raised';
 import { useSpaceModel } from './space-model';
 import { useNarrow } from './use-narrow';
 
@@ -21,7 +22,7 @@ import { useNarrow } from './use-narrow';
 export const HEAD_FIRST_LINE = 52;
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const ICON_BUTTON = `grid size-11 shrink-0 place-items-center rounded-[15px] bg-card ${FOCUS}`;
+const ICON_BUTTON = `grid size-11 shrink-0 place-items-center rounded-[15px] bg-card ${RAISED_CONTROL} ${FOCUS}`;
 const BADGE = 'grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] font-bold tabular-nums text-primary-foreground';
 
 export function PluginsMobileHead(): ReactElement | null {
@@ -54,7 +55,7 @@ function Head(): ReactElement {
         className="mb-2 flex h-11 gap-2 motion-safe:transition-opacity motion-safe:group-data-[tight]/scroll:opacity-0"
       >
         <div className="min-w-0 flex-1">
-          <SidebarSearch band />
+          <AreaSearch band />
         </div>
         {model.gestures.length > 0 && (
           <button
@@ -88,7 +89,7 @@ function Head(): ReactElement {
             type="button"
             onClick={(event) => openSheet('filters', event.currentTarget)}
             title={t('pluginsArea.mobile.filters')}
-            className={`ml-auto flex h-10 shrink-0 items-center gap-[7px] rounded-xl bg-card px-3 font-medium max-[419px]:px-2.5 ${FOCUS}`}
+            className={`ml-auto flex h-10 shrink-0 items-center gap-[7px] rounded-xl bg-card px-3 font-medium max-[419px]:px-2.5 ${RAISED_CONTROL} ${FOCUS}`}
           >
             <SlidersHorizontal className="size-[18px]" aria-hidden />
             <span className="max-[379px]:sr-only">{t('pluginsArea.mobile.filters')}</span>
@@ -104,7 +105,7 @@ function Head(): ReactElement {
               key={option.id}
               href={option.href}
               aria-label={t('pluginsArea.mobile.removeFilter', { name: option.label })}
-              className={`flex h-8 items-center gap-1.5 rounded-full bg-foreground pl-3 pr-2.5 text-[13px] font-medium text-background ${FOCUS}`}
+              className={`flex h-10 items-center gap-1.5 rounded-full bg-foreground pl-3 pr-2.5 text-[13px] font-medium text-background ${FOCUS}`}
             >
               {option.label}
               <X className="size-3.5" aria-hidden />

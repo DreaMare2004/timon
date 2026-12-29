@@ -1,51 +1,10 @@
 {
   "terminal": {
-    "title": "Terminal",
-    "tabs": "Terminal sessions",
-    "state": {
-      "connecting": "Connecting…",
-      "retrying": "Connection lost, reconnecting…",
-      "unauthorized": "Session expired: sign in again.",
-      "ended": "Session ended.",
-      "exited": "Shell exited (code {code})."
-    },
-    "actions": {
-      "new": "New terminal",
-      "kill": "Close {name} (stops its shell)",
-      "reconnect": "Reconnect now",
-      "popOut": "Open in a floating window"
-    },
-    "keys": {
-      "toolbar": "Extra keys",
-      "up": "Up",
-      "down": "Down",
-      "left": "Left",
-      "right": "Right",
-      "copy": "Copy"
-    },
     "clipboard": {
-      "menu": "Terminal clipboard",
-      "copy": "Copy",
-      "paste": "Paste",
-      "copied": "Copied to the clipboard.",
-      "copyFailed": "Could not copy: the browser refused access to the clipboard.",
-      "pasteFailed": "Could not read the clipboard: allow access to it, or paste with Ctrl+Shift+V (Cmd+V on a Mac)."
-    },
-    "errors": {
-      "create": "Could not start a terminal: {error}",
-      "kill": "Could not close the terminal: {error}",
-      "load": "Could not reach the terminal service: {error}"
-    },
-    "unavailable": {
-      "disabled": "The built-in terminal is turned off. An administrator can enable it in {settingsPath}.",
-      "forbidden": "Your account is not allowed to open a terminal (permission \"terminal:open\").",
-      "session_required": "Sign in from the browser to open a terminal.",
-      "unauthorized": "Sign in to open a terminal.",
-      "pty_unavailable": "This machine cannot start a terminal: the pseudo-terminal component failed to load. Check the daemon log."
+      "copyFailed": "Could not copy: the browser refused access to the clipboard."
     },
     "scopes": {
-      "none": "No project",
-      "label": "Projects"
+      "none": "No project"
     },
     "request": {
       "title": "{agent} asks you to run a command",

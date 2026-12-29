@@ -2,9 +2,10 @@
  * A mission that changes its own agent's launch-time settings (`skill_attach`,
  * `skill_detach`, `agent_update`, the editor's save) gets its answer and ends
  * its turn: the daemon used to stop every process of the agent, the caller's
- * included, while its tool call was still waiting. The caller is spared and
- * relaunched on its session before its next message; the agent's other live
- * processes are still stopped.
+ * included, while its tool call was still waiting. No running mission is
+ * stopped any more: each is relaunched on its session before its next message.
+ * With `restart_missions: true` the agent's other live processes are stopped,
+ * and the caller is still spared.
  *
  * The witness CLI makes the HTTP call itself, mid-turn, with the mission's own
  * token, and only reports the turn's result once the answer is back.
@@ -182,25 +183,81 @@ async function relaunchedOnNextMessage(missionId: string): Promise<void> {
   assert.ok(!completed.includes(missionId), 'the relaunch is not the end of the mission');
 }
 
-test('skill_attach on its own agent: the call answers, the turn ends, the other processes restart', async () => {
+/** The next message goes to the process already running: nothing asked for a relaunch. */
+async function notRelaunchedOnNextMessage(missionId: string): Promise<void> {
+  const launched = launches.length;
+  const before = results(missionId).length;
+  assert.equal(await sendToAgent(missionId, 'next turn'), 'delivered');
+  await until(() => results(missionId).length === before + 1, 'the next turn');
+  assert.equal(launches.length, launched, 'the same process answered');
+}
+
+const counters = (body: Record<string, unknown>): Record<string, unknown> =>
+  ({ killed: body._killed, pending: body._restart_pending, deferred: body._deferred });
+
+const ATTACH_SELF = { skill: 'self-skill', scope: 'agent', target: AGENT, mode: 'import' };
+
+test('skill_attach / skill_detach on its own agent: no running mission is stopped, each picks the change up at its next message', async () => {
   const caller = await liveMission();
   const sibling = await liveMission();
 
-  const answer = await callFromOwnTurn(caller, 'POST', '/api/skill-attachments', { skill: 'self-skill', scope: 'agent', target: AGENT, mode: 'import' });
+  const answer = await callFromOwnTurn(caller, 'POST', '/api/skill-attachments', ATTACH_SELF);
   assert.equal(answer.status, 200, JSON.stringify(answer.body));
-  assert.equal(answer.body._killed, 1, 'the sibling mission is stopped');
-  assert.equal(answer.body._restart_pending, 1, 'the caller is relaunched later');
+  assert.deepEqual(counters(answer.body), { killed: 0, pending: 0, deferred: 2 });
   assert.equal(listSkillAttachments({ scope: 'agent', target: AGENT }).length, 1);
-  await until(() => !isRunning(sibling), 'the sibling stopped');
+  assert.ok(isRunning(sibling), 'the sibling mission keeps running');
+  await relaunchedOnNextMessage(caller);
+  await relaunchedOnNextMessage(sibling);
+
+  const id = listSkillAttachments({ scope: 'agent', target: AGENT })[0]!.id;
+  // An explicit false is the default.
+  const detached = await callFromOwnTurn(caller, 'DELETE', `/api/skill-attachments/${id}?restart_missions=false`);
+  assert.equal(detached.status, 200, JSON.stringify(detached.body));
+  assert.deepEqual(counters(detached.body), { killed: 0, pending: 0, deferred: 2 });
+  assert.equal(listSkillAttachments({ scope: 'agent', target: AGENT }).length, 0);
+  assert.ok(isRunning(sibling), 'the sibling mission keeps running');
+  await relaunchedOnNextMessage(caller);
+  await relaunchedOnNextMessage(sibling);
+});
+
+test('skill_attach / skill_detach with restart_missions: the siblings are stopped, the caller is spared and relaunched', async () => {
+  const caller = await liveMission();
+  const attachedSibling = await liveMission();
+  const answer = await callFromOwnTurn(caller, 'POST', '/api/skill-attachments', { ...ATTACH_SELF, restart_missions: true });
+  assert.equal(answer.status, 200, JSON.stringify(answer.body));
+  assert.deepEqual(counters(answer.body), { killed: 1, pending: 1, deferred: 0 });
+  await until(() => !isRunning(attachedSibling), 'the sibling stopped');
   assert.ok(!completed.includes(caller));
   await relaunchedOnNextMessage(caller);
 
+  const detachedSibling = await liveMission();
   const id = listSkillAttachments({ scope: 'agent', target: AGENT })[0]!.id;
-  const detached = await callFromOwnTurn(caller, 'DELETE', `/api/skill-attachments/${id}`);
+  const detached = await callFromOwnTurn(caller, 'DELETE', `/api/skill-attachments/${id}?restart_missions=true`);
   assert.equal(detached.status, 200, JSON.stringify(detached.body));
-  assert.equal(detached.body._restart_pending, 1);
-  assert.equal(listSkillAttachments({ scope: 'agent', target: AGENT }).length, 0);
+  assert.deepEqual(counters(detached.body), { killed: 1, pending: 1, deferred: 0 });
+  await until(() => !isRunning(detachedSibling), 'the sibling stopped');
   await relaunchedOnNextMessage(caller);
+});
+
+test('an attachment wider than one agent leaves the running missions it reaches alone, even with restart_missions', async () => {
+  dbApi.upsertProject('self-update-p');
+  upsertAgent({ name: OTHER, system_prompt: '# other\n', config: { ...CONFIG, project: 'self-update-p', role: 'coder' } });
+  const reached = await liveMission(OTHER);
+  const headers = { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' };
+  for (const place of [{ scope: 'global' }, { scope: 'project', target: 'self-update-p' }, { scope: 'role', target: 'coder' }]) {
+    const attached = await fetch(`${base}/api/skill-attachments`, {
+      method: 'POST', headers, body: JSON.stringify({ skill: 'self-skill', ...place, restart_missions: true }),
+    });
+    const row = await attached.json() as Record<string, unknown>;
+    assert.equal(attached.status, 200, JSON.stringify(row));
+    assert.deepEqual(counters(row), { killed: 0, pending: 0, deferred: 0 }, place.scope);
+    const detached = await fetch(`${base}/api/skill-attachments/${row.id as number}?restart_missions=true`, { method: 'DELETE', headers });
+    const body = await detached.json() as Record<string, unknown>;
+    assert.equal(detached.status, 200, JSON.stringify(body));
+    assert.deepEqual(counters(body), { killed: 0, pending: 0, deferred: 0 }, place.scope);
+  }
+  assert.ok(isRunning(reached));
+  await notRelaunchedOnNextMessage(reached);
 });
 
 test('agent_update on its own agent: the call answers and the change applies from the next turn', async () => {

@@ -18,6 +18,7 @@ import { agentDir } from './paths.js';
 import { canonicalAgentName, loadConfig } from './agent-config.js';
 import { dbApi, type AgentMessageRow, type MessageKind } from './db.js';
 import { openRequestFor } from './agent-request-replies.js';
+import { RETURN_OWED } from './mission-wait.js';
 
 /** Recipient absent from this home. Carries the name so the caller can name
  *  it back to the agent that typed it. */
@@ -169,6 +170,11 @@ export function sendAgentMessage(
   // callsForTurn`): it waits in the inbox, unpinned, until the 2 h expiry. A
   // reviewer that posted its verdict that way set the marker, the end-of-turn
   // return stayed silent, and the pilot never received anything (11/11/2026).
-  if (reportsToPilot && reachesPilotMission(sent)) dbApi.markMissionReturnNotified(sender.id);
+  // Nor does a question stand in for a return already owed: its answer can be
+  // read in this same turn, which then ends on the work itself.
+  if (reportsToPilot && reachesPilotMission(sent)
+      && (sent.kind === 'response' || sender.return_owed !== RETURN_OWED)) {
+    dbApi.markMissionReturnNotified(sender.id);
+  }
   return sent;
 }

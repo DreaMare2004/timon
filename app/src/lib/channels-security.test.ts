@@ -44,6 +44,7 @@ test('inbound body is bounded while reading and configuration is validated', asy
   await assert.rejects(readInboundBody(new Request('http://test', { method: 'POST', body: 'x'.repeat(256 * 1024 + 1) })), rejects(413));
   assert.throws(() => validateChannelConfig({ ...telegram, allowed_chat_ids: ['42'] }));
   assert.throws(() => validateChannelConfig({ type: 'surprise', default_agent: 'a' }));
+  assert.throws(() => validateChannelConfig({ ...telegram, type: 'discord' }), /invalid channel type/);
 });
 
 test('webhook senders cannot choose the callback destination or receive its token', async () => {

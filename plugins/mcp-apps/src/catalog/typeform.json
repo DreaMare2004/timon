@@ -1,0 +1,65 @@
+{
+  "slug": "typeform",
+  "name": "Typeform",
+  "publisher": "Typeform",
+  "category": "marketing",
+  "tagline": {
+    "en": "Forms, responses and contacts",
+    "fr": "Formulaires, réponses et contacts"
+  },
+  "description": {
+    "en": "Lets your agents build, edit and publish forms and pages, read responses and analytics, manage contacts and set up automations that can send emails. They can also delete forms. This is the server for accounts hosted outside the EU.",
+    "fr": "Vos agents créent, modifient et publient formulaires et pages, lisent réponses et statistiques, gèrent les contacts et montent des automatisations qui peuvent envoyer des e-mails. Ils peuvent aussi supprimer des formulaires. Serveur des comptes hébergés hors de l’UE."
+  },
+  "examples": {
+    "en": [
+      "Build a five-question satisfaction survey",
+      "What do the latest responses complain about most?",
+      "Which question makes people abandon this form?"
+    ],
+    "fr": [
+      "Crée une enquête de satisfaction en cinq questions",
+      "De quoi se plaignent le plus les dernières réponses ?",
+      "Quelle question fait abandonner ce formulaire ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.typeform.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.typeform.com",
+    "privacy": "https://www.typeform.com/legal/privacy-policy",
+    "terms": "https://www.typeform.com/legal/service-terms-and-conditions"
+  },
+  "registry": {
+    "name": "com.typeform/typeform",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Tf",
+    "color": "#FAF9FB",
+    "logo": {
+      "viewBox": "50 50 580 580",
+      "paths": [
+        {
+          "d": "M147 189.4c-16 4.5-28.4 17.5-34.4 36.1-4.4 14.1-4.6 17.8-4.6 114.5 0 77.7 0.2 93.1 1.5 100.6 2 11.3 3.9 17.2 8.3 25.8 8.7 16.7 23.5 25.6 42.7 25.6 14.2 0 24.1-3.7 33.2-12.3 10-9.4 16-22.7 18.8-41.4 2.2-14.3 2.2-182.2 0-196.3-2.7-18-8.1-30.6-17.1-40-6.2-6.5-12.5-10.3-20.9-12.5-7-1.8-21.2-1.8-27.5-0.1z",
+          "fill": "#3C323E"
+        },
+        {
+          "d": "M332 188.7c-42.7 4.3-66.8 19-76 46.3-5.2 15.4-5.3 16.1-5.7 98.5-0.5 83-0.1 93.1 4.4 108.5 8.6 29.9 32 45 75.8 49.1 8 0.7 37.5 0.9 89 0.7 84.8-0.4 85.4-0.5 105-6.9 25.4-8.5 39.9-24.2 45.7-49.9 2.1-9.2 2.2-12 2.6-87.5 0.2-52.4 0-81.5-0.8-88.7-1.3-12.7-4.9-25.9-9.3-34.3-3.9-7.2-14.2-17.8-22-22.4-10.6-6.3-27.2-10.9-46.9-13-8.9-1-152.7-1.4-161.8-0.4z",
+          "fill": "#3C323E"
+        }
+      ],
+      "source": "https://public-assets.typeform.com/public/favicon/safari-pinned-tab.svg"
+    }
+  },
+  "palette": ["#3C323E", "#FAF9FB"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

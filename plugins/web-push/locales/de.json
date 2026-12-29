@@ -1,0 +1,16 @@
+{
+  "denied": "Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Browsereinstellungen wieder und lade die Seite neu.",
+  "disabled": "Push ist auf dem Server nicht konfiguriert: Die VAPID-Schlüssel fehlen (TIMON_VAPID_PUBLIC_KEY und TIMON_VAPID_PRIVATE_KEY im Tresor). Starte den Dienst neu, sobald sie gesetzt sind.",
+  "disabledHere": "Benachrichtigungen für dieses Gerät ausgeschaltet.",
+  "enabled": "Benachrichtigungen für dieses Gerät eingeschaltet.",
+  "failed": "fehlgeschlagen",
+  "loading": "Push…",
+  "off": "Benachrichtigungen sind für dieses Gerät aus",
+  "on": "Benachrichtigungen sind für dieses Gerät an",
+  "sent": "An {count, plural, one {# Gerät} other {# Geräte}} gesendet.",
+  "serverRefused": "Der Server hat das Abonnement abgelehnt.",
+  "test": "Testen",
+  "turnOff": "Ausschalten",
+  "turnOn": "Benachrichtigungen für dieses Gerät einschalten",
+  "unsupported": "Push ist hier nicht verfügbar: Es braucht einen HTTPS-Ursprung (zum Beispiel eine Tailscale-Adresse) oder localhost."
+}

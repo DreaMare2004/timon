@@ -70,7 +70,7 @@ export function LlmSwitchProgressBar({ progress, compact = false }: {
         running
           ? 'border-border/70 bg-muted/40'
           : compacted
-            ? 'border-amber-500/40 bg-amber-500/[0.07]'
+            ? 'border-warning/40 bg-warning/10'
             : 'border-emerald-500/40 bg-emerald-500/[0.06]',
         compact && 'text-[10px]',
       )}
@@ -82,7 +82,7 @@ export function LlmSwitchProgressBar({ progress, compact = false }: {
           <Check
             className={cn(
               'size-3.5 shrink-0',
-              compacted ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400',
+              compacted ? 'text-warning' : 'text-emerald-600 dark:text-emerald-400',
             )}
             aria-hidden
           />
@@ -102,7 +102,7 @@ export function LlmSwitchProgressBar({ progress, compact = false }: {
             running
               ? 'w-1/4 animate-progress-sweep bg-primary'
               : compacted
-                ? 'w-full bg-amber-500/70'
+                ? 'w-full bg-warning/70'
                 : 'w-full bg-emerald-500/70',
           )}
         />

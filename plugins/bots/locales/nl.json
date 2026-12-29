@@ -1,0 +1,46 @@
+{
+  "bots": {
+    "back": "Terug",
+    "botMenu": "Menu van {name}",
+    "teamMenu": "Menu van het team {team}",
+    "noTeamYet": "Nog geen team: maak er een via de balk hieronder.",
+    "teamEmpty": "Nog geen TIM: verplaats er een hierheen via zijn menu.",
+    "noMatch": "Geen TIM gevonden.",
+    "search": "Zoeken",
+    "clearSearch": "Zoekopdracht wissen",
+    "noTeam": "Geen team",
+    "newTeam": "Nieuw team",
+    "renameTeam": "Team hernoemen",
+    "deleteTeam": "Team verwijderen",
+    "teamName": "Naam",
+    "create": "Aanmaken",
+    "save": "Opslaan",
+    "teamCreated": "Team aangemaakt",
+    "teamRenamed": "Team opgeslagen",
+    "teamDeleted": "Team ‘{team}’ verwijderd — de TIMs blijven, nu zonder team",
+    "teamsExplain": "TIMs van hetzelfde team mogen met elkaar praten; TIMs van verschillende teams niet.",
+    "moveToTeam": "Naar een team verplaatsen",
+    "leaveTeam": "Team verlaten",
+    "forbidden": "Je account mag teams niet wijzigen.",
+    "daemonUnreachable": "Timon is niet bereikbaar.",
+    "writeFailed": "De wijziging is geweigerd.",
+    "newBot": "Nieuwe TIM",
+    "emptyNoBots": "Nog geen TIM. Maak er een en praat er hier mee.",
+    "talksWithTeam": "{bot} zit in team {team}: hij praat alleen met TIMs van dat team.",
+    "talksWithAll": "{bot} zit in geen team: hij kan met elke TIM praten.",
+    "crossTeamRefused": "Geweigerd: {from} en {to} zitten niet in hetzelfde team.",
+    "emptyTitle": "Kies links een TIM om ermee te praten.",
+    "showRail": "TIM-lijst tonen",
+    "expandProject": "De agents van {project} tonen",
+    "collapseProject": "De agents van {project} inklappen"
+  },
+  "nav": {
+    "bots": "TIMs"
+  },
+  "widgetCatalog": {
+    "botsRail": {
+      "title": "TIMs",
+      "description": "Je TIMs en projectagents, gegroepeerd per team en per project: kies er een om zijn chat te openen."
+    }
+  }
+}

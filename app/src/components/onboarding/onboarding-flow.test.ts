@@ -12,27 +12,32 @@ import { pageRequiresLogin, shouldRedirectOn401 } from '@/lib/auth';
 import { FIRST_RUN_PATH, WELCOME_PATH, firstRunTarget, schemeFollowsSystem } from '@/lib/first-run-gate';
 import { applyLanguage, LANGUAGE_DWELL_MS, languageDwell, type LanguageTarget } from './language';
 import {
-  afterSplash, asksFormerChatStep, canGoBack, DOTTED_STEPS, isLastStep, loginOpensWelcome, nextStep, ONBOARDING_PATH, ONBOARDING_STEP_IDS,
-  openedFromOnboarding, previousStep, progressDots, RETURNING_STEP_IDS, SETUP_AGENT_FROM_ONBOARDING, stepFromSearch, stepHref,
+  afterSplash, AI_STEP_FROM_WELCOME, canGoBack, DOTTED_STEPS, isLastStep, loginOpensWelcome, nextStep, ONBOARDING_PATH, ONBOARDING_STEP_IDS,
+  openedFromOnboarding, previousStep, progressDots, reopenedFromWelcome, RETURNING_STEP_IDS, SETUP_AGENT_FROM_ONBOARDING, stepFromSearch, stepHref,
 } from './onboarding-flow';
 import { signedInTarget } from './welcome-landing';
 
-test('the steps follow the mockup: welcome, background choice, account, LLM, profile, agent, "Discover Timon" — no chat step any more', () => {
-  assert.deepEqual([...ONBOARDING_STEP_IDS], ['splash', 'background', 'account', 'llm', 'profile', 'agent', 'discover']);
-  assert.equal(nextStep('splash'), 'background', 'the service installs right after the welcome: its question comes first');
-  assert.equal(nextStep('background'), 'account');
-  assert.equal(nextStep('agent'), 'discover', 'the slides follow the agent\'s creation');
-  assert.equal(nextStep('discover'), null, 'the last step: the welcome follows on the TIMs page');
-  assert.equal(isLastStep('discover'), true);
-  assert.equal(isLastStep('agent'), false);
-  assert.equal(isLastStep('signin'), false, 'an out-of-order step goes on by itself');
-  assert.equal(isLastStep('profile'), false);
-  assert.equal(asksFormerChatStep('?step=chat'), true, 'the former chat step');
-  assert.equal(asksFormerChatStep('?step=agent'), false);
-  assert.equal(stepFromSearch('?step=chat'), 'splash', 'no step of that name: the shell sends it to the welcome first');
-  assert.equal(previousStep('account'), 'background');
-  assert.equal(previousStep('background'), 'splash');
+test('the agent finishes the five screens, Back skips the completed account', () => {
+  assert.deepEqual(ONBOARDING_STEP_IDS, ['splash', 'account', 'llm', 'profile', 'agent']);
+  assert.equal(nextStep('splash'), 'account');
+  assert.equal(nextStep('account'), 'llm');
+  assert.equal(nextStep('llm'), 'profile', 'who Timon is for: past the AI, before the agent');
+  assert.equal(nextStep('profile'), 'agent');
+  assert.equal(nextStep('agent'), null);
+  assert.equal(isLastStep('agent'), true);
+  assert.equal(isLastStep('signin'), false);
+  assert.equal(previousStep('agent'), 'profile');
+  assert.equal(previousStep('profile'), 'llm');
+  assert.equal(previousStep('llm'), 'splash');
+  assert.equal(previousStep('account'), 'splash');
   assert.equal(previousStep('splash'), null);
+});
+
+test('removed addresses resume at the next screen or the agent welcome', () => {
+  assert.equal(stepFromSearch('?step=background'), 'account');
+  assert.equal(stepFromSearch('?step=profile'), 'profile', 'the screen that asks who Timon is for is back at its address');
+  assert.equal(stepFromSearch('?step=discover'), 'welcome');
+  assert.equal(stepFromSearch('?step=chat'), 'welcome');
 });
 
 test('the registry holds one entry per step, in the same order', async () => {
@@ -45,19 +50,17 @@ test('the background install starts on the account step, which lives in the onbo
   const { ONBOARDING_STEPS } = await import('./steps/registry');
   const { preparationStarts } = await import('@/lib/setup-plan');
   const starts = ONBOARDING_STEPS.filter((entry) => preparationStarts(entry.id, entry.leavesPage !== true)).map((entry) => entry.id);
-  assert.equal(starts[0], 'account', 'the first step past the welcome and its background question, whose answer the install carries');
-  assert.deepEqual(starts, ['account', 'llm', 'profile', 'agent'], 'every step past the welcome stays in the onboarding; the upgrade welcome and the slides after the agent prepare nothing');
+  assert.deepEqual(starts, ['account', 'llm', 'profile', 'agent']);
   assert.ok(ONBOARDING_STEPS.every((entry) => entry.leavesPage !== true), 'no stand-in left');
 });
 
-test('the dots cover the background choice up to the agent; "Back" shows on those steps only', () => {
-  assert.deepEqual([...DOTTED_STEPS], ['background', 'account', 'llm', 'profile', 'agent']);
+test('the dots and Back cover the account through the agent', () => {
+  assert.deepEqual(DOTTED_STEPS, ['account', 'llm', 'profile', 'agent']);
   assert.equal(progressDots('splash'), null);
-  assert.deepEqual(progressDots('background'), ['current', 'todo', 'todo', 'todo', 'todo']);
-  assert.deepEqual(progressDots('profile'), ['done', 'done', 'done', 'current', 'todo']);
-  assert.deepEqual(ONBOARDING_STEP_IDS.filter(canGoBack), ['background', 'account', 'llm', 'profile', 'agent']);
-  assert.equal(progressDots('discover'), null, 'the slides have their own progress bars');
-  assert.equal(canGoBack('discover'), false, 'the agent is made: no way back to its creation');
+  assert.deepEqual(progressDots('account'), ['current', 'todo', 'todo', 'todo']);
+  assert.deepEqual(progressDots('llm'), ['done', 'current', 'todo', 'todo']);
+  assert.deepEqual(progressDots('agent'), ['done', 'done', 'done', 'current']);
+  assert.deepEqual(ONBOARDING_STEP_IDS.filter(canGoBack), DOTTED_STEPS);
 });
 
 test('a step reopens from its URL; an unknown one opens the welcome', () => {
@@ -76,7 +79,7 @@ test('an account made before this onboarding meets the welcome, then signs in, t
   assert.equal(loginOpensWelcome(false, 'returning'), true);
   assert.equal(loginOpensWelcome(false, 'mascot'), false, 'a signed-in stage never sends the login anywhere');
   assert.equal(afterSplash(true), 'signin');
-  assert.equal(afterSplash(false), 'background');
+  assert.equal(afterSplash(false), 'account');
   for (const id of RETURNING_STEP_IDS) {
     assert.equal(stepFromSearch(new URL(stepHref(id), 'http://x').search), id, 'reopens from its URL');
     assert.equal(nextStep(id), null, 'outside the order: each goes on by itself');
@@ -89,6 +92,13 @@ test('an account made before this onboarding meets the welcome, then signs in, t
   assert.equal(await signedInTarget({ welcome: null }, landing), '/chat');
   assert.equal(await signedInTarget({}, landing), '/chat', 'a daemon older than the field');
   assert.equal(await signedInTarget({ welcome: 'mascot', emailCodeRequired: true }, landing), '/verify-email', 'the mailed code comes first');
+});
+
+test('signing back in resumes agent creation after any required account checks', async () => {
+  const landing = async () => FIRST_RUN_PATH;
+  assert.equal(await signedInTarget({ resumeAgent: true }, landing), stepHref('agent'));
+  assert.equal(await signedInTarget({ resumeAgent: true, emailCodeRequired: true }, landing), '/verify-email');
+  assert.equal(await signedInTarget({ resumeAgent: true, welcome: 'mascot' }, landing), stepHref('mascot'));
 });
 
 test('the onboarding is reachable before any session, and the first-run gate leaves it alone', () => {
@@ -114,6 +124,17 @@ test('the main agent\'s screen knows the LLM step already showed the provider ca
   assert.equal(openedFromOnboarding(new URL(SETUP_AGENT_FROM_ONBOARDING, 'http://x').search), true);
   assert.equal(openedFromOnboarding(''), false, 'the gate opens it bare: its own "Your AIs" stays');
   assert.equal(openedFromOnboarding('?from=elsewhere'), false);
+});
+
+test('the welcome reopens the AI step at an address both gates let through', () => {
+  const { pathname, search } = new URL(AI_STEP_FROM_WELCOME, 'http://x');
+  assert.equal(stepFromSearch(search), 'llm');
+  assert.equal(reopenedFromWelcome(search), true);
+  assert.equal(reopenedFromWelcome('?step=llm'), false, 'the first pass goes on to the agent');
+  assert.equal(reopenedFromWelcome('?step=agent&from=welcome'), false, 'the AI step only');
+  for (const firstRun of [true, false]) {
+    assert.equal(firstRunTarget({ pathname, firstRun, teamOnboarding: true, mainAgentOnboarding: true, canConfigure: true }), null);
+  }
 });
 
 test('a language picked on the roller applies at once and is remembered', async () => {

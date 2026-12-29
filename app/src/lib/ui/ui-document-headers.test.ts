@@ -20,7 +20,7 @@ function directives(policy: string): Map<string, string> {
 }
 
 test('the proxy\'s base policy is the daemon\'s DOCUMENT_CSP, directive for directive', () => {
-  const model = readFileSync(new URL('../../../../orchestrator/src/plugins-bundled/ui-documents/model.ts', import.meta.url), 'utf8');
+  const model = readFileSync(new URL('../../../../orchestrator/src/ui-documents/model.ts', import.meta.url), 'utf8');
   const block = /export const DOCUMENT_CSP = \[([\s\S]*?)\]\.join\('; '\)/.exec(model);
   assert.ok(block, 'DOCUMENT_CSP not found in the daemon model');
   const daemon = [...block[1]!.matchAll(/'((?:[^'\\]|\\.)*)'|"([^"]*)"/g)].map((m) => m[1] ?? m[2]);

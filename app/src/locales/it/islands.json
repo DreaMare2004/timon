@@ -158,12 +158,5 @@
       "later": "Sposta {title} a destra",
       "moved": "{title} spostato"
     }
-  },
-  "terminal": {
-    "island": {
-      "marker": "Apri nell’area di lavoro",
-      "openedThere": "Questa sessione è aperta nell’area di lavoro.",
-      "show": "Mostrala"
-    }
   }
 }

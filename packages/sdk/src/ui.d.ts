@@ -17,6 +17,31 @@
  */
 
 declare module '@timon/ui' {
+  /** API 40. Available inside the active call.bubble occupant. */
+  export function useCallBubble(): import('./voice.js').CallBubbleContext;
+
+  /** Client API 43. Available inside a component registered in `call.sphere.style`. */
+  export function useCallSphere(): import('./voice.js').CallSphereContext;
+
+  /**
+   * A voice call is connecting or on, in any tab or window of this browser
+   * (client API 40). Ask just before you play a sound of your own, and drop the
+   * sound when it answers `true`: keeping it for later would play it in a burst
+   * once the call is over. A muted microphone is still a call. A call the same
+   * person holds in another browser, in another app window or on another device
+   * counts too while Timon is open here, a moment after it begins. Never rejects.
+   */
+  export function callInProgress(): Promise<boolean>;
+
+  /**
+   * Calls `listener` when a voice call begins to connect, in any tab or window
+   * of this browser, or on another client of the same person (client API 40):
+   * stop there the sound your plugin is playing. Ask `callInProgress` too: a
+   * call already on is not always announced. Returns the unsubscribe: call it
+   * from the disposer `apply` returns.
+   */
+  export function onCallStart(listener: () => void): () => void;
+
   /** A component the product owns, rendered by the host's React. */
   export type PlatformComponent = (props: Record<string, unknown>) => unknown;
 
@@ -1760,12 +1785,18 @@ declare module '@timon/ui' {
   export function formatList(items: readonly string[], type?: 'and' | 'or', locale?: string): string;
   /** The language's text order, for `array.sort((a, b) => compareText(a, b))`. */
   export function compareText(a: string, b: string, locale?: string): number;
+  /**
+   * What an official connector is for. `business` is finance, payments and back office. New values
+   * may be added with the catalogue: paint an unknown one as a connector with no category.
+   */
+  export type AppCardCategory =
+    'code' | 'data' | 'design' | 'productivity' | 'business' | 'marketing' | 'research' | 'automation';
   /** An entry of the Apps catalogue, its texts in the viewer's language. Client API 15. */
   export type AppCardApp = {
     slug: string;
     name: string;
     publisher: string;
-    category: 'code' | 'data' | 'design' | 'productivity' | 'business';
+    category: AppCardCategory;
     tagline: string;
     description: string;
     examples: readonly string[];
@@ -1777,12 +1808,15 @@ declare module '@timon/ui' {
     /**
      * The brand tile: `color` is its background. `logo` (since 4 November 2026) is the
      * publisher's mark as SVG path data in `viewBox`; a path without `fill` takes the ink
-     * that reads on `color`. Without `logo`, paint `monogram`.
+     * that reads on `color`. `image` (since 26 December 2026) is the publisher's icon as a
+     * `data:` address, sent instead of `logo`: it fills the tile. With neither, paint
+     * `monogram`.
      */
     icon: {
       monogram: string;
       color: string;
       logo?: { viewBox: string; paths: readonly { d: string; fill?: string }[] };
+      image?: string;
     };
     /** The MCP server it is connected under (`app-<slug>`). */
     mcpId: string;
@@ -1802,7 +1836,7 @@ declare module '@timon/ui' {
    */
   export function useMcpTab(): {
     query: string;
-    category?: 'code' | 'data' | 'design' | 'productivity' | 'business';
+    category?: AppCardCategory;
     connectedOnly?: boolean;
   } | null;
   export function useAppCard(): {
@@ -2681,9 +2715,10 @@ declare module '@timon/ui' {
     name: string;
     /**
      * The mark of a connector of the catalog, on its publisher's colour: path
-     * data, or the monogram when `mark` is `null`. `null` for any other item.
+     * data in `mark`, or a `data:` address in `image` that fills the tile, or
+     * with neither the monogram. `null` for any other item.
      */
-    logo: { color: string; monogram: string; mark: { viewBox: string; paths: { d: string; fill?: string }[] } | null } | null;
+    logo: { color: string; monogram: string; mark: { viewBox: string; paths: { d: string; fill?: string }[] } | null; image?: string } | null;
     /** The hue of a tile without a logo, in degrees. */
     hue: number;
     size: 'sm' | 'md' | 'lg';
@@ -2867,6 +2902,53 @@ declare module '@timon/ui' {
   };
   /** The value of `connectors.access` (client API 38); `null` outside the slot. */
   export function useConnectorAccess(): ConnectorAccessValue | null;
+  /** A place of a messaging service (client API 41). */
+  export type MessagingPlace = { id: string; name?: string; kind: 'direct' | 'group' };
+  /** `members`: only the people allowed there, or anyone who can write there. `post`: an agent may write there on its own. */
+  export type MessagingOpenPlace = MessagingPlace & { members: 'listed' | 'everyone'; post: boolean };
+  export type MessagingPerson = { id: string; name: string | null; place: MessagingPlace; at: number };
+  /** One connection of a transport, as its owner sets it up (client API 41). */
+  export type MessagingConnection = {
+    id: string;
+    pluginId: string;
+    transport: string;
+    agent: string;
+    enabled: boolean;
+    status: { state: 'off' | 'connecting' | 'online' | 'error'; reason: string | null; since: number; retryAt: number | null };
+    /** When the code being waited for stops working, or `null`. */
+    claimExpiresAt: number | null;
+    access: {
+      owner: { id: string; name: string | null } | null;
+      places: MessagingOpenPlace[];
+      people: MessagingPerson[];
+      requests: MessagingPerson[];
+      refused: MessagingPerson[];
+    };
+    /** What the transport can do; all false while its plugin is off. `hostAccess`: Timon's lists decide who may write. */
+    offers: { listens: boolean; choosesPlaces: boolean; posts: boolean; hostAccess: boolean };
+  };
+  /**
+   * The messaging connections of the signed-in person, for your plugin's
+   * settings (client API 41): read every few seconds, `pluginId` keeps those of
+   * one plugin. A refused gesture rejects with an `Error` already worded.
+   */
+  export function useMessagingConnections(pluginId?: string): {
+    connections: MessagingConnection[];
+    /** Nothing was read yet. */
+    loading: boolean;
+    /** The last read failed; `connections` holds the one before. */
+    failed: boolean;
+    refresh(): Promise<void>;
+    /** A one-use code, shown once: whoever sends it to the bot becomes the owner. An earlier one stops working. */
+    startClaim(connectionId: string): Promise<{ code: string; expiresAt: number }>;
+    forgetOwner(connectionId: string): Promise<void>;
+    /** Answers a request, or changes an answer. `forget` lets the person ask again. */
+    decide(connectionId: string, person: { place: string; sender: string }, decision: 'allow' | 'refuse' | 'forget'): Promise<void>;
+    /** The places the bot can see, a page at a time. */
+    availablePlaces(connectionId: string, cursor?: string): Promise<{ places: MessagingPlace[]; cursor?: string }>;
+    setPlace(connectionId: string, place: MessagingOpenPlace): Promise<void>;
+    removePlace(connectionId: string, placeId: string): Promise<void>;
+  };
   /** The attachments of `skills.recipients` (client API 38); `null` outside the slot. */
   export function useSkillRecipients(): SkillRecipientsValue | null;
   /** The agents of `skills.holders` (client API 38); `null` outside the slot. */
@@ -3493,6 +3575,14 @@ declare module '@timon/ui' {
     updateAvailable: boolean;
     [field: string]: unknown;
   };
+  /** Whether Settings is on screen, so a floating card can step aside (client API 40). */
+  export function useSettingsOpen(): boolean;
+  /** Inside a dictation.engine panel with settingsPageTitle, null elsewhere (client API 40). */
+  export function useDictationSettingsPage(): {
+    isOpen: boolean;
+    open(): void;
+    back(): void;
+  } | null;
   /**
    * The page of one provider a `settings.provider.section` occupant is painted
    * on (client API 16), in Settings › AI models › Providers. `null` outside it.

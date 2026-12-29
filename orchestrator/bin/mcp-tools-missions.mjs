@@ -1,6 +1,7 @@
 /**
  * MCP tools mirroring the CLI mission commands (`send`, `steer`, `wait`, `status`,
- * `kill`, `stop`, `mission summarize|fork|reindex|permission-mode|egress`, `trace backfill`).
+ * `kill`, `stop`, `mission summarize|fork|reindex|permission-mode|egress`, `trace backfill`),
+ * plus `mission_rename`, which has no command.
  */
 
 const enc = encodeURIComponent;
@@ -86,6 +87,25 @@ export const tools = [
     },
   },
   {
+    name: 'mission_report',
+    title: 'Report the outcome of your job',
+    description:
+      'Tells the agent that delegated YOUR mission how its job stands (CLI `timon mission report`). Call it once, at ' +
+      'the end of the job, not at each turn. `done`: the job is finished; sent once the work you started has ended too. ' +
+      '`blocked`: you cannot go on. `needs_decision`: only that agent can make a choice; put the options and your ' +
+      'recommendation in the summary. The last two are sent even while other work runs. It leaves at the end of this ' +
+      'turn, and that agent reads your summary instead of your final message, which stays one command away. Report ' +
+      'again only if later results change the outcome. A Kanban task closes with kanban_mark_as_done instead.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        outcome: { type: 'string', enum: ['done', 'blocked', 'needs_decision'] },
+        summary: { type: 'string', maxLength: 1000, description: 'A few lines: the result, or what is missing. 1000 characters at most.' },
+      },
+      required: ['outcome', 'summary'],
+    },
+  },
+  {
     name: 'mission_kill',
     title: 'Stop a mission',
     description: 'Terminates a running mission (CLI `timon kill`).',
@@ -125,6 +145,23 @@ export const tools = [
       type: 'object',
       properties: { mission_id, mode: { type: 'string', description: 'Permission mode name.' } },
       required: ['mission_id', 'mode'],
+    },
+  },
+  {
+    name: 'mission_rename',
+    title: 'Rename a mission',
+    description:
+      'Sets the name a mission is listed under, in place of any earlier one, even one the user typed. It is ' +
+      'saved as a manual title (`title_source: "manual"`), which generated titles never overwrite. `null` or an empty ' +
+      'string clears it: the mission is then listed by the first line of its first message. ' +
+      'Returns the `title` and `title_source` saved.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mission_id,
+        title: { type: ['string', 'null'], maxLength: 200, description: 'New name, 200 characters at most; null or "" clears it.' },
+      },
+      required: ['mission_id', 'title'],
     },
   },
   {
@@ -245,6 +282,11 @@ export const handlers = {
     const text = pickAssistantText(full.events, turnEnded) || pickAssistantText(full.events);
     return { mission_id: args.mission_id, timed_out: false, status: full.status ?? last?.status ?? null, text };
   },
+  async mission_report(args, { call, env }) {
+    // Its own mission, never a parameter: the daemon takes nothing else.
+    if (!env?.missionId) throw new Error('mission_report only works inside a mission (TIMON_MISSION_ID is not set)');
+    return await call('POST', `/api/missions/${enc(env.missionId)}/report`, { outcome: args.outcome, summary: args.summary });
+  },
   async mission_kill(args, { call }) {
     return await call('DELETE', `/api/missions/${enc(args.mission_id)}`);
   },
@@ -266,6 +308,11 @@ export const handlers = {
     if (args.before !== undefined) query.set('before', String(args.before));
     const qs = query.toString();
     return await call('GET', `/api/missions/${enc(args.mission_id)}/egress${qs ? `?${qs}` : ''}`);
+  },
+  async mission_rename(args, { call }) {
+    // The route reads a missing title as "clear it": a forgotten argument must not erase a name.
+    if (args.title === undefined) throw new Error('title is required: a string, or null to clear the name');
+    return await call('POST', `/api/missions/${enc(args.mission_id)}/title`, { title: args.title });
   },
   async mission_summarize(args, { call }) {
     return await call('POST', `/api/missions/${enc(args.mission_id)}/summarize`, { force: args.force === true });

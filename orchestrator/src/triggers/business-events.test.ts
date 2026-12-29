@@ -30,7 +30,8 @@ const { registerActionProvider } = await import('./actions.js');
 const { runWithTriggerOrigin, triggerOriginOfRunRecord } = await import('./origin.js');
 const { insertTrigger, listDeliveries, getTriggerRow, setTaskTrigger } = await import('./store.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
-const { registerRoutes } = await import('../plugins-bundled/triggers/routes.js');
+const { registerRoutes } = await import('../../../plugins/triggers/src/routes.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
 const { createBodyParser } = await import('../kernel/body-parser.js');
 
 const PUBLISHER = 'mail-publisher';

@@ -1,0 +1,16 @@
+{
+  "panel": {
+    "empty": "尚未安装技能。创建位置：",
+    "less": "收起",
+    "attached": "已添加，点击移除",
+    "attach": "点击添加到智能体",
+    "native": "仅由 Claude Code 智能体原生加载，Codex 等其他后端不加载（无法手动添加）",
+    "notAttachable": "在任务会话中不可用：请先从「Marketplace」→「技能」将其导入 Timon，再进行分配",
+    "manage": "管理",
+    "loading": "正在加载…"
+  },
+  "widget": {
+    "title": "智能体技能",
+    "description": "查看并启用或停用当前聊天中智能体的技能。"
+  }
+}

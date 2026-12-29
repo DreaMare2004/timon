@@ -78,7 +78,9 @@ export const THEME_TOKENS_CSS = `
     --salmon-3: var(--primary);           /* #f6c7b8 */
     --salmon-soft: var(--primary) / 0.12;
     --success: 128 49% 66%;           /* #7dd28a */
-    --warning: 34 67% 63%;            /* #e0b15f */
+    --warning: 34 67% 63%;            /* #e0a961: the one yellow of every
+                                          * warning (text, icon, tint, border),
+                                          * with its light value below */
     --info: 212 62% 68%;              /* #7aa7e0 */
 
     /* Six-hue accent palette (charts, avatars, origin badges). The name
@@ -177,7 +179,8 @@ export const THEME_TOKENS_CSS = `
     --salmon-3: var(--primary);
     --salmon-soft: var(--primary) / 0.12;
     --success: 144 50% 36%;           /* #2e8a52 */
-    --warning: 39 100% 32%;           /* #a36a00 */
+    --warning: 36 100% 25%;           /* #804d00: reads at 4.5:1 on its
+                                          * own tint, on every surface */
     --info: 212 60% 41%;              /* #2864a8 */
 
     --agenda-1: 11 58% 48%;

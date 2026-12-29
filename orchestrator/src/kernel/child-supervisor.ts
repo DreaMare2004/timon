@@ -50,7 +50,7 @@ export const RESTART_WINDOW_MS = 60_000;
 export const CLEAN_EXIT_RESET_MS = 3_600_000;
 
 export type SuperviseOpts = {
-  /** Log prefix, without brackets (`web-app`, `telegram/telegram-poll`…). */
+  /** Log prefix, without brackets (`web-app`, `telegram/mission-watcher`…). */
   label: string;
   /** Return a reason to wait instead of spawning; checked before every attempt. */
   beforeStart?: () => string | undefined | Promise<string | undefined>;

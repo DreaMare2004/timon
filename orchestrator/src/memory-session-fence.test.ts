@@ -29,7 +29,10 @@ const { applyCuration } = await import('./memory-synthesize.js');
 const { applyBackfillDecisions } = await import('./memory-backfill.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 const { createBodyParser } = await import('./kernel/body-parser.js');
-const { registerRoutes: memoryRoutes } = await import('./plugins-bundled/memory/routes.js');
+const { registerRoutes: memoryRoutes } = await import('../../plugins/memory/src/routes.js');
+const { useTimon } = await import('../../plugins/memory/src/timon.js');
+const { systemApi } = await import('../tests/helpers/system-api.js');
+useTimon(await systemApi('memory'));
 const { memoryDialect } = await import('../tests/helpers/example-dialects.js') as {
   memoryDialect: import('./backends/types.js').RemoteDialect;
 };

@@ -39,6 +39,15 @@ test('accountUsageProblems names what is wrong', () => {
   assert.match(accountUsageProblems('x').join('\n'), /object or null/);
 });
 
+test('a window may state no reset time with null, and nothing else in its place', () => {
+  const gauge = (resetsAt: unknown) => ({ windows: { weekly: { utilization: 0, resets_at: resetsAt } }, extra: null });
+  assert.deepEqual(accountUsageProblems(gauge(null)), []);
+  assert.deepEqual(accountUsageProblems(gauge('2026-10-18T20:00:00Z')), []);
+  for (const wrong of ['soon', '', 0, 1_760_000_000_000, undefined, {}]) {
+    assert.match(accountUsageProblems(gauge(wrong)).join('\n'), /ISO-8601 instant or null/, String(wrong));
+  }
+});
+
 test('the optional quota groups are checked only when a probe sets them', () => {
   const window = { utilization: 10, resets_at: '2026-10-18T20:00:00Z' };
   const grouped = { windows: { a: { ...window, group: 'G' } }, extra: null, modelGroups: { m: 'G' } };

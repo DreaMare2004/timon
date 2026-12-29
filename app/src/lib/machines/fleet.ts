@@ -29,7 +29,8 @@ import { LOCAL_MACHINE_ID } from './machine-id';
 import { t } from '../i18n';
 import { settingsPath } from '../settings-path';
 
-/** The bundled host module the Machines client half belongs to. */
+/** The package of the fleet: its id, and the one it has in the capabilities, from when it was a module. */
+export const MACHINES_PLUGIN = 'machines';
 export const MACHINES_MODULE = '@timon/machines';
 
 export type MachineStatus = 'unknown' | 'online' | 'unreachable' | 'unauthorized' | 'tls_error' | 'error';

@@ -1,0 +1,34 @@
+{
+  "name": "@timon-ai/messaging-kit-example",
+  "version": "0.0.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "timon": {
+    "id": "messaging-example",
+    "apiVersion": 41,
+    "categories": ["communication"],
+    "kind": ["behavior"],
+    "label": "Example chat",
+    "description": "A messaging plugin on the kit, for its tests.",
+    "author": "Timon",
+    "permissions": [
+      "transports:register", "connections:read", "connections:write", "missions:spawn", "missions:read", "questions:answer",
+      "storage", "settings", "http:outbound"
+    ],
+    "settings": [{ "key": "relayUrl", "type": "string", "label": "Relay address", "default": "" }],
+    "http": { "hosts": [{ "host": "chat.example.test", "why": "The chat platform of the example." }] },
+    "client": {
+      "slots": ["settings.section"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "system": ["kit"],
+    "license": { "required": false }
+  }
+}

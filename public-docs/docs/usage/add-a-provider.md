@@ -18,6 +18,10 @@ If your provider speaks neither, there are three ways forward:
 
 Adding or removing a backend is reserved to a superadmin, and to a person: a backend decides where the prompts of every mission run on it are sent, so an agent is refused even when its account is a superadmin's.
 
+## Ollama on this computer
+
+Timon detects the Ollama program on the computer running its service. Start Ollama on its default port (11434) and download a model that supports tools and the Responses API. Timon uses the Codex CLI to run the agent against that local endpoint. This requires neither a ChatGPT account nor an Ollama Cloud key. Choose a downloaded model to keep prompts local. Models marked as cloud models run on an external service.
+
 ## From Settings
 
 Open **Settings → AI models → Providers**, choose **Add a provider**, then **Compatible endpoint**.
@@ -35,8 +39,11 @@ On third-party Anthropic-compatible endpoints, Timon turns off Claude Code's Too
 
 - the endpoint answers and accepts the key — the models it lists are proposed alongside the ones you entered;
 - the endpoint answers but refuses the key;
+- the key is a management key, which cannot run a model (OpenRouter only): create a regular API key and use that one;
 - nothing answers at this address;
 - the endpoint answers with another status (often `404`: it has no model listing). The key could not be checked, which does not mean it is wrong.
+
+OpenRouter lists its models to anyone, with or without a valid key. For an OpenRouter address, **Test** therefore makes a second call, to the endpoint that describes the key.
 
 **Add this provider** saves it and opens its page in the list of providers. It is selectable immediately, in every place where you choose a model. On that page, **Models** changes its models, and **Settings** its name, picture and, under **Advanced**, its address and key. Leave the key field empty to keep the saved key. **Remove this provider**, in **Settings**, also deletes its key from the vault.
 

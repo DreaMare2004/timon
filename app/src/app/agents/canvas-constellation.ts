@@ -415,7 +415,7 @@ export function constellationRenderer({ gLinks, gFlows, gNodes, bindNodes, updat
       .append('circle')
       .attr('class', 'needs-action-halo')
       .attr('r', (d) => (d.isMain ? 50 : 32))
-      .attr('fill', 'url(#g-halo-amber)')
+      .attr('fill', 'url(#g-halo-warning)')
       .attr('opacity', 0);
     ent
       .append('circle')

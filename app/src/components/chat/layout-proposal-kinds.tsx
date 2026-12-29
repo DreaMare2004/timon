@@ -31,7 +31,6 @@ import { applyIslands, checkIslands, IslandsClosingsElsewhere, IslandsPreview, p
 import { TRIGGER_PROPOSAL_KIND, TRIGGER_PROPOSAL_RENDERER } from './trigger-proposal-kind';
 import { COMPUTER_USE_PROPOSAL_KIND, COMPUTER_USE_PROPOSAL_RENDERER } from './computer-use-proposal-kind';
 import { ISLAND_ARRANGEMENT_PROPOSAL_KIND, ISLAND_ARRANGEMENT_PROPOSAL_RENDERER } from './island-arrangement-proposal-kind';
-import { KANBAN_PIPELINE_PROPOSAL_KIND, KANBAN_PROPOSAL_RENDERER, KANBAN_STEP_PROPOSAL_KIND } from './kanban-proposal-kind';
 
 /** What applying needs from the page: whose rows, and what this browser can place. */
 export type ApplyContext = {
@@ -84,11 +83,14 @@ export type ProposalKindRenderer = {
   appliedStateOf?: (payload: unknown) => string | null;
   /** The card's title when it names more than the proposer (the agent a proposal is about): null falls back to the labels. */
   titleOf?: (payload: unknown) => string | null;
+  /** Cards for the same item replace earlier offers. A stale offer has no actions. */
+  replacementKey?: (payload: unknown) => string | null;
   /** i18n keys of the card's words, for a kind that is not a screen arrangement (a trigger). */
   labels?: {
     badge?: string; title?: string; titleFrom?: string; applied?: string; stateApplied?: string; dismiss?: string; stale?: string;
     /** A refusal of the person's rights (403) the daemon words, `{reasons}` given. */
     forbidden?: string;
+    policyRefused?: string;
   };
 };
 
@@ -351,6 +353,7 @@ async function applyScreen(payload: unknown, ctx: ApplyContext): Promise<ApplyRe
   return { ok, missing };
 }
 
+/** The app's own kinds; a package adds its own (`packaged-proposal-kinds.ts`). */
 export const PROPOSAL_KINDS: Record<string, ProposalKindRenderer> = {
   widgets: { Preview: WidgetsPreview, apply: applyWidgets },
   // Island layouts (`islands_propose`): same card, their own schematic and writer.
@@ -365,7 +368,4 @@ export const PROPOSAL_KINDS: Record<string, ProposalKindRenderer> = {
   [TRIGGER_PROPOSAL_KIND]: TRIGGER_PROPOSAL_RENDERER,
   // Computer-use access for an agent (`computer_use_propose`): the daemon writes the agent's config on Allow.
   [COMPUTER_USE_PROPOSAL_KIND]: COMPUTER_USE_PROPOSAL_RENDERER,
-  // A Kanban pipeline or step template (`kanban_pipeline_propose`, `kanban_step_propose`): the daemon stores it on Create.
-  [KANBAN_PIPELINE_PROPOSAL_KIND]: KANBAN_PROPOSAL_RENDERER,
-  [KANBAN_STEP_PROPOSAL_KIND]: KANBAN_PROPOSAL_RENDERER,
 };

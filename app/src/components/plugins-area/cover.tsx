@@ -5,7 +5,7 @@
  * `plugins.cover` occupant, the product's occupant, and what finds the colours.
  */
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import { coverPaint, readPalette } from '@/lib/cover-art';
+import { coverPaint, readPalette, type CoverPaint } from '@/lib/cover-art';
 import { imageColors } from '@/lib/image-colors';
 import { CATEGORY_HUES } from '@/lib/plugin-categories';
 import { PLUGINS_COVER_SLOT } from '@/lib/plugin-host/slots';
@@ -73,15 +73,21 @@ function useCoverValue(source: CoverSource): PluginCoverValue | null {
   const declared = readPalette(source.palette).length > 0;
   const read = useImageColors(!declared && look.drawn === 'image' ? look.url : null);
   if (read === null) return null;
+  const { background, ink } = coverPaintOf(source, read);
+  return { kind: source.kind, id: source.id, name: source.name, imageUrl: source.imageUrl, background, ink, mark: source.mark };
+}
+
+/** The colours of a banner, once the icon's picture, if it has one, was read into `read`. */
+export function coverPaintOf(source: CoverSource, read: readonly string[]): CoverPaint {
+  const { look } = source;
   const shown = look.drawn !== 'image' ? look : read.length > 0 ? { drawn: 'logo' as const, colors: read } : look.otherwise;
-  const { background, ink } = coverPaint({
+  return coverPaint({
     seed: source.id,
     palette: source.palette,
     logo: shown.drawn === 'logo' ? shown.colors : [],
     // A logo without a single usable colour takes the hue of no category.
     hue: shown.drawn === 'tinted' ? shown.hue : CATEGORY_HUES.other,
   });
-  return { kind: source.kind, id: source.id, name: source.name, imageUrl: source.imageUrl, background, ink, mark: source.mark };
 }
 
 export function PluginCover({ source }: { source: CoverSource }): ReactElement {

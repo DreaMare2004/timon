@@ -7,7 +7,7 @@ licence so that what you build on them stays yours.
 
 | Path | Licence |
 |---|---|
-| Everything not listed below: the daemon (`orchestrator/`), the web app (`app/`), the desktop app (`desktop/`), the documentation site (`public-docs/`), the plugins in `plugins/` | AGPL-3.0-only, with the plugin exception |
+| Everything not listed below: the daemon (`orchestrator/`), the web app (`app/`), the desktop app (`desktop/`), the documentation site (`public-docs/`), the plugins in `plugins/`, the kit compiled into the messaging ones (`packages/messaging-kit/`) | AGPL-3.0-only, with the plugin exception |
 | `packages/sdk/` (the `@timon-ai/sdk` package) | [MIT](packages/sdk/LICENSE) |
 | `packages/plugin-check/` (the `@timon-ai/plugin-check` package: the checks a plugin package goes through before it is shared, run by `timon plugin check` and usable in a plugin's own CI) | [MIT](packages/plugin-check/LICENSE) |
 | `packages/provider-testing/` (the `@timon-ai/provider-testing` package: the conformance bench for provider and dictation plugins, a test-only dependency that a plugin never ships) | [AGPL-3.0-only, with the plugin exception](packages/provider-testing/LICENSE) |

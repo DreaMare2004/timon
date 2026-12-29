@@ -8,15 +8,30 @@
  */
 import type { CSSProperties, ReactElement } from 'react';
 import Link from 'next/link';
+import { shippedLogo } from '@/lib/discover-featured';
 import { t } from '@/lib/i18n';
 import { PLUGINS_BENTO_SLOT } from '@/lib/plugin-host/slots';
 import { PluginBentoProvider, usePluginBento, type PluginBentoCard, type PluginBentoValue } from './bento-context';
 import { Piece } from './pieces';
 
+/** The picture stands for the name, which stays its alternative text: read aloud, and shown if the file is missing. */
+function CardLogo({ card, logo }: { card: PluginBentoCard; logo: { light: string; dark: string } }): ReactElement {
+  // The solid card is dark in both modes: white ink only.
+  if (card.tone === 'accent') return <img src={logo.dark} alt={card.title} className="timon-bento-logo" />;
+  return (
+    <>
+      <img src={logo.light} alt={card.title} className="timon-bento-logo" data-mode="light" />
+      <img src={logo.dark} alt={card.title} className="timon-bento-logo" data-mode="dark" />
+    </>
+  );
+}
+
 function Card({ card }: { card: PluginBentoCard }): ReactElement {
+  const logo = card.kind === 'featured' ? shippedLogo(card.id) : null;
+  const name = logo ? <CardLogo card={card} logo={logo} /> : card.title;
   const title = card.href && !card.linkLabel
-    ? <Link href={card.href} className="timon-bento-link">{card.title}</Link>
-    : card.title;
+    ? <Link href={card.href} className="timon-bento-link">{name}</Link>
+    : name;
   const footer = card.action || card.linkLabel || card.note || card.status === 'soon';
   return (
     <article

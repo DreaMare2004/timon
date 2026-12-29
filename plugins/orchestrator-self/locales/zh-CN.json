@@ -1,0 +1,20 @@
+{
+  "panel": {
+    "state": "状态",
+    "rebuilding": "正在重新构建…",
+    "since": "启动时间",
+    "mem": "内存",
+    "build": "构建",
+    "restartTitle": "重启协调器进程会终止所有运行中的任务会话。需要确认。",
+    "rebuildTitle": "运行 npm run build，构建成功后重启。这会终止所有运行中的任务会话。需要确认。",
+    "confirm": "确定？",
+    "restarting": "正在重启…",
+    "restart": "重启",
+    "building": "正在构建…",
+    "rebuild": "重新构建"
+  },
+  "widget": {
+    "title": "Timon 守护进程",
+    "description": "在 timon 项目中查看 Timon 自身的状态。"
+  }
+}

@@ -392,45 +392,42 @@ function capabilities(overrides: Partial<Capabilities> = {}): Capabilities {
  * mountBundledClients). The host itself is still mounted in the tree.
  */
 test('catch-all holds loading while caps are null even if a bundled page is already registered', () => {
-  // `/triggers` rather than `/dreams`: Dreams withholds its surfaces for the
-  // beta unless its `ui` option is true, so it registers nothing with null caps.
   resetSlotsForTests();
   declareLayoutSlots();
   mountBundledClients(null);
-  assert.equal(slotEntry('page', '/triggers')?.pluginId, '@timon/triggers', 'fail-open registers the page before caps load');
+  assert.equal(slotEntry('page', '/secrets')?.pluginId, '@timon/secrets-vault', 'fail-open registers the page before caps load');
 
   const html = renderToStaticMarkup(
     React.createElement(
       React.Fragment,
       null,
       React.createElement(ClientPluginHost),
-      React.createElement(PluginRoutePageView, { pathname: '/triggers', synced: true, caps: null }),
+      React.createElement(PluginRoutePageView, { pathname: '/secrets', synced: true, caps: null }),
     ),
   );
   assert.match(html, /Loading plugins/);
-  assert.doesNotMatch(html, /Triggers<\/h1>/);
+  assert.doesNotMatch(html, /Secrets<\/h1>/);
 
   const off = capabilities({
     modules: [
-      { id: '@timon/routines', tier: 'std', active: false, reason: null, missing: [] },
-      { id: '@timon/triggers', tier: 'std', active: false, reason: null, missing: [] },
+      { id: '@timon/secrets-vault', tier: 'std', active: false, reason: null, missing: [] },
     ],
   });
   resetSlotsForTests();
   declareLayoutSlots();
   mountBundledClients(off);
-  assert.equal(slotEntry('page', '/triggers'), null);
+  assert.equal(slotEntry('page', '/secrets'), null);
 
   const htmlOff = renderToStaticMarkup(
     React.createElement(
       React.Fragment,
       null,
       React.createElement(ClientPluginHost),
-      React.createElement(PluginRoutePageView, { pathname: '/triggers', synced: true, caps: off }),
+      React.createElement(PluginRoutePageView, { pathname: '/secrets', synced: true, caps: off }),
     ),
   );
-  assert.match(htmlOff, /No page is registered for \/triggers/);
-  assert.doesNotMatch(htmlOff, /Triggers<\/h1>/);
+  assert.match(htmlOff, /No page is registered for \/secrets/);
+  assert.doesNotMatch(htmlOff, /Secrets<\/h1>/);
   assert.doesNotMatch(htmlOff, /Loading plugins/);
 });
 

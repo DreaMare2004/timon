@@ -253,6 +253,7 @@ test('a fill runs a few requests at a time and gives up on a site that fails', a
   const ids = Array.from({ length: 40 }, (_, i) => `plugin-${i}`);
   const store = {
     index: () => ({ seq: 1, plugins: ids.map((id) => ({ id, latest: { stable: '1.0.0', beta: null } })) }),
+    underLicence: () => false,
   } as unknown as InstanceType<typeof MarketplaceDocumentStore>;
   let running = 0;
   let peak = 0;
@@ -316,6 +317,75 @@ test('search: every word, accents aside, and where each was found; categories fi
     [{ id: 'development', count: 1 }, { id: 'other', count: 1 }],
     'the counts are of the catalog, whatever is searched',
   );
+});
+
+test('a licence has its own index: preferred, numbered apart, kept through an outage, dropped once refused', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'timon-marketplace-licensed-'));
+  const signer = throwawaySigner();
+  const publicPayload = decodePayload(fixtureEnvelope('catalog-index.json'));
+  const [reserved] = publicPayload.plugins as Array<Record<string, unknown>>;
+  const licensedIndex = (seq: number): string => signer.sign({ ...publicPayload, seq, plugins: [reserved] });
+  const keys = [siteTestKey(), signer.key];
+  const openStore = () => {
+    const store = new MarketplaceDocumentStore({ dir, keys: () => keys, now: () => FIXTURE_NOW });
+    store.load();
+    return store;
+  };
+  const store = openStore();
+  let access: 'open' | 'waiting' | 'closed' = 'open';
+  let licensed: () => string = () => licensedIndex(3);
+  const asked: string[] = [];
+  const announced: number[] = [];
+  const service = new MarketplaceService({
+    store,
+    client: new MarketplaceClient({
+      baseUrl: () => 'https://catalog.example.com',
+      allowed: () => true,
+      fetch: async (url) => { asked.push(url); return indexResponder(url); },
+      licensed: {
+        access: () => access,
+        get: async (path) => { asked.push(path); return { body: Buffer.from(licensed()), contentType: null }; },
+      },
+    }),
+    pages: new MarketplacePageCache(dir),
+    online: () => true,
+    apiVersion: 24,
+    now: () => FIXTURE_NOW,
+    onIndexChanged: (seq) => { announced.push(seq); },
+    log: () => undefined,
+  });
+  const listed = (): string[] => service.list().items.map((item) => item.id);
+
+  // Lower than the public index's 42: each is numbered on its own.
+  store.accept('catalog-index', fixtureText('catalog-index.json'));
+  assert.equal(await service.refresh(), 'updated');
+  assert.deepEqual(asked, ['/api/v1/licensed/catalog/index.json'], 'the public index is not asked');
+  assert.deepEqual([store.index()?.seq, listed().length, announced], [3, 1, [3]]);
+  assert.equal(openStore().index()?.seq, 3, 'read back offline');
+
+  // An older one is a replay; an outage and a licence waiting for an answer keep the one held.
+  licensed = () => licensedIndex(2);
+  assert.equal(await service.refresh(), 'failed');
+  licensed = () => { throw new CatalogError('http_status', 'down', 503); };
+  assert.equal(await service.refresh(), 'failed');
+  access = 'waiting';
+  await service.refresh();
+  assert.equal(store.index()?.seq, 3);
+
+  // Refused: the public index is the catalog again, and the replay floor stays.
+  access = 'open';
+  licensed = () => { throw new CatalogError('not_found', 'refused', 404); };
+  await service.refresh();
+  assert.deepEqual([store.index()?.seq, store.underLicence(), openStore().underLicence()], [42, false, false]);
+  licensed = () => licensedIndex(2);
+  assert.equal(await service.refresh(), 'failed');
+
+  // The licence removed from this machine drops it as well.
+  licensed = () => licensedIndex(4);
+  assert.equal(await service.refresh(), 'updated');
+  access = 'closed';
+  await service.refresh();
+  assert.equal(store.index()?.seq, 42);
 });
 
 test('a malformed id is not_found without a request', async () => {

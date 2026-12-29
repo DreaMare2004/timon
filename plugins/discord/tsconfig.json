@@ -1,0 +1,10 @@
+{
+  "extends": "../../packages/messaging-kit/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "express": ["../../orchestrator/node_modules/@types/express/index.d.ts"],
+      "zod/mini": ["../../orchestrator/node_modules/zod/mini/index"]
+    }
+  },
+  "include": ["src/index.ts"]
+}

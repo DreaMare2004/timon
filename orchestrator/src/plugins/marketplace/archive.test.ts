@@ -6,6 +6,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { gzipSync } from 'node:zlib';
 import { buildTarGz } from '../tar-reader.js';
 import { ArchiveError, fetchCatalogArchive, readArchivePackage } from './archive.js';
 
@@ -44,6 +47,28 @@ test('a wrong checksum or size is refused and the bytes thrown away', async () =
   await assert.rejects(fetchCatalogArchive(ENTRY, { allowed: () => true, fetch: serve(altered).fetch }), rejectsWith('sha_mismatch'));
   await assert.rejects(fetchCatalogArchive(ENTRY, { allowed: () => true, fetch: serve(BYTES.subarray(1)).fetch }), rejectsWith('size_mismatch'));
   await assert.rejects(fetchCatalogArchive(ENTRY, { allowed: () => true, fetch: serve(Buffer.concat([BYTES, Buffer.from('x')])).fetch }), rejectsWith('too_large'));
+});
+
+test('an archive a proxy compressed again on the way is accepted, and still capped', async () => {
+  const seen: Array<string | undefined> = [];
+  // Compresses whatever the request accepts, as some proxies do.
+  const proxy = createServer((req, res) => {
+    seen.push(req.headers['accept-encoding']);
+    const sent = gzipSync(req.url === '/long.tgz' ? Buffer.concat([BYTES, Buffer.from('x')]) : BYTES);
+    res.writeHead(200, { 'content-type': 'application/gzip', 'content-encoding': 'gzip', 'content-length': String(sent.length) });
+    res.end(sent);
+  });
+  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+  try {
+    const { port } = proxy.address() as AddressInfo;
+    assert.ok(gzipSync(BYTES).length > BYTES.length);
+    assert.deepEqual(await fetchCatalogArchive({ ...ENTRY, url: `http://127.0.0.1:${port}/a.tgz` }, { allowed: () => true }), BYTES);
+    await assert.rejects(fetchCatalogArchive({ ...ENTRY, url: `http://127.0.0.1:${port}/long.tgz` }, { allowed: () => true }), rejectsWith('too_large'));
+    assert.deepEqual(seen, ['identity', 'identity']);
+  } finally {
+    proxy.closeAllConnections();
+    await new Promise((resolve) => proxy.close(resolve));
+  }
 });
 
 test('offline nothing is requested; a plain-http address or a redirect off https is refused', async () => {

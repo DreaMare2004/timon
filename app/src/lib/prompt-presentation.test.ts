@@ -1,7 +1,8 @@
 // french-ok-file: the French briefs and closing comments agents really send
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { promptParts, renderPromptSegments, renderPromptText } from './prompt-presentation';
+import { JSDOM } from 'jsdom';
+import { promptParts, promptTypedText, renderPromptSegments, renderPromptText } from './prompt-presentation';
 import { setLocale } from './i18n';
 import './i18n-test-locales';
 
@@ -23,6 +24,18 @@ test('runtime instructions are collapsed and the actual response stays outside t
   assert.doesNotMatch(/<summary[^>]*>(.*?)<\/summary>/.exec(html)![1]!, /Mission return/);
   setLocale('fr');
   assert.match(renderPromptText(prefix + 'All clear.', origin), /Instruction automatique/);
+  setLocale('en');
+});
+
+test('the retry of a welcome cut by a usage limit reads as one translated line, its English folded', () => {
+  const text = '[setup] You had reached your usage limit, and the user now asks you to try again.';
+  const origin = { kind: 'system', presentation: { version: 1, parts: [{ kind: 'instruction', label: 'welcomeRetry', text }] } };
+  for (const [tag, title] of [['en', /Retry after the usage limit/], ['fr', /Nouvel essai après la limite d’utilisation/]] as const) {
+    setLocale(tag);
+    const html = renderPromptText(text, origin);
+    assert.match(/<summary[^>]*>(.*?)<\/summary>/.exec(html)![1]!, title);
+    assert.doesNotMatch(html.replace(/<details[\s\S]*<\/details>/, ''), /usage limit/);
+  }
   setLocale('en');
 });
 
@@ -209,6 +222,49 @@ test('adjacent instruction parts share one fold, titled by the first label', () 
   const html = renderPromptText('a\n\nb', { kind: 'agent', presentation: { version: 1, parts } });
   assert.equal(html.match(/<details/g)?.length, 1);
   assert.match(html, /Agent message/);
+});
+
+test('what an agent is told of a card answered is one folded line in the reader\'s language', () => {
+  const text = '[routine] The user turned the routine on: "Digest". Do not create it again.';
+  const origin = {
+    kind: 'system', from: 'orchestrator', mission_id: 'm1',
+    presentation: { version: 1, parts: [{ kind: 'instruction', label: 'agentNote', text }] },
+  };
+  try {
+    for (const [locale, title] of [['en', 'Note to the agent'], ['fr', "Note pour l'agent"]] as const) {
+      setLocale(locale);
+      const { document } = new JSDOM(renderPromptText(text, origin)).window;
+      assert.equal(document.querySelector('summary')!.textContent, title);
+      const fold = document.querySelector('details')!;
+      assert.equal(fold.open, false);
+      assert.match(fold.textContent!, /Do not create it again/, 'still there for who opens it');
+      fold.remove();
+      assert.equal(document.body.textContent, '', 'nothing of it is left in the thread');
+    }
+  } finally {
+    setLocale('en');
+  }
+  assert.equal(promptTypedText(text, origin), '', 'nor given back when the bubble is copied');
+});
+
+test('a mission return says the outcome of the job, and only that one', () => {
+  setLocale('en');
+  const { text, origin } = digest();
+  const htmlFor = (outcome: unknown) => {
+    const segments = origin.presentation.segments.map((s) => ({
+      from: s.from, at: s.at, mission_id: 'm-9', card: { title: 'Audit', kind: 'mission', status: 'completed', summary: 'Two files left.', outcome },
+    }));
+    return renderPromptSegments(text, { ...origin, presentation: { ...origin.presentation, segments } })![0]!.html;
+  };
+  for (const [outcome, label] of [
+    ['done', 'Done'], ['blocked', 'Blocked'], ['needs_decision', 'Needs a decision'], ['no_conclusion', 'Stopped without a conclusion'],
+  ] as const) {
+    const html = htmlFor(outcome);
+    assert.ok(html.includes(`>${label}<`), `${outcome} reads "${label}"`);
+    assert.doesNotMatch(html, />Mission ended</, 'one badge, not two');
+    assert.match(html, /Two files left/);
+  }
+  for (const unknown of ['toString', 'other', 3, null]) assert.doesNotMatch(htmlFor(unknown), /undefined|native code/);
 });
 
 test('a blocked return reads its coded reason in the reader\'s language', () => {

@@ -5,6 +5,7 @@ import * as SelectPrimitive from "@radix-ui/react-select"
 import { Check, ChevronDown, ChevronUp } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { usePackageScope } from "@/lib/plugin-host/package-scope"
 import { NativeViewCover } from "@/lib/native-view-cover"
 import { withWindowBand } from "@/lib/window-band"
 
@@ -72,7 +73,9 @@ SelectScrollDownButton.displayName =
 const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", collisionPadding, ...props }, ref) => (
+>(({ className, children, position = "popper", collisionPadding, ...props }, ref) => {
+  const scope = usePackageScope()
+  return (
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
       ref={ref}
@@ -84,6 +87,7 @@ const SelectContent = React.forwardRef<
         className
       )}
       position={position}
+      {...scope}
       {...props}
     >
       <NativeViewCover />
@@ -100,7 +104,8 @@ const SelectContent = React.forwardRef<
       <SelectScrollDownButton />
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
-))
+)
+})
 SelectContent.displayName = SelectPrimitive.Content.displayName
 
 const SelectLabel = React.forwardRef<

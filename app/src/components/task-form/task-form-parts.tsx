@@ -25,6 +25,7 @@ import { AgentAvatar, agentIdentity } from '@/components/agent-avatar';
 import { useProjectMeta } from '@/hooks/use-project-meta';
 import { resolveRole, agentRoleKey } from '@/lib/roles';
 import { Field, PAPER_CLASS } from '@/components/form-field';
+import { StatusLabel } from './status-label';
 import type { TaskFormAgent } from './task-form-context';
 import { isLongBlockedReason, matchesFilter, type TaskStatus } from './task-form-model';
 
@@ -403,22 +404,6 @@ export function AgentPicker({ agents, value, onChange, invalid }: {
 }
 
 // ─── Lists ──────────────────────────────────────────────────────────────────
-
-export const STATUS_DOT: Record<TaskStatus, string> = {
-  PENDING: 'bg-muted-foreground/60',
-  IN_PROGRESS: 'bg-primary',
-  DONE: 'bg-[hsl(var(--success))]',
-  BLOCKED: 'bg-destructive/80',
-};
-
-export function StatusLabel({ status }: { status: TaskStatus | null }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <i className={cn('size-1.5 flex-none rounded-full', status ? STATUS_DOT[status] : 'bg-muted-foreground/40')} aria-hidden />
-      {status ? t(`taskForm.status.${status}`) : t('taskForm.status.new')}
-    </span>
-  );
-}
 
 export type DepCandidate = { id: string; title: string; status: TaskStatus };
 

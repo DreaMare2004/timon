@@ -236,8 +236,8 @@ test('a human node interpolates templates in its question for the card and the o
 });
 
 test('a notify node fails when no notification could be written', async () => {
-  const { setActiveModules, resetActiveModules } = await import('../kernel/module-state.js');
-  setActiveModules([]);
+  const { setPackagedStates, resetActiveModules } = await import('../kernel/module-state.js');
+  setPackagedStates(new Map());
   try {
     const { id } = notifyWorkflow(null, { title: 'unreachable' });
     const run = createRun(id, { trigger: { kind: 'manual' } });

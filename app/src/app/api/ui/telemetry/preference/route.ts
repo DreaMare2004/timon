@@ -1,5 +1,5 @@
 /**
- * Same-origin proxy to `@timon/telemetry`: whether this installation shares
+ * Same-origin proxy to the `telemetry` package: whether this installation shares
  * anonymous usage statistics. The daemon refuses an anonymous caller and lets
  * only a signed-in person change it; the session cookie is what is forwarded.
  */

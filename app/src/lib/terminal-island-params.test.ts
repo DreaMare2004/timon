@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTerminalIslandParams } from './terminal-island-params';
+import { parseTerminalIslandParams } from '../../../plugins/terminal-web/src/island-params';
 
 test('an open session is kept by its id and scope', () => {
   assert.deepEqual(parseTerminalIslandParams({ sessionId: 's1', scope: 'project:timon' }), { scope: 'project:timon', sessionId: 's1' });

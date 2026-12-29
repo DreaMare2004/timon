@@ -1,6 +1,7 @@
 {
   "chatSurface": {
     "activeState": {
+      "failed": "failed",
       "thinking": "thinking",
       "needs_action": "needs you",
       "done": "done",
@@ -37,7 +38,18 @@
     "lateAnswerHint": "Expired — you can still answer; your answer reaches the agent as a new message",
     "lateAnswerSent": "Answer sent to the agent as a new message.",
     "lateAnswerNotified": "The task is closed: your answer was not sent to the agent, you were notified instead.",
+    "waitingCard": {
+      "answer": "{agent} is waiting for your answer",
+      "decide": "{agent} needs your decision",
+      "left": "{count, plural, one {# question left} other {# questions left}}",
+      "fold": "Fold",
+      "unfold": "Unfold",
+      "asked": "{agent} asked you a question. Answer it above the message field.",
+      "askedDecision": "{agent} needs your decision. Answer above the message field.",
+      "setAside": "set aside: you sent a message instead"
+    },
     "permissionState": {
+      "set_aside": "set aside",
       "pending": "pending",
       "allowed": "allowed",
       "denied": "denied",

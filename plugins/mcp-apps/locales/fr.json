@@ -1,0 +1,6 @@
+{
+  "loadFailed": "Impossible de charger les connecteurs. Vérifiez que Timon tourne, puis rechargez la page.",
+  "seeAll": "Tout voir",
+  "seeAllNamed": "Voir tous les connecteurs de {name}",
+  "footer": "Chaque connecteur est un serveur MCP distant hébergé par son éditeur, qui reçoit ce que vos agents lui envoient. Seuls les agents que vous choisissez le reçoivent. Les agents d’un backend qui ne charge que des serveurs MCP locaux ignorent les connecteurs distants."
+}

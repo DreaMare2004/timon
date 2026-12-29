@@ -22,7 +22,9 @@ import { canonicalAgentName, loadConfig } from '../agent-config.js';
 import { missionTeamScope, type TeamScope } from '../team-scope.js';
 import type { SharedPlace } from './agent-access.js';
 import { auditRequest } from './audit-actor.js';
-import { sharingTargetOf } from './sharing-gate.js';
+import { viewerFromRequest } from './identity.js';
+import { scopedDb } from './scoped-db.js';
+import { missionSendTargetOf, sharingTargetOf } from './sharing-gate.js';
 
 /** The team boundary of the caller of `req`: set for a mission token in a team only. */
 export function requestTeamScope(req: Request): TeamScope | null {
@@ -31,21 +33,38 @@ export function requestTeamScope(req: Request): TeamScope | null {
 
 /**
  * Whether the team `scope` reaches agent `name`. An agent that does not exist
- * or whose name is no name passes: the route answers it, as before.
+ * is in no team, so it is out of reach: a row or a mission left by a deleted
+ * agent does not show to other teams. `undecided` answers for a name that is no
+ * name and for a config that cannot be read: by default they pass, the route
+ * answers them.
  */
-export function teamReaches(scope: TeamScope, name: string): boolean {
+export function teamReaches(scope: TeamScope, name: string, undecided = true): boolean {
   let canonical: string;
   try {
     canonical = canonicalAgentName(name);
   } catch {
-    return true;
+    return undecided;
   }
   if (scope.keep.has(canonical)) return true;
   try {
     return (loadConfig(canonical).team ?? null) === scope.team;
   } catch {
-    return true;
+    return undecided;
   }
+}
+
+/**
+ * Lets a teamed mission write to mission `id` when it could address that
+ * mission's agent. A mission of another team, one the account may not read and
+ * one that does not exist get the same answer from here, before the route looks
+ * at the body: a 400 on one and a 404 on the other would tell them apart. An
+ * agent whose team cannot be read is refused: the route would deliver.
+ */
+function gateMissionSend(req: Request, res: Response, next: NextFunction, scope: TeamScope, id: string): void {
+  const mission = scopedDb(viewerFromRequest(req)).getMission(id);
+  if (mission && teamReaches(scope, mission.agent_name, false)) { next(); return; }
+  if (mission) auditRequest(req, 'authz.denied', `mission:${mission.id}`);
+  res.status(404).json(apiError('mission_not_found', 'mission not found'));
 }
 
 /**
@@ -83,12 +102,20 @@ export function allOf(
 /**
  * The route answers a missing agent with a 404; so does the gate for an agent
  * of another team, with the same body: a mission learns nothing of a team it
- * is not in, not even that its agents exist.
+ * is not in, not even that its agents exist. `POST /api/agents/:id/send` names
+ * a mission, not an agent: the agent of that mission decides.
  */
 export function createTeamGate() {
   return function teamGate(req: Request, res: Response, next: NextFunction): void {
     // Cheap exit first: this runs on every request, and only a mission is bounded.
     if (req.auth?.kind !== 'api-token') { next(); return; }
+    const missionId = missionSendTargetOf(req.method, req.path);
+    if (missionId !== null) {
+      const scope = requestTeamScope(req);
+      if (scope === null) next();
+      else gateMissionSend(req, res, next, scope, missionId);
+      return;
+    }
     const target = sharingTargetOf(req.method, req.path);
     if (!target || target.kind !== 'agent') { next(); return; }
     const scope = requestTeamScope(req);

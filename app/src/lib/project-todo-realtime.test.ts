@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { subscribeProjectTodoChanges } from './project-todo-realtime';
+import { subscribeProjectTodoChanges } from '../../../plugins/kanban/src/project-todo-realtime';
 
 test('todo realtime coalesces bursts and cancels pending reloads on cleanup', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });

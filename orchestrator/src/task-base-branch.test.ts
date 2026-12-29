@@ -24,7 +24,8 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-task-base-test-'));
 
 const { dbApi } = await import('./db.js');
 const { createWorktree } = await import('./worktree.js');
-const { registerRoutes } = await import('./plugins-bundled/kanban/routes.js');
+await import('../tests/helpers/board.js');
+const { registerRoutes } = await import('../../plugins/kanban/src/routes.js');
 
 function git(dir: string, ...args: string[]): string {
   return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();

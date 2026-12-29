@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "Deze stijl voor de gespreksbol is ongeldig.",
     "account_link_not_found": "Deze pluginkoppeling bestaat niet of is niet van jou.",
     "account_link_already_accepted": "Dit verzoek is al geaccepteerd.",
     "account_link_ended": "Dit verzoek is ingetrokken of al beantwoord.",
@@ -30,6 +31,7 @@
     "agent_name_taken": "Er bestaat al een agent met de naam {name}. Namen die alleen in hoofdletters of in de codering van accenten verschillen, zijn dezelfde agent.",
     "mission_not_found": "Deze missie bestaat niet meer.",
     "mission_not_running": "Er draait geen agent voor deze missie.",
+    "mission_report_refused": "Deze missie heeft geen resultaat te melden.",
     "todo_not_found": "Dit idee bestaat niet meer.",
     "pipeline_not_found": "Pipeline niet gevonden.",
     "pipeline_read_only": "Dit is een gedeelde systeempipeline: alleen een superbeheerder kan hem wijzigen of verwijderen.",

@@ -12,9 +12,9 @@
  * the signed index, never from a page.
  *
  * Nothing about the person or the install leaves with a request of this
- * client: no cookie, no token, no licence, a generic User-Agent. The one
- * exception is not made here: a Pro archive is asked for with the licence
- * token (`pro-download.ts`). The only query parameter is a
+ * client: no cookie, no token, no licence, a generic User-Agent. What the site
+ * reserves to a licence is asked for elsewhere (`licensed.ts`), and only when
+ * a caller names it. The only query parameter is a
  * version number (`readme?v=`). Redirects are followed by hand: each target
  * must pass the same address rule as the catalog itself before it is
  * requested, and a hop's body is never read.
@@ -39,6 +39,8 @@ export const MAX_README_BYTES = 2 * 1024 * 1024;
 export const MAX_SCREENSHOTS = 8;
 const MEDIA_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/avif,image/svg+xml';
 
+const PUBLIC_PATH = '/api/v1/';
+const LICENSED_PATH = '/api/v1/licensed/';
 export const DOCUMENT_PATHS: { [K in MarketplaceDocumentKind]: string } = {
   'catalog-index': '/api/v1/catalog/index.json',
   revocations: '/api/v1/catalog/revocations.json',
@@ -230,7 +232,15 @@ export type PublisherPage = z.infer<typeof PublisherPageSchema>;
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
+/** What this client needs of the catalog under licence (`LicensedCatalog`). */
+export type LicensedReader = {
+  access(): 'open' | 'waiting' | 'closed';
+  get(path: string, max: number, accept?: string, insist?: boolean): Promise<Downloaded>;
+};
+
 export type MarketplaceClientDeps = {
+  /** Absent, nothing is ever asked under licence. */
+  licensed?: LicensedReader;
   /** The `TIMON_MARKETPLACE_URL` setting, read at every request. */
   baseUrl: () => string;
   /** False: the module is off or Timon is offline; nothing is requested. */
@@ -241,11 +251,11 @@ export type MarketplaceClientDeps = {
   archiveTimeoutMs?: number;
 };
 
-function isRedirect(status: number): boolean {
+export function isRedirect(status: number): boolean {
   return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
 
-async function readCapped(res: Response, max: number): Promise<Buffer> {
+export async function readCapped(res: Response, max: number): Promise<Buffer> {
   const declared = Number(res.headers.get('content-length') ?? NaN);
   if (Number.isFinite(declared) && declared > max) {
     await res.body?.cancel().catch(() => undefined);
@@ -306,6 +316,9 @@ export class MarketplaceClient {
     if (!base) throw new CatalogError('bad_address', 'TIMON_MARKETPLACE_URL is not an https address');
     const sameOrigin = (target: URL): boolean => catalogMediaUrl(base, target.href) !== null;
     if (catalogMediaUrl(base, url) === null) throw new CatalogError('bad_address', 'the image is not served by the catalog');
+    const path = new URL(url).pathname;
+    // An image of a plugin reserved to a licence is served to that licence only.
+    if (path.startsWith(LICENSED_PATH) && this.deps.licensed) return this.deps.licensed.get(path, max, MEDIA_ACCEPT, false);
     return this.request(url, max, MEDIA_ACCEPT, this.deps.timeoutMs ?? CATALOG_TIMEOUT_MS, sameOrigin);
   }
 
@@ -381,8 +394,8 @@ export class MarketplaceClient {
     }
   }
 
-  private async page<T>(path: string, schema: z.ZodType<T>, max = MAX_PAGE_BYTES): Promise<T> {
-    const body = await this.get(path, max);
+  private async page<T>(path: string, schema: z.ZodType<T>, max = MAX_PAGE_BYTES, underLicence = false): Promise<T> {
+    const body = underLicence ? await this.underLicence(path, max) : await this.get(`${PUBLIC_PATH}${path}`, max);
     let json: unknown;
     try {
       json = JSON.parse(body) as unknown;
@@ -394,37 +407,68 @@ export class MarketplaceClient {
     return parsed.data;
   }
 
+  private async underLicence(path: string, max: number, insist = false): Promise<string> {
+    if (!this.deps.licensed) throw new CatalogError('not_found', 'not in the catalog', 404);
+    return (await this.deps.licensed.get(`${LICENSED_PATH}${path}`, max, 'application/json', insist)).body.toString('utf8');
+  }
+
+  /** Whether the catalog under licence is worth asking (`LicensedCatalog.access`). */
+  licensedAccess(): 'open' | 'waiting' | 'closed' {
+    return this.deps.licensed?.access() ?? 'closed';
+  }
+
+  /** The same documents as the site serves them to a licence: the index has its own `seq`, the revocations are the public ones. */
+  licensedDocument(kind: MarketplaceDocumentKind): Promise<string> {
+    return this.underLicence(DOCUMENT_PATHS[kind].slice(PUBLIC_PATH.length), MAX_DOCUMENT_BYTES, true);
+  }
+
+  /**
+   * The revocation list, under licence first when there is one: while the
+   * catalog is open to some licences only, the public list may be closed. A
+   * licence that opens nothing, or a failure, leaves the public one.
+   */
+  async revocations(): Promise<string> {
+    if (this.licensedAccess() === 'open') {
+      try {
+        return await this.licensedDocument('revocations');
+      } catch (error) {
+        if (error instanceof CatalogError && error.code === 'offline') throw error;
+      }
+    }
+    return this.document('revocations');
+  }
+
   /** The signed envelope as served: verified by the caller (`MarketplaceDocumentStore.accept`). */
   document(kind: MarketplaceDocumentKind): Promise<string> {
     return this.get(DOCUMENT_PATHS[kind], MAX_DOCUMENT_BYTES);
   }
 
-  async plugin(id: string): Promise<PluginPage> {
+  async plugin(id: string, underLicence = false): Promise<PluginPage> {
     if (!isPluginId(id)) throw new CatalogError('not_found', 'not a plugin id', 404);
-    const page = await this.page(`/api/v1/plugins/${id}`, PluginPageSchema);
+    const page = await this.page(`plugins/${id}`, PluginPageSchema, MAX_PAGE_BYTES, underLicence);
     // A page for another id is a confused or hostile server, never a page to show.
     if (page.id !== id) throw new CatalogError('invalid_response', 'the catalog answered for another plugin');
     return page;
   }
 
-  versions(id: string): Promise<PluginVersionsPage> {
+  versions(id: string, underLicence = false): Promise<PluginVersionsPage> {
     if (!isPluginId(id)) return Promise.reject(new CatalogError('not_found', 'not a plugin id', 404));
-    return this.page(`/api/v1/plugins/${id}/versions`, PluginVersionsPageSchema);
+    return this.page(`plugins/${id}/versions`, PluginVersionsPageSchema, MAX_PAGE_BYTES, underLicence);
   }
 
   /** `version` absent: the latest stable, as the site decides. */
-  async readme(id: string, version?: string): Promise<ReadmePage> {
+  async readme(id: string, version?: string, underLicence = false): Promise<ReadmePage> {
     if (!isPluginId(id)) throw new CatalogError('not_found', 'not a plugin id', 404);
     if (version !== undefined && !isMarketplaceVersion(version)) throw new CatalogError('not_found', 'not a version', 404);
     const query = version === undefined ? '' : `?v=${encodeURIComponent(version)}`;
-    const page = await this.page(`/api/v1/plugins/${id}/readme${query}`, ReadmePageSchema, MAX_README_BYTES + 64 * 1024);
+    const page = await this.page(`plugins/${id}/readme${query}`, ReadmePageSchema, MAX_README_BYTES + 64 * 1024, underLicence);
     if (version !== undefined && page.version !== version) throw new CatalogError('invalid_response', 'the catalog answered for another version');
     return page;
   }
 
   async publisher(handle: string): Promise<PublisherPage> {
     if (!isPublisherHandle(handle)) throw new CatalogError('not_found', 'not a publisher handle', 404);
-    const page = await this.page(`/api/v1/publishers/${handle}`, PublisherPageSchema);
+    const page = await this.page(`publishers/${handle}`, PublisherPageSchema);
     if (page.handle !== handle) throw new CatalogError('invalid_response', 'the catalog answered for another publisher');
     return page;
   }

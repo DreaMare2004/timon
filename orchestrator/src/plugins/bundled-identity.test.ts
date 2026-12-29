@@ -3,9 +3,10 @@
  *
  * What this locks: a module added to the catalog without an identity would
  * show up as `behavior` again, which is exactly the lie the gallery used to
- * tell about Agent chat (a widget) and Settings (a page).
+ * tell about the agent chats (a widget) and Settings (a page).
  */
 import '../test-home.js';
+import { packagedPlugin } from '../../tests/helpers/packaged-plugin.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -21,60 +22,33 @@ test('every catalogue module has a gallery identity', () => {
   assert.deepEqual(identityIds, catalogIds);
 });
 
-test('Agent chat is a widget, Settings a page, the kernel a backend', () => {
-  assert.deepEqual(bundledIdentity('@timon/agent-chat').kind, ['widget']);
-  assert.deepEqual(bundledIdentity('@timon/agent-chat').slots, ['cockpit.widget']);
+test('Settings is a page, the kernel a backend, the layout also a widget', () => {
   assert.equal(bundledIdentity('@timon/settings').route, '/settings');
   assert.deepEqual(bundledIdentity('@timon/settings').kind, ['page']);
   assert.deepEqual(bundledIdentity('@timon/db').kind, ['behavior']);
   // The layout also paints the cockpit clock: the Widget filter must list it.
   assert.deepEqual(bundledIdentity('@timon/ui-layout').kind, ['layout', 'widget']);
-  assert.deepEqual(bundledIdentity('@timon/grepai').kind, ['widget']);
-  // Its only occupant is the line on a project's card: it has no chat rail card any more.
-  assert.deepEqual(bundledIdentity('@timon/grepai').slots, ['project.signal']);
   assert.equal(bundledIdentity('@timon/ui-layout').slots[0], 'root');
   assert.deepEqual(bundledIdentity('@timon/ui-theme').kind, ['theme']);
   assert.deepEqual(bundledIdentity('@timon/ui-theme').slots, ['theme', 'settings.section']);
-  // The /dreams page follows `@timon/dreams`, the "TO DO" notebook follows
-  // `@timon/kanban`.
-  assert.deepEqual(bundledIdentity('@timon/dreams').kind, ['widget', 'page']);
-  assert.equal(bundledIdentity('@timon/dreams').route, '/dreams');
-  // Part 4/4: the notebook took over a tile, so the Kanban is ALSO a
-  // widget: two `kind`s, like dreams.
-  assert.deepEqual(bundledIdentity('@timon/kanban').kind, ['page', 'widget']);
-  assert.deepEqual(bundledIdentity('@timon/kanban').slots, ['nav.item', 'kanban.column', 'cockpit.widget', 'task.form', 'kanban.card', 'todo.form', 'kanban.todo.landing', 'kanban.job.dialog', 'forge.publish.dialog', 'forge.conflict.dialog', 'kanban.pull.dialog', 'kanban.pipeline.editor', 'project.settings']);
-  // TODO #311: the code pipeline paints nothing any more. TODO #356, #357:
-  // the chat's Files, Skills and MCP cards are widgets of their own, so the
+  // TODO #356, #357: the chat's Files, Skills and MCP cards are packages of their own, so the
   // agents module leaves both chat rails.
-  assert.deepEqual(bundledIdentity('@timon/kanban-code').kind, ['behavior']);
-  assert.deepEqual(bundledIdentity('@timon/files-widget').kind, ['widget']);
-  assert.deepEqual(bundledIdentity('@timon/files-widget').slots, ['chat.left.widget']);
-  assert.equal(bundledIdentity('@timon/files-widget').route, null);
-  for (const id of ['@timon/skills-widget', '@timon/mcp-widget']) {
-    assert.deepEqual(bundledIdentity(id).kind, ['widget'], id);
-    assert.deepEqual(bundledIdentity(id).slots, ['chat.right.widget'], id);
-    assert.equal(bundledIdentity(id).route, null, id);
-  }
   assert.deepEqual(bundledIdentity('@timon/agents').slots, ['nav.item', 'cockpit.widget', 'settings.agenttrash', 'agent.mascot', 'agent.lookstyler', 'agent.folders', 'agents.view', 'agents.canvas.style', 'agents.action.menu', 'agents.workspace.selector', 'agents.node.card', 'items.tile', 'items.row', 'items.page', 'skills.recipients', 'skills.holders', 'connectors.access']);
-  // One menu entry for agents and projects: the grid is a view of `/agents`.
-  assert.deepEqual(bundledIdentity('@timon/projects').slots, ['cockpit.widget']);
-  assert.equal(bundledIdentity('@timon/projects').route, '/projects');
-  assert.equal(bundledIdentity('@timon/agents-projects').route, '/agents?view=projects');
-  // A host module that also occupies the browser's chrome (TODO #461): still `behavior`, its slots named.
-  assert.deepEqual(bundledIdentity('@timon/browser-recording').kind, ['behavior']);
-  assert.deepEqual(bundledIdentity('@timon/browser-recording').slots, ['browser.toolbar', 'browser.drawer']);
+  // A host module that also paints in a screen of the product: still `behavior`, its slots named.
+  assert.deepEqual(bundledIdentity('@timon/updates').kind, ['behavior']);
+  assert.deepEqual(bundledIdentity('@timon/updates').slots, ['notices', 'updates.dialog']);
 });
 
 test('toPublicBundled sets the real kind, plus Timon as the author', () => {
-  const agentChat = toPublicBundled({
-    id: '@timon/agent-chat', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto',
+  const theme = toPublicBundled({
+    id: '@timon/ui-theme', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto',
   });
-  assert.deepEqual(agentChat.kind, ['widget']);
-  assert.deepEqual(agentChat.slots, ['cockpit.widget']);
-  assert.equal(agentChat.author, BUNDLED_AUTHOR);
-  assert.equal(agentChat.signed, null, 'a bundled module has no signature: the catalogue is the trust');
-  assert.equal(agentChat.label, null, 'the translated label lives in the front end, not here');
-  assert.deepEqual(agentChat.screenshots, []);
+  assert.deepEqual(theme.kind, ['theme']);
+  assert.deepEqual(theme.slots, ['theme', 'settings.section']);
+  assert.equal(theme.author, BUNDLED_AUTHOR);
+  assert.equal(theme.signed, null, 'a bundled module has no signature: the catalogue is the trust');
+  assert.equal(theme.label, null, 'the translated label lives in the front end, not here');
+  assert.deepEqual(theme.screenshots, []);
 
   const core = toPublicBundled({
     id: '@timon/db', tier: 'core', active: true, reason: null, missing: [], wanted: 'auto',
@@ -86,7 +60,7 @@ test('toPublicBundled sets the real kind, plus Timon as the author', () => {
 test('the Files card plugin reaches the gallery as a widget, under its -widget name (TODO #356)', () => {
   // The gallery paints one badge per kind (PluginKindBadge, KIND_TONE.widget):
   // this is the kind it receives, not a guess from the slots.
-  const files = toPublicBundled({ id: '@timon/files-widget', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto' });
+  const files = packagedPlugin('files-widget');
   assert.deepEqual(files.kind, ['widget']);
   assert.deepEqual(files.slots, ['chat.left.widget']);
   assert.equal(BUNDLED_IDENTITY['@timon/files'], undefined, 'the short-lived name is gone');
@@ -125,7 +99,7 @@ test('every catalogue module has a gallery picto, served as an SVG data URL', ()
     assert.doesNotMatch(body, /<script|href|url\(|<text|on\w+=/i, id);
     assert.equal(toPublicBundled({ id, tier: 'std', active: true, reason: null, missing: [], wanted: 'auto' }).icon, bundledIconUrl(id));
   }
-  assert.match(bundledIconUrl('@timon/agent-chat') ?? '', /^data:image\/svg\+xml,%3Csvg/);
+  assert.match(bundledIconUrl('@timon/settings') ?? '', /^data:image\/svg\+xml,%3Csvg/);
   assert.equal(bundledIconUrl('@timon/absent'), null);
 });
 

@@ -33,7 +33,7 @@ test('every pattern without a wildcard matches a tracked file, so a typo cannot 
 test('licences, governance, trust anchors and the brand are protected; ordinary files are not', () => {
   for (const path of [
     'LICENSE', 'LICENSING.md', 'CLA.md', 'TRADEMARKS.md', 'packages/sdk/LICENSE', 'packages/provider-testing/LICENSE', 'examples/LICENSE',
-    'app/src/vendor/vault-graph/LICENSE', 'plugins/hermes-gateway/NOTICE', 'app/src/styles/fonts/NOTICE.md',
+    'plugins/vault/src/vendor/vault-graph/LICENSE', 'plugins/hermes-gateway/NOTICE', 'app/src/styles/fonts/NOTICE.md',
     '.github/workflows/ci.yml', '.github/workflows/cla.yml', '.github/CODEOWNERS', 'AGENTS.md', 'CONTRIBUTING.md',
     'orchestrator/src/license/pubkey.ts', 'orchestrator/src/plugins-bundled/updates/keyring.ts',
     'scripts/install.sh', 'scripts/install.ps1', 'orchestrator/src/brand.ts', 'app/src/lib/brand.ts',

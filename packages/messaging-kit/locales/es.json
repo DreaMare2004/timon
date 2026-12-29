@@ -1,0 +1,135 @@
+{
+  "chat": {
+    "claimed": "Ahora eres el propietario de esta conexión. Escríbeme cuando quieras.",
+    "requested": "Tu solicitud se ha transmitido. Podrás escribir aquí cuando se acepte en Timon.",
+    "nothingToStop": "No hay nada en curso aquí.",
+    "needsTimon": "El agente espera una respuesta en Timon.",
+    "settled": "Ya resuelto en Timon.",
+    "closed": "Esta pregunta está cerrada.",
+    "notYours": "Esta decisión no te corresponde.",
+    "typeNumber": "Responde con el número de tu opción.",
+    "typeNumbers": "Responde con los números de tus opciones, por ejemplo 1, 3.",
+    "ownWords": "También puedes responder con tus palabras.",
+    "done": "Confirmar",
+    "allow": "Permitir una vez",
+    "deny": "Denegar",
+    "filesSkipped": "Sin leer: {names}. Un mensaje admite 10 archivos y 18 MB.",
+    "failed": "El agente no pudo responder. Los detalles están en Timon."
+  },
+  "mode": {
+    "title": "Conectar {name}",
+    "another": "Añadir una conexión",
+    "official": "App de Timon",
+    "officialHint": "Con un clic, a través del relé de Timon",
+    "own": "Tu propio bot",
+    "ownHint": "Directo, sin nuestros servidores",
+    "checking": "Comprobando…",
+    "off": "La app de Timon aún no está disponible para {name}.",
+    "unreachable": "No se puede contactar con el relé de Timon ahora mismo."
+  },
+  "state": {
+    "row": "Recibir mensajes",
+    "connecting": "Conectando…",
+    "online": "Conectado",
+    "error": "No se puede conectar",
+    "off": "Desactivado"
+  },
+  "agent": {
+    "row": "Agente que responde",
+    "choose": "Elegir un agente"
+  },
+  "owner": {
+    "row": "Propietario",
+    "none": "Nadie por ahora"
+  },
+  "chats": {
+    "section": "Vinculado a",
+    "none": "Nada por ahora",
+    "offline": "El relé no responde"
+  },
+  "key": {
+    "row": "Credenciales del bot",
+    "kept": "En la caja fuerte"
+  },
+  "leave": {
+    "row": "Desconectar {name}",
+    "title": "¿Desconectar {name}?",
+    "detail": "El agente deja de responder allí. Se olvidan sus personas y lugares."
+  },
+  "requests": {
+    "section": "Solicitudes"
+  },
+  "people": {
+    "section": "Personas",
+    "direct": "Chat directo",
+    "refused": "Rechazado"
+  },
+  "places": {
+    "section": "Canales y grupos",
+    "none": "Ninguno abierto",
+    "members": "Quién puede hablar con el agente",
+    "listed": "Las personas que permitas",
+    "everyone": "Todos los miembros",
+    "warning": "Cualquiera que pueda escribir allí hará trabajar al agente en este ordenador.",
+    "post": "El agente puede escribir allí por su cuenta",
+    "posts": "Escribe por su cuenta",
+    "pick": "Elegir un canal o un grupo",
+    "empty": "El bot aún no ve ningún canal ni grupo."
+  },
+  "link": {
+    "title": "Vincular {name}",
+    "check": "Confirma solo si {name} muestra estas mismas cifras",
+    "asked": "Abre solo un enlace que hayas pedido tú.",
+    "code": "O envía este código al bot",
+    "waiting": "Esperando tu confirmación en {name}…",
+    "done": "Vinculado: {label}",
+    "expired": "Este enlace ha caducado."
+  },
+  "claim": {
+    "title": "Ser el propietario",
+    "send": "Envía este código al bot",
+    "sendTo": "Envía este código a {bot}",
+    "waiting": "Esperando el código…",
+    "done": "{name} es el propietario",
+    "expired": "Este código ha caducado."
+  },
+  "action": {
+    "connect": "Conectar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "save": "Guardar",
+    "open": "Abrir {name}",
+    "openGroup": "Vincular un grupo",
+    "openDirect": "Abrir el chat directo",
+    "link": "Vincular",
+    "unlink": "Desvincular {name}",
+    "claim": "Mostrar el código",
+    "change": "Cambiar",
+    "replace": "Reemplazar",
+    "disconnect": "Desconectar",
+    "allow": "Permitir a {name}",
+    "refuse": "Rechazar a {name}",
+    "forget": "Quitar {name}",
+    "edit": "Modificar {name}",
+    "add": "Añadir",
+    "remove": "Quitar",
+    "more": "Mostrar más",
+    "again": "Empezar de nuevo",
+    "copy": "Copiar",
+    "copied": "Copiado"
+  },
+  "error": {
+    "person_required": "Inicia sesión para hacer esto.",
+    "not_found": "Esta conexión ya no existe.",
+    "invalid": "Falta algo o hay un dato incorrecto.",
+    "bot_refused": "Se han rechazado estas credenciales. Comprueba que las copiaste enteras.",
+    "bot_unreachable": "No se puede contactar con {name} ahora mismo.",
+    "host_closed": "Timon aún no permite que este plugin acceda a {name}. Autorízalo en la página del plugin y vuelve a intentarlo.",
+    "bot_taken": "Otra conexión ya usa este bot.",
+    "bot_other": "Estas credenciales son de otro bot. Añade una conexión para él.",
+    "official_off": "La app de Timon aún no está disponible para {name}.",
+    "relay_unreachable": "No se puede contactar con el relé de Timon ahora mismo.",
+    "relay_busy": "Demasiadas solicitudes. Espera un momento.",
+    "failed": "No ha funcionado. Los detalles están en el registro de Timon."
+  }
+}

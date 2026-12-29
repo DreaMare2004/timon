@@ -266,7 +266,7 @@ type Tone = 'ok' | 'warn' | 'off' | 'neutral';
 
 const TONE_DOT: Readonly<Record<Tone, string>> = {
   ok: 'bg-emerald-500',
-  warn: 'bg-amber-500',
+  warn: 'bg-warning',
   off: 'bg-muted-foreground/40',
   neutral: 'bg-sky-500',
 };

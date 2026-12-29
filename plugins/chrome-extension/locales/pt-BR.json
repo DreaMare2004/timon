@@ -1,0 +1,139 @@
+{
+  "description": "Converse com seus agentes pelo painel lateral do Chrome. Autorize a extensão uma vez: esta página dá a ela um token próprio, que você pode revogar a qualquer momento.",
+  "authorize": {
+    "title": "Autorizar a extensão do Chrome",
+    "notChrome": "Este navegador não consegue acessar a extensão. Abra esta página no Chrome ou use um código de uso único abaixo.",
+    "idLabel": "ID da extensão (32 letras, de a até p)",
+    "nameLabel": "Nome (opcional)",
+    "namePlaceholder": "Chrome no meu notebook",
+    "submit": "Autorizar",
+    "working": "Autorizando…",
+    "success": "A extensão está autorizada.",
+    "errors": {
+      "invalid_id": "O ID de uma extensão tem 32 letras de a até p.",
+      "unavailable": "Este navegador não consegue enviar mensagens a extensões. Abra esta página no Chrome ou use um código de uso único.",
+      "no_extension": "A extensão não respondeu. Verifique o ID e se ela está instalada e ativada, depois tente novamente.",
+      "rejected": "A extensão recusou o pareamento. Verifique se ela vem deste Timon.",
+      "rejected_origin": "A extensão recusou o pareamento: esta página não é uma página local do Timon.",
+      "rejected_verify": "A extensão não conseguiu confirmar o token com o daemon do Timon. Tente novamente ou use um código de uso único.",
+      "rejected_unreachable": "A extensão não conseguiu acessar o daemon do Timon. Verifique se ele está em execução e tente novamente.",
+      "rejected_existing": "A extensão já está conectada a outro Timon. Desconecte-a primeiro na extensão e autorize novamente.",
+      "request": "O Timon não conseguiu autorizar a extensão. Tente novamente."
+    }
+  },
+  "code": {
+    "title": "Código de uso único",
+    "hint": "Se o botão acima não funcionar, gere um código e digite-o na extensão. Ele vale por 5 minutos e funciona uma única vez.",
+    "generate": "Gerar um código",
+    "error": "Não foi possível gerar o código. No máximo 5 podem ficar pendentes ao mesmo tempo.",
+    "address": "Endereço a informar na extensão:",
+    "expires": "Expira: {date}",
+    "remoteAddress": "Um Chrome em outro computador usa este endereço:",
+    "remoteHint": "Nesse Chrome, abra a extensão do Timon, escolha “Timon em outro computador” e informe este endereço HTTPS e o código. Um Timon nesta máquina poderá então ler e agir nesse Chrome, conforme suas configurações: ative a autonomia somente para um Chrome em que você confia."
+  },
+  "list": {
+    "title": "Extensões pareadas",
+    "empty": "Nenhuma extensão pareada.",
+    "loadError": "Não foi possível carregar as extensões pareadas.",
+    "extensionId": "ID {id}",
+    "lastSeen": "Última atividade {date}",
+    "neverSeen": "Nenhuma atividade ainda",
+    "revoke": "Revogar",
+    "revoked": "Extensão revogada.",
+    "revokeError": "Não foi possível revogar a extensão.",
+    "remote": "Chrome em outro computador · {origin}"
+  },
+  "all": {
+    "requestsTitle": "Um perfil do Chrome pede para se conectar",
+    "requestText": "O perfil do Chrome “{label}” pede para se conectar ao Timon neste computador.",
+    "allow": "Permitir",
+    "deny": "Recusar",
+    "requestGone": "Esta solicitação já foi decidida ou expirou."
+  },
+  "connect": {
+    "title": "Conectar o Chrome",
+    "intro": "O Timon trabalha no seu Chrome por meio de uma pequena extensão. Adicione-a a cada perfil que você usa: um clique por perfil, nada para digitar.",
+    "none": "Nenhum perfil do Chrome foi encontrado neste computador. Instale o Chrome, abra-o uma vez e volte aqui.",
+    "loadError": "O Timon não conseguiu ler seus perfis do Chrome.",
+    "refresh": "Atualizar",
+    "state": {
+      "connected": "Conectado",
+      "paired": "Conectado (janela fechada)",
+      "installed": "Extensão instalada, não conectada",
+      "not_installed": "Extensão não adicionada",
+      "removed": "Extensão removida deste perfil"
+    },
+    "action": {
+      "add": "Adicionar a este perfil",
+      "pair": "Conectar este perfil",
+      "waiting": "Aguardando a extensão…",
+      "retry": "Tentar novamente"
+    },
+    "waitingHint": "Adicione a extensão nesse perfil (o Chrome pede que você a ative): esta linha muda sozinha para “Conectado”.",
+    "failedHint": "A extensão não apareceu a tempo.",
+    "browserProfile": "{name} ({browser})",
+    "store": {
+      "title": "Pela Chrome Web Store",
+      "body": "“Adicionar a este perfil” abre a página da extensão do Timon nesse perfil."
+    },
+    "provisional": {
+      "title": "Provisório: ainda não está na Chrome Web Store",
+      "body": "Até a extensão ser publicada, “Adicionar a este perfil” abre uma página de ajuda para colaboradores (Modo do desenvolvedor, Carregar sem compactação). Ela ainda não é destinada a todos."
+    },
+    "autonomy": {
+      "title": "Deixar meus agentes navegarem sozinhos",
+      "intro": "Um único controle para todos os seus perfis conectados. Ativado por padrão; desative quando quiser.",
+      "on": "Os agentes podem navegar sozinhos em todos os perfis conectados.",
+      "off": "Os agentes não podem navegar sozinhos.",
+      "applied": "{count} de {total} perfis conectados aplicam esta opção.",
+      "enable": "Ativar…",
+      "disable": "Desativar",
+      "consentTitle": "O que os agentes poderão fazer",
+      "consentBody": "Os agentes iniciados pelo Timon (rotinas, tarefas, outros agentes) abrirão sites em uma janela própria nos seus perfis conectados do Chrome, com as contas em que você está conectado neles, e vão clicar e digitar sem você estar diante da tela. Eles nunca digitam em um campo de senha e nunca veem suas outras abas.",
+      "guardrails": "Seus limites: bloquear sites, perguntar antes de cada site novo, desativar o JavaScript, pausar ou parar tudo pela extensão. Um agente nunca pode ativar isto sozinho: só você, aqui ou na extensão.",
+      "agree": "Entendo e concordo",
+      "confirm": "Ativar",
+      "cancel": "Cancelar",
+      "error": "Não foi possível alterar a configuração."
+    },
+    "advanced": {
+      "title": "Avançado",
+      "hint": "Autorização pelo ID da extensão e as extensões pareadas que podem ser revogadas. A maioria das pessoas nunca precisa disso."
+    },
+    "card": {
+      "title": "Conectar o Chrome",
+      "body": "Deixe seus agentes trabalharem no seu navegador. Leva um minuto e não há nada para digitar.",
+      "action": "Conectar o Chrome",
+      "pending": "Um perfil do Chrome pede para se conectar. Permita abaixo."
+    },
+    "everywhere": {
+      "title": "Todos os meus perfis de uma vez",
+      "intro": "Um clique oferece a extensão a todos os perfis dos navegadores baseados no Chrome neste computador. O Chrome pedirá que você ative a extensão em cada perfil; cada linha abaixo muda para “Conectado” conforme você faz isso.",
+      "unavailable": "Disponível assim que a extensão for publicada na Chrome Web Store.",
+      "add": "Adicionar a todos os meus perfis",
+      "placed": "Pronto: seus navegadores agora oferecem a extensão em todos os perfis.",
+      "waiting": "Aguardando você ativá-la. Perfis: {count}.",
+      "remove": "Remover de todos os meus perfis",
+      "removeHint": "Isso deixa de oferecer a extensão. Uma extensão já instalada permanece até você removê-la do Chrome (chrome://extensions).",
+      "error": "Não foi possível atualizar os navegadores."
+    },
+    "remote": {
+      "label": "{name} · em outro computador ({origin})",
+      "note": "Este Chrome está em outro computador: só os perfis conectados dele podem ser controlados. O Timon não pode abrir nem adicionar perfis lá."
+    }
+  },
+  "pair": {
+    "title": "Conectar um navegador",
+    "connected": "Um navegador está conectado.",
+    "another": "Conectar outro navegador",
+    "step1": "1. Gere um código.",
+    "step2": "2. Na extensão do Timon, informe este endereço e este código.",
+    "step2Wait": "O endereço e o código aparecem aqui.",
+    "regenerate": "Novo código",
+    "addressLabel": "Endereço:",
+    "codeLabel": "Código:",
+    "copy": "Copiar",
+    "copied": "Copiado.",
+    "copyError": "Não foi possível copiar."
+  }
+}

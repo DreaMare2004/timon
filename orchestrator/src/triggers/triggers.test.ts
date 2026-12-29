@@ -22,25 +22,30 @@ const { resolveMasterKey } = await import('../secrets/key.js');
 resolveMasterKey({ keyring: null });
 await import('../../tests/helpers/claude-provider.js');
 
+// Read when the settings load, which the system areas below bring in.
+process.env.TIMON_TODO_OUTCOME_ENABLED = '1';
 const { AGENTS_DIR } = await import('../paths.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
-const { registerRoutes } = await import('../plugins-bundled/triggers/routes.js');
-const { registerRoutes: registerRoutineRoutes } = await import('../plugins-bundled/routines/routes.js');
+const { registerRoutes } = await import('../../../plugins/triggers/src/routes.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
+const { registerRoutes: registerRoutineRoutes } = await import('../../../plugins/routines/src/routes.js');
+const { useTimon: useRoutinesTimon } = await import('../../../plugins/routines/src/timon.js');
 const { registerTriggerWebhook, unauthenticatedHooksPossible } = await import('./webhook.js');
 const { config, setConfig } = await import('../config/load.js');
 const { insertTrigger } = await import('./store.js');
 const { createEventDispatcher, eventFromBus } = await import('./events.js');
-const { deferredEventListener, switchOffUnapprovedAgentTriggers } = await import('../plugins-bundled/triggers/index.js');
+const { deferredEventListener, switchOffUnapprovedAgentTriggers } = await import('../../../plugins/triggers/src/index.js');
 const { flushAllCoalesced, SCHEDULE_PROVIDER_GRACE_MS, tickSchedules } = await import('./engine.js');
 const { ACTION_UNAVAILABLE, registerActionProvider } = await import('./actions.js');
 const { signGeneric } = await import('./signature.js');
-const { patchTodo } = await import('../plugins-bundled/kanban/todo-api.js');
+const { patchTodo } = await import('../kanban/todo-api.js');
 const { registerTodoExtension } = await import('../project-todo-extensions.js');
-const { outcomeExtension } = await import('../plugins-bundled/todo-outcomes/outcome.js');
-const { ensureOutcomeTable } = await import('../plugins-bundled/todo-outcomes/store.js');
-process.env.TIMON_TODO_OUTCOME_ENABLED = '1';
-ensureOutcomeTable();
-registerTodoExtension(outcomeExtension);
+const { createOutcomeExtension } = await import('../../../plugins/todo-outcomes/src/outcome.js');
+const { useTimon } = await import('../../../plugins/todo-outcomes/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('todo-outcomes'));
+useRoutinesTimon(await systemApi('routines'));
+registerTodoExtension(createOutcomeExtension());
 /** An outcome, written the way `PATCH /api/project-todo/:id` writes it. */
 const setOutcome = (id: number, body: Record<string, unknown>) => patchTodo(dbApi.getProjectTodo(id)!, {}, body);
 const { createRoutine } = await import('../routines.js');
@@ -761,7 +766,10 @@ test('an agent\'s routine is born off too: it cannot switch one on, and reshapin
   assert.equal(routine.next_run_at, null);
   assert.equal(created.body.needs_activation, true);
 
-  assert.equal((await api('PUT', `/api/routines/${id}`, { enabled: true }, 'agent-full')).status, 403);
+  // The person in front of the mission is asked instead (`routines-activation-card.test.ts`): it stays off.
+  const asked = await api('PUT', `/api/routines/${id}`, { enabled: true }, 'agent-full');
+  assert.equal(asked.body.needs_activation, true);
+  assert.equal(dbApi.getRoutine(id)!.enabled, 0);
   // The same row through the triggers API.
   assert.equal((await api('PATCH', `/api/triggers/${id}`, { enabled: true }, 'agent-full')).status, 403);
   assert.equal(dbApi.getRoutine(id)!.enabled, 0);

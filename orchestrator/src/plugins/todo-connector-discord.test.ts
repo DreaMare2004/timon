@@ -46,11 +46,12 @@ const { signStandard } = await import('../triggers/signature.js');
 const { insertTrigger, getTriggerRow } = await import('../triggers/store.js');
 const { eventFromBus } = await import('../triggers/events.js');
 const { webhookEnvelope } = await import('../triggers/outbound.js');
-const { patchTodo } = await import('../plugins-bundled/kanban/todo-api.js');
+const { patchTodo } = await import('../kanban/todo-api.js');
 const { deleteTodoAttachment, listTodoAttachments, saveTodoAttachmentBytes } = await import('../attachments.js');
 const { registerTodoExtension } = await import('../project-todo-extensions.js');
-const { outcomeExtension } = await import('../plugins-bundled/todo-outcomes/outcome.js');
-const { ensureOutcomeTable } = await import('../plugins-bundled/todo-outcomes/store.js');
+const { createOutcomeExtension } = await import('../../../plugins/todo-outcomes/src/outcome.js');
+const { useTimon } = await import('../../../plugins/todo-outcomes/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
 const { setConfig } = await import('../config/load.js');
 const { TimonConfigSchema } = await import('../config/schema.js');
 const { resetPluginPolicyState, spawnCardsSettled } = await import('./policy.js');
@@ -60,8 +61,8 @@ setConfig(TimonConfigSchema.parse({ pluginPolicy: POLICY }));
 const { apply } = await import(pathToFileURL(join(EXAMPLE, 'lib/index.js')).href) as { apply(ctx: unknown): void };
 const { DEFAULT_PROMPT } = await import(pathToFileURL(join(EXAMPLE, 'lib/core.js')).href) as { DEFAULT_PROMPT: string };
 dbApi.upsertProject('timon', {});
-ensureOutcomeTable();
-registerTodoExtension(outcomeExtension);
+useTimon(await systemApi('todo-outcomes'));
+registerTodoExtension(createOutcomeExtension());
 resolveMasterKey({ keyring: null });
 
 const PLUGIN_ID = 'todo-connector-discord';
@@ -630,9 +631,17 @@ function legacyTicket(ref: string, owner: string, files: Record<string, Uint8Arr
   return item.id;
 }
 const legacyMarkerOf = (ref: string) => ctx.storage.kv.get(`legacy-attachments:${ref}`);
-async function eventually(cond: () => boolean, label: string) {
-  for (let i = 0; i < 200 && !cond(); i++) await settle();
-  assert.ok(cond(), label);
+async function eventually(cond: () => boolean | Promise<boolean>, label: string) {
+  for (let i = 0; i < 200 && !(await cond()); i++) await settle();
+  assert.ok(await cond(), label);
+}
+/**
+ * The marker is the migration's last write for a ticket, after its files have
+ * moved or been refused: seeing a file moved does not mean it is there yet.
+ */
+async function legacyMarkerWritten(ref: string) {
+  await eventually(async () => (await legacyMarkerOf(ref)) !== undefined, `the marker of ${ref} is written`);
+  return await legacyMarkerOf(ref) as { todo: number; moved: number; refused: string[]; at: number };
 }
 
 test('at start, with no delivery at all, older files reach the ideas of the webhook owner; a full idea is retried at the next start', async () => {
@@ -651,7 +660,7 @@ test('at start, with no delivery at all, older files reach the ideas of the webh
   await eventually(() => existsSync(join(legacyDir('TIM-0711'), '1-shot.png')) === false, 'the moved file is deleted');
   // Refused for good: kept on disk, the ticket is marked and never tried again.
   assert.ok(existsSync(join(legacyDir('TIM-0711'), '2-page.html')));
-  assert.deepEqual((await legacyMarkerOf('TIM-0711') as { refused: string[] }).refused, ['2-page.html']);
+  assert.deepEqual((await legacyMarkerWritten('TIM-0711')).refused, ['2-page.html']);
   // Full idea: a failure that may pass, so no marker and the file waits.
   assert.equal(await legacyMarkerOf('TIM-0710'), undefined);
   assert.ok(existsSync(join(legacyDir('TIM-0710'), '1-shot.png')));
@@ -666,6 +675,7 @@ test('at start, with no delivery at all, older files reach the ideas of the webh
   await restart();
   await eventually(() => listTodoAttachments(full).some((f) => f.name === '1-shot.png'), 'TIM-0710 migrated at the next start');
   await eventually(() => existsSync(legacyDir('TIM-0710')) === false, 'its folder is removed');
-  assert.deepEqual(await legacyMarkerOf('TIM-0710'), { todo: full, moved: 1, refused: [], at: (await legacyMarkerOf('TIM-0710') as { at: number }).at });
+  const marker = await legacyMarkerWritten('TIM-0710');
+  assert.deepEqual(marker, { todo: full, moved: 1, refused: [], at: marker.at });
   assert.ok(existsSync(join(legacyDir('TIM-0711'), '2-page.html')), 'the refused file is still not retried');
 });

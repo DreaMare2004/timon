@@ -1,0 +1,60 @@
+{
+  "slug": "freee",
+  "name": "freee",
+  "publisher": "freee",
+  "category": "business",
+  "tagline": {
+    "en": "Accounting, HR and invoicing in freee",
+    "fr": "Comptabilité, RH et facturation dans freee"
+  },
+  "description": {
+    "en": "Lets your agents work with freee, the Japanese back-office suite: read and record accounting transactions, check employee and attendance data, create and send invoices, log work hours and prepare quotes. They act within the rights of the account you sign in with.",
+    "fr": "Vos agents travaillent avec freee, la suite de gestion japonaise : ils lisent et saisissent les opérations comptables, consultent les données des salariés et les présences, créent et envoient des factures, notent les heures et préparent des devis, dans la limite des droits de votre compte."
+  },
+  "examples": {
+    "en": [
+      "List last month’s expenses by account",
+      "Create the invoice for this client and send it",
+      "Who logged the most overtime this month?"
+    ],
+    "fr": [
+      "Liste les dépenses du mois dernier par compte",
+      "Crée la facture de ce client et envoie-la",
+      "Qui a fait le plus d’heures supplémentaires ce mois-ci ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.freee.co.jp/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.freee.co.jp",
+    "privacy": "https://www.freee.co.jp/privacy_policy/",
+    "terms": "https://www.freee.co.jp/terms/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://www.freee.co.jp/kb/kb-ai/freee-mcp/"
+  },
+  "icon": {
+    "monogram": "fr",
+    "color": "#2864F0",
+    "logo": {
+      "viewBox": "-5.5 -1.5 48 48",
+      "paths": [
+        {
+          "d": "M28.017 21.276a54.792 54.792 0 0 1-10.978-1.1A29.832 29.832 0 0 0 33.15 0L10.665 17.3c-1.257.968-1.587.637-2.782.637a7.2 7.2 0 0 0-4.983 2 2.114 2.114 0 0 1-1.329.8L0 21.129l2.991.656c2.385.524 2.928.913 4.241 2.617l16.9 21.946a24.837 24.837 0 0 0-5.927-18.021 16.135 16.135 0 0 0 5.23-.91 7.83 7.83 0 0 1 3.451-.576h8.96c.121-.6-.106-.779-.99-.9l-6.931-.964c.307-.219.729-.6 1.047-.859a3.531 3.531 0 0 1 1.9-.979 50.594 50.594 0 0 0 5.41-1.616c.755-.264.636-.542.793-1.008a51.529 51.529 0 0 1-9.058.761ZM7.183 21.708a1.114 1.114 0 1 1 1.115-1.115 1.115 1.115 0 0 1-1.115 1.115ZM18.052 26.965A14.81 14.81 0 0 1 7.893 22.95c2.385-.731 5.45-.826 9.473-.4a97.142 97.142 0 0 0 10.16 1 14.8 14.8 0 0 1-9.474 3.415Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://www.freee.co.jp"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic registration 201 with the localhost callback"
+  }
+}

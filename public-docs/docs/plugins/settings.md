@@ -51,7 +51,7 @@ When both a custom category and manifest fields exist, the custom occupant wins:
 | Misc | `settings.misc` |
 | Infra | `settings.infra` |
 | Backlog | `settings.backlog` |
-| Voice dictation (Interface) | `settings.voice` |
+| Voice (Interface) | `settings.voice` |
 | Backup (System › Backups & trash) | `settings.backup` |
 | Agent trash (System › Backups & trash) | `settings.agenttrash` |
 | Push | `settings.notifications` |

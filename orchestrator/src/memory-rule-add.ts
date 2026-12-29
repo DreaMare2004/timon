@@ -31,6 +31,8 @@ export type AddRuleInput = {
   kind?: string;
   text?: string;
   tier?: string;
+  /** Recalled only in the missions a person takes part in. Absent: in every mission. */
+  attended_only?: boolean;
   source?: string;
 };
 
@@ -91,17 +93,24 @@ export function addMemoryRule(input: AddRuleInput, opts: AddRuleOptions = {}): M
     throw new MemoryRuleError(`invalid tier '${tier}' — expected: normal|core`, 400);
   }
 
+  // Refused rather than read as false: the rule would reach the missions it must stay out of.
+  const attendedOnly: unknown = input.attended_only ?? false;
+  if (typeof attendedOnly !== 'boolean') throw new MemoryRuleError('attended_only must be true or false', 400);
+
   const dup = dbApi.findActiveRuleByText({ scope, project, agent, role, text });
   if (dup) {
+    // Said when it differs: the caller must not take the rule in place for the one it asked for.
+    const audience = Boolean(dup.attended_only) === attendedOnly ? ''
+      : dup.attended_only ? ', for attended missions only' : ', for every mission';
     throw new MemoryRuleError(
-      `rule already present (id ${dup.id}) on this scope — nothing inserted`,
+      `rule already present (id ${dup.id}) on this scope${audience} — nothing inserted`,
       409,
       dup,
     );
   }
 
   const id = dbApi.insertRule({
-    scope, project, agent, role, kind, text, tier,
+    scope, project, agent, role, kind, text, tier, attended_only: attendedOnly,
     source: opts.pluginSource ?? (input.source || 'manual'),
   });
   dbApi.logMemoryAudit({

@@ -4,6 +4,10 @@ import test from 'node:test';
 import {
   BROWSE_DOMAINS, connectorCategoryOf, CONNECTOR_DOMAINS, domainCounts, inScope, pluginType, PLUGIN_DOMAINS, typeCounts,
 } from './plugin-browse';
+import { CONNECTOR_CATEGORIES } from './plugins-routes';
+import { APP_CATEGORIES } from '../../../plugins/mcp-apps/src/categories';
+import en from '../locales/en/pluginsArea.json';
+import fr from '../locales/fr/pluginsArea.json';
 
 test('the type comes from the data: a provider or the ai category, a look, else an application', () => {
   assert.equal(pluginType({ category: 'ai', installed: null }), 'ai');
@@ -20,6 +24,7 @@ test('plugins and connectors share the domains; a category that is a type has no
   assert.equal(PLUGIN_DOMAINS.appearance, null);
   assert.deepEqual(CONNECTOR_DOMAINS, {
     code: 'development', data: 'data', design: 'design', productivity: 'productivity', business: 'payments',
+    marketing: 'marketing', research: 'research', automation: 'automation',
   });
   for (const domain of Object.values(CONNECTOR_DOMAINS)) {
     assert.ok(BROWSE_DOMAINS.includes(domain));
@@ -38,5 +43,16 @@ test('type and domain combine, and each count keeps only what is there', () => {
   assert.deepEqual(entries.map((entry) => inScope(entry, { type: null, domain: 'development' })), [true, true, false, false]);
   assert.deepEqual(entries.map((entry) => inScope(entry, { type: 'mcp', domain: 'development' })), [false, true, false, false]);
   assert.deepEqual(typeCounts(entries), { app: 1, mcp: 2, skill: 0, ai: 1, look: 0 });
+  // A domain nothing is in, a new connector category included, never reaches the column.
   assert.deepEqual(domainCounts(entries), [{ domain: 'development', count: 2 }]);
+});
+
+test('every connector category of the daemon has its address and its words', () => {
+  assert.deepEqual([...CONNECTOR_CATEGORIES], [...APP_CATEGORIES]);
+  for (const category of APP_CATEGORIES) {
+    for (const messages of [en, fr]) {
+      const words = messages.pluginsArea.categories[CONNECTOR_DOMAINS[category]];
+      assert.ok(words.name && words.text, category);
+    }
+  }
 });

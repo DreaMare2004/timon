@@ -121,6 +121,8 @@ const ALLOWED = new Set([
   'orchestrator/src/backends/scratch-dir.ts',
   'orchestrator/src/backends/span-types.ts',
   'orchestrator/src/backends/stream-json-spans.ts',
+  // How a rule of `disallowed_tools` reads, for the ACP session mode of an agent denied file edits: no import at all.
+  'orchestrator/src/backends/tool-rules.ts',
   'orchestrator/src/backends/types.ts',
   'orchestrator/src/backends/usage-error.ts',
 ]);

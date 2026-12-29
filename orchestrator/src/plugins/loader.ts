@@ -38,12 +38,12 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watchFil
 import { join, resolve, sep } from 'node:path';
 import type { Context, Fiber } from '@deepseek-ai/cordis';
 import { z } from 'zod';
-import { CONFIG_FILE } from '../config/load.js';
+import { CONFIG_FILE, editionPreset } from '../config/load.js';
 import { ModuleSettingSchema, type ModuleSetting } from '../config/schema.js';
+import { getHost } from '../host/index.js';
 import { PLUGINS_DIR } from '../paths.js';
 import type { Assert } from '../type-equality.js';
-import { fixedComposition, withCompositionWrite } from '../license/capabilities.js';
-import { licenseState } from '../license/runtime.js';
+import { covers, fixedComposition, licenseCurrentlyValid, licenseState, withCompositionWrite } from '../license/index.js';
 import { BundleRegistry } from './bundles.js';
 import { CoverRegistry } from './covers.js';
 import { dictationHostProblem, forbiddenInject, readManifest, type ManifestErrorCode, type PluginManifest } from './manifest.js';
@@ -57,11 +57,15 @@ import { settlePluginTree } from './plugin-activity.js';
 import type { PluginInactiveCause } from './plugin-standby.js';
 import { closePluginMcpAttachRequests, reconcilePluginMcpConsents } from './mcp-attach.js';
 import { currentNodeRuntime, nodeEngineProblem, nodeEngineRange, type NodeRuntimeFacts } from './node-engine.js';
+import { degradation, PACKAGE_RECOMMENDS } from '../kernel/degradation.js';
+import { canonicalizeIds, formerModuleId, packagedSettings, SOLD_PACKAGES } from '../kernel/legacy-ids.js';
+import { loadSystemAreas, systemAccess, systemRefusal } from '../system-api/index.js';
 import { PLUGIN_PUBLIC_KEYS, type PluginPublicKey } from './pubkey.js';
 import { verifyPluginDirectory, type PluginSignature } from './signature.js';
 import { marketplaceKeys } from './marketplace/envelope.js';
 import type { RevocationSubject, RevocationVerdict } from './marketplace/revocation.js';
 import type { BuiltinTrust, ResolvedBuiltin } from './builtin.js';
+import { dependencyOrder, unmetDependency, unmetHost, type RunningVersions } from './dependencies.js';
 import { mountProviderPack, type PackProfileStatus } from './provider-pack.js';
 import { entryUrl, evictRequireCache, treeStamp } from './hot-reload.js';
 import { setPluginSource } from '../kernel/rejection-guard.js';
@@ -80,13 +84,15 @@ import { beginProviderSwap, HotUpdateRefusedError, inactiveProfiles, installedPr
  * `revoked` (API 38): the marketplace's signed revocation list names the
  * package, its version, its publisher key or its hash; it stays installed and
  * keeps its data, it just never runs (`revocationSubject`, option `revocations`).
+ * `dependency` (API 38): something its manifest `requires` does not run, or is
+ * too old (`dependencies.ts`); it stays installed and starts once that does.
  *
  * The SDK publishes these as `PluginSkipReason`, held equal at compilation
  * (`manifest-contract-guards.ts`): renaming one changes `/api/capabilities`.
  */
 export const PLUGIN_SKIP_CODES = [
   'manifest', 'api-version', 'forbidden-inject', 'import', 'duplicate-id', 'unsigned', 'tampered', 'unlicensed',
-  'node-engine', 'migration', 'revoked',
+  'node-engine', 'migration', 'revoked', 'dependency',
 ] as const;
 export type PluginSkipCode = (typeof PLUGIN_SKIP_CODES)[number];
 type _ManifestCodesAreSkipCodes = Assert<ManifestErrorCode extends PluginSkipCode ? true : false>;
@@ -129,6 +135,8 @@ export type PluginStatus = {
    * installed package.
    */
   builtin?: true;
+  /** It runs, but a missing host capability takes part of it away (`kernel/degradation.ts`). */
+  warning?: string;
 };
 
 /** What a third-party plugin exports from its host half (§10.3). */
@@ -386,6 +394,17 @@ export function teamDocumentProblem(dir: string, manifest: Pick<PluginManifest, 
 }
 
 /**
+ * What the config still says, under `modules`, of the modules that became
+ * packages. The preset of the edition counts too, and the user's file wins
+ * over it, as for any module.
+ */
+export function formerModuleSettings(raw: { modules?: unknown; edition?: unknown }): Record<string, unknown> {
+  const table = (value: unknown) => (typeof value === 'object' && value !== null ? canonicalizeIds({ ...value as Record<string, unknown> }) : {});
+  const preset = typeof raw.edition === 'string' ? editionPreset(raw.edition) : {};
+  return packagedSettings({ ...table(preset['modules']), ...table(raw.modules) });
+}
+
+/**
  * Re-reads `plugins` FROM DISK on every call.
  *
  * Not `config()`: daemon configuration is memoized for the process lifetime,
@@ -400,8 +419,11 @@ export function teamDocumentProblem(dir: string, manifest: Pick<PluginManifest, 
 export function configuredPlugins(file: string = CONFIG_FILE): Record<string, ModuleSetting> {
   if (!existsSync(file)) return {};
   try {
-    const raw = readJson(file) as { plugins?: unknown };
-    const parsed = z.record(z.string(), ModuleSettingSchema).safeParse(raw.plugins ?? {});
+    const raw = readJson(file) as { plugins?: unknown; modules?: unknown; edition?: unknown };
+    const former = formerModuleSettings(raw);
+    const parsed = z.record(z.string(), ModuleSettingSchema).safeParse(
+      typeof raw.plugins === 'object' && raw.plugins !== null ? { ...former, ...raw.plugins } : raw.plugins ?? former,
+    );
     if (parsed.success) return parsed.data;
     console.warn(`[plugins] invalid \`plugins\` section in ${file} — ignored`);
   } catch (err) {
@@ -417,7 +439,8 @@ export function configuredPlugins(file: string = CONFIG_FILE): Record<string, Mo
  * `timon plugin add` of a bundle (§10.12), not an option of the child plugin.
  * Leaving it in would hand a plugin a key it never declared AND make the
  * marker part of `signature()` below — writing or clearing provenance would
- * then remount a perfectly running plugin.
+ * then remount a perfectly running plugin. `removed` (`removed-builtins.ts`) is
+ * the same kind of note.
  */
 /**
  * Does this plugin replace the whole interface? Read on both fields: the
@@ -446,9 +469,11 @@ export function licenseFeaturesRefusal(id: string, missing: readonly string[]): 
 function settingOf(v: ModuleSetting | undefined, offByDefault = false): { enabled: boolean; config: Record<string, unknown> } {
   if (v === undefined || v === 'auto') return { enabled: !offByDefault, config: {} };
   if (typeof v === 'boolean') return { enabled: v, config: {} };
-  const { enabled, installedBy: _installedBy, ...rest } = v as Record<string, unknown>;
+  const { enabled, installedBy: _installedBy, removed: _removed, ...rest } = v as Record<string, unknown>;
   return { enabled: offByDefault ? enabled === true : enabled !== false, config: rest };
 }
+
+const isForcedOn = (v: ModuleSetting | undefined): boolean => v === true || (typeof v === 'object' && v !== null && v.enabled === true);
 
 /** What the loader asks of the revocation list in force (`marketplace/revocation-watch.ts`). */
 export type RevocationChecker = { isRevoked(subject: RevocationSubject): RevocationVerdict };
@@ -571,7 +596,7 @@ export type PluginLoaderOptions = {
   /**
    * Plugins shipped with the product, re-resolved on every update so a file
    * altered while the daemon runs loses its trust. The daemon passes
-   * `resolveBuiltins`; none by default, so a test tree sees only its fixtures.
+   * `presentBuiltins`; none by default, so a test tree sees only its fixtures.
    */
   builtins?: () => readonly ResolvedBuiltin[];
   /**
@@ -581,6 +606,13 @@ export type PluginLoaderOptions = {
    * model missions: nothing is ever in flight.
    */
   backendsInFlight?: () => ReadonlySet<string>;
+  /**
+   * The bundled modules running now, by id, with the version of Timon they are
+   * part of: what `requires` finds under `@timon/…`. Absent: none.
+   */
+  modules?: () => RunningVersions;
+  /** What the machine offers, read against `hostCapabilities`. The host adapter's own unless a test injects one. */
+  hostCapabilities?: () => readonly string[];
   /** The Node host halves run on, read against `engines.node`. This process's own unless a test injects one. */
   runtime?: NodeRuntimeFacts;
 };
@@ -686,7 +718,11 @@ export class PluginLoader {
     const keep = new Set<string>();
     const covered = new Set<string>();
 
-    for (const d of discovered) {
+    const modules = this.opts.modules?.() ?? new Map<string, string>();
+    // What a plugin requires is settled before it, so that its state is known.
+    const { ordered, loops } = dependencyOrder(discovered, (d) => ('refusal' in d ? null : d.manifest));
+
+    for (const d of ordered) {
       if ('refusal' in d) {
         // A rejected package has no reliable id: index it by its npm name.
         await this.unmount(d.pkg);
@@ -742,6 +778,20 @@ export class PluginLoader {
         records.push({ ...base, state: 'skipped', reason: 'skipped:unlicensed', error: 'This licence has a fixed bundled composition; external plugins cannot run.' });
         continue;
       }
+      // A module that became a package stays what the offer includes or not, shipped or installed.
+      const former = formerModuleId(id);
+      if (former) {
+        const state = licenseState();
+        // The two rules of `planEntries`: a fixed composition names all it runs, any other only what is sold.
+        const included = fixedComposition(state)
+          ? licenseCurrentlyValid(state) && state.modules !== '*' && covers(state.modules, former)
+          : !SOLD_PACKAGES.includes(former) || covers(state.modules, former);
+        if (!included) {
+          await this.unmount(id);
+          records.push({ ...base, state: 'skipped', reason: 'skipped:unlicensed', error: 'not included in this licence' });
+          continue;
+        }
+      }
       // Before the signature admission on purpose: developer mode lets an
       // unsigned package through, and must not open the whole interface with it.
       if (!trusted && requestsRoot(d.manifest) && !(this.opts.whiteLabelAllowed?.() ?? false)) {
@@ -779,6 +829,16 @@ export class PluginLoader {
         await this.unmount(id);
         records.push({ ...base, state: 'skipped', reason: `skipped:${admission.code}`, error: untrusted + admission.message });
         console.warn(`[plugins] ${id} ignored (${admission.code}): ${untrusted}${admission.message}`);
+        continue;
+      }
+
+      // Read from who vouches for the files, never from the manifest: neither an
+      // ordinary signature nor developer mode opens the daemon's internals.
+      const internal = systemRefusal(id, d.manifest.system, systemAccess({ shipped: trusted, keyId: base.signature?.keyId ?? null }, keys));
+      if (internal) {
+        await this.unmount(id);
+        records.push({ ...base, state: 'skipped', reason: 'skipped:forbidden-inject', error: internal });
+        console.warn(`[plugins] ${id} ignored (forbidden-inject): ${internal}`);
         continue;
       }
 
@@ -822,6 +882,22 @@ export class PluginLoader {
         records.push({ ...base, state: 'disabled', reason: neverEnabled ? 'built in but switched off until you enable it' : 'disabled in timon.config.json' });
         continue;
       }
+
+      // After the switch on purpose: a plugin nobody wants on is "disabled",
+      // whatever it lacks. Its data and its grants wait, as for a revoked one.
+      // As for a module, a person who switched it on by hand knows better than the detection.
+      const forced = isForcedOn(wanted[id]);
+      const offered = this.opts.hostCapabilities ?? (() => getHost().capabilities());
+      const unmet = unmetDependency(d.manifest, records, modules, loops.get(id))
+        ?? (forced || !d.manifest.hostCapabilities ? null : unmetHost(d.manifest, offered()));
+      if (unmet) {
+        await this.unmount(id);
+        records.push({ ...base, state: 'skipped', reason: 'skipped:dependency', error: unmet });
+        console.warn(`[plugins] ${id} ignored (dependency): ${unmet}`);
+        continue;
+      }
+      const reduced = Object.hasOwn(PACKAGE_RECOMMENDS, id) ? degradation({ recommends: PACKAGE_RECOMMENDS[id] }, new Set(offered())) : null;
+      if (reduced) base.warning = reduced;
 
       keep.add(id);
       // Lets an unhandled rejection from its files be put on its name. Not
@@ -932,6 +1008,10 @@ export class PluginLoader {
     for (const before of this.records) {
       if (before.manifest && !onDisk.has(before.pkg)) this.opts.onRemoved?.(before.id);
     }
+
+    // Dependencies set the order of the pass, not the one people read.
+    const listed = new Map(discovered.map((d, index) => [d.pkg, index]));
+    records.sort((a, b) => listed.get(a.pkg)! - listed.get(b.pkg)!);
 
     this.records = records;
     this.settleActivity(records);
@@ -1145,12 +1225,22 @@ export class PluginLoader {
       httpHosts: manifest.permissions.includes('http:outbound') ? manifest.http?.hosts.map(({ host }) => host) : undefined,
       mcpServers: manifest.permissions.includes('mcp:attach') ? manifest.mcpServers : undefined,
     });
+    let system: Awaited<ReturnType<typeof loadSystemAreas>> | undefined;
+    try {
+      // Admission granted them (`systemRefusal`).
+      if (manifest.system) system = await loadSystemAreas(manifest.system);
+    } catch (err) {
+      setPluginSpawnStanding(id, null);
+      closeSql?.close();
+      closePublicPaths?.();
+      return this.fail(id, 'failed', `system API not ready: ${(err as Error).message}`);
+    }
     // Isolated context: even an `inject` that escaped the check resolves no
     // internal service (second line of defense, see P.2).
     const fiber = isolateForPlugin(this.root).plugin({
       name: `plugin:${id}`,
       apply: (ctx: Context) => apply(
-        createPluginContext(ctx, { manifest, version, config, builtin, publisher, developer, sqlDb: sqlFacade }, this.opts.host),
+        createPluginContext(ctx, { manifest, version, config, builtin, publisher, developer, sqlDb: sqlFacade, system: system?.open({ pluginId: id, root: this.root, ctx }) }, this.opts.host),
         config,
       ),
     });

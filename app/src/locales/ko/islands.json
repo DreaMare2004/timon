@@ -158,12 +158,5 @@
       "later": "{title} 오른쪽으로 이동",
       "moved": "{title} 이동됨"
     }
-  },
-  "terminal": {
-    "island": {
-      "marker": "워크스페이스에서 열기",
-      "openedThere": "이 세션은 워크스페이스에 열려 있습니다.",
-      "show": "보기"
-    }
   }
 }

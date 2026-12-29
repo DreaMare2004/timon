@@ -29,7 +29,7 @@ import {
 } from '@/lib/marketplace';
 import { toCardData } from '@/lib/plugin-gallery';
 import { MarketplaceCardHost } from './marketplace-card';
-import { MarketplacePageHost } from './plugin-page';
+import { paintPage } from './marketplace-page-fixture';
 import { publisherEntries, publisherSiteUrl } from './publisher-page';
 import { useMarketplaceCard, useMarketplacePage } from './marketplace-context';
 import { ENTRY, REVOKED, TOO_NEW, YANKED, cardValue, installedPlugin, pageValue } from './marketplace-fixture';
@@ -67,7 +67,7 @@ test('the product card: trust badge, Install button, update badge, and no pictur
   assert.match(installed, />Installed</);
 });
 
-test('a revoked plugin reads in red, a withdrawn or incompatible one in amber, none offered', () => {
+test('a revoked plugin reads in red, a withdrawn or incompatible one as a warning, none offered', () => {
   resetSlotsForTests();
   setLocale('en');
   const revoked = renderToStaticMarkup(createElement(MarketplaceCardHost, { value: cardValue(REVOKED) }));
@@ -75,7 +75,7 @@ test('a revoked plugin reads in red, a withdrawn or incompatible one in amber, n
   assert.match(revoked, /Revoked by Timon: it cannot be installed\./);
   assert.doesNotMatch(revoked, /aria-label="Install/);
   const yanked = renderToStaticMarkup(createElement(MarketplaceCardHost, { value: cardValue(YANKED) }));
-  assert.match(yanked, /bg-amber-500\/10/);
+  assert.match(yanked, /bg-warning\/10 text-warning/);
   assert.match(yanked, /Withdrawn by its publisher\./);
   const tooNew = renderToStaticMarkup(createElement(MarketplaceCardHost, { value: cardValue(TOO_NEW) }));
   assert.match(tooNew, /Requires a Timon newer than 0\.1\.16\./);
@@ -133,7 +133,7 @@ test('a plugin that takes marketplace.card paints every card, and leaves it to t
 test('the product page: README, permissions in plain words, Install, and the sections plugins add', () => {
   resetSlotsForTests();
   setLocale('en');
-  const html = renderToStaticMarkup(createElement(MarketplacePageHost, { value: pageValue() }));
+  const html = paintPage(pageValue());
   assert.match(html, /data-testid="page-readme"/);
   assert.match(html, /<h1>Acme Notes<\/h1>/);
   assert.match(html, /Reach the internet/);
@@ -146,7 +146,7 @@ test('the product page: README, permissions in plain words, Install, and the sec
     return createElement('p', { 'data-section': '' }, `section:${page?.id}`);
   }
   const dispose = register({ slot: MARKETPLACE_SECTION_SLOT, pluginId: 'acme-sections', key: 'one' }, Section);
-  assert.match(renderToStaticMarkup(createElement(MarketplacePageHost, { value: pageValue() })), /data-section="">section:acme-notes</);
+  assert.match(paintPage(pageValue()), /data-section="">section:acme-notes</);
   dispose();
 });
 
@@ -154,27 +154,26 @@ test('the page states: update with its consent, revert, revoked, offline copy, n
   resetSlotsForTests();
   setLocale('en');
   const kept = pageValue({ state: 'update', installedVersion: '1.1.0', update: { version: '1.2.0', consent: 'required' }, rollback: '1.0.0' });
-  const update = renderToStaticMarkup(createElement(MarketplacePageHost, { value: kept }));
+  const update = paintPage(kept);
   assert.match(update, /Update to 1\.2\.0/);
   assert.match(update, /Asks for new permissions/);
   // The way back to the kept version lives with the versions.
-  const versions = renderToStaticMarkup(createElement(SearchParamsContext.Provider, { value: new URLSearchParams('tab=versions') },
-    createElement(MarketplacePageHost, { value: kept })));
+  const versions = paintPage(kept, (page) => createElement(SearchParamsContext.Provider, { value: new URLSearchParams('tab=versions') }, page));
   assert.match(versions, /Revert to 1\.0\.0/);
 
-  const revoked = renderToStaticMarkup(createElement(MarketplacePageHost, { value: pageValue({ entry: REVOKED, state: 'refused' }) }));
+  const revoked = paintPage(pageValue({ entry: REVOKED, state: 'refused' }));
   assert.match(revoked, /data-code="revoked"/);
   assert.match(revoked, /bg-destructive\/10 text-destructive/);
   assert.doesNotMatch(revoked, /data-testid="page-install"/);
 
-  const stale = renderToStaticMarkup(createElement(MarketplacePageHost, { value: pageValue({ stale: true }) }));
+  const stale = paintPage(pageValue({ stale: true }));
   assert.match(stale, /data-testid="page-stale"/);
 
-  const reader = renderToStaticMarkup(createElement(MarketplacePageHost, { value: pageValue({ canManage: false, rollback: '1.0.0' }) }));
+  const reader = paintPage(pageValue({ canManage: false, rollback: '1.0.0' }));
   assert.doesNotMatch(reader, /data-testid="page-install"|Revert to/);
 
-  const offline = renderToStaticMarkup(createElement(MarketplacePageHost, {
-    value: pageValue({ plugin: null, entry: null, readme: null, error: { failure: 'offline', message: 'The plugin catalog is offline.' } }),
+  const offline = paintPage(pageValue({
+    plugin: null, entry: null, readme: null, error: { failure: 'offline', message: 'The plugin catalog is offline.' },
   }));
   assert.match(offline, /data-failure="offline"/);
 });
@@ -186,9 +185,9 @@ test('a plugin that takes marketplace.page redraws it from useMarketplacePage', 
     return createElement('main', { 'data-page': '' }, `${page?.plugin?.label}:${page?.state}`);
   }
   const dispose = register({ slot: MARKETPLACE_PAGE_SLOT, pluginId: 'acme-page' }, Page);
-  assert.match(renderToStaticMarkup(createElement(MarketplacePageHost, { value: pageValue() })), /data-page="">Acme Notes:available</);
+  assert.match(paintPage(pageValue()), /data-page="">Acme Notes:available</);
   dispose();
-  assert.match(renderToStaticMarkup(createElement(MarketplacePageHost, { value: pageValue() })), /data-testid="marketplace-page"/);
+  assert.match(paintPage(pageValue()), /data-testid="marketplace-page"/);
 });
 
 test('a publisher page lists their plugins and links to their page on the catalog site', () => {

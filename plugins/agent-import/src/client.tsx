@@ -458,7 +458,7 @@ function formatTime(epochMs: number): string {
 export function Notice({ tone = 'muted', children }: { tone?: 'muted' | 'warning' | 'error'; children: ReactNode }) {
   const toneClass = tone === 'error'
     ? 'bg-destructive/10 text-destructive'
-    : tone === 'warning' ? 'bg-amber-500/10 text-foreground' : 'bg-muted/40 text-muted-foreground';
+    : tone === 'warning' ? 'bg-warning/10 text-foreground' : 'bg-muted/40 text-muted-foreground';
   return (
     <div role={tone === 'error' ? 'alert' : undefined} className={ui.cn('rounded-md p-3 text-sm', toneClass)}>
       {children}
@@ -592,7 +592,7 @@ function FolderFiles() {
 
 const ACTION_CLASS: Record<PreviewAgent['action'], string> = {
   create: 'bg-primary/15 text-foreground',
-  update: 'bg-amber-500/15 text-foreground',
+  update: 'bg-warning/10 text-foreground',
   skip: 'bg-muted text-muted-foreground',
 };
 
@@ -814,7 +814,7 @@ function PreviewStep() {
       {value.ready && preview && preview.agents.length === 0 && <Notice>{t('preview.empty')}</Notice>}
 
       {warnings.length > 0 && (
-        <div className="flex flex-col gap-1.5 rounded-md bg-amber-500/10 p-3">
+        <div className="flex flex-col gap-1.5 rounded-md bg-warning/10 p-3">
           <span className="text-sm font-medium">{t('preview.warnings')}</span>
           <WarningList items={warnings} />
         </div>

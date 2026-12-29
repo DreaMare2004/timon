@@ -7,28 +7,11 @@
  */
 
 /**
- * The steps of the 04/11/2026 mockup, in order. `background` asks whether
- * Timon keeps running once the user logs out: the service is installed right
- * after the welcome, so the answer comes first (`steps/background.tsx`). The agent step makes the main
- * agent; "Discover Timon" follows (`discover`, the maintainer's request of 05/11/2026):
- * a few animated slides on what a lone general agent does not do —
- * autonomous TIMs, teams, project agents that never leave their project. The
- * conversation that followed is now the main agent's welcome, on the TIMs
- * page (`WELCOME_PATH`, the maintainer's decision of 05/11/2026), and the shell leaves
- * the onboarding there once the slides are over or skipped (`afterLastStep`).
+ * `profile` asks who the person uses Timon for (`steps/usage-kind.tsx`). It
+ * keeps the id of the screen that carried the question before, so its address
+ * and its name in the usage statistics stay the same.
  */
-export const ONBOARDING_STEP_IDS = ['splash', 'background', 'account', 'llm', 'profile', 'agent', 'discover'] as const;
-
-/**
- * The former last step, `?step=chat`: an address a tab opened before the
- * welcome moved may still hold. It leads to the welcome, not to the splash.
- */
-export const FORMER_CHAT_STEP = 'chat';
-
-/** Is this the address of the former chat step (`/onboarding?step=chat`)? */
-export function asksFormerChatStep(search: string): boolean {
-  return new URLSearchParams(search).get('step') === FORMER_CHAT_STEP;
-}
+export const ONBOARDING_STEP_IDS = ['splash', 'account', 'llm', 'profile', 'agent'] as const;
 
 /**
  * Steps outside that order, for an account made before the new onboarding
@@ -40,12 +23,7 @@ export const RETURNING_STEP_IDS = ['signin', 'mascot'] as const;
 
 export type OnboardingStepId = typeof ONBOARDING_STEP_IDS[number] | typeof RETURNING_STEP_IDS[number];
 
-/**
- * The progress dots cover the background choice up to the agent: the welcome splash is
- * not a step to count, and "Discover Timon" has its own progress bars.
- * Without a dot it has no "Back" either: the agent is made, behind it.
- */
-export const DOTTED_STEPS: readonly OnboardingStepId[] = ['background', 'account', 'llm', 'profile', 'agent'];
+export const DOTTED_STEPS: readonly OnboardingStepId[] = ONBOARDING_STEP_IDS.slice(1);
 
 export const ONBOARDING_PATH = '/onboarding';
 
@@ -74,7 +52,7 @@ export function loginOpensWelcome(needsSetup: boolean, welcome: 'returning' | 'm
 
 /** Where the welcome's "Continue" leads: the sign-in for an install that already has its account. */
 export function afterSplash(returning: boolean): OnboardingStepId {
-  return returning ? 'signin' : 'background';
+  return returning ? 'signin' : 'account';
 }
 
 export function isOnboardingStepId(value: unknown): value is OnboardingStepId {
@@ -95,6 +73,8 @@ export function isLastStep(id: OnboardingStepId): boolean {
 }
 
 export function previousStep(id: OnboardingStepId): OnboardingStepId | null {
+  // The account is already created. Language is the last editable choice.
+  if (id === 'llm') return 'splash';
   const i = inFlow(id);
   return i > 0 ? ONBOARDING_STEP_IDS[i - 1] ?? null : null;
 }
@@ -114,9 +94,33 @@ export function progressDots(id: OnboardingStepId): DotState[] | null {
 }
 
 /** The step a URL asks for (`/onboarding?step=llm`), the welcome when it names none or an unknown one. */
-export function stepFromSearch(search: string): OnboardingStepId {
+export function stepFromSearch(search: string): OnboardingStepId | 'welcome' {
   const asked = new URLSearchParams(search).get('step');
+  // A tab can outlive an upgrade. Resume after the removed screen.
+  if (asked === 'background') return 'account';
+  if (asked === 'discover' || asked === 'chat') return 'welcome';
   return isOnboardingStepId(asked) ? asked : 'splash';
+}
+
+/**
+ * Where an asked step really opens on an install with no account yet: every
+ * step past the account needs one (its reads are refused, its writes fail), and
+ * "Back" would only walk from one dead screen to the next. The account comes
+ * first, then the flow goes on by itself.
+ */
+export function stepWithoutAccount(asked: OnboardingStepId | 'welcome'): OnboardingStepId {
+  return asked === 'splash' ? 'splash' : 'account';
+}
+
+/**
+ * The AI step reopened from the welcome, when the AI picked there did not
+ * answer. The agent is already made: every way out of the step leads back to
+ * the welcome, never to the agent step, which would write its card again.
+ */
+export const AI_STEP_FROM_WELCOME = `${ONBOARDING_PATH}?step=llm&from=welcome`;
+
+export function reopenedFromWelcome(search: string): boolean {
+  return new URLSearchParams(search).get('from') === 'welcome' && stepFromSearch(search) === 'llm';
 }
 
 /** The address of a step: the welcome has none of its own, every other step can be reopened by its URL. */

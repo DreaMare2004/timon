@@ -16,9 +16,10 @@
  * the daemon-token) carries `*` and so does a grant of `*` itself
  * (Administration preset).
  */
+import { FORMER_PACKAGE_PAGES, FORMER_PACKAGE_ROUTES, formerModuleId } from '../kernel/legacy-ids.js';
 import { BUNDLED_IDENTITY } from '../plugins/bundled-identity.js';
 import type { PluginPublic } from '../plugins/public.js';
-import { userAllows } from './permissions.js';
+import { explainGrantsAll, userAllows } from './permissions.js';
 import type { DbViewer } from './owned.js';
 
 /**
@@ -37,6 +38,8 @@ export const EXTRA_PAGES = [
   '/edit',
   '/events',
   '/license',
+  // The Triggers page, under its former address: a role written for it still opens that page, with or without the `routines` package.
+  '/routines',
 ] as const;
 
 export type SurfacesView =
@@ -79,6 +82,68 @@ export function viewerAllows(viewer: DbViewer | null | undefined, permission: st
 }
 
 /**
+ * `plugin:<id>`. A module that became a package kept the roles written for the
+ * module: they name it by its former id, and nobody rewrites a role by hand
+ * because a feature moved into a package.
+ */
+function viewerAllowsPlugin(viewer: DbViewer | null | undefined, id: string): boolean {
+  if (viewerAllows(viewer, `plugin:${id}`)) return true;
+  const former = formerModuleId(id);
+  return former !== null && viewerAllows(viewer, `plugin:${former}`);
+}
+
+/** Its surfaces open it one by one, as for the modules it was one of. */
+const opensBySurface = (plugin: Pick<PluginPublic, 'id' | 'source'>): boolean =>
+  plugin.source === 'bundled' || formerModuleId(plugin.id) !== null;
+
+/**
+ * Pages a package paints beside the `route` of its manifest, by plugin id: the
+ * Triggers page had another address, and the routines keep it while the
+ * triggers are off. A role written for one of them must receive that code.
+ */
+const ALSO_PAINTS: Readonly<Record<string, readonly string[]>> = {
+  triggers: ['/routines'],
+  routines: ['/routines', '/triggers'],
+};
+
+const opensPaintedPage = (viewer: DbViewer | null | undefined, id: string): boolean => (ALSO_PAINTS[id] ?? [])
+  .some((page) => viewerAllows(viewer, `page:${page}`) || viewerAllows(viewer, `nav:${navSlug(page)}`));
+
+/** The route its module had, for a package that has none: the page grant alone, never the menu's. */
+const opensByFormerRoute = (viewer: DbViewer | null | undefined, id: string): boolean => {
+  const route = FORMER_PACKAGE_ROUTES[id];
+  return route !== undefined && viewerAllows(viewer, `page:${route}`);
+};
+
+/** What `kinds` says of a package that only paints lines on the projects (see `thirdPartyAssetVisible`). */
+export const PROJECT_LINE = 'project.signal';
+
+/** Its one surface is the state line of the projects. With a card besides, the card's own grant decides. */
+export const paintsOnlyProjectLines = (slots: readonly string[]): boolean =>
+  slots.includes(PROJECT_LINE) && !slots.some((slot) => slot.endsWith('.widget'));
+
+/**
+ * The line a former module paints on the projects shows to whoever sees the
+ * projects, as it did while the app carried it; `widget:<short>` is the grant
+ * the role editor offered for it then.
+ */
+const seesProjectLines = (viewer: DbViewer | null | undefined, short: string): boolean =>
+  ['page:/agents', 'projects:manage', `widget:${short}`].some((grant) => viewerAllows(viewer, grant));
+
+/** What `kinds` says of a package that paints a view of the Agents page (see `thirdPartyAssetVisible`). */
+export const AGENTS_VIEW = 'agents.view';
+
+/**
+ * The view a former module paints on the Agents page shows to whoever sees
+ * that page, as it did while the app carried it, and to the roles that name
+ * the view alone. It opens the view, never the rest of the package.
+ */
+const seesAgentsView = (viewer: DbViewer | null | undefined, id: string): boolean => {
+  const former = FORMER_PACKAGE_PAGES[id];
+  return viewerAllows(viewer, 'page:/agents') || (former !== undefined && viewerAllows(viewer, `page:${former}`));
+};
+
+/**
  * A third-party plugin is visible with `plugin:<id>` (or `plugin:*` / `*`),
  * or — when it is a `kind: theme` / `kind: layout` — with the matching
  * `theme:<short>` / `layout:<short>` grant. That is the
@@ -88,8 +153,13 @@ export function viewerAllows(viewer: DbViewer | null | undefined, permission: st
  * `widget:dreams`, `nav:projects`, `theme:<id>`).
  */
 export function pluginVisible(plugin: PluginPublic, viewer: DbViewer | null | undefined): boolean {
+  return pluginGranted(plugin, viewer) || (formerModuleId(plugin.id) !== null && plugin.slots.includes(AGENTS_VIEW) && seesAgentsView(viewer, plugin.id));
+}
+
+/** The same without the view it lends to a page: what the interface reads as "this role has the plugin", its own page included. */
+function pluginGranted(plugin: PluginPublic, viewer: DbViewer | null | undefined): boolean {
   if (viewerSurfacesUnrestricted(viewer)) return true;
-  if (viewerAllows(viewer, `plugin:${plugin.id}`)) return true;
+  if (viewerAllowsPlugin(viewer, plugin.id)) return true;
   const short = shortPluginId(plugin.id);
   // Chrome surface grants cross the bundled line (`docs/MULTI-THEME.md`
   // §3.3): a role allowed to wear a third-party theme or layout must see it
@@ -97,9 +167,11 @@ export function pluginVisible(plugin: PluginPublic, viewer: DbViewer | null | un
   // only; other surfaces from the same package stay behind `plugin:<id>`.
   if (plugin.kind.includes('theme') && viewerAllows(viewer, `theme:${short}`)) return true;
   if (plugin.kind.includes('layout') && viewerAllows(viewer, `layout:${short}`)) return true;
-  if (plugin.source !== 'bundled') return false;
+  if (!opensBySurface(plugin)) return false;
+  if (opensPaintedPage(viewer, plugin.id) || opensByFormerRoute(viewer, plugin.id)) return true;
   if (plugin.route && viewerAllows(viewer, `page:${plugin.route}`)) return true;
   if (plugin.kind.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
+  if (formerModuleId(plugin.id) !== null && paintsOnlyProjectLines(plugin.slots) && seesProjectLines(viewer, short)) return true;
   if (plugin.kind.includes('theme') && viewerAllows(viewer, `theme:${short}`)) return true;
   if (plugin.slots.includes('nav.item')) {
     const slug = plugin.route ? navSlug(plugin.route) : short;
@@ -108,12 +180,46 @@ export function pluginVisible(plugin: PluginPublic, viewer: DbViewer | null | un
   return false;
 }
 
+/**
+ * Packages that carry a feature an action already opened while the daemon and
+ * the app held it: the voice of a call, for whoever may start a mission. By
+ * plugin id, and only for the package of the release (`releasePackageOpens`).
+ */
+const OPENED_BY_ACTION: Readonly<Record<string, string>> = Object.freeze({
+  call: 'missions:spawn',
+  'gpt-live': 'missions:spawn',
+});
+
+/**
+ * Whether an action opens this package without `plugin:<id>`. Three doors ask,
+ * and no other: its line in the gallery (`filterGallery`), its browser half
+ * (`bundles.ts`) and its own router (`context.ts`), whose routes keep their own
+ * checks. Not its pages, its settings nor its card's art.
+ *
+ * `shipped`: the release vouches for its files (`builtin.ts`), as the loader
+ * established it. Neither the id nor anything the manifest says proves it: an
+ * installed package that takes one of these ids gets nothing here. A role that
+ * refuses the plugin, by name or with every plugin, keeps refusing it.
+ */
+export function releasePackageOpens(
+  viewer: DbViewer | null | undefined,
+  { id, shipped }: { id: string; shipped: boolean },
+): boolean {
+  const action = Object.hasOwn(OPENED_BY_ACTION, id) ? OPENED_BY_ACTION[id] : undefined;
+  if (!shipped || action === undefined || !viewer) return false;
+  const former = formerModuleId(id);
+  const names = [`plugin:${id}`, ...(former === null ? [] : [`plugin:${former}`])];
+  if (!viewer.isSuperadmin && explainGrantsAll(viewer.permissions ?? [], names).some(({ deniedBy }) => deniedBy.length > 0)) return false;
+  return viewerAllows(viewer, action);
+}
+
 export function filterGallery(
   plugins: readonly PluginPublic[],
   viewer: DbViewer | null | undefined,
 ): PluginPublic[] {
   if (viewerSurfacesUnrestricted(viewer)) return [...plugins];
-  return plugins.filter((plugin) => pluginVisible(plugin, viewer));
+  return plugins.filter((plugin) => pluginVisible(plugin, viewer)
+    || releasePackageOpens(viewer, { id: plugin.id, shipped: plugin.client?.shipped === true }));
 }
 
 export function declaredPages(plugins: readonly PluginPublic[] = []): string[] {
@@ -123,6 +229,8 @@ export function declaredPages(plugins: readonly PluginPublic[] = []): string[] {
   }
   for (const plugin of plugins) {
     if (plugin.route) pages.add(plugin.route);
+    const former = FORMER_PACKAGE_PAGES[plugin.id];
+    if (former) pages.add(former);
   }
   return [...pages].sort();
 }
@@ -149,8 +257,13 @@ export function surfacesForViewer(
   }
 
   for (const plugin of plugins) {
-    if (pluginVisible(plugin, viewer)) pluginIds.add(plugin.id);
-    if (plugin.source === 'bundled') {
+    if (pluginGranted(plugin, viewer)) {
+      pluginIds.add(plugin.id);
+      // The interface still asks by the former id where a surface of its own leads to the package.
+      const former = formerModuleId(plugin.id);
+      if (former) pluginIds.add(former);
+    }
+    if (opensBySurface(plugin)) {
       if (plugin.route && viewerAllows(viewer, `page:${plugin.route}`)) pages.add(plugin.route);
       const short = shortPluginId(plugin.id);
       if (plugin.kind.includes('widget') && viewerAllows(viewer, `widget:${short}`)) {
@@ -219,7 +332,8 @@ export function attachSurfaces<T extends object>(
  * The whole of a third-party package: its host API (`ctx.router`), and every
  * surface it declares. `plugin:<id>` (or `plugin:*` / `*`) is the only grant
  * that opens it — deny-by-default, 404 rather than 403 so a hidden plugin
- * does not confirm its existence.
+ * does not confirm its existence. (`releasePackageOpens` is asked beside it for
+ * the router of two packages of the release, never here.)
  *
  * Chrome surface grants are deliberately NOT accepted here. They name a
  * theme or layout, not a package: a role allowed to wear third-party chrome
@@ -233,7 +347,7 @@ export function thirdPartyPluginVisible(
   id: string,
 ): boolean {
   if (viewerSurfacesUnrestricted(viewer)) return true;
-  return viewerAllows(viewer, `plugin:${id}`);
+  return viewerAllowsPlugin(viewer, id);
 }
 
 /**
@@ -242,7 +356,9 @@ export function thirdPartyPluginVisible(
  * resolved package kind really contains `theme` / `layout`
  * (`docs/MULTI-THEME.md` §3.3).
  *
- * `kinds` is the resolved identity of that id, read from the loader at the
+ * `kinds` is the resolved identity of that id (its `kind`, `page:<route>` for the page it has,
+ * `PROJECT_LINE` for a package that only paints lines on the projects, `AGENTS_VIEW` for one that
+ * paints a view of the Agents page), read from the loader at the
  * route (`plugins-bundled/plugins/routes.ts`), never inferred from the
  * permission. An id the loader does not know yields an empty list, which
  * falls back to the strict `plugin:<id>` curtain — absence of kind is never
@@ -260,6 +376,16 @@ export function thirdPartyAssetVisible(
   const short = shortPluginId(id);
   if (kinds.includes('theme') && viewerAllows(viewer, `theme:${short}`)) return true;
   if (kinds.includes('layout') && viewerAllows(viewer, `layout:${short}`)) return true;
+  // The card of a former module opens on its own; its page needs its code just as much.
+  if (formerModuleId(id) !== null) {
+    if (kinds.includes('widget') && viewerAllows(viewer, `widget:${short}`)) return true;
+    if (kinds.includes(PROJECT_LINE) && seesProjectLines(viewer, short)) return true;
+    if (kinds.includes(AGENTS_VIEW) && seesAgentsView(viewer, id)) return true;
+    if (opensPaintedPage(viewer, id) || opensByFormerRoute(viewer, id)) return true;
+    const routes = kinds.filter((entry) => entry.startsWith('page:'));
+    // Its menu entry is painted by the same code.
+    if (routes.some((entry) => viewerAllows(viewer, entry) || viewerAllows(viewer, `nav:${navSlug(entry.slice('page:'.length))}`))) return true;
+  }
   return false;
 }
 
@@ -278,7 +404,7 @@ export function viewerMayChooseChrome(
   nature: ChromeNature,
 ): boolean {
   if (viewerSurfacesUnrestricted(viewer)) return true;
-  if (viewerAllows(viewer, `plugin:${plugin.id}`)) return true;
+  if (viewerAllowsPlugin(viewer, plugin.id)) return true;
   const short = shortPluginId(plugin.id);
   return nature === 'theme'
     ? viewerAllows(viewer, `theme:${short}`)

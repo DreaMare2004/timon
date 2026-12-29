@@ -182,8 +182,10 @@ export class MarketplaceService {
       return 'offline';
     }
     try {
-      const body = await this.deps.client.document('catalog-index');
-      const accepted = this.deps.store.accept('catalog-index', body);
+      const licensed = await this.licensedIndex();
+      const accepted = licensed === null
+        ? this.deps.store.accept('catalog-index', await this.deps.client.document('catalog-index'))
+        : this.deps.store.acceptLicensedIndex(licensed);
       if (!accepted.ok) {
         // A signature, key or replay refusal: the index held stays, the new one is ignored.
         this.log(`catalog index ignored (${accepted.reason}): ${accepted.message}`);
@@ -200,6 +202,30 @@ export class MarketplaceService {
       this.lastRefresh = { at, outcome: code === 'offline' ? 'offline' : 'failed', error: code === 'offline' ? null : code };
       return this.lastRefresh.outcome;
     }
+  }
+
+  /**
+   * The index the site serves to this licence, or `null` when the public one
+   * is the one to read. The site's refusal, or a licence gone, drops the index
+   * held for it; a failure is only a failure, thrown while that index is held.
+   */
+  private async licensedIndex(): Promise<string | null> {
+    const { client, store } = this.deps;
+    const access = client.licensedAccess();
+    if (access === 'open') {
+      try {
+        return await client.licensedDocument('catalog-index');
+      } catch (error) {
+        const refused = error instanceof CatalogError && error.code === 'not_found';
+        if (!refused && store.underLicence()) throw error;
+        if (!refused) return null;
+      }
+    } else if (access === 'waiting') {
+      return null;
+    }
+    // Announced at once: the public index may not answer, or be the one held already.
+    if (store.dropLicensedIndex()) this.deps.onIndexChanged?.(store.index()?.seq ?? 0);
+    return null;
   }
 
   private warn(warnings: readonly StoreWarning[]): void {
@@ -343,15 +369,15 @@ export class MarketplaceService {
   }
 
   plugin(id: string): Promise<PageAnswer<PluginPage>> {
-    return this.page({ kind: 'plugin', id }, () => this.deps.client.plugin(id));
+    return this.page({ kind: 'plugin', id }, () => this.deps.client.plugin(id, this.deps.store.underLicence()));
   }
 
   versions(id: string): Promise<PageAnswer<PluginVersionsPage>> {
-    return this.page({ kind: 'versions', id }, () => this.deps.client.versions(id));
+    return this.page({ kind: 'versions', id }, () => this.deps.client.versions(id, this.deps.store.underLicence()));
   }
 
   readme(id: string, version: string | null): Promise<PageAnswer<ReadmePage>> {
-    return this.page({ kind: 'readme', id, version }, () => this.deps.client.readme(id, version ?? undefined));
+    return this.page({ kind: 'readme', id, version }, () => this.deps.client.readme(id, version ?? undefined, this.deps.store.underLicence()));
   }
 
   publisher(handle: string): Promise<PageAnswer<PublisherPage>> {

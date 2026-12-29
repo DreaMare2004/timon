@@ -27,6 +27,7 @@ import { expiredChallenge, failureText, type CodeFailure } from '@/components/em
 import { fetchMe } from '@/lib/auth';
 import { firstRunScheme } from '@/lib/first-run-gate';
 import { t } from '@/lib/i18n';
+import { LEGAL_LINKS, splitAtSlots } from '../llm-choice';
 import { useOnboarding, useOnboardingBack } from '../onboarding-context';
 
 /** The mockup's blue round head: the reader's own, before any agent exists. */
@@ -54,7 +55,7 @@ function Field({ id, label, required = false, hint, children }: { id: string; la
 }
 
 export function AccountStep(): ReactElement {
-  const { next, skip, goTo } = useOnboarding();
+  const { next, skip, direction, goTo } = useOnboarding();
   const ids = useId();
   const now = useNow();
   const [draft, setDraft] = useState<AccountDraft>(EMPTY);
@@ -71,12 +72,12 @@ export function AccountStep(): ReactElement {
     let alive = true;
     void fetchMe().then((me) => {
       if (!alive) return;
-      if (me.user) skip();
+      if (me.user) skip(direction);
       else if (!me.needsSetup) goTo('signin');
       else setNeedsToken(me.setupRequiresToken === true);
     });
     return () => { alive = false; };
-  }, [skip, goTo]);
+  }, [skip, direction, goTo]);
 
   // "Back" on the code returns to the form, filled as it was left.
   useOnboardingBack(() => {
@@ -162,6 +163,7 @@ export function AccountStep(): ReactElement {
     );
   }
 
+  const legal = splitAtSlots((vars) => t('onboarding.account.legal', vars), ['terms', 'privacy']);
   const line = waiting ?? (problem === 'mismatch' ? t('onboarding.account.mismatch') : problem === 'short' ? t('onboarding.account.tooShort', { min: MIN_PASSWORD }) : null);
   const toggle = () => setShown((s) => !s);
 
@@ -170,7 +172,7 @@ export function AccountStep(): ReactElement {
       <AgentMascotHost look={LOOK} size={56} />
       <h1 className="mt-2 text-[28px] font-bold leading-tight tracking-[-0.02em]">{t('onboarding.account.title')}</h1>
       <p className="mt-1.5 text-sm leading-snug text-muted-foreground">{t('onboarding.account.subtitle')}</p>
-      <form noValidate aria-busy={sending} className="mt-[18px] flex w-full flex-col gap-2.5 text-left" onSubmit={(e) => { void submit(e); }}>
+      <form noValidate aria-busy={sending} className="mt-3 flex w-full flex-col gap-2 text-left" onSubmit={(e) => { void submit(e); }}>
         <Field id={`${ids}-name`} label={t('onboarding.account.name')} hint={t('onboarding.account.nameHint')}>
           <Input
             id={`${ids}-name`}
@@ -195,9 +197,11 @@ export function AccountStep(): ReactElement {
             className="h-10"
           />
         </Field>
-        <Field id={`${ids}-password`} label={t('onboarding.account.password')} required>
+        <Field id={`${ids}-password`} label={t('onboarding.account.password')} required hint={t('onboarding.account.tooShort', { min: MIN_PASSWORD })}>
           <PasswordInput
             id={`${ids}-password`}
+            aria-describedby={`${ids}-password-hint`}
+            minLength={MIN_PASSWORD}
             required
             autoComplete="new-password"
             value={draft.password}
@@ -240,7 +244,7 @@ export function AccountStep(): ReactElement {
             </p>
           </Field>
         )}
-        <p role="status" aria-live="polite" data-account-status="" className="ml-0.5 min-h-4 text-[12.5px] leading-4 tabular-nums text-destructive">
+        <p role="status" aria-live="polite" data-account-status="" className="ml-0.5 empty:hidden text-[12.5px] leading-4 tabular-nums text-destructive">
           {line}
         </p>
         {failure?.code && OFFLINE_CODES.has(failure.code) && (
@@ -248,13 +252,28 @@ export function AccountStep(): ReactElement {
             <CommandToRun command={OFFLINE_ACCOUNT_COMMAND} label={t('onboarding.account.offlineCommand')} />
           </div>
         )}
+        <p className="text-center text-xs leading-snug text-muted-foreground" data-legal>
+          {legal.map((part, i) => (part.kind === 'text'
+            ? <span key={i}>{part.text}</span>
+            : (
+              <a
+                key={i}
+                href={part.name === 'terms' ? LEGAL_LINKS.terms : LEGAL_LINKS.privacy}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-foreground underline underline-offset-2 hover:text-primary"
+              >
+                {t(part.name === 'terms' ? 'onboarding.account.terms' : 'onboarding.account.privacyPolicy')}
+              </a>
+            )))}
+        </p>
         <Button type="submit" size="lg" className="h-11 w-full gap-2 rounded-full" disabled={!ready || sending || blocked}>
           {sending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
           {t('onboarding.account.create')}
           {!sending && <ArrowRight className="h-4 w-4" aria-hidden />}
         </Button>
       </form>
-      <p className="mt-4 flex items-start gap-2 text-left text-[12.5px] leading-[1.45] text-muted-foreground">
+      <p className="mt-2.5 flex items-start gap-2 text-left text-[12.5px] leading-[1.45] text-muted-foreground">
         <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
         <span>{t('onboarding.account.privacy')}</span>
       </p>

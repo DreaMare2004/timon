@@ -55,9 +55,9 @@ export class PluginUninstallError extends Error {
   }
 }
 
-/** A Timon module and a plugin shipped with Timon can only be turned off. */
-export function canUninstallPlugin(plugin: Pick<PluginPublic, 'source' | 'builtin'>): boolean {
-  return plugin.source === 'third-party' && !plugin.builtin;
+/** A Timon module can only be turned off. A plugin shipped with Timon leaves and can come back (`reinstallPlugin`). */
+export function canUninstallPlugin(plugin: Pick<PluginPublic, 'source'>): boolean {
+  return plugin.source === 'third-party';
 }
 
 function errorOf(status: number, body: unknown): PluginUninstallError {
@@ -67,10 +67,10 @@ function errorOf(status: number, body: unknown): PluginUninstallError {
   return new PluginUninstallError(status, code, apiErrorMessage(body, { status }));
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`${BASE}${path}`, {
+async function post<T>(url: string, body: unknown, lost: string): Promise<T> {
+  const response = await fetch(url, {
     method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-  }).catch(() => { throw new PluginUninstallError(0, '', t('apiErrors.plugin_uninstall_failed')); });
+  }).catch(() => { throw new PluginUninstallError(0, '', t(lost)); });
   const json: unknown = await response.json().catch(() => null);
   if (!response.ok) throw errorOf(response.status, json);
   return json as T;
@@ -78,12 +78,20 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 
 /** `id` is the gallery's: a manifest id, or the npm name of a refused package. */
 export function previewPluginUninstall(id: string): Promise<PluginUninstallPreview> {
-  return post('/preview', { id });
+  return post(`${BASE}/preview`, { id }, 'apiErrors.plugin_uninstall_failed');
 }
 
 /** Confirms what the preview listed; `plugin_uninstall_changed` when that is no longer what would go. */
 export function uninstallPlugin(preview: Pick<PluginUninstallPreview, 'id' | 'children'>): Promise<PluginUninstallOutcome> {
-  return post('', { id: preview.id, confirm: true, children: preview.children.map((child) => child.id) });
+  return post(BASE, { id: preview.id, confirm: true, children: preview.children.map((child) => child.id) }, 'apiErrors.plugin_uninstall_failed');
+}
+
+/** A plugin shipped with Timon that was uninstalled, as `GET /api/plugins` lists it apart. */
+export type RemovedPlugin = { id: string; pkg: string; version: string; label: string | null; description: string | null };
+
+/** Puts it back from the copy shipped with Timon: no network, its data and settings found again. */
+export function reinstallPlugin(id: string): Promise<{ ok: true; id: string }> {
+  return post('/api/ui/plugin-reinstall', { id }, 'pluginsInstalled.reinstallFailed');
 }
 
 /** The words of the confirmation: what goes, what is withdrawn, what stays. */

@@ -1,0 +1,31 @@
+{
+  "name": "@timon-ai/plugin-computer-use",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+  },
+  "timon": {
+    "id": "computer-use",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["behavior"],
+    "label": "Computer use",
+    "description": "Lets an agent that has the right drive this machine's mouse and keyboard through the desktop app. Off for every agent until a person turns it on.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "system": ["computer", "events", "http", "identity", "kit"],
+    "license": {
+      "required": false
+    }
+  }
+}

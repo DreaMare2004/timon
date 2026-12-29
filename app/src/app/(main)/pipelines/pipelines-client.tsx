@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { BoardLink } from '@/components/kanban/board-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -18,6 +19,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { apiErrorMessage } from '@/lib/api-error';
+import { isModuleOn, useCapabilities } from '@/lib/capabilities';
 import { PipelinesDeprecationNotice } from './pipelines-deprecation-notice';
 
 type Step = {
@@ -63,6 +65,8 @@ export function shownPipelineId(pipelines: ReadonlyArray<{ id: string }>, select
 
 /** `initialPipeline`: opened selected (a team pack's assistant links to the pipelines it created). */
 export function PipelinesClient({ initialRun, initialPipeline }: { initialRun?: string; initialPipeline?: string }) {
+  // The canvas and the trace are pages of the workflows.
+  const workflowsOn = isModuleOn(useCapabilities(), '@timon/workflows');
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(initialPipeline ?? null);
   const [runDialog, setRunDialog] = useState<{ open: boolean; id: string } | null>(null);
@@ -194,7 +198,7 @@ export function PipelinesClient({ initialRun, initialPipeline }: { initialRun?: 
                   <Button size="sm" onClick={() => setRunDialog({ open: true, id: selected.id })}>
                     {t('pipelinesPage.run')}
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => openInCanvas(selected.id)}>{t('workflows.openInCanvas')}</Button>
+                  {workflowsOn && <Button size="sm" variant="outline" onClick={() => openInCanvas(selected.id)}>{t('workflows.openInCanvas')}</Button>}
                 </span>
               </div>
               {selected.description && (
@@ -249,7 +253,7 @@ export function PipelinesClient({ initialRun, initialPipeline }: { initialRun?: 
                         <Badge variant="outline" className={cn('h-5 px-1.5 text-[10px]', STATUS_TONE[s.status] ?? '')}>
                           {s.status}
                         </Badge>
-                        <Link href={`/trace/${run.run.run_id}`} className="text-[10px] text-primary hover:underline">{t('workflows.trace')}</Link>
+                        {workflowsOn && <Link href={`/trace/${run.run.run_id}`} className="text-[10px] text-primary hover:underline">{t('workflows.trace')}</Link>}
                         {s.mission_id ? (
                           <Link
                             href={`/missions?selected=${s.mission_id}`}
@@ -258,12 +262,12 @@ export function PipelinesClient({ initialRun, initialPipeline }: { initialRun?: 
                             {t('pipelinesPage.mission')}
                           </Link>
                         ) : (
-                          <Link
+                          <BoardLink
                             href={`/kanban?task=${s.task_id}`}
                             className="text-[10px] text-[hsl(var(--info))] hover:underline"
                           >
                             {t('pipelinesPage.task')}
-                          </Link>
+                          </BoardLink>
                         )}
                       </li>
                     ))}

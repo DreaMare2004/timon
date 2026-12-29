@@ -1,14 +1,10 @@
 {
   "chatCards": {
-    "mcpAccountConnectorsBlocked": "Account connectors are blocked for every agent. Change it at the bottom of Marketplace → MCP connectors.",
-    "mcpEmpty": "No MCP servers. Add some from",
-    "mcpNoAccountConnectors": "Block all account connectors",
-    "mcpExternalToggle": "turn it off to deny it with --disallowedTools",
-    "skillsEmpty": "No skills installed. Create one from",
     "toolError": "error",
     "toolInterrupted": "interrupted",
     "toolInterruptedLabel": "{label} (interrupted)",
-    "thinking": "thinking"
+    "thinking": "thinking",
+    "runningTool": "running {tool}"
   },
   "composerUsage": {
     "commandBadge": "cmd",

@@ -18,7 +18,7 @@
  *    `forbidden` on a write, and one outside every grant answers `not_found`.
  *
  * What a task IS, and what a plugin may do with it, comes from the routes
- * (`plugins-bundled/kanban/routes.ts`): the field refusals
+ * (`plugins/kanban/src/routes.ts`): the field refusals
  * (`task-field-guards.ts`), the closure (`closeTask`: code gate, transition),
  * the deletion (`dbApi.deleteTask`) are the routes' own functions.
  *
@@ -46,11 +46,11 @@ import { loadConfig } from '../agent-config.js';
 import { listAgents } from '../agent.js';
 import { agentRequeueDelayMs, agentRequeueRefusal, isCorrection } from '../crash-loop.js';
 import {
-  db, dbApi, isTaskType, normalizeTaskStatusInput, taskProjectOf, type DbViewer, type TaskExternalRefRow, type TaskRow,
+  db, dbApi, isTaskType, normalizeTaskStatusInput, taskProjectOf, withoutAsker, type DbViewer, type TaskExternalRefRow, type TaskRow,
   type TaskType,
 } from '../db.js';
 import type { ProjectAction } from '../users/project-access.js';
-import { projectRoleDenial, taskLaunchSlugs } from '../plugins-bundled/kanban/project-role.js';
+import { projectRoleDenial, taskLaunchSlugs } from '../kanban/project-role.js';
 import { validateScheduledAt } from '../task-guards.js';
 import { gitTaskRefusal } from '../task-git.js';
 import { taskIntegrationBaseRefusal } from '../task-landing.js';
@@ -67,16 +67,19 @@ import {
 } from '../users/privileged-overrides.js';
 import { scopedDb } from '../users/scoped-db.js';
 import { humanStepCloseRefusal } from '../human-step.js';
-import { closeTask, codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, mergedShaRefusal, pullRequestCloseRefusal } from '../plugins-bundled/kanban/routes.js';
+import { codeCloseRefusal, effectiveMergeSha, mergeCloseRefusal, pullRequestCloseRefusal } from '../code-gate.js';
+import { closeTask, mergedShaRefusal } from '../kanban/close-task.js';
 import {
   backendRefusal, isPlausibleGitRef, pipelineRefusal, planGroupRefusal, projectRefusal,
-} from '../plugins-bundled/kanban/task-field-guards.js';
-import { linkSchema } from '../plugins-bundled/kanban/todo-api.js';
+} from '../kanban/task-field-guards.js';
+import { linkSchema } from '../kanban/todo-api.js';
+import { LineageInputError, taskLineage } from './lineage.js';
 
 import type {
   PluginTask, PluginTaskLink, PluginTaskLinkInput, PluginTaskInput, PluginTaskPatch, PluginTaskFilter,
   PluginTaskDoneInput, PluginTaskErrorCode,
 } from './sdk-contract/tasks.js';
+import type { PluginTaskLineage, PluginTaskLineageOptions } from './sdk-contract/lineage.js';
 export type {
   PluginTask, PluginTaskLink, PluginTaskLinkInput, PluginTaskInput, PluginTaskPatch, PluginTaskFilter,
   PluginTaskDoneInput, PluginTaskErrorCode,
@@ -102,6 +105,8 @@ export type TaskCallerScope = {
   superadmin: boolean;
   /** Projects a job may read beyond its own tasks (`grantedKanbanProjects`). */
   projects: readonly string[];
+  /** The manifest declares `missions:transcript`: a lineage says why a mission is blocked. */
+  transcript?: boolean;
   /**
    * The account link the task is opened through (`account-links-facade.ts`):
    * written in the task's `source_meta`, so the plugin's standby holds a
@@ -113,6 +118,7 @@ export type TaskCallerScope = {
 export type ScopedTasks = {
   get(id: string): PluginTask | undefined;
   list(filter?: PluginTaskFilter): PluginTask[];
+  lineage(id: string, opts?: PluginTaskLineageOptions): PluginTaskLineage | undefined;
   create(input: PluginTaskInput): PluginTask;
   /** Create, or return the task already tied to one of `links`. */
   ensure(input: PluginTaskInput, links: readonly PluginTaskLinkInput[]): { task: PluginTask; created: boolean };
@@ -152,7 +158,7 @@ function stringList(name: string, v: unknown): string[] | undefined {
 /** A row as a plugin reads it, with its links. Used by the facade and the events. */
 export function toPluginTask(t: TaskRow): PluginTask {
   return {
-    ...t, mirror: isMirrorTask(t), links: dbApi.listTaskExternalRefs([t.id]).map(toLink),
+    ...withoutAsker(t), mirror: isMirrorTask(t), links: dbApi.listTaskExternalRefs([t.id]).map(toLink),
     attachment_count: countTaskAttachments([t]).get(t.id) ?? 0,
   } as PluginTask;
 }
@@ -205,7 +211,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
   /**
    * The user's role on a project, once its board is shared: a card seen through
    * the project is not the user's to write unless the role allows it, as on the
-   * routes (`plugins-bundled/kanban/project-role.ts`). A job has no user: unbounded.
+   * routes (`kanban/project-role.ts`). A job has no user: unbounded.
    */
   const mustAct = (project: string | null, action: ProjectAction): void => {
     const denial = projectRoleDenial(scope.viewer, project, action);
@@ -465,8 +471,19 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       }
       const attachments = countTaskAttachments(page);
       return page.map((t) => ({
-        ...t, mirror: isMirrorTask(t), links: links.get(t.id) ?? [], attachment_count: attachments.get(t.id) ?? 0,
+        ...withoutAsker(t), mirror: isMirrorTask(t), links: links.get(t.id) ?? [], attachment_count: attachments.get(t.id) ?? 0,
       }) as PluginTask);
+    },
+
+    lineage(id, opts) {
+      if (!scope.viewer) throw new PluginTaskError('forbidden', 'the lineage of a task needs an authenticated account');
+      if (!text(id) || !TASK_ID.test(id)) return undefined;
+      try {
+        return taskLineage({ viewer: scope.viewer, projects: [...granted], transcript: scope.transcript === true }, id, opts);
+      } catch (err) {
+        if (err instanceof LineageInputError) throw new PluginTaskError('invalid', err.message);
+        throw err;
+      }
     },
 
     create: (input) => {

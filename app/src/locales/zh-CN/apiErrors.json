@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "此通话球体样式无效。",
     "account_link_not_found": "此插件关联不存在，或不属于你。",
     "account_link_already_accepted": "此请求已被接受。",
     "account_link_ended": "此请求已被撤回或已答复。",
@@ -31,6 +32,7 @@
     "agent_name_taken": "已存在名为 {name} 的智能体。仅大小写或重音编码不同的名称视为同一个智能体。",
     "mission_not_found": "此任务会话已不存在。",
     "mission_not_running": "此任务会话没有正在运行的智能体。",
+    "mission_report_refused": "此任务会话没有可上报的结果。",
     "todo_not_found": "此想法已不存在。",
     "pipeline_not_found": "未找到流水线。",
     "pipeline_read_only": "这是系统共享流水线，只有超级管理员可以修改或删除。",

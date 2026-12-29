@@ -17,6 +17,7 @@ import {
   cleanBadgeCount, cleanNotification, cleanStandaloneTitle, standaloneWindowRoute, type StandaloneAppSummary,
   type StandalonePermission,
 } from '@/lib/standalone-app';
+import { callInProgress } from '@/lib/voice/quiet';
 
 export type StandaloneAppValue = {
   /** The app's id (`app_…`), the same in its link `timon://app/<id>`. */
@@ -103,13 +104,15 @@ export async function sendStandaloneNotification(
   const desktop = bridge();
   try {
     if (desktop) {
-      await desktop.notify(notification);
+      // A desktop older than `silent` refuses it: what the notification says matters more than its sound.
+      if (await callInProgress()) await desktop.notify({ ...notification, silent: true }).catch(() => desktop.notify(notification));
+      else await desktop.notify(notification);
       return true;
     }
     if (typeof Notification === 'undefined') return false;
     const allowed = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
     if (allowed !== 'granted') return false;
-    const options = { body: notification.body, icon: app.logo ?? undefined, tag: app.id };
+    const options = { body: notification.body, icon: app.logo ?? undefined, tag: app.id, ...(await callInProgress() ? { silent: true } : {}) };
     // Through Timon's service worker where there is one: Chrome on Android refuses
     // `new Notification()` in a page, and a click then opens THIS app's window (`sw.js`).
     const worker = await workerRegistration();

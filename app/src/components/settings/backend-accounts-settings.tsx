@@ -24,13 +24,14 @@ import { useMe } from '@/hooks/use-me';
 import { actingUser } from '@/lib/auth';
 import { refreshBackendCatalog, useBackendCatalog, type BackendName } from '@/lib/backends';
 import {
-  accountStatus, cancelLogin, cleanPastedCode, createAccount, deleteAccount, fetchAccounts, isLoginOver,
+  accountStatus, cancelLogin, cleanPastedCode, createAccount, deleteAccount, fetchAccounts,
   loginFailureText, readLogin, renameAccount, sendLoginCode, setAccountGrants, startLogin,
   type AccountLogin, type AccountStatus, type AccountsPage, type BackendAccount,
 } from '@/lib/backend-accounts';
 import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import { formatTime } from '@/lib/intl';
+import { useSignInFlow } from '@/lib/use-sign-in-flow';
 import { cn } from '@/lib/utils';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 
@@ -46,8 +47,8 @@ type Panel = { id: string; kind: 'login' | 'rename' | 'grants' };
 const STATUS_TONE: Record<AccountStatus, string> = {
   connected: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   notConnected: 'bg-muted text-muted-foreground',
-  reauth: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  cooldown: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  reauth: 'bg-warning/10 text-warning',
+  cooldown: 'bg-warning/10 text-warning',
 };
 
 export function AccountStatusChip({ account }: { account: BackendAccount }): ReactElement {
@@ -90,8 +91,10 @@ function LoginAddress({ url }: { url: string }): ReactElement {
  * What the person has to do right now, for one flow. Stateless: the pane owns
  * the flow and the pasted text.
  */
-export function AccountLoginPrompt({ login, code, busy, onCode, onSubmit, onRetry, onClose, signInWith, connected }: {
+export function AccountLoginPrompt({ login, problem = null, code, busy, onCode, onSubmit, onRetry, onClose, signInWith, connected }: {
   login: AccountLogin | null;
+  /** The daemon refused to start the sign-in: its reason, in place of a flow. */
+  problem?: string | null;
   code: string;
   busy: boolean;
   onCode: (value: string) => void;
@@ -103,19 +106,20 @@ export function AccountLoginPrompt({ login, code, busy, onCode, onSubmit, onRetr
   /** What success says, when it is not "Signed in as …" (a long-lived token). */
   connected?: string;
 }): ReactElement {
-  if (!login || login.state === 'starting') {
-    return <p className="text-[12px] text-muted-foreground">{t('backendAccounts.login.starting')}</p>;
-  }
-  if (login.state === 'failed') {
+  const failure = problem ?? (login?.state === 'failed' ? loginFailureText(login) : null);
+  if (failure !== null) {
     return (
       <div className="space-y-2">
-        <p role="alert" className="text-[12px] text-destructive">{loginFailureText(login)}</p>
+        <p role="alert" className="text-[12px] text-destructive">{failure}</p>
         <div className="flex gap-2">
           <Button type="button" size="sm" variant="outline" className="h-7 text-[12px]" onClick={onRetry}>{t('backendAccounts.login.retry')}</Button>
           <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onClose}>{t('backendAccounts.login.close')}</Button>
         </div>
       </div>
     );
+  }
+  if (!login || login.state === 'starting') {
+    return <p className="text-[12px] text-muted-foreground">{t('backendAccounts.login.starting')}</p>;
   }
   if (login.state === 'connected') {
     return <p className="text-[12px] text-emerald-700 dark:text-emerald-300">{connected ?? t('backendAccounts.login.connected', { identity: login.identity ?? '' })}</p>;
@@ -165,80 +169,30 @@ export function AccountLoginPrompt({ login, code, busy, onCode, onSubmit, onRetr
 
 /** One flow, from its start to its verdict. Leaving the panel cancels it. */
 function LoginPanel({ account, onFinished }: { account: BackendAccount; onFinished: () => void }): ReactElement {
-  const [login, setLogin] = useState<AccountLogin | null>(null);
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const latest = useRef<AccountLogin | null>(null);
-  latest.current = login;
-
-  useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const poll = async () => {
-      try {
-        const next = await readLogin(account.id);
-        if (!alive) return;
-        setLogin(next);
-        latest.current = next;
-        if (next?.state === 'connected') {
-          toast.success(t('backendAccounts.login.connected', { identity: next.identity ?? '' }));
-          onFinished();
-        }
-        if (!isLoginOver(next)) timer = setTimeout(() => void poll(), POLL_MS);
-      } catch (error) {
-        if (alive) toast.error(error instanceof Error ? error.message : t('backendAccounts.errorGeneric'));
-      }
-    };
-    setLogin(null);
-    setCode('');
-    startLogin(account.id)
-      .then((started) => {
-        // Left before the daemon answered: the flow exists now, stop it.
-        if (!alive) {
-          if (!isLoginOver(started)) void cancelLogin(account.id).catch(() => {});
-          return;
-        }
-        latest.current = started;
-        setLogin(started);
-        timer = setTimeout(() => void poll(), POLL_MS);
-      })
-      .catch((error: unknown) => {
-        if (alive) toast.error(error instanceof Error ? error.message : t('backendAccounts.errorGeneric'));
-      });
-    return () => {
-      alive = false;
-      if (timer) clearTimeout(timer);
-      // A flow left open would hold the CLI until its TTL. Not started yet
-      // (null): the start handler above cancels it when it lands.
-      if (latest.current && !isLoginOver(latest.current)) void cancelLogin(account.id).catch(() => {});
-    };
-  }, [account.id, attempt, onFinished]);
-
-  const submit = useCallback(async () => {
-    setBusy(true);
-    try {
-      setLogin(await sendLoginCode(account.id, cleanPastedCode(code)));
-      setCode('');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('backendAccounts.errorGeneric'));
-    } finally {
-      setBusy(false);
-    }
-  }, [account.id, code]);
+  const { login, problem, over, code, setCode, busy, submit, retry } = useSignInFlow(`account:${account.id}`, {
+    start: () => startLogin(account.id),
+    read: () => readLogin(account.id),
+    sendCode: (pasted) => sendLoginCode(account.id, pasted),
+    cancel: () => cancelLogin(account.id),
+    onConnected: (signedIn) => {
+      toast.success(t('backendAccounts.login.connected', { identity: signedIn.identity ?? '' }));
+      onFinished();
+    },
+  }, POLL_MS);
 
   return (
     <div className="space-y-3 rounded-md bg-background/60 p-3">
       <AccountLoginPrompt
         login={login}
+        problem={problem}
         code={code}
         busy={busy}
         onCode={setCode}
         onSubmit={() => void submit()}
-        onRetry={() => setAttempt((n) => n + 1)}
+        onRetry={retry}
         onClose={onFinished}
       />
-      {(login === null || !isLoginOver(login)) && (
+      {!over && (
         <Button type="button" size="sm" variant="ghost" className="h-7 text-[12px]" onClick={onFinished}>
           {t('backendAccounts.login.cancel')}
         </Button>

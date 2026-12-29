@@ -20,6 +20,7 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { ModuleManifest } from '../../kernel/registry.js';
 import { bus } from '../../bus.js';
+import { licenseState } from '../../license/index.js';
 import { PLUGINS_DIR, TIMON_HOME } from '../../paths.js';
 import { timonVersion } from '../../data-version.js';
 import { PLUGIN_UPLOAD_MAX_BYTES } from '../../plugins/install-path.js';
@@ -28,10 +29,12 @@ import { fromMarketplace, type PluginLoader } from '../../plugins/loader.js';
 import { PLUGIN_API_VERSION } from '../../plugins/manifest.js';
 import { currentNodeRuntime } from '../../plugins/node-engine.js';
 import { fetchCatalogArchive } from '../../plugins/marketplace/archive.js';
-import { MarketplaceClient } from '../../plugins/marketplace/client.js';
-import type { IndexVersion, MarketplaceChannel } from '../../plugins/marketplace/contract.js';
+import { MarketplaceClient, catalogBaseUrl } from '../../plugins/marketplace/client.js';
+import type { MarketplaceChannel } from '../../plugins/marketplace/contract.js';
 import { CatalogInstaller } from '../../plugins/marketplace/install.js';
-import { fetchProArchive, installedLicence } from '../../plugins/marketplace/pro-download.js';
+import { LicensedCatalog, licensedArchive } from '../../plugins/marketplace/licensed.js';
+import { refreshLiveRevocations } from '../../plugins/marketplace/revocation-watch.js';
+import { installedLicence } from '../../plugins/marketplace/pro-download.js';
 import { CatalogMediaCache } from '../../plugins/marketplace/media.js';
 import { MarketplacePageCache } from '../../plugins/marketplace/pages.js';
 import { sharedMarketplaceStore } from '../../plugins/marketplace/shared.js';
@@ -78,23 +81,21 @@ export function catalogOnline(): boolean {
   return !settingBool(OFFLINE_SETTING);
 }
 
-/** A Pro archive, asked for with the licence of this daemon (`pro-download.ts`). */
-function proArchive(client: MarketplaceClient, entry: IndexVersion): Promise<Buffer> {
-  return fetchProArchive(entry, { allowed: catalogOnline, catalog: () => client.origin(), licence: installedLicence() });
-}
-
-function catalogClient(): MarketplaceClient {
-  return new MarketplaceClient({ baseUrl: () => settingStr(URL_SETTING), allowed: catalogOnline });
+/** The catalog as anyone reads it, and what the site reserves to the licence of this daemon (`licensed.ts`). */
+export function catalogClients(): { client: MarketplaceClient; licensed: LicensedCatalog } {
+  const baseUrl = (): string => settingStr(URL_SETTING);
+  const licensed = new LicensedCatalog({ allowed: catalogOnline, catalog: () => catalogBaseUrl(baseUrl()), licence: installedLicence() });
+  return { client: new MarketplaceClient({ baseUrl, allowed: catalogOnline, licensed }), licensed };
 }
 
 export function createService(): { service: MarketplaceService; installer: CatalogInstaller } {
-  const client = catalogClient();
+  const { client, licensed } = catalogClients();
   const store = sharedMarketplaceStore();
   const installer = new CatalogInstaller({
     index: () => store.index(),
     revocations: store,
     download: (url, max) => client.archive(url, max),
-    downloadPro: (entry) => proArchive(client, entry),
+    downloadPro: (entry) => licensed.archive(entry),
     online: catalogOnline,
     apiVersion: PLUGIN_API_VERSION,
     timonVersion: timonVersion(),
@@ -142,7 +143,7 @@ function raiseNotification(notification: UpdatesNotification): void {
 
 export function createUpdates(app: AppStore): MarketplaceUpdates {
   const store = sharedMarketplaceStore();
-  const client = catalogClient();
+  const { licensed } = catalogClients();
   return new MarketplaceUpdates({
     store: new UpdateStore(marketplaceCacheDir(TIMON_HOME)),
     index: () => store.index(),
@@ -151,7 +152,7 @@ export function createUpdates(app: AppStore): MarketplaceUpdates {
     apiVersion: PLUGIN_API_VERSION,
     node: currentNodeRuntime().node,
     isRevoked: (subject) => store.isRevoked(subject),
-    fetchArchive: (entry, access) => (access === 'pro' ? proArchive(client, entry) : fetchCatalogArchive(entry, { allowed: catalogOnline })),
+    fetchArchive: (entry, access) => (access === 'pro' || licensedArchive(entry.url) ? licensed.archive(entry) : fetchCatalogArchive(entry, { allowed: catalogOnline })),
     installPath: () => pluginInstallSourcesOf(app),
     pluginsRoot: PLUGINS_DIR,
     addPlugin: (spec) => addPlugin(spec, PLUGINS_DIR),
@@ -164,7 +165,12 @@ export function apply(ctx: Context): void {
   const router = ctx.http.router();
   registerRoutes(router, service, installer);
   const updates = createUpdates(ctx.http.app);
-  registerUpdateRoutes(router, updates);
+  registerUpdateRoutes(router, updates, async () => {
+    // The revocations first: a plugin stopped or allowed again shows at once,
+    // and the index is then read against the list just accepted.
+    await refreshLiveRevocations();
+    return service.refresh();
+  });
   setPluginUpdateSource(() => new Map(updates.list().items.map((item) => [item.id, { version: item.version, channel: item.channel, consent: item.consent }])));
   ctx.effect(() => () => { setPluginUpdateSource(null); });
   ctx.effect(() => () => { service.stop(); });
@@ -173,9 +179,22 @@ export function apply(ctx: Context): void {
   if (process.env.NODE_TEST_CONTEXT) return;
   let dueAt = Date.now() + FIRST_REFRESH_MIN_MS + Math.floor(Math.random() * FIRST_REFRESH_SPREAD_MS);
   let running = false;
+  // Activated, changed or lost, a licence opens another catalog: read within the minute, not at the next interval.
+  const licenceInForce = (): string => {
+    const state = licenseState();
+    return state.status === 'valid' ? `${state.licenseId ?? ''}:${state.planId ?? ''}` : 'none';
+  };
+  let licence = licenceInForce();
   // Offline, the check still runs on the cached index: the badges follow what is installed.
   const tick = (): void => {
-    if (running || Date.now() < dueAt) return;
+    // A refresh on its way sets its own next date: the change is read on the tick after it.
+    if (running) return;
+    const current = licenceInForce();
+    if (current !== licence) {
+      licence = current;
+      dueAt = Date.now();
+    }
+    if (Date.now() < dueAt) return;
     running = true;
     const refreshed = catalogOnline() ? service.refresh() : Promise.resolve<RefreshOutcome>('offline');
     void refreshed.then(async (outcome) => {

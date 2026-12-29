@@ -13,6 +13,8 @@ Timon's app uses `:root` for the dark palette and `.light` for the light palette
 
 The complete `plugin-theme` template covers surfaces, shadows, component tokens, brand colours, calendars, syntax highlighting, grid and scrollbar tokens. A partial palette is valid: the permanent `timon-floor` cascade layer supplies omitted values. Unlayered plugin declarations override the floor for the tokens they define.
 
+Every warning of the app, its text, icons, tints and borders, takes one token: `--warning`. Set it once per palette, dark enough in the light one to be read as text on its own 10% tint.
+
 :::warning Keep geometry out of themes
 Do not override `--timon-topbar-h`, `--timon-nav-w` or `--timon-browser-w`. These are measured runtime layout values. Replace geometry through a layout plugin.
 :::

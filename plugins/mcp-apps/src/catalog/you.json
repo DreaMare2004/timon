@@ -1,0 +1,63 @@
+{
+  "slug": "you",
+  "name": "You.com",
+  "publisher": "You.com",
+  "category": "research",
+  "tagline": {
+    "en": "Web search, page content and research",
+    "fr": "Recherche web, contenu des pages et études"
+  },
+  "description": {
+    "en": "Lets your agents search the web and news, extract the content of pages and get researched answers with citations from You.com. It only reads; calls are billed to your You.com account.",
+    "fr": "Vos agents cherchent sur le web et dans l’actualité, extraient le contenu des pages et obtiennent de You.com des réponses étayées et sourcées. Lecture seule ; les appels sont facturés sur votre compte You.com."
+  },
+  "examples": {
+    "en": [
+      "What was announced about the EU AI Act this week?",
+      "Get the content of this page as Markdown",
+      "Research the main open-source vector databases, with citations"
+    ],
+    "fr": [
+      "Qu’a-t-on annoncé cette semaine sur l’AI Act européen ?",
+      "Récupère le contenu de cette page en Markdown",
+      "Étudie les principales bases vectorielles open source, avec les sources"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.you.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://you.com",
+    "privacy": "https://you.com/privacy",
+    "terms": "https://you.com/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://you.com/docs/agents/mcp-server.md"
+  },
+  "icon": {
+    "monogram": "Yo",
+    "color": "#5368EE",
+    "logo": {
+      "viewBox": "0 0 32 32",
+      "paths": [
+        {
+          "d": "M13.5352 0.605469C15.0794 -0.201214 16.9196 -0.201214 18.4639 0.605469L29.1299 6.17969C30.8939 7.10131 32 8.93134 32 10.9268V15.0801H24.6396C20.3974 15.0801 16.959 11.6326 16.959 7.37891V3.84961H15.0391V7.37891C15.0391 11.6326 11.6016 15.0801 7.35938 15.0801H3.83887V17.0049H7.35938C11.6016 17.0049 15.0391 20.4545 15.0391 24.7061V32C14.5213 31.9042 14.0148 31.7324 13.5352 31.4834L2.87012 25.9053C1.10623 24.9848 0.000111665 23.1545 0 21.1592V10.9277C0 8.93231 1.10614 7.10237 2.87012 6.17969L13.5352 0.605469ZM31.999 17.0049V21.1592C31.9989 23.1544 30.8927 24.9847 29.1289 25.9053L18.4629 31.4834C17.9833 31.7313 17.4768 31.9042 16.959 32V24.7061H16.958C16.958 20.4546 20.3956 17.0051 24.6377 17.0049H31.999Z"
+        }
+      ],
+      "source": "https://you.com/icon.svg"
+    }
+  },
+  "palette": [
+    "#5368EE",
+    "#C478FF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic client registration accepted (201) for the local redirect address"
+  }
+}

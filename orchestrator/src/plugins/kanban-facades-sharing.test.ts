@@ -18,9 +18,9 @@ const { dbApi } = await import('../db.js');
 const { agentDir } = await import('../paths.js');
 const { createProject } = await import('../projects.js');
 const { registerProjectMembershipSource } = await import('../users/project-access.js');
-const { installTaskProjectResolver } = await import('../plugins-bundled/kanban/project-fence.js');
+const { installTaskProjectResolver } = await import('../kanban/project-fence.js');
 const { tasksFor, PluginTaskError } = await import('./tasks-facade.js');
-const { todosFor, TodoLinkError } = await import('../plugins-bundled/kanban/todo-api.js');
+const { todosFor, TodoLinkError } = await import('../kanban/todo-api.js');
 
 const KANBAN = ['kanban:read', 'kanban:write'];
 const alice = createTestAccount(dbApi, { email: 'facade-alice@test.local', name: 'Alice', passwordHash: 'unused' });

@@ -30,21 +30,21 @@ test('keys built at run time exist in English (SUG-0024, TIM-0054)', () => {
 });
 
 test('the push toggle names no machine of ours (TODO #628)', () => {
-  assert.doesNotMatch(source('../components/push-toggle.tsx'), /taile\d+\.ts\.net/, 'a personal Tailscale host leaked into the UI');
+  assert.doesNotMatch(source('../../../plugins/web-push/src/push-toggle.tsx'), /taile\d+\.ts\.net/, 'a personal Tailscale host leaked into the UI');
 });
 
 test('French copy without an accent stays out of the vault graph and the memory page (TODO #640, #793)', () => {
   for (const path of [
-    '../plugins-client/vault/cockpit-vault-graph-tile.tsx',
-    '../plugins-client/vault/page.tsx',
-    '../plugins-client/vault/brain-disc.tsx',
-    '../components/vault/vault-graph-3d.tsx',
-    '../components/vault/vault-note-panel.tsx',
+    '../../../plugins/vault/src/cockpit-vault-graph-tile.tsx',
+    '../../../plugins/vault/src/page.tsx',
+    '../../../plugins/vault/src/brain-disc.tsx',
+    '../../../plugins/vault/src/vault-graph-3d.tsx',
+    '../../../plugins/vault/src/vault-note-panel.tsx',
   ]) {
     const text = code(path);
     for (const literal of ['graphe 3D', 'chargement', 'disque :', 'Filtrer les notes', '"Fermer"', 'introuvable', 'indisponible', 'Erreur inconnue', 'invalide']) {
       assert.ok(!text.includes(literal), `${path} still contains "${literal}"`);
     }
   }
-  assert.doesNotMatch(source('../plugins-client/memory/memory-page.tsx'), /pas de texte/);
+  assert.doesNotMatch(source('../../../plugins/memory/src/page.tsx'), /pas de texte/);
 });

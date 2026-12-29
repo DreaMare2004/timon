@@ -89,10 +89,32 @@ function startsWith(segments: readonly string[], prefix: readonly string[]): boo
   return prefix.every((part, i) => segments[i]?.toLowerCase() === part);
 }
 
-/** The project or the agent `method` on a path is about, or null for any other request. */
+/**
+ * The mission `POST /api/agents/:id/send` writes to, or null for any other
+ * request. The one route under the agent prefix keyed by a MISSION id: read as
+ * an agent name, that id is an agent nobody has. Matched on the raw path, as
+ * Express does (any case, one trailing slash, no escaped `send`): what it would
+ * not serve with that route stays an agent's.
+ */
+export function missionSendTargetOf(method: string, path: string): string | null {
+  if (method.toUpperCase() !== 'POST') return null;
+  const id = /^\/api\/agents\/([^/]+)\/send\/?$/i.exec(path)?.[1];
+  if (!id) return null;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return null; // a malformed escape: the route refuses it as it always did
+  }
+}
+
+/**
+ * The project or the agent `method` on a path is about, or null for any other
+ * request. A message to a mission is about neither: its route checks who may
+ * write to the mission, and `createTeamGate` holds it to the caller's team.
+ */
 export function sharingTargetOf(method: string, path: string): Target | null {
   const segments = segmentsOf(path);
-  if (!segments || isFixedRoute(method, path)) return null;
+  if (!segments || isFixedRoute(method, path) || missionSendTargetOf(method, path) !== null) return null;
   for (const prefix of PROJECT_PREFIXES) {
     const key = segments[prefix.length];
     if (startsWith(segments, prefix) && key) {

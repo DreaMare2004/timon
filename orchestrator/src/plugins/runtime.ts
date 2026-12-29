@@ -9,7 +9,10 @@
  * daemons, no global state stepping on itself.
  */
 import { bundledModuleRows } from '../kernel/capabilities.js';
-import type { PluginLoader } from './loader.js';
+import { PACKAGED_MODULES } from '../kernel/legacy-ids.js';
+import type { PackagedState } from '../kernel/module-state.js';
+import type { ModuleSetting } from '../config/schema.js';
+import type { PluginLoader, PluginStatus } from './loader.js';
 import { pluginUpdates } from './marketplace/update-source.js';
 import { toPublicBundled, toPublicPlugin, type PluginPublic } from './public.js';
 
@@ -57,6 +60,18 @@ export function galleryPlugins(loader: PluginLoader | null): PluginPublic[] {
   const taken = new Set(bundled.map((p) => p.id));
   const third = loader ? publicPlugins(loader).filter((p) => !taken.has(p.id)) : [];
   return [...bundled, ...third];
+}
+
+/** The records of the packages that were modules, under their former ids (`kernel/module-state.ts`). */
+export function packagedStatesOf(records: readonly PluginStatus[], settings: Readonly<Record<string, ModuleSetting>>): Map<string, PackagedState> {
+  return new Map(Object.entries(PACKAGED_MODULES).flatMap(([module, id]) => {
+    const record = records.find((r) => r.id === id);
+    if (!record) return [];
+    const active = record.state === 'active';
+    const setting = settings[id];
+    const { enabled: _enabled, installedBy: _installedBy, ...options } = typeof setting === 'object' ? setting as Record<string, unknown> : {};
+    return [[module, { active, reason: active ? null : record.error ?? record.reason ?? 'disabled in timon.config.json', options }] as const];
+  }));
 }
 
 let gallerySource: (() => PluginPublic[]) | null = null;

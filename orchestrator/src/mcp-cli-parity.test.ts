@@ -48,6 +48,8 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['mission_status', { mission_id: 'm', view: 'full' }, 'GET /api/missions/m'],
   ['mission_kill', { mission_id: 'm' }, 'DELETE /api/missions/m'],
   ['stop_scope', { project: 'p' }, 'POST /api/stop', { project: 'p' }],
+  ['mission_rename', { mission_id: 'm', title: 'Release plan' }, 'POST /api/missions/m/title', { title: 'Release plan' }],
+  ['mission_rename', { mission_id: 'm', title: null }, 'POST /api/missions/m/title', { title: null }],
   ['mission_summarize', { mission_id: 'm', force: true }, 'POST /api/missions/m/summarize', { force: true }],
   ['mission_fork', { mission_id: 'm', to: 'b', message: 'go' }, 'POST /api/missions/m/fork', { agent: 'b', message: 'go' }],
   ['mission_permission_mode_get', { mission_id: 'm' }, 'GET /api/missions/m/permission-mode'],
@@ -123,7 +125,23 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['islands_arrangement_save', { name: 'Code', view: '/kanban', replace: true }, 'POST /api/islands/arrangements', { name: 'Code', view: '/kanban', replace: true }],
   ['islands_arrangement_save', { name: 'Split', layout: { root: { tabs: [{ type: 'host:route' }] } } }, 'POST /api/islands/arrangements', { name: 'Split', layout: { root: { tabs: [{ type: 'host:route' }] } } }],
   ['ui_routes', {}, 'GET /api/navigate/routes'],
+  ['connection_places', {}, 'GET /api/integrations/post-places'],
+  ['connection_post', { connection: 'c 1', place: 'C/1', text: 'hi' }, 'POST /api/integrations/connections/c%201/post', { place: 'C/1', text: 'hi' }],
 ];
+
+test('connection: the CLI takes the same routes as the MCP tools', async () => {
+  await withDaemon(async (base, seen) => {
+    assert.equal((await cli(base, ['connection', 'places'])).code, 0);
+    assert.equal((await cli(base, ['connection', 'post', 'c1', '--place', 'C/1', 'two', 'words'])).code, 0);
+    assert.equal((await cli(base, ['connection', 'post', 'c1', '--place', 'C/1', '--input-stdin'], {}, 'line one\nline two\n')).code, 0);
+    assert.deepEqual(seen.map(({ method, url }) => `${method} ${url}`), [
+      'GET /api/integrations/post-places', 'POST /api/integrations/connections/c1/post', 'POST /api/integrations/connections/c1/post',
+    ]);
+    assert.deepEqual(seen.slice(1).map(({ body }) => body), [{ place: 'C/1', text: 'two words' }, { place: 'C/1', text: 'line one\nline two' }]);
+    assert.equal((await cli(base, ['connection', 'post', 'c1', 'no place'])).code, 64);
+    assert.equal(seen.length, 3);
+  });
+});
 
 test('setup: the main agent\'s tools and `timon setup` take the same routes, and only inside a mission', async () => {
   await withDaemon(async (base, seen) => {
@@ -746,6 +764,27 @@ test('a refused steer reaches the caller with its code, from the CLI and from th
   }, { status: 409, body: { error: 'no turn is running: send a normal message instead', code: 'no_turn_to_steer' } });
 });
 
+test('timon mission report and mission_report send the same outcome, for their own mission only', async () => {
+  await withDaemon(async (base, seen) => {
+    const body = { outcome: 'needs_decision', summary: 'SQLite or Postgres?' };
+    const report = { method: 'tools/call', params: { name: 'mission_report', arguments: { ...body, mission_id: 'other' } } };
+    const [outside] = await session(base, [report]);
+    assert.equal(outside!.result?.isError, true);
+    assert.equal((await cli(base, ['mission', 'report', 'done', '--summary', 'All in.'], { TIMON_MISSION_ID: '' })).code, 64);
+    for (const argv of [['done'], ['--summary', 'All in.'], ['finished', '--summary', 'All in.'], ['done', '--summary', ' '], ['m2', 'done', '--summary', 'All in.']]) {
+      assert.equal((await cli(base, ['mission', 'report', ...argv], { TIMON_MISSION_ID: 'm1' })).code, 64, argv.join(' '));
+    }
+    assert.equal(seen.length, 0);
+
+    await session(base, [report], false, { TIMON_MISSION_ID: 'm1' });
+    const run = await cli(base, ['mission', 'report', body.outcome, '--summary', body.summary], { TIMON_MISSION_ID: 'm1' });
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(seen.filter((x) => x.method === 'POST').map((x) => [x.url, x.body]), [
+      ['/api/missions/m1/report', body], ['/api/missions/m1/report', body],
+    ]);
+  });
+});
+
 test('timon mission permission-mode get|set take the routes of mission_permission_mode_*', async () => {
   await withDaemon(async (base, seen) => {
     assert.equal((await cli(base, ['mission', 'permission-mode', 'get', 'm 1'])).code, 0);
@@ -969,5 +1008,25 @@ test('set-role: project_set_role and `timon project set-role` send force only wh
     assert.match(unknown.out, /usage: timon project set-role/);
     assert.equal((await cli(base, ['project', 'set-role', 'demo', 'research', 'researcher', 'extra'])).code, 64);
     assert.ok(!seen.some((x) => x.method === 'PATCH'), 'a refused command sends nothing');
+  });
+});
+
+test('set-role: the CLI sends `mcp_servers` only when --mcp-servers is given, an empty value clears them', async () => {
+  await withDaemon(async (base, seen) => {
+    const setRole = async (...flags: string[]): Promise<{ code: number | null; body: unknown }> => {
+      seen.length = 0;
+      const { code } = await cli(base, ['project', 'set-role', 'demo', 'research', 'researcher', ...flags]);
+      return { code, body: seen.find((x) => x.method === 'PATCH' && x.url === '/api/projects/demo/roles/research')?.body };
+    };
+    const sent = (mcp_servers: string[]) => ({ code: 0, body: { agent: 'researcher', mcp_servers } });
+
+    assert.deepEqual(await setRole(), { code: 0, body: { agent: 'researcher' } });
+    assert.deepEqual(await setRole('--mcp-servers', 'notes, docs'), sent(['notes', 'docs']));
+    assert.deepEqual(await setRole('--mcp-servers', 'notes', '--mcp-servers=docs'), sent(['notes', 'docs']));
+    assert.deepEqual(await setRole('--mcp-servers', ''), sent([]));
+    assert.deepEqual(await setRole('--mcp-servers='), sent([]));
+    // What Windows PowerShell 5.1 makes of `--mcp-servers ""`: refused, not taken for "keep them".
+    assert.deepEqual(await setRole('--mcp-servers'), { code: 64, body: undefined });
+    assert.deepEqual(await setRole('--mcp-servers', '--force'), { code: 64, body: undefined });
   });
 });

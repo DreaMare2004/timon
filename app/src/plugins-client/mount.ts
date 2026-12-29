@@ -10,7 +10,6 @@
 
 import {
   isLayoutSurfaceAllowed,
-  isModuleExplicitlyOn,
   isModuleOn,
   isThemeSurfaceAllowed,
   isZoneVisible,
@@ -18,8 +17,6 @@ import {
   type Capabilities,
 } from '@/lib/capabilities';
 import { register } from '@/lib/plugin-host/slots';
-import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
-import { activeMachineId } from '@/lib/machines/machine-storage';
 import { createClientRealtime } from '@/lib/plugin-host/realtime';
 import { grantClientPermissions } from '@/lib/plugin-host/plugin-permissions';
 import { BUNDLED_CLIENT_PLUGINS } from './index';
@@ -29,10 +26,8 @@ import { UI_THEME_MODULE } from './ui-theme';
 
 export function mountBundledClients(caps: Capabilities | null, plugins: readonly BundledClientPlugin[] = BUNDLED_CLIENT_PLUGINS): () => void {
   const disposers: Array<() => void> = [];
-  const remote = activeMachineId() !== LOCAL_MACHINE_ID;
   for (const plugin of plugins) {
-    const on = plugin.anchoredLocally ? remote || isModuleExplicitlyOn(caps, plugin.module) : isModuleOn(caps, plugin.module);
-    if (!on) continue;
+    if (!isModuleOn(caps, plugin.module)) continue;
     // The product palette is a theme like any other: a viewer whose theme
     // surfaces are restricted must be able to leave the `theme` slot empty,
     // exactly as it stays empty when the module is switched off. Same

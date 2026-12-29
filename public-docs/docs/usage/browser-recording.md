@@ -5,7 +5,7 @@ sidebar_position: 3.2
 
 Show an agent how to do something on a website once, and it learns to do it again. You record what you do in the [built-in browser](missions.md#the-built-in-browser), check the recorded steps, then press **Learn**: an agent turns the recording into a [skill](agents.md#skills) that replays the flow with its browser tools. Give that skill to an agent, and ask it to run the flow whenever you need, or on a schedule.
 
-Recording works wherever the built-in browser runs: in the desktop app on Windows, macOS and Linux, and from a web browser or the installed web app on your phone while the desktop app is running. It is provided by the **Browser recording** plugin, on by default (**Settings → Plugins**); the Lite preset leaves it off.
+Recording works wherever the built-in browser runs: in the desktop app on Windows, macOS and Linux, and from a web browser or the installed web app on your phone while the desktop app is running. It is provided by the **Browser recording** plugin, on by default (**Settings → Plugins**); the Lite preset leaves it off. You can uninstall it there and reinstall it later: your recordings and the skills learned from them are kept.
 
 ## Record
 

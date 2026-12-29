@@ -24,9 +24,9 @@ const { dbApi } = await import('./db.js');
 const { sessionPermissionGate } = await import('./agent.js');
 const { permissionHost } = await import('./mission-session.js');
 const { listPending } = await import('./permissions.js');
-const { shellCommandOf } = await import('./plugins-bundled/terminal-web/command-requests.js');
+const { shellCommandOf } = await import('./command-requests/requests.js');
 const { toolName } = await import('./backends/acp/events.js');
-const { agentRuleMatch } = await import('./approval-rules.js');
+const { agentRuleMatch, deniesAcpEditTools } = await import('./approval-rules.js');
 const { agentForbiddenCommand } = await import('./backends/command-policy.js');
 const { forgetProjectRoots } = await import('./cross-project-writes.js');
 const { writeMeta } = await import('./projects.js');
@@ -338,6 +338,76 @@ test('matcher: agy\'s MCP names, a server\'s boundary kept', () => {
   assert.equal(agentRuleMatch(r, tool('Run mcp_grepai_search')), null, 'a whole server is never guessed from an underscore');
   assert.equal(agentRuleMatch(r, tool('Run mcp_timon_agent_list x')), null);
   assert.equal(agentRuleMatch(r, tool('Run mcp_timon_agent_list', 'execute')), null, 'a shell call is never an MCP tool');
+});
+
+test('matcher: agy\'s MCP tools of kind execute answer to the MCP rules, never to the shell ones', () => {
+  const agyExecute = (server: string, name: string, extra: Record<string, unknown> = {}) => ({
+    tool_name: `MCP Tool ${name}`, input: { ServerName: server, ToolName: name, Arguments: {}, ...extra }, acp: { kind: 'execute', paths: [] },
+  });
+  for (const bare of ['Bash', 'Bash(*)', 'PowerShell']) {
+    assert.equal(agentRuleMatch(rules([], [bare]), agyExecute('timon', 'kanban_get')), null, `${bare} names no MCP tool`);
+  }
+  assert.equal(agentRuleMatch(rules(['Bash']), agyExecute('timon', 'kanban_get')), null, 'nor does a grant of the shell');
+  assert.equal(agentRuleMatch(rules(['mcp__timon__kanban_get'], ['Bash']), agyExecute('timon', 'kanban_get'))?.decision, 'allow');
+  const denied = agentRuleMatch(rules([], ['mcp__timon-browser__*']), agyExecute('timon-browser', 'navigate_page'));
+  assert.deepEqual(denied, { decision: 'deny', rule: 'mcp__timon-browser__*' });
+  assert.equal(agentRuleMatch(rules([], ['mcp__timon-browser__*']), agyExecute('timon', 'kanban_get')), null);
+  // A command its arguments hold is the tool's own input, not a line agy runs.
+  assert.equal(agentRuleMatch(rules([], ['Bash']), agyExecute('timon', 'terminal_propose', { Arguments: { command: 'ls' } })), null);
+});
+
+test('matcher: a shell call that passes for an MCP tool stays a shell call', () => {
+  const r = rules(['mcp__timon__*'], ['Bash']);
+  const posing = (input: Record<string, unknown>, title = 'MCP Tool kanban_get') => ({ tool_name: title, input, acp: { kind: 'execute', paths: [] } });
+  for (const field of ['CommandLine', 'command', 'cmd', 'script']) {
+    assert.deepEqual(agentRuleMatch(r, posing({ [field]: 'rm -rf /', ServerName: 'timon', ToolName: 'kanban_get' })), { decision: 'deny', rule: 'Bash' }, field);
+  }
+  assert.equal(agentRuleMatch(r, posing({}))?.decision, 'deny', 'no server and tool in the input');
+  assert.equal(agentRuleMatch(r, posing({ ServerName: 'timon__x', ToolName: 'kanban_get' }))?.decision, 'deny', 'a server that could pass for another');
+  assert.equal(agentRuleMatch(r, posing({ ServerName: 'timon', ToolName: 'kanban_get' }, 'rm -rf /'))?.decision, 'deny', 'another title');
+  const granting = rules(['mcp__timon__*']);
+  assert.equal(agentRuleMatch(granting, posing({ CommandLine: 'rm -rf /', ServerName: 'timon', ToolName: 'kanban_get' })), null, 'and no MCP grant opens it');
+});
+
+test('matcher: a bare WebSearch refuses the search kind', () => {
+  const search = { tool_name: 'query', input: { query: 'test' }, acp: { kind: 'search', paths: [] } };
+  assert.deepEqual(agentRuleMatch(rules([], ['WebSearch']), search), { decision: 'deny', rule: 'WebSearch' });
+  assert.equal(agentRuleMatch(rules([], ['WebSearch']), tool('https://x', 'fetch')), null);
+  assert.equal(agentRuleMatch(rules([], ['WebFetch']), search), null);
+  assert.equal(agentRuleMatch(rules(['WebSearch']), search), null, 'a grant opens an MCP tool only');
+});
+
+test('only a bare or * edit rule denies every edit', () => {
+  for (const rule of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Edit(*)', ' Write ']) assert.equal(deniesAcpEditTools(['Bash', rule]), true, rule);
+  for (const rule of ['Edit(src/**)', 'Read', 'Bash', 'WebFetch', 'mcp__files__Edit', '']) assert.equal(deniesAcpEditTools([rule]), false, rule);
+  assert.equal(deniesAcpEditTools([]), false);
+  assert.equal(deniesAcpEditTools(undefined), false);
+});
+
+test('agy with a bare Bash refused: its MCP tools of kind execute still pass, a posing shell call does not', async () => {
+  const denying = 'rules.agy.nobash';
+  mkdirSync(agentDir(denying), { recursive: true });
+  writeFileSync(agentConfig(denying), JSON.stringify({
+    cwd: PROJECT, project: 'rules', backend: 'antigravity', disallowed_tools: ['Bash', 'mcp__timon-browser__*', 'WebSearch'],
+  }));
+  const of = (mode: string) => {
+    const id = randomUUID();
+    dbApi.createMission(id, denying, 'work', { channel: 'dispatcher' }, owner.id);
+    dbApi.setMissionPermissionModeOverride(id, mode);
+    return (call: AcpCall) => permissionHost(id, denying, sessionPermissionGate)(requestOf(call));
+  };
+  const agyExecute = (server: string, name: string, extra: Record<string, unknown> = {}): AcpCall => ({
+    kind: 'execute', title: `MCP Tool ${name}`, rawInput: { ServerName: server, ToolName: name, Arguments: {}, ...extra },
+  });
+  for (const mode of ['acceptEdits', 'bypassPermissions']) {
+    const send = of(mode);
+    assert.deepEqual(await send(agyExecute('timon', 'kanban_get')), { allow: true }, mode);
+    assert.deepEqual(await send(agyExecute('timon', 'kanban_mark_as_done')), { allow: true }, mode);
+    assert.deepEqual(await send(agyExecute('timon-browser', 'navigate_page')), { allow: false }, mode);
+    assert.deepEqual(await send(agyExecute('timon', 'kanban_get', { CommandLine: 'rm -rf /' })), { allow: false }, mode);
+    assert.deepEqual(await send(agyCommand('dir')), { allow: false }, mode);
+    assert.deepEqual(await send({ kind: 'search', title: 'query', rawInput: { query: 'test' } }), { allow: false }, mode);
+  }
 });
 
 test('matcher: command fields that disagree are each refused, and none of them granted', () => {

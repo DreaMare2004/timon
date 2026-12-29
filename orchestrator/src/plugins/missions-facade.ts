@@ -45,6 +45,7 @@ export type {
   PluginMissionFork, PluginMissionSearchFilter, PluginMissionSearchResult, PluginStopScope,
   PluginStopReport, PluginTraceOptions, PluginMissionSpawnOverrides,
 } from './sdk-contract/missions.js';
+import type { PluginMissionLineage, PluginMissionLineageOptions } from './sdk-contract/lineage.js';
 
 export class PluginMissionError extends Error {
   constructor(readonly code: PluginMissionErrorCode, message: string = code) {
@@ -94,6 +95,8 @@ export type ScopedMissionControl = {
   stopScope(scope: PluginStopScope): Promise<PluginStopReport>;
   /** Renames a mission as a human would (`manual`, never overwritten); `null` clears it. */
   rename(missionId: string, title: string | null): Promise<{ title: string | null }>;
+  /** `undefined` for a mission the caller may not see (`lineage.ts`). */
+  lineage(missionId: string, opts?: PluginMissionLineageOptions): Promise<PluginMissionLineage | undefined>;
   traces: { get(id: string, opts?: PluginTraceOptions): Promise<unknown | undefined> };
 };
 
@@ -105,6 +108,8 @@ export type MissionControlCallerScope = {
   viewer: DbViewer | null;
   /** The manifest declares `missions:transcript`. */
   transcript: boolean;
+  /** Projects a job reads on the board beyond its own tasks (`grantedKanbanProjects`). */
+  projects?: readonly string[];
 };
 
 /**
@@ -395,6 +400,18 @@ export function missionControlFor(scope: MissionControlCallerScope): ScopedMissi
       } catch (err) {
         if (err instanceof UnknownScopeError) throw new PluginMissionError('not_found', err.message);
         throw new PluginMissionError('failed', (err as Error).message);
+      }
+    },
+
+    async lineage(missionId, opts) {
+      const reader = actor();
+      if (typeof missionId !== 'string' || !missionId) throw new PluginMissionError('invalid', 'a mission id is required');
+      const { LineageInputError, missionLineage } = await import('./lineage.js');
+      try {
+        return missionLineage({ viewer: reader, projects: scope.projects ?? [], transcript: scope.transcript }, missionId, opts);
+      } catch (err) {
+        if (err instanceof LineageInputError) throw new PluginMissionError('invalid', err.message);
+        throw err;
       }
     },
 

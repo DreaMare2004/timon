@@ -220,7 +220,10 @@ test('a new permission clears stale permission cards, not an agent card of the s
 
 test('the lifecycle of an agent card: defaults, TTL fallback and refusals', async () => {
   const now = 1_000_000;
-  const { notifyLifecycle, NOTIFY_DEFAULT_TTL_MIN, NOTIFY_BACKSTOP_TTL_MIN } = await import('./plugins-bundled/notifications/routes.js');
+  const { systemApi } = await import('../tests/helpers/system-api.js');
+  const { useTimon: useCentre } = await import('../../plugins/notifications/src/timon.js');
+  useCentre(await systemApi('notifications'));
+  const { notifyLifecycle, NOTIFY_DEFAULT_TTL_MIN, NOTIFY_BACKSTOP_TTL_MIN } = await import('../../plugins/notifications/src/routes.js');
   const backstop = now + NOTIFY_BACKSTOP_TTL_MIN * 60_000;
   const link = { taskId: null, missionId: 'm1' };
   assert.deepEqual(

@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CATALOG_COLUMN, READING_COLUMN } from './column';
+import * as column from './column';
+
+const { AREA_COLUMN } = column;
 
 const COMPONENTS = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROOTS = ['plugins-area', 'marketplace', 'plugin-page'];
@@ -39,9 +41,10 @@ test('the guard sees a width of its own', () => {
   assert.deepEqual(offenders('<p className="max-w-[62ch] px-4">\n<DialogContent className="max-w-[760px]">'), []);
 });
 
-test('both columns share their margin, and the scroll keeps the scrollbar its room', () => {
-  const margin = (column: string): string => column.split(' ').filter((name) => !name.startsWith('max-w-')).join(' ');
-  assert.equal(margin(CATALOG_COLUMN), margin(READING_COLUMN));
+test('one column for every view, item pages included, and the scroll keeps the scrollbar its room', () => {
+  assert.match(AREA_COLUMN, /max-w-\[1240px\]/);
+  const columns = Object.values(column).filter((value) => value.includes('max-w-['));
+  assert.deepEqual(columns, [AREA_COLUMN]);
   const shell = readFileSync(join(COMPONENTS, 'plugins-area', 'shell.tsx'), 'utf8');
   assert.match(shell, /AREA_SCROLL/);
 });

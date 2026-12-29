@@ -1,0 +1,46 @@
+{
+  "bots": {
+    "back": "Wstecz",
+    "botMenu": "Menu {name}",
+    "teamMenu": "Menu zespołu {team}",
+    "noTeamYet": "Brak zespołów: utwórz zespół na pasku poniżej.",
+    "teamEmpty": "Brak TIM-ów: przenieś tu TIM-a z jego menu.",
+    "noMatch": "Żaden TIM nie pasuje.",
+    "search": "Szukaj",
+    "clearSearch": "Wyczyść wyszukiwanie",
+    "noTeam": "Bez zespołu",
+    "newTeam": "Nowy zespół",
+    "renameTeam": "Zmień nazwę zespołu",
+    "deleteTeam": "Usuń zespół",
+    "teamName": "Nazwa",
+    "create": "Utwórz",
+    "save": "Zapisz",
+    "teamCreated": "Utworzono zespół",
+    "teamRenamed": "Zapisano zespół",
+    "teamDeleted": "Usunięto zespół „{team}” — jego TIM-y pozostały, teraz bez zespołu",
+    "teamsExplain": "TIM-y z tego samego zespołu mogą ze sobą rozmawiać; TIM-y z różnych zespołów — nie.",
+    "moveToTeam": "Przenieś do zespołu",
+    "leaveTeam": "Opuść zespół",
+    "forbidden": "Twoje konto nie może zmieniać zespołów.",
+    "daemonUnreachable": "Timon jest nieosiągalny.",
+    "writeFailed": "Zmiana została odrzucona.",
+    "newBot": "Nowy TIM",
+    "emptyNoBots": "Brak TIM-ów. Utwórz TIM-a, a potem rozmawiaj z nim tutaj.",
+    "talksWithTeam": "{bot} jest w zespole {team}: rozmawia tylko z TIM-ami tego zespołu.",
+    "talksWithAll": "{bot} nie należy do zespołu: może rozmawiać z każdym TIM-em.",
+    "crossTeamRefused": "Odmówiono: {from} i {to} nie są w tym samym zespole.",
+    "emptyTitle": "Wybierz TIM-a po lewej, aby z nim rozmawiać.",
+    "showRail": "Pokaż listę TIM-ów",
+    "expandProject": "Pokaż agentów projektu {project}",
+    "collapseProject": "Zwiń agentów projektu {project}"
+  },
+  "nav": {
+    "bots": "TIMs"
+  },
+  "widgetCatalog": {
+    "botsRail": {
+      "title": "TIMs",
+      "description": "Twoje TIM-y i agenci projektów pogrupowani według zespołów i projektów: wybierz jednego, aby otworzyć jego czat."
+    }
+  }
+}

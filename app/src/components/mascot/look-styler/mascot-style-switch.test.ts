@@ -1,7 +1,6 @@
 /**
  * The onboarding's 3D / 2D switch: it is the preference of Settings →
- * Appearance → Mascot style (a choice in one shows in the other), it sits in
- * the configurator's header of the onboarding's panel, and without WebGL2 it
+ * Appearance → Mascot style (a choice in one shows in the other), and without WebGL2 it
  * shows 2D, cannot be changed and says why.
  */
 import assert from 'node:assert/strict';
@@ -134,17 +133,4 @@ test('without WebGL2 the switch shows 2D, is disabled and says why, and stores n
   await w.act(async () => { option('2d').click(); await settle(); });
   assert.equal(w.requests.filter((r) => r.method === 'PUT').length, 0, 'nothing stored');
   assert.equal(mascotStylePref().get(), '3d', 'the stored choice is kept for a browser that can draw 3D');
-});
-
-test('the onboarding\'s look panel paints the switch above the configurator', async (t) => {
-  const { resetSlotsForTests } = await import('@/lib/plugin-host/slots');
-  const { LookStylerPanel } = await import('@/components/onboarding/agent/look-styler-panel');
-  const { defaultLookFor } = await import('../agent-look');
-  resetSlotsForTests();
-  const w = await mount(t, { webgl2: true });
-  await w.render(React.createElement(LookStylerPanel, {
-    open: true, name: 'Nova', role: 'coder', look: defaultLookFor('coder'), onChange: () => {}, onClose: () => {},
-  }));
-  await w.act(settle);
-  assert.ok(w.document.querySelector('[data-look-styler-header] [data-mascot-style-switch]'), 'in the configurator\'s header');
 });

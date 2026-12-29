@@ -215,6 +215,7 @@ function outcomeText(result) {
       return `ok — the endpoint answers and accepts the key (HTTP ${result.status})${models.length ? `\nmodels: ${models.join(', ')}` : ''}`;
     }
     case 'key-refused': return `key refused — the endpoint answers but refuses the key (HTTP ${result.status})`;
+    case 'management-key': return 'management key — this key only manages other keys and cannot run a model; create a regular API key and use that one';
     case 'unreachable': return 'unreachable — nothing answers at this address';
     case 'unexpected-status': return `unexpected status — the endpoint answers (HTTP ${result.status}), the key could not be checked`;
     default: return 'unknown result';

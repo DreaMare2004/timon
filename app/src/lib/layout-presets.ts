@@ -3,7 +3,7 @@
  *
  * A view does not keep its arrangement in a single row: `widget-host` writes
  * `<key>.widgets`, the chat's rails `<key>.columns`, the nav `<key>.nav`, and
- * any plugin may open its own (`plugins-client/workflows` already did). A
+ * any plugin may open its own (the workflow builder already did). A
  * preset is therefore a *photograph of the family*, not of one value — see
  * `docs/LAYOUT-PRESETS.md`.
  *

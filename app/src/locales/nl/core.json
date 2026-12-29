@@ -1,13 +1,12 @@
 {
   "apps": {
-    "loadFailed": "De connectors konden niet worden geladen. Controleer of Timon draait en herlaad de pagina.",
-    "footer": "Elke connector is een externe MCP-server van de uitgever, die ontvangt wat je agents ernaar sturen. Alleen de agents die je kiest, krijgen hem. Agents op een backend die alleen lokale MCP-servers laadt, slaan externe connectors over.",
     "status": {
       "connected": "Gekoppeld",
       "blocked": "Naam bezet"
     },
     "action": {
-      "connect": "Koppelen",      "disconnect": "Ontkoppelen"
+      "connect": "Koppelen",
+      "disconnect": "Ontkoppelen"
     },
     "details": {
       "status": {
@@ -227,45 +226,71 @@
     "workspaceSaved": "Werkruimte {name} opgeslagen",
     "workspaceDeleted": "Werkruimte {name} verwijderd"
   },
-  "agentsActions": {"createWorkspace": "Werkruimte aanmaken"},
-  "agentsWheel": {"label": "Een werkruimte kiezen", "all": "Alle werkruimtes", "card": "{name}: {projects, plural, one {# project} other {# projecten}}, {agents, plural, one {# agent} other {# agents}}", "projects": "{count, plural, one {# project} other {# projecten}}", "agents": "{count, plural, one {# agent} other {# agents}}", "edit": "{name} bewerken", "fold": "Werkruimtekaarten inklappen", "unfold": "Werkruimtekaarten tonen", "unfoldNamed": "{name}: werkruimtekaarten tonen"},
-  "agentsArrangement": {"label": "Canvasindeling", "free": "Vrije constellatie", "circle": "Cirkel", "line": "Lijn", "orgChart": "Organogram", "back": "{name}: kies opnieuw om terug te gaan naar {fallback}"},
-  "agentsMobile": {"all": "Alle", "menu": "Opties", "help": "Help", "workspace": "Werkruimte: {name}. Een andere kiezen", "close": "Sluiten", "expandWorkspaces": "Pagina Werkruimtes openen", "collapseWorkspaces": "Terug naar het werkruimtewiel", "carousel": "carrousel", "slide": "kaart", "slidePosition": "{index} van {count}"},
-  "agentsSearch": {"label": "Een agent zoeken", "placeholder": "Naam, project of workspace", "results": "Overeenkomende agents", "empty": "Geen agent komt overeen", "working": "Aan het werk", "needsYou": "Wacht op jou", "resting": "In rust"},
-  "agentsHelp": {"searchCanvas": "Druk op F3, Ctrl+F, Ctrl+K of / om een agent te zoeken (Cmd op een Mac).", "searchProjects": "Druk op F3, Ctrl+F, Ctrl+K of / om in de projecten te zoeken (Cmd op een Mac).", "workspaceWheel": "Kies een werkruimte door de kaarten onderaan te draaien (scrollwiel, slepen, pijltjestoetsen) of er een aan te klikken; hun pijl klapt ze in.", "workspaceMenu": "Rechtsklik op een werkruimte om haar kleur te wijzigen, haar te hernoemen of alleen haar te tonen.", "emptyWorkspace": "Een lege werkruimte verschijnt als een draaiende globe.", "label": "Hulp bij de Agents-pagina", "title": "Zo werkt deze pagina", "workspace": "Een werkruimte groepeert projecten.", "workspaceLead": "De leidende agent van een werkruimte coördineert de projecten.", "project": "Een project heeft één of meer agents.", "projectLead": "De orchestrator van een project coördineert de agents.", "free": "Een agent kan vrij zijn, zonder project.", "main": "Een agent zonder leidinggevende rapporteert aan de hoofdorchestrator.", "drag": "Sleep een agent op een andere node om hem te koppelen.", "menuCanvas": "Rechtsklik op een node of de achtergrond voor acties.", "menu": "Rechtsklik op de achtergrond, of gebruik +, voor acties.", "diagram": "Een werkruimte bevat twee projecten en hun agents; een vrije agent staat erbuiten.", "diagramWorkspace": "Werkruimte", "diagramProject": "Project", "diagramAgents": "Agents", "diagramFree": "Vrije agent"},
-  "vaultNotConfigured": "Kies je vault in Instellingen om je notities te tonen.",
-  "bots": {
-    "back": "Terug",
-    "botMenu": "Menu van {name}",
-    "teamMenu": "Menu van het team {team}",
-    "noTeamYet": "Nog geen team: maak er een via de balk hieronder.",
-    "teamEmpty": "Nog geen TIM: verplaats er een hierheen via zijn menu.",
-    "noMatch": "Geen TIM gevonden.",
-    "search": "Zoeken",
-    "clearSearch": "Zoekopdracht wissen",
-    "noTeam": "Geen team",
-    "newTeam": "Nieuw team",
-    "renameTeam": "Team hernoemen",
-    "deleteTeam": "Team verwijderen",
-    "teamName": "Naam",
-    "create": "Aanmaken",
-    "save": "Opslaan",
-    "teamCreated": "Team aangemaakt",
-    "teamRenamed": "Team opgeslagen",
-    "teamDeleted": "Team ‘{team}’ verwijderd — de TIMs blijven, nu zonder team",
-    "teamsExplain": "TIMs van hetzelfde team mogen met elkaar praten; TIMs van verschillende teams niet.",
-    "moveToTeam": "Naar een team verplaatsen",
-    "leaveTeam": "Team verlaten",
-    "forbidden": "Je account mag teams niet wijzigen.",
-    "daemonUnreachable": "Timon is niet bereikbaar.",
-    "writeFailed": "De wijziging is geweigerd.",
-    "newBot": "Nieuwe TIM",
-    "emptyNoBots": "Nog geen TIM. Maak er een en praat er hier mee.",
-    "talksWithTeam": "{bot} zit in team {team}: hij praat alleen met TIMs van dat team.",
-    "talksWithAll": "{bot} zit in geen team: hij kan met elke TIM praten.",
-    "crossTeamRefused": "Geweigerd: {from} en {to} zitten niet in hetzelfde team.",
-    "emptyTitle": "Kies links een TIM om ermee te praten.",
-    "showRail": "TIM-lijst tonen"
+  "agentsActions": {
+    "createWorkspace": "Werkruimte aanmaken"
+  },
+  "agentsWheel": {
+    "label": "Een werkruimte kiezen",
+    "all": "Alle werkruimtes",
+    "card": "{name}: {projects, plural, one {# project} other {# projecten}}, {agents, plural, one {# agent} other {# agents}}",
+    "projects": "{count, plural, one {# project} other {# projecten}}",
+    "agents": "{count, plural, one {# agent} other {# agents}}",
+    "edit": "{name} bewerken",
+    "fold": "Werkruimtekaarten inklappen",
+    "unfold": "Werkruimtekaarten tonen",
+    "unfoldNamed": "{name}: werkruimtekaarten tonen"
+  },
+  "agentsArrangement": {
+    "label": "Canvasindeling",
+    "free": "Vrije constellatie",
+    "circle": "Cirkel",
+    "line": "Lijn",
+    "orgChart": "Organogram",
+    "back": "{name}: kies opnieuw om terug te gaan naar {fallback}"
+  },
+  "agentsMobile": {
+    "all": "Alle",
+    "menu": "Opties",
+    "help": "Help",
+    "workspace": "Werkruimte: {name}. Een andere kiezen",
+    "close": "Sluiten",
+    "expandWorkspaces": "Pagina Werkruimtes openen",
+    "collapseWorkspaces": "Terug naar het werkruimtewiel",
+    "carousel": "carrousel",
+    "slide": "kaart",
+    "slidePosition": "{index} van {count}"
+  },
+  "agentsSearch": {
+    "label": "Een agent zoeken",
+    "placeholder": "Naam, project of workspace",
+    "results": "Overeenkomende agents",
+    "empty": "Geen agent komt overeen",
+    "working": "Aan het werk",
+    "needsYou": "Wacht op jou",
+    "resting": "In rust"
+  },
+  "agentsHelp": {
+    "searchCanvas": "Druk op F3, Ctrl+F, Ctrl+K of / om een agent te zoeken (Cmd op een Mac).",
+    "searchProjects": "Druk op F3, Ctrl+F, Ctrl+K of / om in de projecten te zoeken (Cmd op een Mac).",
+    "workspaceWheel": "Kies een werkruimte door de kaarten onderaan te draaien (scrollwiel, slepen, pijltjestoetsen) of er een aan te klikken; hun pijl klapt ze in.",
+    "workspaceMenu": "Rechtsklik op een werkruimte om haar kleur te wijzigen, haar te hernoemen of alleen haar te tonen.",
+    "emptyWorkspace": "Een lege werkruimte verschijnt als een draaiende globe.",
+    "label": "Hulp bij de Agents-pagina",
+    "title": "Zo werkt deze pagina",
+    "workspace": "Een werkruimte groepeert projecten.",
+    "workspaceLead": "De leidende agent van een werkruimte coördineert de projecten.",
+    "project": "Een project heeft één of meer agents.",
+    "projectLead": "De orchestrator van een project coördineert de agents.",
+    "free": "Een agent kan vrij zijn, zonder project.",
+    "main": "Een agent zonder leidinggevende rapporteert aan de hoofdorchestrator.",
+    "drag": "Sleep een agent op een andere node om hem te koppelen.",
+    "menuCanvas": "Rechtsklik op een node of de achtergrond voor acties.",
+    "menu": "Rechtsklik op de achtergrond, of gebruik +, voor acties.",
+    "diagram": "Een werkruimte bevat twee projecten en hun agents; een vrije agent staat erbuiten.",
+    "diagramWorkspace": "Werkruimte",
+    "diagramProject": "Project",
+    "diagramAgents": "Agents",
+    "diagramFree": "Vrije agent"
   },
   "workingAgents": {
     "options": "Opties voor werkende agents",
@@ -294,18 +319,14 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agents",
-    "bots": "TIMs",
     "multichat": "Multichat",
-    "projects": "Projecten",
     "kanban": "Kanban",
     "git": "Git",
     "routines": "Routines",
     "triggers": "Triggers",
     "workflows": "Workflows",
     "memory": "Geheugen",
-    "dreams": "Dromen",
     "settings": "Instellingen",
     "stats": "Statistieken",
     "missions": "Missies",
@@ -344,161 +365,18 @@
     }
   },
   "workflows": {
-    "agent": "Sturende agent",
-    "agentHint": "Een bestaande agent: hij antwoordt in de chat van het canvas en wordt bij elke run gewekt.",
-    "agentRequired": "Kies de agent die deze workflow stuurt.",
-    "noAgent": "Geen agent toegewezen",
-    "agentSaveError": "De agent kon niet worden gewijzigd.",
-    "runNeedsAgent": "Wijs in Instellingen een sturende agent toe voordat je de workflow uitvoert.",
-    "runNeedsPublish": "Publiceer de workflow om een versie uit te voeren.",
-    "issuesTitle": "De workflow kan nog niet draaien.",
-    "issuesHint": "Herstel de nodes hieronder en publiceer of start opnieuw.",
-    "triggerNativeHint": "Deze node is een native trigger: zijn logboek, limiet en filter staan op de pagina Triggers.",
-    "regenerateSecret": "Ondertekeningsgeheim opnieuw genereren",
-    "secretShownOnce": "Ondertekeningsgeheim, eenmalig getoond: geef het aan de afzender.",
-    "secretError": "Het geheim kon niet opnieuw worden gegenereerd.",
-    "title": "Workflows",
-    "description": "Autonome agentflows bouwen, uitvoeren en inspecteren.",
-    "new": "Nieuwe workflow",
-    "createTitle": "Nieuwe workflow",
-    "create": "Aanmaken",
-    "name": "Naam",
-    "slug": "Slug van de workflow",
-    "slugHint": "Kleine letters, cijfers, punten, streepjes en underscores.",
-    "creating": "Aanmaken…",
-    "createError": "De workflow kon niet worden aangemaakt.",
-    "notFound": "Deze workflow bestaat niet.",
-    "backToList": "Terug naar de workflows",
-    "emptyTitle": "Nog geen workflow",
-    "emptyHint": "Een workflow is een graaf van triggers, agents en voorwaarden. Teken er een, publiceer hem, en elke run toont wat elke agent heeft gedaan.",
-    "neverRun": "Nooit uitgevoerd",
-    "runCount": "{n, plural, one {# run} other {# runs}}",
-    "draftOnly": "Concept",
-    "enabled": "Ingeschakeld",
-    "disabled": "Uitgeschakeld",
-    "add": "Toevoegen",
-    "nodeCount": "{n, plural, one {# node} other {# nodes}}",
-    "label": "Label",
-    "deleteNode": "Node verwijderen",
-    "identityRef": "Bestaande agent",
-    "identityInline": "Ingebedde identiteit",
-    "agentRef": "Agent",
-    "agentRefHint": "Zijn config.json en systeemprompt worden bij het uitvoeren gelezen; de instellingen hieronder overschrijven ze.",
-    "inline": "Ingebedde identiteit",
-    "instructions": "Instructies",
-    "instructionsHint": "Systeemprompt van de tijdelijke agent die bij het publiceren wordt aangemaakt.",
-    "model": "Model",
-    "modelInheritRef": "Het model van de verwezen agent",
-    "modelInheritPilot": "Het model van de missie die de workflow uitvoert",
-    "reasoning": "Redeneren",
-    "permissionMode": "Toestemmingsmodus",
-    "inherit": "Overnemen",
-    "skills": "Skills",
-    "mcpServers": "MCP-servers",
-    "allowedTools": "Tools",
-    "allowedToolsHint": "Toolnamen of patronen gescheiden door komma's, samengevoegd met de eigen lijst van de agent.",
-    "noCatalogue": "Nog niets in de catalogus.",
-    "filter": "Filteren…",
-    "execution": "Uitvoering",
-    "inputHint": "Briefing voor de agent. Sjablonen: '{{input.x}}', '{{vars.x}}', '{{nodes.<id>.output}}'.",
-    "routesHint": "Extra uitvoerpoorten die de agent kan kiezen met een ```json timon:output-blok ('{ \"route\": \"…\" }').",
-    "headersHint": "Een geheim uit de kluis hoort als '{{secrets.NAME}}' in een headerwaarde, nooit in de URL of de body.",
-    "allowPrivateNetworkHint": "Laat het verzoek deze machine, het lokale netwerk of Tailscale bereiken. Alleen de workflow van een beheerder mag dit inschakelen.",
-    "completionHint": "turn: de node eindigt bij het eerste beurtresultaat. explicit: de agent roept `timon workflow node done` aan.",
-    "triggerState": "Trigger",
-    "triggerNotArmed": "Wordt bij het publiceren aangemaakt. Publiceer de workflow om zijn native trigger te krijgen.",
-    "webhookHint": "Stuur met POST een JSON-body naar deze native route, ondertekend met zijn geheim (standaard Standard Webhooks).",
-    "copied": "Gekopieerd",
-    "nextRun": "Volgende run",
-    "lastRun": "Laatste run",
-    "nativeStartedBy": "Gestart door deze native triggers:",
-    "nativeNone": "Geen native trigger start deze node. Voeg de actie ‘Een workflow uitvoeren’ toe aan een trigger:",
-    "nativeOpen": "Triggers openen",
-    "nativeDisabled": "uit",
-    "connections": "Verbindingen",
-    "noConnections": "Nog niet verbonden. Sleep van een poort naar een andere node.",
-    "incoming": "Inkomend",
-    "outgoing": "Uitgaand",
-    "removeEdge": "Verbinding verwijderen",
-    "ports": "Poorten",
-    "edge": "Verbinding",
-    "condition": "Voorwaarde",
-    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
-    "conditionHint": "Optioneel. Paden, literals, == != < <= > >= contains matches exists, and / or / not.",
-    "loopEdge": "Lusverbinding",
-    "loopHint": "Elke keer dat deze verbinding wordt gevolgd, draaien het doel en de nodes erna opnieuw, tot het maximum aantal iteraties (hooguit 100).",
-    "maxIterations": "Max. iteraties",
-    "invalidJson": "Ongeldige JSON.",
-    "tidy": "Ordenen",
-    "variables": "Variabelen",
-    "variablesHint": "Beschikbaar als '{{vars.name}}' in elk sjabloon en elke voorwaarde.",
-    "noVariables": "Nog geen variabele.",
-    "addVariable": "Variabele toevoegen",
-    "settings": "Instellingen",
-    "settingsHint": "onError: fail stopt de run bij de eerste mislukte node; continue laat de andere takken afronden. overlap: wat een trigger doet terwijl een run nog actief is.",
-    "runs": "Runs",
-    "noRuns": "Nog geen run.",
-    "runVersion": "v{n} uitvoeren",
-    "neverPublished": "Niet gepubliceerd",
-    "runDraft": "Concept uitvoeren",
-    "publish": "Publiceren",
-    "published": "v{n} gepubliceerd",
-    "publishError": "De workflow kon niet worden gepubliceerd.",
-    "runError": "De run kon niet worden gestart.",
-    "deleteWorkflow": "Workflow verwijderen",
-    "deleteConfirm": "‘{name}’ met alle versies en runs verwijderen? Dit kan niet ongedaan worden gemaakt.",
-    "deleteError": "De workflow kon niet worden verwijderd.",
-    "save": {
-      "dirty": "Niet opgeslagen",
-      "saving": "Opslaan…",
-      "saved": "Opgeslagen",
-      "error": "Opslaan mislukt"
-    },
     "trace": "Trace",
     "allKinds": "Alle",
     "openChat": "Chat openen",
     "openTrace": "Trace openen",
-    "openRun": "Run openen",
-    "wholeRun": "Hele run",
     "loadOlder": "Oudere spans laden (nog {count})",
-    "spansTruncated": "De laatste {shown} van {total} spans worden getoond. Kies een missie om al haar spans te bekijken.",
-    "runSpansTruncated": "{shown} van de {total} spans van deze run worden getoond: de workflowstappen en de recentste andere.",
     "spansPruned": "De tijdlijn van deze missie ({count, plural, one {# span} other {# spans}}) is door de bewaartermijn verwijderd. Tools, fouten en duur worden nog geteld, en de gebeurtenissen zijn intact.",
     "rebuildSpans": "Tijdlijn opnieuw opbouwen",
     "rebuildFailed": "De tijdlijn kon niet opnieuw worden opgebouwd.",
-    "tracePruned": "{count, plural, one {# oudere span van deze trace is} other {# oudere spans van deze trace zijn}} door de bewaartermijn verwijderd. Kies een missie om haar tijdlijn opnieuw op te bouwen.",
     "noSpans": "Geen span vastgelegd.",
-    "traceWaiting": "Wachten op de eerste span…",
     "noPayload": "Geen payload.",
     "input": "Invoer",
     "output": "Uitvoer",
-    "run": "Run",
-    "draft": "concept",
-    "runNotFound": "Deze run bestaat niet.",
-    "backToBuilder": "Terug naar de editor",
-    "cancelRun": "Run annuleren",
-    "cancelConfirm": "Annuleren bevestigen",
-    "cancelError": "De run kon niet worden geannuleerd.",
-    "openInBuilder": "In de editor openen",
-    "noAgentNode": "Deze workflow heeft geen agentnode.",
-    "traceNotFound": "Deze trace bestaat niet.",
-    "backToMissions": "Missies",
-    "allMissions": "Alle missies",
-    "tasks": "Taken",
-    "messages": "Berichten",
-    "mode": {
-      "graph": "Graaf",
-      "agent": "Agent"
-    },
-    "status": {
-      "ok": "Voltooid",
-      "running": "Bezig",
-      "waiting": "Wacht",
-      "error": "Mislukt",
-      "cancelled": "Geannuleerd",
-      "skipped": "Overgeslagen",
-      "idle": "Inactief"
-    },
     "runStatus": {
       "pending": "In wachtrij",
       "running": "Bezig",
@@ -527,224 +405,7 @@
       "node": "Node",
       "workflow": "Workflow"
     },
-    "human": {
-      "title": "Wacht op jou",
-      "stale": "Deze vraag wacht niet meer."
-    },
-    "kpi": {
-      "missions": "Missies",
-      "tools": "Tools",
-      "errors": "Fouten",
-      "duration": "Duur",
-      "tokens": "Tokens",
-      "cost": "Kosten"
-    },
-    "facets": {
-      "agent": "Agent",
-      "instructions": "Instructies",
-      "noInstructions": "Nog geen instructies.",
-      "refInstructions": "Systeemprompt van @{agent} (system-prompt.md).",
-      "schedule": "Planning",
-      "noSchedule": "Geen planningstrigger.",
-      "triggers": "Triggers",
-      "noTriggers": "Geen trigger verbonden.",
-      "channels": "Kanalen",
-      "channelWorkflow": "Gestart door de workflow-engine",
-      "channelChat": "Na de run voort te zetten in de chat",
-      "setIdentity": "Identiteit instellen",
-      "memory": "Geheugen",
-      "noMemory": "Geen geheugennode in de buurt.",
-      "memoryScope": "Geheugenbereik",
-      "tools": "Tools",
-      "inherited": "Overgenomen uit de agentconfiguratie.",
-      "subagents": "Subagents",
-      "noSubagents": "Geen subagent.",
-      "observed": "waargenomen in de run",
-      "skills": "Skills",
-      "noSkills": "Geen skill."
-    },
-    "buildWithAi": "Bouwen met AI",
-    "resizeChat": "Grootte van de workflowchat wijzigen",
-    "chatAgentError": "De workflowagent kon niet worden geladen.",
-    "retryChatAgent": "Opnieuw proberen",
-    "architectError": "De architect is niet bereikbaar.",
-    "proposal": "Voorstel",
-    "accept": "Accepteren",
-    "reject": "Afwijzen",
-    "noDiff": "Geen wijziging voorgesteld.",
-    "nodesAdded": "Toegevoegd",
-    "nodesRemoved": "Verwijderd",
-    "nodesModified": "Gewijzigd",
-    "openInCanvas": "Op het canvas openen",
-    "convertToWorkflow": "Omzetten naar workflow",
-    "convertConfirm": "Deze routine omzetten naar een workflow? De routine wordt uitgeschakeld, niet verwijderd.",
-    "widget": {
-      "title": "Workflowruns",
-      "all": "Alle workflows",
-      "empty": "Nog geen run."
-    },
-    "palette": {
-      "search": "Nodes zoeken…",
-      "hint": "Sleep naar het canvas, of klik om naast de selectie toe te voegen.",
-      "noMatch": "Geen node gevonden."
-    },
-    "cat": {
-      "trigger": "Triggers",
-      "agent": "Agents",
-      "logic": "Logica",
-      "action": "Acties",
-      "human": "Mens",
-      "memory": "Geheugen",
-      "end": "Uitvoer"
-    },
-    "cron": {
-      "hourly": "Elk uur",
-      "daily": "Dagelijks 9 uur",
-      "night": "'s Nachts 2 uur",
-      "weekly": "Maandag 9 uur",
-      "monthly": "1e van de maand"
-    },
-    "summary": {
-      "manual": "Startknop, CLI of API",
-      "noCron": "Geen planning ingesteld",
-      "webhook": "POST /api/triggers/hooks/…",
-      "noEvent": "Geen gebeurtenistype",
-      "explicit": "expliciete afronding",
-      "noSkill": "Geen skill ingesteld",
-      "noExpr": "Geen expressie",
-      "cases": "{n, plural, one {# geval} other {# gevallen}}",
-      "noBin": "Geen opdracht",
-      "noUrl": "Geen URL",
-      "parallel": "Verdeling over elke uitgaande verbinding",
-      "noQuestion": "Geen vraag",
-      "noDelay": "Geen vertraging",
-      "noTemplate": "Geen sjabloon"
-    },
-    "fields": {
-      "slug": "Route",
-      "auth": "Handtekening",
-      "cron": "Cron",
-      "tz": "Tijdzone",
-      "kind": "Soort",
-      "filter": "Filter",
-      "input": "Briefing",
-      "completion": "Afronding",
-      "routes": "Uitvoerroutes",
-      "timeoutMs": "Time-out (ms)",
-      "retries": "Nieuwe pogingen",
-      "skillId": "Skill",
-      "expr": "Expressie",
-      "on": "Waardepad",
-      "cases": "Gevallen",
-      "bin": "Opdracht",
-      "url": "URL",
-      "method": "Methode",
-      "headers": "Headers",
-      "allowPrivateNetwork": "Privénetwerk (beheerders)",
-      "args": "Argumenten",
-      "cwd": "Werkmap",
-      "env": "Geheimen (namen)",
-      "mode": "Modus",
-      "n": "N",
-      "question": "Vraag",
-      "options": "Opties",
-      "type": "Type",
-      "title": "Titel",
-      "body": "Inhoud",
-      "scope": "Bereik",
-      "query": "Zoekopdracht",
-      "text": "Tekst",
-      "agent": "Agent",
-      "project": "Project",
-      "role": "Rol",
-      "ms": "Vertraging (ms)",
-      "template": "Sjabloon",
-      "name": "Naam",
-      "default": "Standaard",
-      "description": "Beschrijving"
-    },
-    "settingsKeys": {
-      "maxParallel": "Max. parallelle nodes",
-      "onError": "Bij fout",
-      "overlap": "Overlap",
-      "timeoutMs": "Time-out van de run (ms)",
-      "maxCostUsd": "Max. kosten (USD)"
-    },
-    "node": {
-      "trigger_manual": {
-        "label": "Handmatige start",
-        "desc": "Startknop, CLI of API."
-      },
-      "trigger_schedule": {
-        "label": "Planning",
-        "desc": "Een native planning: cron-expressie, met tijdzone."
-      },
-      "trigger_webhook": {
-        "label": "Webhook",
-        "desc": "Een native, ondertekende webhookroute met een JSON-body als invoer."
-      },
-      "trigger_event": {
-        "label": "Gebeurtenis",
-        "desc": "Een native gebeurtenistrigger: missie voltooid, taak klaar, TO DO…"
-      },
-      "agent": {
-        "label": "Agent",
-        "desc": "Een missie op een bestaande of ingebedde agent."
-      },
-      "skill": {
-        "label": "Skill",
-        "desc": "Een agent die één skill op de invoer toepast."
-      },
-      "condition": {
-        "label": "Voorwaarde",
-        "desc": "true / false op een expressie."
-      },
-      "switch": {
-        "label": "Switch",
-        "desc": "Eén poort per passend geval."
-      },
-      "script": {
-        "label": "Script",
-        "desc": "Een begrensde opdracht; stdout wordt de uitvoer."
-      },
-      "http": {
-        "label": "HTTP-verzoek",
-        "desc": "Eén begrensde aanroep van een webdienst; het antwoord wordt de uitvoer."
-      },
-      "parallel": {
-        "label": "Parallel",
-        "desc": "Verdeling over elke uitgaande verbinding."
-      },
-      "join": {
-        "label": "Samenvoegen",
-        "desc": "Samenvoeging: alle, een willekeurige of n takken."
-      },
-      "human": {
-        "label": "Mens",
-        "desc": "Een vraag stellen en op het antwoord wachten."
-      },
-      "notify": {
-        "label": "Melden",
-        "desc": "Een rapport of waarschuwing in het meldingencentrum."
-      },
-      "memory_read": {
-        "label": "Geheugen lezen",
-        "desc": "De geheugenregels doorzoeken."
-      },
-      "memory_write": {
-        "label": "Geheugen schrijven",
-        "desc": "Een inzicht of regel vastleggen."
-      },
-      "wait": {
-        "label": "Wachten",
-        "desc": "Pauze voor een vertraging, bestand tegen herstarts."
-      },
-      "output": {
-        "label": "Uitvoer",
-        "desc": "De run beëindigen met een uitvoer uit een sjabloon."
-      }
-    },
-    "noMission": "Geen missie geopend."
+    "openInCanvas": "Op het canvas openen"
   },
   "session": {
     "logout": "Afmelden",
@@ -879,83 +540,10 @@
       "report": "Rapport"
     },
     "urgent": "Dringend",
-    "dismissed": "Gesloten",
     "copy": "Kopiëren",
     "copied": "Gekopieerd",
     "copyFailed": "Kopiëren mislukt (klembord geweigerd door de browser)",
-    "archiveTitle": "Meldingen — Archief",
-    "loading": "Laden…",
-    "empty": "Geen meldingen.",
-    "emptyFiltered": "Geen meldingen van de soorten die hier worden getoond.",
-    "prefs": {
-      "title": "Belmenu",
-      "hint": "Wat het belmenu en de widget Meldingen voor dit account tonen.",
-      "types": "Getoonde soorten",
-      "type": {
-        "action_required": "Hebben jou nodig",
-        "alert": "Waarschuwingen",
-        "report": "Rapporten"
-      },
-      "lastType": "Minstens één soort blijft zichtbaar.",
-      "max": "Hooguit tonen",
-      "maxRange": "meldingen ({min}–{max})"
-    },
-    "sounds": {
-      "title": "Geluiden",
-      "hint": "Een geluid als er iets gebeurt, voor dit account. Eén geopend tabblad of venster speelt het af, zodra je erin hebt geklikt.",
-      "volume": "Volume",
-      "muted": "Gedempt",
-      "sound": "Geluid",
-      "listen": "{sound} beluisteren",
-      "enable": "Geluid voor ‘{event}’",
-      "event": {
-        "taskStarted": {
-          "label": "Taak gestart",
-          "description": "Een van je Kanban-taken begint te draaien: één keer per taak, niet opnieuw bij een nieuwe poging. Vervolgstappen voor review, merge en documentatie blijven stil.",
-          "toast": "Ook een melding tonen",
-          "toastDescription": "Een melding op het scherm met de titel van de taak, ook als het geluid uit staat."
-        },
-        "taskDone": {
-          "label": "Taak klaar",
-          "description": "Een Kanban-taak wordt als klaar gemarkeerd."
-        },
-        "taskBlocked": {
-          "label": "Taak geblokkeerd of mislukt",
-          "description": "Een Kanban-taak stopt: geblokkeerd, mislukt of zonder quotum."
-        },
-        "missionDone": {
-          "label": "Missie voltooid",
-          "description": "Een agent beëindigt zijn beurt in een gesprek dat jij bent begonnen — niet de missies van Kanban-taken, die eigen geluiden hebben."
-        },
-        "approval": {
-          "label": "Goedkeuring nodig",
-          "description": "Een agent wacht op jou: een toestemmings- of vraagkaart."
-        }
-      },
-      "toast": {
-        "taskStarted": "Taak gestart"
-      },
-      "custom": {
-        "option": "Mijn bestand",
-        "browse": "Een geluidsbestand kiezen voor ‘{event}’",
-        "clear": "{name} verwijderen",
-        "error": {
-          "too_large": "Dat bestand is groter dan {kib} KiB.",
-          "too_long": "Dat geluid duurt langer dan {seconds} seconden.",
-          "unsupported": "Deze browser kan dat bestand niet afspelen. Probeer WAV, MP3, OGG, FLAC of M4A.",
-          "no_audio": "Er is geen audio-uitvoer beschikbaar.",
-          "failed": "Het geluid kon niet worden opgeslagen. Probeer het opnieuw."
-        }
-      },
-      "name": {
-        "chime": "Gong",
-        "bell": "Bel",
-        "pop": "Plop",
-        "ping": "Ping",
-        "rise": "Stijgend",
-        "fall": "Dalend"
-      }
-    }
+    "empty": "Geen meldingen."
   },
   "settings": {
     "title": "Instellingen",
@@ -1185,44 +773,11 @@
       }
     }
   },
-  "orchestratorSelf": {
-    "state": "status",
-    "rebuilding": "rebuild…",
-    "since": "sinds",
-    "mem": "geh.",
-    "build": "build",
-    "restartTitle": "Herstart het orchestratorproces — beëindigt alle lopende missies. Bevestiging vereist.",
-    "rebuildTitle": "npm run build en herstart als de build slaagt — beëindigt alle lopende missies. Bevestiging vereist.",
-    "confirm": "Bevestigen?",
-    "restarting": "Herstarten…",
-    "restart": "Herstarten",
-    "building": "Build…",
-    "rebuild": "Opnieuw bouwen"
-  },
   "common": {
     "cancel": "Annuleren",
     "loading": "Laden…",
     "close": "Sluiten",
     "save": "Opslaan"
-  },
-  "gitRemoteCreate": {
-    "title": "Externe repository aanmaken",
-    "repoName": "Naam van de repository",
-    "charsReplaced": "ongeldige tekens vervangen door ‘-’",
-    "visibility": "Zichtbaarheid",
-    "private": "Privé",
-    "public": "Openbaar",
-    "publicWarning": "Openbaar = direct door iedereen te indexeren en te klonen. Controleer",
-    "publicWarningEnd": "en dat de geschiedenis geen geheimen bevat.",
-    "description": "Beschrijving",
-    "optional": "optioneel",
-    "branchPushed": "Gepushte branch",
-    "becomesDefault": "deze wordt de standaardbranch van de repository.",
-    "commitsWillLeave": "{count, plural, one {# commit gaat} other {# commits gaan}} mee bij de eerste push.",
-    "account": "Account",
-    "unknown": "onbekend",
-    "creating": "Aanmaken…",
-    "createAndPush": "Aanmaken en pushen"
   },
   "browserToggle": {
     "close": "Browser inklappen",
@@ -1416,6 +971,11 @@
     "countFailed": "{count} mislukt",
     "countRetrying": "{count} opnieuw bezig",
     "countQueued": "{count} wachtend",
+    "listener": {
+      "connecting": "Verbinden",
+      "online": "Online",
+      "error": "Niet verbonden"
+    },
     "disabled": "Uitgeschakeld",
     "handledBy": "Behandeld door {agent}",
     "ownedBy": "Hoort bij {name}",
@@ -1546,7 +1106,7 @@
         "appearance": "Weergave",
         "language": "Taal",
         "notifications": "Meldingen",
-        "voice": "Spraakdictee",
+        "voice": "Spraak",
         "terminal": "Terminal"
       },
       "models": {
@@ -1606,7 +1166,7 @@
         "appearance": "thema donker licht modus kleuren palet uiterlijk weergave theme dark light",
         "language": "taal landinstelling nederlands engels vertaling language locale",
         "notifications": "push waarschuwingen browser geluid badge meldingen",
-        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten",
+        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen",
         "terminal": "shell console pty lettertype"
       },
       "models": {
@@ -1682,45 +1242,6 @@
     "backendDefault": "{backend} · standaardmodel",
     "clear": "Verwijderen",
     "saveFailed": "Het reservemodel kon niet worden opgeslagen"
-  },
-  "dreamsPage": {
-    "improve": "verbetering",
-    "opportunity": "kans",
-    "loadInstrError": "instructies konden niet worden geladen",
-    "instrSaved": "instructies opgeslagen — toegepast bij de volgende droom",
-    "loadError": "dromen konden niet worden geladen",
-    "kept": "bewaard",
-    "rejected": "afgewezen",
-    "snoozed": "uitgesteld",
-    "dreamStatus": "droom {label}",
-    "dreamingToast": "Dromen… (tot enkele min.)",
-    "failed": "mislukt",
-    "dreamDone": "Droom klaar: {improve, plural, one {# verbetering} other {# verbeteringen}} + {opportunity, plural, one {# kans} other {# kansen}}",
-    "dreamingEnabled": "Dromen ingeschakeld — vannacht loopt er een ronde",
-    "dreamingDisabled": "Dromen uitgeschakeld (bijv. vakantie) — geen nachtelijke ronde",
-    "tabActive": "Na te kijken",
-    "tabAccepted": "Bewaard",
-    "tabSnoozed": "Uitgesteld",
-    "tabRejected": "Afgewezen",
-    "toggleOnTitle": "Dromen actief — klik om uit te schakelen (bijv. vakantie)",
-    "toggleOffTitle": "Dromen uitgeschakeld — klik om weer in te schakelen",
-    "dreamingOn": "Dromen AAN",
-    "dreamingOff": "Dromen UIT",
-    "instructions": "Instructies",
-    "dreaming": "Dromen…",
-    "dreamNow": "Nu dromen",
-    "instrHelp1": "Elke nacht gelezen instructies — ze sturen de inhoud van de dromen (huidige focus, invalshoeken, wat te vermijden). Secties",
-    "instrHelp2": "Het uitvoerformaat blijft vast.",
-    "saving": "Opslaan…",
-    "activeHelp": "Elke nacht gedroomde ideeën. Bewaren = zelf omzetten in een taak (niets draait vanzelf). Uitstellen = komt over 14 d terug. Afwijzen = wordt niet opnieuw voorgesteld.",
-    "noneActive": "Geen idee om na te kijken. Het dromen loopt vannacht (of klik op ‘Nu dromen’).",
-    "nothingHere": "Hier staat niets.",
-    "effort": "inspanning",
-    "conviction": "overtuiging",
-    "source": "bron",
-    "keep": "Bewaren",
-    "snooze": "Uitstellen",
-    "reject": "Afwijzen"
   },
   "llmDialog": {
     "missingModel": "Model ontbreekt",
@@ -1944,7 +1465,9 @@
       "taskBlocked": "Taak geblokkeerd",
       "taskReturn": "Taakupdate",
       "missionReturn": "Missieterugkoppeling",
-      "agentMessage": "Agentbericht"
+      "agentNote": "Bericht aan de agent",
+      "agentMessage": "Agentbericht",
+      "welcomeRetry": "Nieuwe poging na de gebruikslimiet"
     },
     "returnCard": {
       "details": "Details",
@@ -1955,6 +1478,8 @@
       "inProgress": "Bezig",
       "missionEnded": "Missie beëindigd",
       "missionFailed": "Missie mislukt",
+      "needsDecision": "Beslissing nodig",
+      "noConclusion": "Gestopt zonder conclusie",
       "verdictPass": "Goedgekeurd",
       "verdictChanges": "Wijzigingen gevraagd",
       "verdictUnknown": "Geen oordeel",
@@ -2178,11 +1703,9 @@
     "openRootInExplorer": "Hoofdmap openen in de systeemverkenner",
     "revealNoDesktop": "Dit bestand staat op de computer waarop de Timon-daemon draait, en die heeft geen bureaubladsessie om het te tonen. Open het vanuit de Timon-desktopapp op die computer.",
     "refreshFiles": "Bestanden vernieuwen",
-    "cannotOpen": "kan {path} niet openen",
     "dirtyWorkingTreeConfirm": "Werkmap met wijzigingen ({count, plural, one {# bestand} other {# bestanden}}). Toch naar ‘{branch}’ wisselen?",
     "checkoutFailed": "checkout mislukt",
     "refresh": "Vernieuwen",
-    "clean": "Schoon",
     "occupiedByWorktree": "bezet door een worktree",
     "currentBranch": "huidige branch",
     "openInSystemExplorer": "Openen in de systeemverkenner — {name}",
@@ -2199,10 +1722,6 @@
       "pathCopied": "Pad gekopieerd",
       "pathCopyFailed": "Kan het pad niet kopiëren (klembord geweigerd door de browser)"
     },
-    "less": "minder",
-    "attachedClickToDetach": "Gekoppeld — klik om los te koppelen",
-    "clickToAttach": "Klik om aan de agent te koppelen",
-    "availableNatively": "Alleen native geladen door Claude Code-agents, niet door andere backends zoals Codex (niet te koppelen)",
     "stepIndex": "stap {n}",
     "editAgent": "{name} bewerken",
     "thinkingLabel": "Redeneren",
@@ -2215,6 +1734,7 @@
     "originMissionReturn": "missieterugkoppeling",
     "originDispatcher": "taakbriefing",
     "originFork": "afsplitsing",
+    "originChannel": "berichtendienst",
     "originSystem": "systeem",
     "handover": {
       "titleRecovery": "Native sessie niet beschikbaar",
@@ -2376,8 +1896,6 @@
     "deactivate": "Deactiveren",
     "restore": "Herstellen",
     "switch": "Toch wisselen",
-    "convert": "Omzetten",
-    "renew": "Vernieuwen",
     "detach": "Loskoppelen",
     "cut": "Toch afbreken",
     "discardChanges": "Niet-opgeslagen wijzigingen verwerpen?",
@@ -2499,6 +2017,7 @@
     "permissionsSelfBadge": "Beheert zijn eigen toestemmingen",
     "permissionsSelfBadgeHint": "Deze agent beslist zelf over toolgebruik: de sandbox van zijn eigen configuratie geldt, en TIMON toont voor hem geen Toestaan/Weigeren-kaart.",
     "permissionModeLabel": "Toestemmingsmodus",
+    "permissionHintFree": "Bij een gratis OpenCode-model vraagt Timon toestemming voor opdrachten. In de bypassmodus worden ze zonder toestemming uitgevoerd.",
     "permissionModeIgnored": "Deze modus wordt genegeerd: de backend past zijn eigen toestemmingsconfiguratie toe. Voor opencode bewerk je de sleutel permission van zijn bestand opencode.json.",
     "identifier": "Technische identificatie",
     "identifierHint": "mapnaam, gebruikt door berichten en taken",
@@ -2510,9 +2029,6 @@
   "route": {
     "unknown": "Er is geen pagina geregistreerd voor {path}.",
     "loading": "Plug-ins laden…",
-    "pluginOff": "Deze plug-in staat uit.",
-    "pluginOffHint": "Zet hem aan in Marketplace om {path} te gebruiken.",
-    "openPlugins": "Marketplace openen",
     "forbiddenTitle": "Toegang geweigerd",
     "forbidden": "Je hebt geen toestemming om deze pagina te zien."
   },
@@ -2524,21 +2040,9 @@
     "topbarCenterWidgets": "Midden van de bovenbalk"
   },
   "widgetCatalog": {
-    "botsRail": {
-      "title": "TIMs",
-      "description": "Je TIMs en projectagents, gegroepeerd per team en per project: kies er een om zijn chat te openen."
-    },
     "clock": {
       "title": "Klok",
       "description": "De tijd en de datum."
-    },
-    "dreams": {
-      "title": "Dromen",
-      "description": "Wat de agents 's nachts hebben bedacht: verbeteringen en kansen die op je beoordeling wachten."
-    },
-    "vault": {
-      "title": "Vaultgraaf",
-      "description": "De notities van je kennisvault en de links ertussen, als graaf."
     },
     "recentMissions": {
       "title": "Recente missies",
@@ -2560,14 +2064,6 @@
       "title": "TO DO van het project",
       "description": "Het TO DO-notitieboek van één project: ideeën om te sorteren, om te zetten in taken of te sluiten."
     },
-    "workflowRuns": {
-      "title": "Workflowruns",
-      "description": "De laatste runs van je workflows en hoe elk is geëindigd."
-    },
-    "projects": {
-      "title": "Projectoverzicht",
-      "description": "Je projecten; een klik opent het project in Agents."
-    },
     "workingAgents": {
       "title": "Werkende agents",
       "description": "Je agents aan het werk, vastgezette eerst; een klik opent de chat van de agent. Opties: alle agents, alleen orchestrators, gegroepeerd per project."
@@ -2584,69 +2080,17 @@
       "title": "Agentinjecties",
       "description": "Alles wat Timon een agent bij de start meegeeft (regels, geheugen, skills), om een agent te begrijpen die afdwaalt."
     },
-    "bell": {
-      "title": "Meldingenbel",
-      "description": "Een bel met het aantal actieve meldingen; de lijst opent bij een klik."
-    },
-    "newAgentChat": {
-      "title": "Nieuwe agentchat",
-      "description": "Een lege kaart om een chatkaart voor nog een agent te beginnen."
-    },
-    "agentChat": {
-      "title": "Agentchat",
-      "description": "Chat met {agent} vanuit de cockpit; voeg bovenaan avatars van andere agents toe om tussen hen te wisselen."
-    },
     "missionsList": {
       "title": "Missielijst",
       "description": "De missies van de agent die in de chat open is; kies er een, start een nieuwe of stop er een."
-    },
-    "files": {
-      "title": "Bestanden",
-      "description": "De bestanden van de werkmap van het project doorbladeren en bewerken."
-    },
-    "gitBranches": {
-      "title": "Branches",
-      "description": "De werkmap en de branches van de repository: wijzigingen bekijken, van branch wisselen."
-    },
-    "gitGraph": {
-      "title": "Graaf",
-      "description": "De commitgraaf van de repository, met zijn branches en worktrees."
-    },
-    "gitPublish": {
-      "title": "Publiceren",
-      "description": "Hoe de publicatie van de repository ervoor staat: remote, te pushen commits, push en fetch."
     },
     "agentTasks": {
       "title": "Takenlijst van de agent",
       "description": "De checklist die de agent bijhoudt voor de lopende missie."
     },
-    "videoFactory": {
-      "title": "Videofabriek",
-      "description": "De voortgang van elke videojob binnen zijn huidige stap."
-    },
-    "docker": {
-      "title": "Docker-containers",
-      "description": "Of de stack van het project draait, op welke lokale URL en welke dienst plat ligt; starten, herstarten of stoppen."
-    },
-    "timonDaemon": {
-      "title": "Timon-daemon",
-      "description": "De toestand van Timon zelf, voor het project timon."
-    },
     "missionDetails": {
       "title": "Missiedetails",
       "description": "De missie die in de chat open is: haar toestand, model en kosten."
-    },
-    "agentSkills": {
-      "title": "Agentskills",
-      "description": "De skills van de agent die in de chat open is, om aan of uit te zetten."
-    },
-    "mcpServers": {
-      "title": "MCP-servers",
-      "description": "De MCP-servers van de agent die in de chat open is, om aan of uit te zetten."
-    },
-    "trace": {
-      "title": "Missietrace",
-      "description": "De stapsgewijze trace van de missie die in de chat open is: haar beurten en toolaanroepen."
     }
   },
   "widgets": {
@@ -2704,7 +2148,6 @@
     "transparent": "Transparante achtergrond",
     "untitled": "Titel verbergen",
     "detach": "Tabblad losmaken",
-    "manage": "Beheren",
     "tabs": "Widgets",
     "insert": "Hier invoegen",
     "append": "Eronder toevoegen",
@@ -3195,28 +2638,6 @@
     "transfer_pending": "Het token van de vorige machine is nog niet verlopen. Wacht voordat je deze machine activeert.",
     "transfer_pending_until": "Het token van de vorige machine is nog niet verlopen: deze machine kan worden geactiveerd vanaf {until}."
   },
-  "todoOutcomes": {
-    "fieldResolution": "uitkomst",
-    "resolutionHint": "Elke wijziging wordt de auteur in zijn kanaal gemeld, met de openbare notitie. Klik op de actieve uitkomst om haar te wissen.",
-    "resolutionClosesHint": "Deze uitkomst sluit ook het idee. Ze wordt de auteur in zijn kanaal gemeld, met de openbare notitie.",
-    "fieldDuplicateOf": "duplicaat van",
-    "duplicateOfInvalid": "Verwacht: TIM-0001 of SUG-0001.",
-    "fieldPublicNote": "openbare notitie",
-    "publicNotePlaceholder": "Een kort woord voor de auteur: wat er is veranderd, wat ontbreekt…",
-    "publicNoteWarning": "Zichtbaar voor de auteur, waar het idee ook vandaan kwam. Houd privédetails in de beschrijving.",
-    "noteOnlyWarning": "De notitie wordt opgeslagen maar niet aan de auteur gemeld — stel tegelijk de uitkomst in om hem te verwittigen.",
-    "resolution": {
-      "fixed": "Opgelost",
-      "declined": "Afgewezen",
-      "duplicate": "Duplicaat",
-      "needs_info": "Info nodig",
-      "in_progress": "Bezig",
-      "planned": "Gepland"
-    },
-    "save": "Uitkomst opslaan",
-    "saved": "Uitkomst opgeslagen",
-    "saveError": "De uitkomst kon niet worden opgeslagen"
-  },
   "projectTodo": {
     "detail": {
       "title": "Idee #{id}",
@@ -3334,10 +2755,8 @@
       "close": "Sluiten"
     },
     "choice": {
-      "title": "Dicteerengine",
-      "intro": "Welke engine dicteert in de chat en in de spraakmodus van de cockpit, op {machine}.",
+      "title": "Engine",
       "auto": "Automatisch",
-      "autoHint": "Eerst de eigen engine van Timon; in een browser de spraakherkenning van de browser vóór elke plug-in.",
       "webSpeech": "Browser (Web Speech)",
       "webSpeechHint": "De spraakherkenning van je browser. Chrome en Edge sturen de stem naar de dienst van hun leverancier.",
       "unavailableOption": "{engine} (niet beschikbaar)",
@@ -3394,15 +2813,15 @@
       }
     },
     "settings": {
-      "title": "Lokaal dicteren (desktopapp)",
+      "models": "Modellen",
+      "manage": "Beheren",
       "description": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel van {size}, één keer gedownload.",
       "descriptionNoSize": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel dat één keer wordt gedownload.",
       "notDownloaded": "Het spraakmodel is niet gedownload.",
       "delete": "Spraakmodel verwijderen"
     },
     "voice": {
-      "intro": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Spraakmodellen worden één keer gedownload en op deze computer bewaard.",
-      "language": "Dicteertaal",
+      "language": "Taal",
       "auto": "Auto",
       "languageHint": "Er wordt gedicteerd in het {language}. Het model dat die taal het best kent, wordt gebruikt als het is geïnstalleerd.",
       "languageAutoHint": "Auto laat het model de taal raden; bij een korte zin kan het naar Engels overschakelen.",
@@ -3493,11 +2912,9 @@
     "hint": "Systeemtaal volgt de taal van je browser of computer. Wijzigen herlaadt de pagina."
   },
   "voiceSettings": {
-    "title": "Spraakdictee",
-    "graceHint": "Het dictee blijft open bij een aarzeling: het eindigt vanzelf na {seconds} seconden stilte, of zodra je het stopt.",
+    "title": "Dictee",
     "pushToTalk": "Een toets ingedrukt houden om te praten",
     "pushToTalkDescription": "Het dictee opent zolang de toets is ingedrukt en sluit zodra je hem loslaat. Zonder deze optie schakelt de microfoonknop het aan en uit.",
-    "key": "Toets",
     "keyDescription": "Druk op de toets die je wilt vasthouden. Escape annuleert. Toetsen die tekst typen worden geweigerd — ze zouden het typen van een bericht verstoren.",
     "changeKey": "Toets wijzigen",
     "capturing": "Druk op een toets…",
@@ -3597,6 +3014,7 @@
       "ok": "Het endpoint antwoordt en accepteert de sleutel.",
       "okModels": "Het endpoint antwoordt en accepteert de sleutel — {count} modellen gevonden.",
       "keyRefused": "Het endpoint antwoordt, maar weigert de sleutel (HTTP {status}).",
+      "managementKey": "Dit is een beheersleutel: die beheert alleen andere sleutels en kan geen model uitvoeren. Maak een gewone API-sleutel aan en gebruik die.",
       "unreachable": "Geen antwoord op dit adres.",
       "unexpected": "Het endpoint antwoordt HTTP {status} op een modellijst: de sleutel kon niet worden gecontroleerd.",
       "noListing": "Het endpoint antwoordt, maar toont op dit adres geen modellen — vul ze hieronder zelf in."
@@ -3635,101 +3053,18 @@
       "tasks": "Wachtende taken"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live-gesprek",
-    "description": "Praat hardop met een missie, met natuurlijke beurtwisselingen en onderbrekingen. OpenAI GPT-Live draagt de stem; de eigen agent van de missie doet nog steeds het werk en schrijft het antwoord in de chat.",
-    "enable": "Gespreksmodus inschakelen",
-    "enableDescription": "Voegt in de chat een gespreksknop naast de microfoon toe. Experimenteel: werkt met je ChatGPT-aanmelding in Codex, binnen de limieten van je abonnement.",
-    "toggleFailed": "De instelling kon niet worden gewijzigd.",
-    "pace": "Spreektempo",
-    "paceCalm": "Rustig",
-    "paceNormal": "Normaal",
-    "paceFast": "Snel",
-    "codexChecking": "Codex controleren…",
-    "codexUnavailable": "De status van Codex kon niet worden gelezen.",
-    "codexCliMissing": "De Codex CLI is niet geïnstalleerd op deze computer.",
-    "codexCliOutdated": "Codex {version} is te oud: werk bij naar {required} of nieuwer.",
-    "codexNoAccount": "Je hebt geen Codex-account om te gebruiken.",
-    "codexSignedOut": "Codex is niet aangemeld met ChatGPT.",
-    "codexReady": "Klaar: je ChatGPT-aanmelding wordt gebruikt (Codex {version})."
-  },
-  "gptLive": {
-    "start": "Een spraakgesprek starten (GPT-Live)",
+  "voiceCall": {
+    "start": "Een spraakgesprek starten",
     "stop": "Spraakgesprek beëindigen",
     "connecting": "Spraakgesprek verbinden…",
     "live": "Spraakgesprek bezig",
-    "errorMic": "Toegang tot de microfoon is geweigerd.",
-    "errorGeneric": "Het spraakgesprek kon niet starten: {detail}",
-    "errorDropped": "Het spraakgesprek is onderbroken.",
-    "mediaTitle": "Spraakgesprek met Timon",
-    "silent": "De stem wordt niet afgespeeld op dit apparaat.",
-    "hear": "Tik om de stem te horen",
-    "voiceTag": "stem",
-    "voiceUserHint": "Uitgesproken tijdens een GPT-Live-gesprek (transcriptie)",
-    "voiceAgentHint": "Hardop gezegd door GPT-Live"
-  },
-  "routinesPage": {
-    "edit": "Routine bewerken",
-    "new": "Nieuwe routine",
-    "close": "Sluiten",
-    "name": "Naam *",
-    "namePlaceholder": "Dagelijkse back-up, wekelijkse audit…",
-    "prompt": "Prompt / taakbeschrijving *",
-    "promptPlaceholder": "Wat de agent bij elke tik moet doen",
-    "agent": "Agent *",
-    "taskType": "Taaktype",
-    "project": "Project (slug, optioneel)",
-    "enabled": "Ingeschakeld",
-    "mcpServers": "MCP-servers voor elke taak",
-    "mcpServersHint": "Een taak start zonder MCP-server: kies de servers die de agent bij elke run nodig heeft.",
-    "noMcpServers": "Geen MCP-server geconfigureerd",
-    "cancel": "Annuleren",
-    "saving": "Opslaan…",
-    "creating": "Aanmaken…",
-    "save": "Opslaan",
-    "create": "Routine aanmaken",
-    "updated": "Routine bijgewerkt",
-    "created": "Routine aangemaakt",
-    "failed": "Mislukt: {status}",
-    "conversionFailed": "Omzetting mislukt",
-    "workflowCreated": "Workflow aangemaakt"
+    "dictationStopped": "Dicteren gestopt: een spraakgesprek gebruikt de microfoon.",
+    "dictationBlocked": "Een spraakgesprek gebruikt de microfoon. Beëindig het om te dicteren.",
+    "tag": "stem",
+    "userHint": "Uitgesproken tijdens een spraakgesprek (transcriptie)",
+    "agentHint": "Hardop gezegd tijdens een spraakgesprek"
   },
   "triggersPage": {
-    "eventUnavailable": {
-      "event_not_registered": "Deze plug-in-gebeurtenis is momenteel niet geregistreerd.",
-      "owner_not_an_account": "Deze trigger heeft geen account dat plug-in-gebeurtenissen ontvangt.",
-      "owner_cannot_use_plugin": "De triggereigenaar kan deze plug-in niet gebruiken."
-    },
-    "title": "Triggers",
-    "redirecting": "De pagina Routines is nu het tabblad Routines van Triggers…",
-    "loopback": {
-      "none": "Een route zonder authenticatie beantwoordt alleen aanroepen die op deze machine rechtstreeks naar de daemon gaan: stel haar nooit open via een tunnel."
-    },
-    "loading": "Laden…",
-    "forbidden": "Je account kan geen triggers beheren (toestemming triggers:manage).",
-    "loadFailed": "De triggers konden niet worden geladen: {error}",
-    "deleteConfirm": "De trigger ‘{name}’ verwijderen? Zijn logboek gaat mee.",
-    "deleted": "Trigger verwijderd",
-    "copyUrl": "Webhookadres kopiëren",
-    "urlCopied": "Adres gekopieerd",
-    "copyFailed": "Kopiëren mislukt: het klembord weigerde het.",
-    "byAgent": "door {agent}",
-    "auth": {
-      "github": "GitHub-handtekening",
-      "gitlab": "GitLab-token",
-      "standard": "Standard Webhooks",
-      "generic": "Timon-handtekening",
-      "none": "Geen authenticatie"
-    },
-    "events": {
-      "task_done": "Taak klaar",
-      "task_blocked": "Taak geblokkeerd",
-      "mission_complete": "Missie voltooid",
-      "agent_message": "Agentbericht",
-      "notification": "Melding",
-      "todo_done": "TO DO-idee klaar",
-      "todo_resolved": "Uitkomst van een TO DO-idee"
-    },
     "actions": {
       "todo": "TO DO-idee",
       "task": "Agenttaak",
@@ -3737,208 +3072,6 @@
       "workflow": "Workflow uitvoeren",
       "webhook": "Webhook (versturen)",
       "script": "Script (uitvoeren)"
-    },
-    "sources": {
-      "schedule": "planning",
-      "webhook": "webhook",
-      "event": "gebeurtenis"
-    },
-    "saved": "Trigger opgeslagen",
-    "rotateConfirm": "‘{name}’ een nieuw geheim geven? Het huidige werkt meteen niet meer: de afzender moet worden bijgewerkt.",
-    "rotateFailed": "De daemon gaf geen geheim terug",
-    "rotateOutboundConfirm": "‘{name}’ een nieuw ondertekeningsgeheim geven? De ontvanger weigert zijn aanroepen tot hij het nieuwe heeft.",
-    "scriptApproval": {
-      "unapproved": "Script niet goedgekeurd",
-      "changed": "Script gewijzigd sinds de goedkeuring",
-      "reapprove": "Opnieuw goedkeuren",
-      "confirm": "Het script van \"{name}\" goedkeuren zoals het nu is? De volgende uitvoeringen gebruiken deze bestanden.",
-      "done": "Script goedgekeurd"
-    },
-    "secret": {
-      "title": "Webhookgeheim",
-      "outboundTitle": "Ondertekeningsgeheim van de verstuurde aanroepen",
-      "howtoOutbound": "Plak het in de ontvangende dienst: elke aanroep bevat webhook-id, webhook-timestamp en webhook-signature (Standard Webhooks, HMAC-SHA256 van ‘id.timestamp.body’ met dit whsec_-geheim). Het is niet het geheim van een webhook die Timon ontvangt.",
-      "once": "Kopieer het nu: het wordt niet opnieuw getoond. Raak je het kwijt, geef de webhook dan een nieuw.",
-      "label": "Geheim (gemaskeerd)",
-      "copy": "Geheim kopiëren",
-      "copied": "Geheim gekopieerd",
-      "copyFailed": "Kopiëren mislukt: het geheim staat hier geselecteerd — kopieer het handmatig (Ctrl+C / ⌘C) voordat je sluit.",
-      "revealedLabel": "Geheim (getoond omdat het kopiëren mislukte)",
-      "done": "Ik heb het gekopieerd",
-      "howto": {
-        "github": "GitHub: Settings van de repository → Webhooks → Add webhook. Payload URL: het adres hieronder, content type application/json, Secret: dit geheim.",
-        "gitlab": "GitLab: Settings → Webhooks. URL: het adres hieronder, Secret token: dit geheim. GitLab stuurt het ongewijzigd, dus een onderschepte aanroep kan worden herhaald: kies liever een ondertekend schema als de afzender er een biedt.",
-        "standard": "Standard Webhooks (Svix, Clerk, Resend…): plak dit ondertekeningsgeheim (whsec_…) in de endpointinstellingen van de provider.",
-        "generic": "Je eigen afzender: stuur X-Timon-Timestamp (Unix-seconden) en X-Timon-Signature: sha256=<hex HMAC-SHA256 van ‘timestamp.body’ met dit geheim>. Aanroepen ouder dan 5 minuten worden geweigerd.",
-        "none": "Geen geheim: deze route beantwoordt alleen aanroepen vanaf deze machine."
-      }
-    },
-    "editor": {
-      "newTitle": "Nieuwe trigger: {source}",
-      "editTitle": "Trigger bewerken: {source}",
-      "create": "Trigger aanmaken",
-      "refused": "Geweigerd door de daemon: {error}",
-      "discardPrompt": "Je wijzigingen aan deze trigger verwerpen?",
-      "keepEditing": "Verder bewerken",
-      "discard": "Verwerpen",
-      "name": "Naam *",
-      "namePlaceholder": {
-        "schedule": "Wekelijks overzicht",
-        "webhook": "GitHub-issues",
-        "event": "Waarschuwing bij geblokkeerde taken"
-      },
-      "tz": "Tijdzone (optioneel)",
-      "tzHint": "IANA-naam. Leeg: de tijdzone van de daemon.",
-      "slug": "Routenaam *",
-      "slugHint": "Kleine letters, cijfers en streepjes. Hij sluit het adres af dat de afzender aanroept.",
-      "auth": "Authenticatie",
-      "authHint": {
-        "github": "X-Hub-Signature-256: HMAC van de body. Het geheim wordt bij het aanmaken gegenereerd.",
-        "gitlab": "X-Gitlab-Token: het geheim zelf, bij elke aanroep verstuurd.",
-        "standard": "Headers webhook-id, webhook-timestamp en webhook-signature, ±5 minuten.",
-        "generic": "X-Timon-Timestamp en X-Timon-Signature, ±5 minuten.",
-        "none": "Geen bewijs van herkomst: alleen aanroepen die op deze machine rechtstreeks naar de daemon gaan, worden geaccepteerd."
-      },
-      "event": "Gebeurtenis",
-      "advanced": "Limiet en samenvoegen",
-      "rateLimit": "Aanroepen per minuut (standaard 30)",
-      "coalesceKey": "Samenvoegen op (pad)",
-      "coalesceQuiet": "Rustperiode (seconden)",
-      "coalesceMax": "Plafond (seconden, optioneel)",
-      "coalesceHint": "Een reeks aanroepen over dezelfde entiteit voert de acties één keer uit, na de rustperiode; een reeks die nooit tot rust komt, draait toch één keer zodra het plafond is bereikt.",
-      "enabled": "Ingeschakeld",
-      "noFilterForSchedule": "Een planning krijgt geen payload: er valt niets te filteren. Ga door naar de acties.",
-      "filterMode": "Filter",
-      "filterModes": {
-        "none": "Elke aanroep",
-        "simple": "Voorwaarden",
-        "json": "JSON (geavanceerd)"
-      },
-      "combine": "Uitvoeren als",
-      "combineAll": "alle voorwaarden kloppen",
-      "combineAny": "een voorwaarde klopt",
-      "conditionPath": "Pad van voorwaarde {n}",
-      "conditionOp": "Operator van voorwaarde {n}",
-      "conditionValue": "Waarde van voorwaarde {n}",
-      "removeCondition": "Voorwaarde {n} verwijderen",
-      "caseInsensitive": "hoofdletters negeren",
-      "addCondition": "+ Voorwaarde",
-      "ops": {
-        "equals": "is gelijk aan",
-        "not_equals": "verschilt van",
-        "contains": "bevat",
-        "in": "is een van",
-        "regex": "komt overeen met (regex)",
-        "exists": "is aanwezig",
-        "missing": "ontbreekt"
-      },
-      "pathHint": "Paden met punten in de payload: issue.title, commits.0.id; headers.X-GitHub-Event leest een header. ‘is een van’ neemt waarden gescheiden door komma's.",
-      "filterJson": "Filter (JSON)",
-      "filterJsonHint": "Bladeren '{\"op\", \"path\", …}' gecombineerd met '{\"all\": […]}', '{\"any\": […]}' of '{\"not\": …}'.",
-      "filterIgnored": "Een aanroep die het filter afwijst, krijgt ‘ignored’ als antwoord en wordt gelogd, zonder iets uit te voeren.",
-      "templateHint": "Voeg een waarde uit de payload in met '{field.path}', bijv. '{issue.title}'.",
-      "variables": "Hier beschikbaar:",
-      "untrusted": "Waarden uit de payload zijn onbetrouwbare invoer: een taakprompt krijgt ze achter een waarschuwing, en de agent wordt hier gekozen, nooit door de payload.",
-      "actionN": "Actie {n}",
-      "actionType": "Type van actie {n}",
-      "webhookUrl": "Adres (https) *",
-      "webhookHint": "Timon stuurt met POST '{type, timestamp, data}' hierheen, waarbij data de payload is zoals ontvangen, ondertekend met een geheim dat bij het opslaan één keer wordt getoond. Tot 10 pogingen met oplopende wachttijd. Alles wat het filter doorlaat, verlaat deze machine.",
-      "removeAction": "verwijderen",
-      "addAction": "+ Actie",
-      "todoText": "Idee *",
-      "todoNotes": "Notities",
-      "project": "Project (slug)",
-      "urgency": "Urgentie",
-      "urgencyHint": "Alleen behouden als het resultaat een van deze is: {list}.",
-      "agent": "Agent *",
-      "agentHint": "De agent die de taak krijgt.",
-      "taskType": "Taaktype",
-      "taskTitle": "Taaktitel",
-      "taskPrompt": "Prompt *",
-      "rawPrompt": "Deze prompt wordt verstuurd zoals hij is geschreven, sjablonen inbegrepen.",
-      "priority": "Prioriteit",
-      "notifyTitle": "Titel *",
-      "notifyBody": "Inhoud",
-      "levelReport": "Rapport",
-      "levelAlert": "Waarschuwing",
-      "urgent": "Dringend",
-      "silentReturn": "Stille terugkoppeling",
-      "silentReturnHint": "Het rapport van de agent blijft waar de taak het neerlegt (de notities van een idee, een melding); de terugkoppeling gaat nooit naar de orchestrator.",
-      "workflow": "Workflow",
-      "workflowHint": "De gepubliceerde versie draait; de payload wordt de invoer van de run.",
-      "workflowUnpublished": "{name} (niet gepubliceerd)",
-      "workflowNode": "Starten bij",
-      "workflowNoEntry": "Deze workflow heeft geen startnode (handmatig, planning, webhook of gebeurtenis) om van te beginnen.",
-      "workflowsOff": "De module Workflows staat uit: deze actie doet niets tot ze weer aan staat.",
-      "scriptNote": "Voert een programma uit op deze machine, zonder agent en zonder model: een tik kost geen token. Alleen jij kunt dit instellen — een agent nooit.",
-      "scriptCommand": "Programma *",
-      "scriptCommandHint": "Een naam op het PATH, een absoluut pad, of een pad relatief aan de map. Geen shell: om er een te gebruiken, schrijf je hem uit (bash, dan -c en de regel als argumenten).",
-      "scriptArgs": "Argumenten",
-      "scriptArgsHint": "Eén per regel, ongewijzigd doorgegeven. Niets uit een payload wordt ooit ingevoegd.",
-      "scriptCwd": "Map *",
-      "scriptCwdHint": "Absoluut pad binnen een geregistreerd project. Het programma draait daar.",
-      "scriptEnv": "Te injecteren geheimen",
-      "scriptEnvHint": "Namen van kluisgeheimen, gescheiden door komma's (modus injecteren, globaal of aan dit project toegekend). Hun waarden verschijnen nooit in het logboek.",
-      "scriptTimeout": "Tijdslimiet (s)",
-      "scriptNotify": "Waarschuw me als het mislukt",
-      "scriptOverlap": "Een run laten starten terwijl de vorige nog loopt"
-    },
-    "errors": {
-      "name": "Geef de trigger een naam.",
-      "cron": "Voer een cron-expressie in.",
-      "slug": "Routenaam: kleine letters, cijfers en streepjes, beginnend met een letter of cijfer.",
-      "rateLimit": "Aanroepen per minuut: een geheel getal boven nul.",
-      "coalesceQuiet": "Rustperiode: tussen 0,5 en 3600 seconden.",
-      "coalesceMax": "Plafond: tussen 0,5 en 86400 seconden, of leeg.",
-      "path": "Ongeldig pad: {path}",
-      "value": "Voorwaarde op {path}: voer een waarde in.",
-      "filterJson": "Het filter is geen geldig JSON-object.",
-      "noAction": "Voeg minstens één actie toe.",
-      "todoText": "Actie {n}: het idee heeft een tekst nodig.",
-      "webhookUrl": "Actie {n}: een https-adres, zonder gebruikersnaam of wachtwoord.",
-      "taskAgent": "Actie {n}: kies een agent.",
-      "taskPrompt": "Actie {n}: de taak heeft een prompt nodig.",
-      "notifyTitle": "Actie {n}: de melding heeft een titel nodig.",
-      "workflowTarget": "Actie {n}: kies een workflow en de node waar hij begint.",
-      "scriptCommand": "Actie {n}: noem het programma dat moet draaien.",
-      "scriptCwd": "Actie {n}: de map moet een absoluut pad zijn.",
-      "scriptEnv": "Actie {n}: ‘{name}’ is geen geheimnaam (A-Z, 0-9, _).",
-      "scriptTimeout": "Actie {n}: de tijdslimiet is een geheel aantal seconden, 1 tot {max}."
-    },
-    "status": {
-      "received": "ontvangen",
-      "ignored": "genegeerd",
-      "duplicate": "duplicaat",
-      "coalesced": "samengevoegd",
-      "error": "fout",
-      "rejected": "geweigerd",
-      "test": "test",
-      "dry_run": "proefrun"
-    },
-    "test": {
-      "title": "Een voorbeeld sturen — {name}",
-      "payload": "Payload (JSON, geplakt)",
-      "headers": "Headers (JSON, optioneel)",
-      "schedule": "Een planning heeft geen payload: het voorbeeld gebruikt het tijdstip van de klik.",
-      "execute": "Acties echt uitvoeren",
-      "dryRunHint": "Proefrun: toont wat de acties zouden aanmaken, zonder iets aan te maken.",
-      "executeHint": "De acties draaien echt en de aanroep wordt in het logboek als test vastgelegd.",
-      "send": "Voorbeeld sturen",
-      "badPayload": "De payload is geen geldige JSON.",
-      "badHeaders": "Headers: een JSON-object met tekstwaarden, bijv. '{\"X-GitHub-Event\": \"issues\"}'.",
-      "ignored": "Het filter wijst deze payload af: er zou niets draaien.",
-      "done": "aangemaakt ({id})"
-    },
-    "journal": {
-      "title": "Logboek — {name}",
-      "hint": "De laatste aanroepen: ontvangen, genegeerd door het filter, fout, duplicaat (al geziene herhaling of nieuwe poging)…",
-      "refresh": "Vernieuwen",
-      "empty": "Nog geen aanroep.",
-      "payload": "Ontvangen payload",
-      "scriptExit": "exitcode {code}",
-      "scriptTimedOut": "gestopt op de tijdslimiet",
-      "scriptNotStarted": "niet gestart",
-      "scriptDuration": "{s} s"
     }
   },
   "backendAccounts": {
@@ -4006,7 +3139,8 @@
     },
     "failure": {
       "expired": "De aanmelding duurde te lang en is gestopt. Begin opnieuw.",
-      "cancelled": "De aanmelding is geannuleerd.",
+      "cancelled": "Deze aanmelding is gestopt vanuit een ander venster of tabblad van Timon. Begin opnieuw.",
+      "lost": "Timon heeft deze aanmelding niet meer: ze is elders opnieuw gestart, of Timon is herstart. Begin opnieuw.",
       "code_rejected": "De provider weigerde die code. Begin opnieuw en plak de code van de nieuwe pagina.",
       "duplicate": "Dit abonnement is op deze machine al onder een ander account aangemeld.",
       "mismatch": "Dit account hoort bij {identity}: meld je aan met dat abonnement, of voeg een ander account toe.",
@@ -4019,12 +3153,10 @@
   "mcpPage": {
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connector uit je claude.ai-account — alleen-lezen",
         "hint": "Door claude geladen uit je claude.ai-account — per agent aan/uit te zetten in de zijbalk van de chat"
       },
       "claudeCli": {
-        "badge": "claude (lokale config)",
         "readOnly": "Server uit je lokale claude-configuratie — alleen-lezen",
         "hint": "Door claude geladen uit zijn eigen configuratie op deze machine (~/.claude.json, de .mcp.json van een project, een plug-in) — per agent aan/uit te zetten in de zijbalk van de chat"
       }
@@ -4032,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "Titels van gesprekken",
-    "description": "Een gesprek dat je opent, krijgt aan het eind van het eerste antwoord een korte titel, getoond in de missielijsten. Kies welk model hem schrijft: Automatisch neemt het lichtste model van de backend van het gesprek; een extern geleverde backend kan dat niet.",
+    "description": "Een gesprek dat je opent, krijgt aan het begin van het eerste antwoord een korte titel, getoond in de missielijsten. Kies welk model hem schrijft: Automatisch neemt het lichtste model van de backend van het gesprek; een extern geleverde backend kan dat niet.",
     "quotaNote": "Elke gegenereerde titel gebruikt het quotum of tegoed van de gekozen backend, en het eerste bericht van het gesprek wordt naar die backend gestuurd.",
     "model": "Titelmodel",
     "mode": "Instelling van het titelmodel",
@@ -4093,6 +3225,10 @@
       "skip": "Deze stap overslaan",
       "restart": "Gesprek opnieuw starten",
       "skipFailed": "Deze stap kon niet worden overgeslagen. Probeer het zo opnieuw.",
+      "limit": {
+        "reached": "{name} heeft de gebruikslimiet bereikt.",
+        "reachedUntil": "{name} heeft de gebruikslimiet bereikt (weer beschikbaar: {time})."
+      },
       "tool_error": {
         "title": "Je assistent kan Timon niet gebruiken",
         "body": "Zijn verzoeken worden geweigerd, dus hij kan zijn configuratie niet afronden. Sla deze stap over: je kunt hem later op zijn pagina een naam en karakter geven."
@@ -4119,7 +3255,44 @@
     "voiceStop": "Dictee stoppen",
     "send": "Versturen",
     "toTour": "Laten we even rondkijken in Timon…",
-    "starting": "Je assistent wordt gewekt…",
+    "answerKept": "Je antwoord is bewaard. Het wordt verstuurd zodra er een AI klaar is.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Hallo {name}!",
+      "helloPlain": "Hallo!",
+      "assist": {
+        "question": "Waar beginnen we mee?",
+        "week": "Mijn week plannen",
+        "list": "Een rommelige takenlijst ordenen",
+        "meeting": "Een vergadering voorbereiden"
+      },
+      "code": {
+        "question": "Welk project bekijken we?",
+        "demo": "Het demoproject",
+        "demoHint": "Een piepklein project om mij aan het werk te zien",
+        "folder": "Een map op mijn computer",
+        "folderHint": "Je geeft me het pad",
+        "page": "Ik heb nog geen project: laten we een kleine webpagina maken"
+      },
+      "watch": {
+        "question": "Welk onderwerp zal ik voor je volgen?",
+        "ai": "Kunstmatige intelligentie op het werk",
+        "news": "Het nieuws uit mijn vakgebied",
+        "competitors": "Mijn concurrenten"
+      },
+      "write": {
+        "question": "Wat schrijven we?",
+        "email": "Een lastige e-mail",
+        "post": "Een LinkedIn-bericht",
+        "minutes": "Het verslag van een vergadering"
+      },
+      "custom": {
+        "question": "Wat kan ik voor je doen?",
+        "email": "Een e-mail schrijven",
+        "week": "Mijn week organiseren",
+        "show": "Laat me zien wat je kunt"
+      }
+    },
     "name": {
       "title": "Hoe moet je assistent heten?",
       "submit": "Maak kennis met je assistent",
@@ -4134,6 +3307,15 @@
       "title": "Je assistent kan nog niet starten",
       "body": "Timon kon geen AI-model bereiken. Controleer of je modelaccount is gekoppeld in {settingsPath} en probeer het opnieuw — of sla deze stap over en regel het later.",
       "retry": "Opnieuw proberen"
+    },
+    "chooseAnother": "Andere AI kiezen",
+    "failed": {
+      "signed_out": "{name} heeft niet geantwoord: er is geen account aangemeld.",
+      "limit": "{name} heeft niet geantwoord: de gebruikslimiet is voorlopig bereikt.",
+      "model": "{name} heeft niet geantwoord: het model van je assistent wordt er niet aangeboden.",
+      "unreachable": "{name} heeft niet geantwoord: de dienst reageert op dit moment niet.",
+      "missing": "{name} heeft niet geantwoord: het is niet gevonden op deze computer.",
+      "unknown": "{name} heeft niet geantwoord, en Timon kon niet achterhalen waarom."
     },
     "avatar": {
       "title": "Wil je me een foto geven?",
@@ -4176,6 +3358,25 @@
     "overlap": "overlappende runs toegestaan",
     "noAlert": "geen waarschuwing bij fout",
     "warning": "Dit programma draait op deze computer met jouw rechten, zonder het opnieuw te vragen. Keur alleen goed wat je zelf in een terminal zou uitvoeren."
+  },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Deze routine inschakelen?",
+    "agent": "Uitgevoerd door {agent}",
+    "inZone": "{when} (tijd van {zone})",
+    "project": "Project: {project}",
+    "taskType": "Soort taak: {type}",
+    "tools": "Extra tools: {names}",
+    "skills": "Extra skills: {names}",
+    "mcpServers": "Extra MCP-servers: {names}",
+    "strictAgent": "Alleen met deze agent",
+    "turnOn": "Inschakelen",
+    "notNow": "Niet nu",
+    "applied": "Routine ingeschakeld",
+    "stateApplied": "Ingeschakeld",
+    "stale": "Deze kaart is verouderd: de routine is gewijzigd of verwijderd. Vraag er opnieuw om of schakel haar in op de pagina Triggers.",
+    "policyRefused": "Deze agent kan de routine met de huidige instellingen niet uitvoeren. Controleer de rol van de agent en de rechten voor het delegeren van taken.",
+    "forbidden": "Je account mag geen routine inschakelen (ontbrekende machtiging: {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Ook toegepast op dezelfde pagina voor: {names}.",
@@ -4289,8 +3490,6 @@
   "uiDocument": {
     "unavailable": "Documenten staan uit op deze Timon: dit document kan niet worden getoond.",
     "expired": "Dit document wordt niet meer bewaard: het gesprek is al een tijd geleden afgelopen.",
-    "dismissed": "Dit document is gesloten.",
-    "answered": "beantwoord",
     "enter": "Met het document werken",
     "arm": "Klik om het document te gebruiken",
     "neutralized": "Dit document probeerde de focus te nemen. Het wordt nog getoond, maar kan niet meer worden gebruikt.",
@@ -4298,7 +3497,6 @@
     "focusTaken": "Dit document probeerde de focus te nemen.",
     "loadFailed": "Dit document kon niet worden geladen.",
     "left": "Dit document heeft zijn pagina verlaten: het wordt niet meer getoond.",
-    "pending": "antwoord verwacht",
     "fullscreen": "Volledig scherm",
     "exitFullscreen": "Volledig scherm afsluiten",
     "dismissPending": "Sluiten zonder te antwoorden",
@@ -4372,22 +3570,6 @@
     "nudgeBody": "Comprimeer nu om verder te gaan met een kortere context.",
     "nudgeAction": "Comprimeren"
   },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push is hier niet beschikbaar: het vereist een HTTPS-oorsprong (bijvoorbeeld een Tailscale-adres) of localhost.",
-    "disabled": "Push is niet ingesteld op de server: de VAPID-sleutels ontbreken (TIMON_VAPID_PUBLIC_KEY, en TIMON_VAPID_PRIVATE_KEY in de kluis). Herstart de dienst zodra ze zijn ingesteld.",
-    "denied": "Meldingen zijn geblokkeerd voor deze site. Sta ze opnieuw toe in de browserinstellingen en herlaad de pagina.",
-    "serverRefused": "De server weigerde het abonnement.",
-    "enabled": "Meldingen ingeschakeld voor dit apparaat.",
-    "disabledHere": "Meldingen uitgeschakeld voor dit apparaat.",
-    "sent": "Verzonden naar {count, plural, one {# apparaat} other {# apparaten}}.",
-    "failed": "mislukt",
-    "on": "Meldingen staan aan voor dit apparaat",
-    "off": "Meldingen staan uit voor dit apparaat",
-    "test": "Testen",
-    "turnOff": "Uitschakelen",
-    "turnOn": "Meldingen inschakelen voor dit apparaat"
-  },
   "telemetrySettings": {
     "tab": "Privacy",
     "title": "Anonieme gebruiksstatistieken",
@@ -4397,31 +3579,9 @@
     "lockedConfig": "Ingesteld door telemetry.enabled in timon.config.json: wijzig het daar.",
     "lockedConfigMalformed": "telemetry.enabled in timon.config.json is true noch false: delen staat uit.",
     "inactiveBuild": "Deze build van Timon verstuurt niets, wat deze instelling ook zegt.",
-    "sentTitle": "Wat er wordt verstuurd",
-    "neverTitle": "Wat er nooit wordt verstuurd",
     "learnMore": "Privacyverklaring lezen",
-    "loadFailed": "Deze instelling kon niet worden gelezen.",
     "saveFailed": "Deze instelling kon niet worden opgeslagen.",
     "forbidden": "Alleen een beheerder van deze Timon kan deze instelling wijzigen."
-  },
-  "dockerPanel": {
-    "unreachable": "Docker-daemon onbereikbaar — de toestand van de containers kan niet worden gelezen.",
-    "stack": "stack",
-    "state": "toestand",
-    "upCount": "{up}/{total} actief",
-    "url": "url",
-    "building": "build…",
-    "rebuildContainer": "{name} opnieuw bouwen",
-    "rebuildFailed": "Opnieuw bouwen: {error}",
-    "restartContainer": "{name} herstarten",
-    "startContainer": "{name} starten",
-    "start": "Starten",
-    "starting": "Starten…",
-    "stop": "Stoppen",
-    "stopping": "Stoppen…",
-    "restart": "Herstarten",
-    "rebuilding": "Opnieuw bouwen…",
-    "rebuildStack": "Opnieuw bouwen (docker compose up -d --build, hele stack)"
   },
   "mobileAgentList": {
     "open": "Lijst met agents",
@@ -4490,6 +3650,63 @@
       "progress": "Voortgang van de download"
     }
   },
-  "agencyOffer": {"label": "Partners", "title": "Partnerprogramma", "status": {"none": "Nog niet aangemeld", "sent": "Aanmelding verstuurd", "sentOn": "Aanmelding verstuurd op {date}", "pending": "Aanmelding wacht op verzending", "withdrawing": "Intrekking wacht op verzending", "invalid": "Aanmelding geweigerd: controleer ze en meld je opnieuw aan", "refused": "Aanmelding niet verstuurd: meld je opnieuw aan"}, "apply": "Aanmelden", "update": "Aanmelding bijwerken", "withdraw": "Aanmelding intrekken", "more": "Meer", "loadFailed": "De aanmelding voor het partnerprogramma kon niet worden gelezen.", "failed": "De aanvraag kon niet worden geregistreerd. Probeer het opnieuw.", "withdrawn": "Aanmelding ingetrokken.", "recorded": "Aanmelding geregistreerd."},
-  "agencyApplication": {"title": "Aanmelden voor het partnerprogramma", "description": "Vertel ons over je bureau. Het Timon-team antwoordt per e-mail.", "agencyName": "Naam van het bureau", "firstName": "Voornaam", "lastName": "Achternaam", "email": "E-mailadres", "phone": "Telefoon", "country": "Land", "countryPlaceholder": "Kies een land", "message": "Bericht", "optional": "Optioneel", "consent": "Ik ga ermee akkoord dat Timon deze gegevens gebruikt om mijn aanmelding te behandelen.", "privacyLink": "Privacybeleid", "submit": "Aanmelding versturen", "sending": "Versturen…", "cancel": "Annuleren", "failed": "De aanmelding kon niet worden geregistreerd. Probeer het opnieuw.", "rejected": "De aanmelding is geweigerd. Controleer de velden en probeer het opnieuw.", "error": {"required": "Verplicht.", "tooLong": "Maximaal {max} tekens.", "singleLine": "Slechts één regel.", "email": "Vul een geldig e-mailadres in.", "phone": "Alleen cijfers, spaties en + ( ) . -", "country": "Kies een land.", "consent": "Vink het vakje aan om je aan te melden."}}
+  "agencyOffer": {
+    "usage": {
+      "title": "Voor wie gebruik je Timon?",
+      "optional": "Optioneel",
+      "loadFailed": "Je antwoord kon niet worden geladen",
+      "solo": "Voor mezelf",
+      "team": "Voor mijn team of bedrijf",
+      "agency": "Voor mijn bureau of mijn klanten",
+      "failed": "Je antwoord kon niet worden opgeslagen. Probeer het opnieuw."
+    },
+    "label": "Partners",
+    "title": "Partnerprogramma",
+    "status": {
+      "none": "Nog niet aangemeld",
+      "sent": "Aanmelding verstuurd",
+      "sentOn": "Aanmelding verstuurd op {date}",
+      "pending": "Aanmelding wacht op verzending",
+      "withdrawing": "Intrekking wacht op verzending",
+      "invalid": "Aanmelding geweigerd: controleer ze en meld je opnieuw aan",
+      "refused": "Aanmelding niet verstuurd: meld je opnieuw aan"
+    },
+    "apply": "Aanmelden",
+    "update": "Aanmelding bijwerken",
+    "withdraw": "Aanmelding intrekken",
+    "more": "Meer",
+    "loadFailed": "De aanmelding voor het partnerprogramma kon niet worden gelezen.",
+    "failed": "De aanvraag kon niet worden geregistreerd. Probeer het opnieuw.",
+    "withdrawn": "Aanmelding ingetrokken.",
+    "recorded": "Aanmelding geregistreerd."
+  },
+  "agencyApplication": {
+    "title": "Aanmelden voor het partnerprogramma",
+    "description": "Vertel ons over je bureau. Het Timon-team antwoordt per e-mail.",
+    "agencyName": "Naam van het bureau",
+    "firstName": "Voornaam",
+    "lastName": "Achternaam",
+    "email": "E-mailadres",
+    "phone": "Telefoon",
+    "country": "Land",
+    "countryPlaceholder": "Kies een land",
+    "message": "Bericht",
+    "optional": "Optioneel",
+    "consent": "Ik ga ermee akkoord dat Timon deze gegevens gebruikt om mijn aanmelding te behandelen.",
+    "privacyLink": "Privacybeleid",
+    "submit": "Aanmelding versturen",
+    "sending": "Versturen…",
+    "cancel": "Annuleren",
+    "failed": "De aanmelding kon niet worden geregistreerd. Probeer het opnieuw.",
+    "rejected": "De aanmelding is geweigerd. Controleer de velden en probeer het opnieuw.",
+    "error": {
+      "required": "Verplicht.",
+      "tooLong": "Maximaal {max} tekens.",
+      "singleLine": "Slechts één regel.",
+      "email": "Vul een geldig e-mailadres in.",
+      "phone": "Alleen cijfers, spaties en + ( ) . -",
+      "country": "Kies een land.",
+      "consent": "Vink het vakje aan om je aan te melden."
+    }
+  }
 }

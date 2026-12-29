@@ -11,4 +11,11 @@ export type {
   PluginConnectionTestContext, PluginConnectionTestResult, PluginConnectionTypeDefinition,
   PluginIntegrationReceiptStatus, PluginConnectionReceiptsOptions, PluginIntegrationReceiptCounts,
   PluginIntegrationReceipt, PluginConnectionReceipts,
+  PluginConnectionAccess, PluginConnectionPerson, PluginConnectionPlace, PluginConnectionStatus,
+  PluginInboundAttachment, PluginInboundResult, PluginListenerState, PluginMessagePlace, PluginMessageSender,
+  PluginPromptChoice, PluginPromptOutcome, PluginReplyProgress, PluginReplyStatus, PluginReplyTarget,
+  PluginSinkErrorCode, PluginTransportPlaces, PluginTransportPost, PluginTransportPrompt, PluginTransportSink,
+  PluginContractCallContext, PluginContractDefinition, PluginContractErrorCode, PluginContractHandler,
+  PluginContractImplementer, PluginContracts,
+  PluginCardAction, PluginCardResult, PluginReplyCard, PluginTransportCards,
 } from './sdk-contract/integration.js';

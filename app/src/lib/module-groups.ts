@@ -9,26 +9,19 @@ import { moduleOffCause } from './module-off-reason';
 import { t } from './i18n';
 import { pluginGalleryLabel, type PluginPublic } from './plugin-gallery';
 
-export const MODULE_GROUPS = ['work', 'chat', 'connections', 'machine', 'foundation'] as const;
+export const MODULE_GROUPS = ['work', 'connections', 'foundation'] as const;
 export type ModuleGroup = (typeof MODULE_GROUPS)[number];
 
 const MEMBERS: Record<ModuleGroup, readonly string[]> = {
   work: [
-    'agents', 'missions', 'company', 'agents-projects', 'bots', 'projects', 'memory', 'kanban', 'git',
-    'kanban-code', 'todo-outcomes', 'triggers', 'routines', 'workflows', 'dreams', 'vault',
+    'agents', 'missions',
   ],
-  chat: ['ui-documents', 'files-widget', 'skills-widget', 'mcp-widget', 'agent-chat', 'tts', 'gpt-live', 'video-factory'],
   connections: [
-    'backends', 'mcp-apps', 'google-connector', 'notifications', 'web-push', 'chrome-extension', 'telegram',
-    'machines', 'marketplace',
-  ],
-  machine: [
-    'resources-guard', 'grepai', 'docker-supervision', 'browser-embedded', 'browser-recording',
-    'browser-annotations', 'computer-use', 'terminal-native', 'terminal-web',
+    'backends', 'marketplace',
   ],
   foundation: [
-    'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme', 'orchestrator-self',
-    'web-app', 'updates', 'telemetry',
+    'db', 'settings', 'http', 'users', 'plugins', 'secrets-vault', 'ui-layout', 'ui-theme',
+    'web-app', 'updates',
   ],
 };
 
@@ -51,6 +44,13 @@ const MISSING = /^host capability unavailable: (.+)$/;
 const DEPENDS = /^depends on (\S+), which is disabled$/;
 const DEGRADED = /^(\S+) not found on this host: /;
 
+/** What this machine lacks for a module or a plugin to run, worded; `null` when the daemon's reason is another one. */
+export function machineLacks(reason: string | null | undefined): string | null {
+  const missing = MISSING.exec(reason ?? '');
+  if (!missing) return null;
+  return t('pluginsModules.reason.capability', { capability: missing[1]!.split(', ').map(capabilityName).join(', ') });
+}
+
 /**
  * Why a module does not run, or runs with a part missing, in the reader's
  * language; `null` when the switch already says it (turned off, off by default)
@@ -66,11 +66,8 @@ export function moduleNote(plugin: PluginPublic, installed: readonly PluginPubli
   const cause: ModuleOffCause = moduleOffCause(plugin.reason);
   if (cause !== 'other') return null;
   const reason = plugin.reason ?? '';
-  const missing = MISSING.exec(reason);
-  if (missing) {
-    const names = missing[1]!.split(', ').map(capabilityName).join(', ');
-    return t('pluginsModules.reason.capability', { capability: names });
-  }
+  const lacks = machineLacks(reason);
+  if (lacks) return lacks;
   const dependency = DEPENDS.exec(reason);
   if (dependency) {
     const id = dependency[1]!;

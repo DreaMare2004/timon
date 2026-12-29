@@ -49,11 +49,13 @@ export const CORE_TASK = Object.freeze([
   'docs_search', 'docs_read', 'skill_get', 'secret_request',
 ]);
 
-/** A conversation's: the task core, plus what an orchestrator plans and delegates with. */
+/** A conversation's: the task core, plus what an orchestrator plans and delegates with. A delegated mission has
+ *  this profile too, hence `mission_report`. */
 export const CORE_CHAT = Object.freeze([
   ...CORE_TASK,
   'kanban_add', 'kanban_update', 'kanban_list', 'kanban_delete', 'kanban_retry',
   'mission_spawn', 'mission_status', 'mission_send', 'mission_wait', 'mission_steer', 'mission_kill', 'mission_search',
+  'mission_report',
   'backends_list', 'series_fallback_set', 'series_fallback_list', 'series_role_set',
   'timon_http_call', 'ui_render', 'memory_rule_rm',
 ]);
@@ -86,7 +88,7 @@ export const FAMILIES = Object.freeze([
   { id: 'ui', d: 'chat cards, pages, widgets, islands, side menu', prefixes: ['ui_', 'islands_', 'widgets_', 'nav_', 'chat_'], names: ['computer_use_propose', 'terminal_propose'] },
   { id: 'browser', d: 'browser recordings, annotations, lent Chrome tabs', prefixes: ['browser_', 'chrome_'] },
   { id: 'secret', d: 'secrets and brokered HTTP calls', prefixes: ['secret_'], names: ['timon_http_call'] },
-  { id: 'system', d: 'diagnostics, backups, plugins and their catalog, backends, notifications', prefixes: ['backup_', 'plugin_', 'marketplace_'], names: ['doctor', 'health', 'backends_list', 'notify'] },
+  { id: 'system', d: 'diagnostics, backups, plugins and their catalog, backends, notifications, messaging services', prefixes: ['backup_', 'plugin_', 'marketplace_', 'connection_'], names: ['doctor', 'health', 'backends_list', 'notify'] },
   { id: 'setup', d: 'first-run welcome and onboarding', prefixes: ['setup_', 'onboarding_'] },
   { id: 'docs', d: 'Timon\'s own documentation', prefixes: ['docs_'] },
 ]);

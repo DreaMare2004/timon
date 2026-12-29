@@ -13,9 +13,9 @@ import test from 'node:test';
  */
 async function harness() {
   const { JSDOM } = await import('jsdom');
-  const { VAULT_GRAPH_MARKUP } = await import('@/vendor/vault-graph/markup');
-  const { mountVaultGraph } = await import('@/vendor/vault-graph/page.js');
-  const graphology = await import('@/vendor/vault-graph/graphology.umd.min.js');
+  const { VAULT_GRAPH_MARKUP } = await import('../../../plugins/vault/src/vendor/vault-graph/markup');
+  const { mountVaultGraph } = await import('../../../plugins/vault/src/vendor/vault-graph/page.js');
+  const graphology = await import('../../../plugins/vault/src/vendor/vault-graph/graphology.umd.min.js');
 
   const dom = new JSDOM(`<!doctype html><body>${VAULT_GRAPH_MARKUP}</body></html>`);
   const root = dom.window.document.body.firstElementChild as HTMLElement;

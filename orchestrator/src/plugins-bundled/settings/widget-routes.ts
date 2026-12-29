@@ -17,6 +17,7 @@ import { splitCardMessage } from '../../chat-post.js';
 import { dbApi, type MissionRow, type UserRow } from '../../db.js';
 import { galleryPlugins, loaderFromApp } from '../../plugins/runtime.js';
 import type { PluginPublic } from '../../plugins/public.js';
+import { PACKAGED_MODULES } from '../../kernel/legacy-ids.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { forbidden, viewerFromRequest, isPersonAuth } from '../../users/identity.js';
 import { scopedDb } from '../../users/scoped-db.js';
@@ -119,12 +120,16 @@ export function ownerViewer(owner: UserRow): DbViewer {
   };
 }
 
-/** What the owner may see: an active plugin their grants open. Never the mission token's cap. */
+/**
+ * What the owner may see: an active plugin their grants open. Never the mission
+ * token's cap. A content type keeps the id of a module that became a package
+ * (`@timon/terminal-web:session`): the package answers for it.
+ */
 export function allowedFor(owner: UserRow, plugins: readonly PluginPublic[]): PluginAllowed {
   const viewer = ownerViewer(owner);
   const byId = new Map(plugins.map((p) => [p.id, p]));
   return (pluginId) => {
-    const plugin = byId.get(pluginId);
+    const plugin = byId.get(pluginId) ?? byId.get(PACKAGED_MODULES[pluginId] ?? '');
     return !!plugin && plugin.state === 'active' && pluginVisible(plugin, viewer);
   };
 }

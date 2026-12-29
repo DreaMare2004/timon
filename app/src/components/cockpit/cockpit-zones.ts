@@ -20,7 +20,7 @@ export const COCKPIT_RIGHT_RAIL: ZoneId = 'droite';
  * It long was a place reserved for an agent: a hard-coded component, mounted
  * there, that no gesture could move or replace. It is no longer reserved for
  * anyone: it is a zone like the rails, where the user puts the widget they
- * want, starting with an instance of `@timon/agent-chat`.
+ * want, starting with an instance of the package `agent-chat`.
  */
 export const COCKPIT_CENTER: ZoneId = 'centre';
 

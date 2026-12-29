@@ -1,0 +1,16 @@
+{
+  "denied": "Powiadomienia są zablokowane dla tej witryny. Zezwól na nie ponownie w ustawieniach przeglądarki i odśwież stronę.",
+  "disabled": "Push nie jest skonfigurowany na serwerze: brakuje kluczy VAPID (TIMON_VAPID_PUBLIC_KEY oraz TIMON_VAPID_PRIVATE_KEY w sejfie). Po ich ustawieniu zrestartuj usługę.",
+  "disabledHere": "Powiadomienia wyłączone dla tego urządzenia.",
+  "enabled": "Powiadomienia włączone dla tego urządzenia.",
+  "failed": "nie powiodło się",
+  "loading": "Push…",
+  "off": "Powiadomienia są wyłączone dla tego urządzenia",
+  "on": "Powiadomienia są włączone dla tego urządzenia",
+  "sent": "Wysłano do urządzeń: {count}.",
+  "serverRefused": "Serwer odrzucił subskrypcję.",
+  "test": "Testuj",
+  "turnOff": "Wyłącz",
+  "turnOn": "Włącz powiadomienia dla tego urządzenia",
+  "unsupported": "Push jest tu niedostępny: wymaga źródła HTTPS (np. adresu Tailscale) lub localhost."
+}

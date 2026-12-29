@@ -16,7 +16,7 @@ import { createDaemonAuthMiddleware } from '../http/auth.js';
 import { dbApi } from '../../db.js';
 import { hashSessionToken, SESSION_COOKIE } from '../../users/session.js';
 import { TimonConfigSchema } from '../../config/schema.js';
-import { envOf } from '../web-app/index.js';
+import { envOf } from '../../web-app/launch.js';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 delete process.env.TIMON_ALLOW_HTTP;

@@ -1,0 +1,36 @@
+{
+  "name": "@timon-ai/plugin-agents-projects",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "agents-projects",
+    "apiVersion": 38,
+    "categories": ["agents"],
+    "kind": ["page"],
+    "label": "Agents · Projects",
+    "description": "Your agents grouped by project.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "route": "/projects",
+    "system": ["kit"],
+    "client": {
+      "slots": ["nav.item", "page", "agents.view"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

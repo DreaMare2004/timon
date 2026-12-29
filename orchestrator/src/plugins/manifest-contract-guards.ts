@@ -9,12 +9,14 @@
  */
 import type { Assert, Equals } from '../type-equality.js';
 import type {
+  PluginVoiceDecl, PluginSpeechDecl,
   PLUGIN_API_VERSION, PLUGIN_GOOGLE_SCOPES, PluginDictationDecl, PluginGoogleDecl, PluginDictationEngineDecl, PluginHttpDecl, PluginHttpHostDecl, PluginKind,
   PluginManifest, PluginMascotDecl, PluginMcpServerDecl, PluginProviderDecl, PluginSecretDecl, PluginSetting, PluginStandaloneDecl,
   PluginWebhookDecl,
 } from './manifest.js';
 import type { StandalonePermission } from '../standalone-apps/format.js';
 import type {
+  PluginVoiceDecl as ContractVoice, PluginSpeechDecl as ContractSpeech,
   PLUGIN_API_VERSION as CONTRACT_PLUGIN_API_VERSION,
   PluginDictationDecl as ContractPluginDictationDecl,
   PluginDictationEngineDecl as ContractPluginDictationEngineDecl,
@@ -45,6 +47,8 @@ type _PluginSettingMatchesContract = Assert<Equals<PluginSetting, ContractPlugin
 type _PluginWebhookDeclMatchesContract = Assert<Equals<PluginWebhookDecl, ContractPluginWebhookDecl>>;
 type _PluginProviderDeclMatchesContract = Assert<Equals<PluginProviderDecl, ContractPluginProviderDecl>>;
 type _PluginDictationEngineDeclMatchesContract = Assert<Equals<PluginDictationEngineDecl, ContractPluginDictationEngineDecl>>;
+type _Voice = Assert<Equals<PluginVoiceDecl, ContractVoice>>;
+type _Speech = Assert<Equals<PluginSpeechDecl, ContractSpeech>>;
 type _PluginDictationDeclMatchesContract = Assert<Equals<PluginDictationDecl, ContractPluginDictationDecl>>;
 type _PluginSecretDeclMatchesContract = Assert<Equals<PluginSecretDecl, ContractPluginSecretDecl>>;
 type _PluginHttpHostDeclMatchesContract = Assert<Equals<PluginHttpHostDecl, ContractPluginHttpHostDecl>>;

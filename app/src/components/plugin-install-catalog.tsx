@@ -66,7 +66,7 @@ export function CatalogPermissionLines({ permissions, sensitive }: { permissions
         <li
           key={line.permissions.join(' ')}
           title={line.permissions.join(', ')}
-          className={line.sensitive ? 'text-amber-900 dark:text-amber-200' : 'text-muted-foreground'}
+          className={line.sensitive ? 'text-warning' : 'text-muted-foreground'}
           data-sensitive={line.sensitive ? 'true' : undefined}
         >
           {line.key ? t(line.key) : line.permissions.join(', ')}
@@ -104,7 +104,7 @@ export function PluginInstallCatalog({ catalog, bundled }: { catalog: CatalogFac
             const Icon = passed ? Check : Info;
             return (
               <li key={check.check} className="flex gap-1.5" data-check={check.check}>
-                <Icon className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400')} aria-hidden />
+                <Icon className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', passed ? 'text-emerald-600 dark:text-emerald-400' : 'text-warning')} aria-hidden />
                 <span>{checkText(check)}</span>
               </li>
             );

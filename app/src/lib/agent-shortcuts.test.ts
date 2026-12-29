@@ -8,6 +8,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { ComponentType } from 'react';
+import { packagePart } from '@/lib/package-client-test-dom';
 
 async function mount(
   modes: { value: string; label: string; avatar?: string }[],
@@ -27,7 +29,7 @@ async function mount(
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { AgentShortcuts } = await import('../plugins-client/agent-chat/agent-shortcuts');
+  const { AgentShortcuts } = await packagePart<{ AgentShortcuts: ComponentType<Record<string, unknown>> }>('agent-chat', ['agent-shortcuts.tsx']);
 
   const shown: string[] = [];
   function Harness() {

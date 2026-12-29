@@ -43,10 +43,11 @@ test('a key missing from the config keeps its usual source', () => {
   assert.equal(r?.source, 'default');
 });
 
-test('every setting owner is a bundled plugin of the catalog', async () => {
+test('every setting owner is a module of the catalog or a package shipped with Timon', async () => {
   const { SETTINGS } = await import('./settings.js');
   const { CATALOG } = await import('./kernel/catalog.js');
-  const ids = new Set(CATALOG.map((m) => m.id));
+  const { PACKAGED_MODULES } = await import('./kernel/legacy-ids.js');
+  const ids = new Set([...CATALOG.map((m) => m.id), ...Object.values(PACKAGED_MODULES)]);
   const owners = SETTINGS.flatMap((d) => (d.owner ? [d.owner] : []));
   assert.ok(owners.length > 0);
   for (const owner of owners) assert.ok(ids.has(owner), `unknown owner ${owner}`);

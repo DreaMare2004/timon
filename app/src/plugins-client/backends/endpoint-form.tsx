@@ -53,7 +53,7 @@ export async function errorText(res: Response): Promise<string> {
 
 const TONE_CLASS: Record<Verdict['tone'], string> = {
   ok: 'text-emerald-600 dark:text-emerald-400',
-  warn: 'text-amber-600 dark:text-amber-400',
+  warn: 'text-warning',
   error: 'text-destructive',
 };
 

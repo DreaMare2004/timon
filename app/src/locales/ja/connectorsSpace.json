@@ -72,11 +72,17 @@
       "connectNamed": "{name} を接続",
       "reconnectNamed": "{name} を再接続"
     },
+    "tabs": {
+      "label": "コネクタの表示",
+      "discover": "見つける",
+      "mine": "マイコネクタ",
+      "toFix": "{count, plural, other {要設定 # 件}}"
+    },
     "home": {
       "title": "エージェントがあなたのツールで働きます",
       "manage": "管理",
-      "nothing": "まだ何も接続されていません。下からサービスを選ぶか、独自の MCP サーバーを追加してください。",
-      "nothingReadOnly": "まだ何も接続されていません。管理者にサービスの接続を依頼してください。"
+      "known": "よく知られたサービス",
+      "nothingLeft": "公式コネクタはすべて追加済みです。独自の MCP サーバーは引き続き追加できます。"
     },
     "bento": {
       "label": "コネクタでできること",
@@ -86,6 +92,19 @@
     },
     "connected": {
       "empty": "まだ何も接続されていません"
+    },
+    "mine": {
+      "toFix": "要設定",
+      "timon": "{brand} 内",
+      "claude": "Claude から",
+      "claudeHint": "このコンピューターと claude.ai アカウントで Claude がすでに持っているもの。",
+      "discover": "コネクタを見つける"
+    },
+    "about": {
+      "claude": "Claude で動くエージェント向けです。",
+      "gmail": "エージェントがこのアカウントのメールを扱います。",
+      "calendar": "エージェントがこのアカウントのカレンダーを扱います。",
+      "drive": "エージェントがこのアカウントのファイルを扱います。"
     },
     "outcome": {
       "done": "{name} を接続しました。",

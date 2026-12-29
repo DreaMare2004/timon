@@ -375,12 +375,12 @@ const KANBAN_PLAN_TOOL = {
 const COMPACT = {
   request: 'Harness-only. Never call it.',
   question: {
-    d: 'Ask user 1-4 questions. Header max 12 chars, 2-4 options or omit for text. Set actor for actions. '
-      + 'Waits for {answers}. Plans use kanban_plan',
+    d: 'Ask user 1-4 questions. Header max 12 chars, 2-4 options, none for text. Set actor on actions. '
+      + 'Gets {answers}. Plans: kanban_plan',
     p: { message: 'Markdown above form' },
   },
   kanban_plan: {
-    d: 'Call FIRST before tasks/series. Blocs of volets with reason and destination, say what unready ones miss. No backends/models. Waits for user, returns commands',
+    d: 'Call FIRST before tasks/series. Blocs of volets with reason, destination, say what unready miss. No backends/models. Waits for user, returns commands',
     p: { message: 'Markdown above form' },
   },
 };

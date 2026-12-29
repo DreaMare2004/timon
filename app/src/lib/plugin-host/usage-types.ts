@@ -10,7 +10,8 @@
  */
 export type UsageWindow = {
   utilization: number;
-  resets_at: string;
+  /** `null`: the provider states the consumption without a reset time. */
+  resets_at: string | null;
   group?: string;
 };
 

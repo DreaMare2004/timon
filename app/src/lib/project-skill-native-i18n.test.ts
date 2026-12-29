@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { setLocale, t } from './i18n';
 import './i18n-test-locales';
@@ -8,7 +10,6 @@ import './i18n-test-locales';
 // agent never sees.
 const KEYS = [
   'chatPage.skillAlreadyNative',
-  'chatPage.availableNatively',
   'editPage.skillSectionProjectHint',
   'editPage.skillNativeOnly',
   'skillsPage.sectionProjectHint',
@@ -23,6 +24,10 @@ test('project skill labels say only a Claude Code agent loads them natively (#62
       assert.match(text, /Claude Code/, `${locale}: ${key} must name the only backend that loads it`);
       assert.match(text, /only|seulement/, `${locale}: ${key} must not read as true for every backend`);
     }
+    // The Skills card ships its own strings.
+    const { panel } = JSON.parse(readFileSync(resolve(process.cwd(), '..', 'plugins', 'skills-widget', 'locales', `${locale}.json`), 'utf8')) as { panel: { native: string } };
+    assert.match(panel.native, /Claude Code/);
+    assert.match(panel.native, /only|seulement/);
   }
   setLocale('en');
 });

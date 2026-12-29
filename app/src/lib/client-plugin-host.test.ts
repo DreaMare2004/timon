@@ -9,6 +9,8 @@
  * client halves register in them anyway.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import React from 'react';
 import { declareLayoutSlots } from './plugin-host/client-plugin-host';
@@ -16,6 +18,7 @@ import { register, resetSlotsForTests, slotEntries, slotKind } from './plugin-ho
 import { UI_LAYOUT_CHILD_SLOTS } from './plugin-host/ui-layout';
 import { mountBundledClients } from '@/plugins-client/mount';
 import { NAV_SECONDARY_ORDER } from '@/plugins-client/nav';
+import { officialPackages } from '../../../scripts/official-packages.mjs';
 
 const Empty = () => React.createElement('div');
 
@@ -25,8 +28,8 @@ test('without AppFrame, the host fills the rail anyway — the /agents case', ()
   mountBundledClients(null);
 
   const entries = slotEntries('nav.item');
-  // Projects has no entry of its own: it is a view of the Agents page.
-  assert.ok(entries.length >= 12, `expected every product entry, got ${entries.length}`);
+  // The entries of the foundation: the packages bring their own, after it.
+  assert.ok(entries.length >= 5, `expected the foundation's entries, got ${entries.length}`);
   assert.equal(entries[0]?.pluginId, '@timon/ui-layout', 'the cockpit stays the first entry');
   const orders = entries.map((e) => e.order);
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b));
@@ -82,6 +85,19 @@ test('the host declares exactly the layout slots', () => {
   for (const name of Object.keys(UI_LAYOUT_CHILD_SLOTS)) {
     assert.equal(slotKind(name), UI_LAYOUT_CHILD_SLOTS[name], name);
   }
+});
+
+test('every slot a shipped package asks for is open before any page is', () => {
+  resetSlotsForTests();
+  declareLayoutSlots();
+  const root = join(process.cwd(), '..', 'plugins');
+  const missing = officialPackages().flatMap((name) => {
+    const { client, declares = {} } = (JSON.parse(readFileSync(join(root, name, 'package.json'), 'utf8')) as {
+      timon: { client?: { slots?: string[] }; declares?: Record<string, string> };
+    }).timon;
+    return (client?.slots ?? []).filter((slot) => slotKind(slot) === null && !(slot in declares)).map((slot) => `${name}: ${slot}`);
+  });
+  assert.deepEqual(missing, [], 'the package would fail to load wherever the app is opened on another page');
 });
 
 /**

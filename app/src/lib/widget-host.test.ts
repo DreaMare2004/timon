@@ -630,4 +630,9 @@ test('a product card moved to another module keeps its place; a third party cann
     options: { formerIds: ['plugin:@timon/kanban-code:Git'] },
   }]);
   assert.equal(thief?.formerIds, undefined);
+  const [packaged] = buildWidgetCatalog([], [{
+    registrationId: 'd:0', pluginId: 'docker-supervision', key: 'docker', slot: 'chat.right.widget', official: true,
+    options: { formerIds: ['plugin:@timon/docker-supervision:docker'] },
+  }]);
+  assert.deepEqual(packaged?.formerIds, ['plugin:@timon/docker-supervision:docker'], 'a module that became a package keeps its place');
 });

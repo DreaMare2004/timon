@@ -1,0 +1,45 @@
+{
+  "call": {
+    "mediaTitle": "Voice call",
+    "frame": {
+      "label": "Voice call"
+    },
+    "guard": {
+      "label": "Call controls",
+      "open": "Microphone on",
+      "muted": "Microphone muted",
+      "ended": "Call ended",
+      "hangUp": "Hang up",
+      "close": "Close",
+      "hear": "Turn on sound",
+      "move": "Move the call window with the arrow keys",
+      "mute": "Mute the microphone",
+      "unmute": "Turn the microphone back on",
+      "openConversation": "Open the conversation",
+      "restart": "Call again",
+      "connecting": "Connecting…",
+      "reconnecting": "Reconnecting…",
+      "sphere": "Voice call with {name}. Arrow keys move the sphere, plus and minus resize it."
+    },
+    "consent": {
+      "title": "Allow {engine} in your calls?",
+      "from": "From the plugin {plugin}",
+      "scope": "This choice applies to {machine} only. Timon asks again if the plugin changes what it sends or where.",
+      "allow": "Allow",
+      "deny": "Don't allow",
+      "audio": "Your voice and the replies",
+      "history": "Your voice, the replies and the last messages of the conversation",
+      "text": "The text of the replies",
+      "window": "Nothing leaves this window, according to the plugin.",
+      "daemon": "Sent to the Timon daemon of {machine}.",
+      "hosts": "Sent to {hosts}.",
+      "webrtc": "Sent to {service} over a direct link.",
+      "declared": "The plugin names this service itself: Timon cannot check that direct link."
+    },
+    "replace": {
+      "title": "End the current call?",
+      "body": "Only one call can run at a time. Starting this one hangs up the other.",
+      "confirm": "Hang up and start"
+    }
+  }
+}

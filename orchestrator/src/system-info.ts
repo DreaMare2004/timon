@@ -28,8 +28,7 @@ import {
   windowsConsoleTaskTrap, windowsLauncherMarked, windowsServiceFiles, type ServiceOpts,
 } from './host/service-install.js';
 import type { WindowsTaskShape } from './host/windows-task-shape.js';
-import { effectiveEdition } from './license/license.js';
-import { licenseState } from './license/runtime.js';
+import { effectiveEdition, licenseState } from './license/index.js';
 import { TIMON_HOME } from './paths.js';
 
 /** Who started this daemon. `process` = a terminal, a dev script, anything else. */

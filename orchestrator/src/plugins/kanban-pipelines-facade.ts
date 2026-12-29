@@ -26,7 +26,7 @@ import {
 } from '../kanban-pipelines.js';
 import { emitKanbanPipelineEvent } from '../kanban-pipeline-events.js';
 import { FIELD_TYPES, type FieldType, type PipelineDefinition } from '../pipeline-definition.js';
-import { locatedIssues } from '../plugins-bundled/kanban/kanban-pipeline-routes.js';
+import { locatedIssues } from '../kanban/pipeline-write.js';
 import { scopedDb } from '../users/scoped-db.js';
 import { pluginOwnerOf } from './automation-scope.js';
 import { taskEventAudience } from './task-events.js';

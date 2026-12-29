@@ -72,11 +72,17 @@
       "connectNamed": "{name} verbinden",
       "reconnectNamed": "{name} opnieuw verbinden"
     },
+    "tabs": {
+      "label": "Weergaven van de connectors",
+      "discover": "Ontdekken",
+      "mine": "Mijn connectors",
+      "toFix": "{count, plural, one {# in te stellen} other {# in te stellen}}"
+    },
     "home": {
       "title": "Je agents werken in je eigen tools",
       "manage": "Beheren",
-      "nothing": "Er is nog niets verbonden. Kies hieronder een dienst of voeg je eigen MCP-server toe.",
-      "nothingReadOnly": "Er is nog niets verbonden. Vraag een beheerder om een dienst te verbinden."
+      "known": "Bekende diensten",
+      "nothingLeft": "Alle officiële connectors zijn al toegevoegd. Je kunt nog steeds je eigen MCP-server toevoegen."
     },
     "bento": {
       "label": "Waar connectors voor dienen",
@@ -86,6 +92,19 @@
     },
     "connected": {
       "empty": "Er is nog niets verbonden"
+    },
+    "mine": {
+      "toFix": "In te stellen",
+      "timon": "In {brand}",
+      "claude": "Uit Claude",
+      "claudeHint": "Wat Claude al heeft op deze computer en in je claude.ai-account.",
+      "discover": "Connectors ontdekken"
+    },
+    "about": {
+      "claude": "Voor je agents die op Claude draaien.",
+      "gmail": "Je agents werken met de e-mail van dit account.",
+      "calendar": "Je agents werken met de agenda van dit account.",
+      "drive": "Je agents werken met de bestanden van dit account."
     },
     "outcome": {
       "done": "{name} is verbonden.",

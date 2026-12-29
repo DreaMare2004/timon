@@ -17,6 +17,8 @@ const buttonVariants = cva(
           "border border-input bg-background hover:bg-muted hover:text-foreground",
         secondary:
           "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
+        // No outline: a veil of the text colour, readable on any tinted surface.
+        flat: "bg-foreground/[0.08] hover:bg-foreground/[0.14] hover:text-foreground",
         ghost: "hover:bg-muted hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },

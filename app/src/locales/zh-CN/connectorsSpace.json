@@ -72,11 +72,17 @@
       "connectNamed": "连接 {name}",
       "reconnectNamed": "重新连接 {name}"
     },
+    "tabs": {
+      "label": "连接器视图",
+      "discover": "发现",
+      "mine": "我的连接器",
+      "toFix": "{count, plural, other {# 个待设置}}"
+    },
     "home": {
       "title": "让智能体在你的工具里工作",
       "manage": "管理",
-      "nothing": "还没有连接任何服务。在下方选择一个服务，或添加你自己的 MCP 服务器。",
-      "nothingReadOnly": "还没有连接任何服务。请让管理员连接一个服务。"
+      "known": "知名服务",
+      "nothingLeft": "所有官方连接器都已添加。您仍可添加自己的 MCP 服务器。"
     },
     "bento": {
       "label": "连接器的用途",
@@ -86,6 +92,19 @@
     },
     "connected": {
       "empty": "还没有连接任何服务"
+    },
+    "mine": {
+      "toFix": "待设置",
+      "timon": "在 {brand} 中",
+      "claude": "来自 Claude",
+      "claudeHint": "Claude 在这台电脑和您的 claude.ai 账户中已有的内容。",
+      "discover": "发现连接器"
+    },
+    "about": {
+      "claude": "供您在 Claude 上运行的智能体使用。",
+      "gmail": "您的智能体可处理此账户的邮件。",
+      "calendar": "您的智能体可处理此账户的日历。",
+      "drive": "您的智能体可处理此账户的文件。"
     },
     "outcome": {
       "done": "{name} 已连接。",

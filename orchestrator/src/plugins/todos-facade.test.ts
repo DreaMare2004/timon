@@ -23,7 +23,7 @@ const { runPluginRequest } = await import('./als.js');
 const { dbApi } = await import('../db.js');
 const { updateProjectIntegration } = await import('../project-integration.js');
 const { hashPassword } = await import('../users/password.js');
-const { TodoLinkError } = await import('../plugins-bundled/kanban/todo-api.js');
+const { TodoLinkError } = await import('../kanban/todo-api.js');
 
 const PLUGIN_ID = 'acme-tickets';
 

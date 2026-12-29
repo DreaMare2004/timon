@@ -26,6 +26,7 @@
       "../docs/internal/scripts/*.test.mjs",
       "../docs/internal/orchestrator/**/*.test.ts",
       "../packages/plugin-check/src/**/*.test.ts",
+      "../packages/messaging-kit/src/**/*.test.ts",
       "tests/**/*.test.ts",
       "src/**/*.test.ts"
     ]

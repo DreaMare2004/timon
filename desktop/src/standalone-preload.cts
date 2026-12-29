@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('timonDesktop', {
   // `useStandaloneApp()`: the count on the app's icon (`0` clears it) and a notification under its name.
   standaloneApp: {
     setBadge: (count: number): Promise<unknown> => ipcRenderer.invoke('timon:standalone-app-badge', { count }),
-    notify: (notification: { title: string; body?: string }): Promise<unknown> => ipcRenderer.invoke('timon:standalone-app-notify', notification),
+    notify: (notification: { title: string; body?: string; silent?: boolean }): Promise<unknown> => ipcRenderer.invoke('timon:standalone-app-notify', notification),
     // The email app of this computer: `set(true)` only asks; the person answers in the shell's dialog.
     mailHandler: {
       get: (): Promise<unknown> => ipcRenderer.invoke('timon:standalone-app-mail-handler-get'),

@@ -1,0 +1,13 @@
+{
+  "en": { "token": "Bot token", "create": "Create a bot on Discord", "invite": "Invite the bot" },
+  "fr": { "token": "Jeton du bot", "create": "Créer un bot sur Discord", "invite": "Inviter le bot" },
+  "de": { "token": "Bot-Token", "create": "Einen Bot auf Discord erstellen", "invite": "Bot einladen" },
+  "es": { "token": "Token del bot", "create": "Crear un bot en Discord", "invite": "Invitar al bot" },
+  "it": { "token": "Token del bot", "create": "Crea un bot su Discord", "invite": "Invita il bot" },
+  "ja": { "token": "ボットのトークン", "create": "Discord でボットを作成", "invite": "ボットを招待" },
+  "ko": { "token": "봇 토큰", "create": "Discord에서 봇 만들기", "invite": "봇 초대" },
+  "nl": { "token": "Bottoken", "create": "Een bot maken op Discord", "invite": "De bot uitnodigen" },
+  "pl": { "token": "Token bota", "create": "Utwórz bota na Discordzie", "invite": "Zaproś bota" },
+  "pt-BR": { "token": "Token do bot", "create": "Criar um bot no Discord", "invite": "Convidar o bot" },
+  "zh-CN": { "token": "机器人令牌", "create": "在 Discord 上创建机器人", "invite": "邀请机器人" }
+}

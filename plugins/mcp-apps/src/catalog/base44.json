@@ -1,0 +1,59 @@
+{
+  "slug": "base44",
+  "name": "Base44",
+  "publisher": "Base44",
+  "category": "code",
+  "tagline": {
+    "en": "Build and edit Base44 apps and their data",
+    "fr": "Créer et modifier des applications Base44 et leurs données"
+  },
+  "description": {
+    "en": "Lets your agents create a Base44 app from a description, edit it, run commands in its sandbox, and read or write its data and data models, on your real projects. Base44 requires a Builder plan or higher to connect an agent.",
+    "fr": "Vos agents créent une application Base44 à partir d’une description, la modifient, lancent des commandes dans son bac à sable, et lisent ou écrivent ses données et leurs modèles, sur vos projets réels. Base44 exige l’offre Builder ou supérieure pour connecter un agent."
+  },
+  "examples": {
+    "en": [
+      "Build a small app to track our equipment loans",
+      "Add a status field to the requests of my app",
+      "How many records were created in my app this week?"
+    ],
+    "fr": [
+      "Crée une petite application pour suivre les prêts de matériel",
+      "Ajoute un champ d’état aux demandes de mon application",
+      "Combien d’enregistrements ont été créés cette semaine ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://app.base44.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://base44.com",
+    "privacy": "https://base44.com/about-us/legal/privacy-policy",
+    "terms": "https://base44.com/about-us/legal/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.base44.com/developers/backend/overview/mcp-server.md"
+  },
+  "icon": {
+    "monogram": "B4",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 0 26 26",
+      "paths": [
+        {"d": "M22.2991 19.5C22.4428 19.5 22.5806 19.5571 22.6821 19.6587L23.3198 20.2963C23.4696 20.4461 23.4897 20.6829 23.3616 20.8518C20.9876 23.9798 17.2298 26 13 26C8.76501 26 5.00305 23.9749 2.62952 20.8403C2.50167 20.6714 2.52186 20.4349 2.67163 20.2851L3.29818 19.6586C3.39976 19.5571 3.53753 19.5 3.68118 19.5H22.2991Z", "fill": "#FF6A00"},
+        {"d": "M13 0C20.1797 0 26 5.8203 26 13C26 13.4711 25.9747 13.9363 25.9258 14.3944C25.9105 14.5384 25.8447 14.6719 25.7423 14.7743L24.4571 16.0596C24.3352 16.1815 24.1698 16.25 23.9974 16.25H2.00257C1.83018 16.25 1.66485 16.1815 1.54295 16.0596L0.257606 14.7743C0.155245 14.6719 0.0894221 14.5384 0.0740615 14.3944C0.025174 13.9363 0 13.4711 0 13C0 5.8203 5.8203 0 13 0Z", "fill": "#FF6A00"}
+      ],
+      "source": "https://base44.com/"
+    }
+  },
+  "palette": ["#1E1E24", "#FF6A00", "#FFAE81"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

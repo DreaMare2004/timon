@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { columnStatus, groupByColumn, splitBoard } from './kanban-columns';
+import { columnStatus, groupByColumn, splitBoard } from '../../../plugins/kanban/src/kanban-columns';
 
 test('what waits for a person is taken out of its status column, the nearest deadline first', () => {
   const person = (canAnswer: boolean, deadline: number | null = null) => ({ can_answer: canAnswer, deadline_at: deadline });

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { BoardLink } from '@/components/kanban/board-link';
 import { t } from '@/lib/i18n';
 
 /** Where the legacy templates' successor lives: the Kanban pipelines editor. */
@@ -17,9 +17,9 @@ export function PipelinesDeprecationNotice() {
       className="mx-3 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-[hsl(var(--warning)/0.1)] px-3 py-2 text-[12px] text-foreground"
     >
       <span>{t('pipelinesPage.deprecatedNotice')}</span>
-      <Link href={KANBAN_PIPELINES_HREF} className="font-medium text-foreground underline decoration-1 underline-offset-2 hover:decoration-2">
+      <BoardLink href={KANBAN_PIPELINES_HREF} className="font-medium text-foreground underline decoration-1 underline-offset-2 hover:decoration-2">
         {t('pipelinesPage.deprecatedLink')}
-      </Link>
+      </BoardLink>
     </div>
   );
 }

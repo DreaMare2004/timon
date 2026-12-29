@@ -9,8 +9,10 @@
  *
  * - scope: the tracked files with one of `SCANNED_EXTENSIONS`, the Dockerfiles,
  *   `.gitignore`, `.env.example`, the `*.template` files and the Markdown;
- * - left out: translations (`locales/`, `public-docs/i18n/`), JSON, and the
- *   maintainers' notes (`docs/`), which are not published;
+ * - left out: translations (`locales/`, `public-docs/i18n/`), JSON, the build
+ *   of an official package (`plugins/<name>/lib/`, which carries its locale
+ *   files and is held to its sources by the app's `official-packages.test.ts`),
+ *   and the maintainers' notes (`docs/`), which are not published;
  * - tests and fixtures are in scope like the rest: their titles and comments
  *   are English, and the French their data needs (a French locale under test,
  *   an accented name, a dictation sample) carries a marker with its reason;
@@ -19,7 +21,7 @@
  * - in Markdown, where accented names and `«`/`»` quotes are English prose
  *   too: a line with a French letter and a French function word, or a
  *   paragraph with three distinct French function words;
- * - spared: the French column of a translation table in a script
+ * - spared: the translated columns of a translation table in a script
  *   (`createTranslator({ en: {…}, fr: {…} })`, `{ en: 'Scarf', fr: 'Écharpe' }`),
  *   the way an example plugin ships its own strings.
  *
@@ -73,6 +75,7 @@ const FILE_MARKER = /french-ok-file:\s*(?!-->|\*\/)\S/;
 function inScope(file: string): boolean {
   if (/^(docs|\.claude|\.agents|public-docs\/i18n)\//.test(file)) return false;
   if (/(^|\/)(node_modules|locales)\//.test(file)) return false;
+  if (/^plugins\/[^/]+\/lib\//.test(file)) return false;
   const name = basename(file);
   return SCANNED_NAMES.has(name) || name.endsWith('.Dockerfile') || SCANNED_EXTENSIONS.has(extname(name));
 }
@@ -110,17 +113,25 @@ function isFrenchSentence(text: string): boolean {
 type Span = { pos: number; end: number };
 type Comment = Span & { text: string };
 
-/** A French column of a translation table: `fr: { … }` or `{ en: 'Scarf', fr: 'Écharpe' }`. */
-function isFrenchColumn(node: ts.Node): node is ts.PropertyAssignment {
+const columnName = (node: ts.ObjectLiteralElementLike): string =>
+  ts.isPropertyAssignment(node) && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) ? node.name.text : '';
+
+/**
+ * A translated column of a table: `fr: { … }`, or any other language next to
+ * its English (`{ en: 'Scarf', es: 'Bufanda' }`), whose accents are French letters too.
+ */
+function isTranslatedColumn(node: ts.Node): node is ts.PropertyAssignment {
   if (!ts.isPropertyAssignment(node)) return false;
-  const name = ts.isIdentifier(node.name) || ts.isStringLiteral(node.name) ? node.name.text : '';
-  return /^fr(-[A-Z]{2})?$/.test(name);
+  const name = columnName(node);
+  if (/^fr(-[A-Z]{2})?$/.test(name)) return true;
+  return name !== 'en' && /^[a-z]{2}(-[A-Z]{2})?$/.test(name)
+    && ts.isObjectLiteralExpression(node.parent) && node.parent.properties.some((sibling) => columnName(sibling) === 'en');
 }
 
 /**
  * The comments of a script, and the spans of its translation tables: a plugin
  * ships its own strings (`createTranslator({ en: {…}, fr: {…} })`), and its
- * French column is a translation like the files of `locales/`.
+ * translated columns are like the files of `locales/`.
  */
 function scriptParts(file: string, text: string): { comments: Comment[]; translations: Span[] } {
   const ext = extname(file);
@@ -134,7 +145,7 @@ function scriptParts(file: string, text: string): { comments: Comment[]; transla
   const visit = (node: ts.Node): void => {
     collect(ts.getLeadingCommentRanges(text, node.pos));
     collect(ts.getTrailingCommentRanges(text, node.end));
-    if (isFrenchColumn(node)) translations.push({ pos: node.initializer.getStart(source), end: node.initializer.end });
+    if (isTranslatedColumn(node)) translations.push({ pos: node.initializer.getStart(source), end: node.initializer.end });
     node.getChildren(source).forEach(visit);
   };
   visit(source);
@@ -251,9 +262,9 @@ test('the comments of the web client and of the plugin templates are in scope', 
   // reads them outside the daemon, so its scope must not lose these two trees.
   for (const file of [
     'app/src/components/chat/composer.tsx',
-    'app/src/plugins-client/kanban/kanban-page.tsx',
+    'plugins/kanban/src/kanban-page.tsx',
     'app/src/lib/i18n.ts',
-    'app/src/vendor/vault-graph/page.js',
+    'plugins/vault/src/vendor/vault-graph/page.js',
     'examples/plugin-hello/lib/client.js',
     'examples/plugin-provider/lib/index.mjs',
   ]) assert.ok(inScope(file), `${file} must be read by the language guard`);
@@ -290,6 +301,10 @@ test('the language guard sees French and spares what is justified', () => {
   // The French column of a plugin's own translator is a translation, its comments are not.
   assert.deepEqual(frenchIn('a.js', "const t = createTranslator({ en: { ok: 'Done' }, fr: { ok: 'Terminé' } })\n"), []);
   assert.deepEqual(frenchIn('a.js', "const label = { en: 'Scarf', fr: 'Écharpe' }\n"), []);
+  // So is any other language beside its English, whose accents French shares.
+  assert.deepEqual(frenchIn('a.js', "const t = createTranslator({ en: { ok: 'Done' }, 'pt-BR': { ok: 'Concluído à parte' } })\n"), []);
+  assert.equal(frenchIn('a.js', "const t = { en: { ok: 'Terminé' }, es: { ok: 'Hecho' } }\n").length, 1);
+  assert.equal(frenchIn('a.js', "const t = { ok: 'Terminé' }\n").length, 1);
   assert.equal(frenchIn('a.js', "const t = { fr: {\n  // Libellé du bouton\n  ok: 'Terminé',\n} }\n").length, 1);
   assert.equal(frenchIn('a.js', "const t = { de: { ok: 'Fertig' }, to: 'Envoyé' }\n").length, 1);
   // Code that ends with a comment is still read.

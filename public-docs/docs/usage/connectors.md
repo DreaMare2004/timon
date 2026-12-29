@@ -5,11 +5,38 @@ sidebar_position: 2.6
 
 The **official connectors** are the MCP servers of services your agents can work with, such as GitHub, Linear, Notion, Sentry, Stripe or Supabase. Each one is hosted by the service's own publisher. Connecting it takes one click and a sign-in on the publisher's site: you never copy an address or edit a configuration file.
 
-Open **Marketplace**, then the **MCP connectors** type at the top of the page. MCP is the standard that links these services to AI. The page opens on a few examples of what connectors are for, then **Connected**, the servers your agents can already be given, then the official connectors grouped by subject, under the same names as in the side column (**Development**, **Productivity**, **Data**, **Design**, **Payments**). Connectors also appear with plugins in the lists, in the search and under their subject in the side column, and the ones you connected are listed under **Installed**.
+Open **Marketplace**, then the **MCP connectors** type at the top of the page. MCP is the standard that links these services to AI. The page has two tabs. **Discover**, open first, shows what you can still add: a few examples of what connectors are for, some well-known services, then the official connectors grouped by subject, under the same names as in the side column (**Development**, **Productivity**, **Data**, **Design**, **Finance**, **Marketing and sales**, **Research**, **Automation**). A subject shows its first few connectors there: **See all** opens all of them. A subject with no connector is not listed. **My connectors** holds [everything already set up](#my-connectors-what-works-and-what-needs-you), with how many there are and a dot when one needs you. Connectors also appear with plugins in the lists, in the search and under their subject in the side column, and the ones you connected are listed under **Installed**.
 
 Click a connector to open its page. **Overview** shows examples of requests, how it connects, what it does, and links to the publisher's website, privacy policy and terms of use. **Agents** says who can use it. **Tools** lists the tool names Timon read the last time an agent started with the server, and says so when it has none yet.
 
-The official connectors are provided by the **Official connectors** plugin, on by default (**Settings → Plugins**).
+The official connectors are provided by the **Official connectors** plugin, on by default (**Settings → Plugins**). It can be uninstalled and reinstalled later: the connectors you connected stay, as ordinary MCP servers. When your Timon offers Google accounts for agents, they come from the **Google for agents** plugin: uninstalling it keeps the accounts, unused, so disconnect an account first if you want to end its access.
+
+## What you will find
+
+There are more than 200 official connectors. Each one is filed under one subject, chosen by what its tools do:
+
+| Subject | What its connectors reach |
+|---|---|
+| **Development** | Code hosting, deployment, logs and monitoring, feature flags, documentation for developers. |
+| **Productivity** | Tasks, documents, notes, meetings, mail, calendars, recruiting. |
+| **Data** | Databases, data catalogs, product and web analytics. |
+| **Design** | Interface design, images, video, audio and websites. |
+| **Finance** | Banking, payments, spending, accounting and market data. |
+| **Marketing and sales** | CRM, prospecting, campaigns, social networks and customer support. |
+| **Research** | Web search, page reading, SEO and company data, knowledge bases and agent memory. |
+| **Automation** | Workflows and tools that act across many services. |
+
+Search by the service's name to know whether it is there. Some services host accounts in separate regions: where Timon offers more than one, the region is part of the connector's name, as in **Datadog EU**. Where it offers only one, the connector's page says which accounts it serves. Some publishers also ask for a paid plan, or for an administrator of your organisation to switch the access on first; the connector's page says so when Timon knows.
+
+## What makes a connector official
+
+A connector is a server run by the service's own publisher, never a relay someone else built for it. Timon accepts one of these proofs, and keeps a connector out when it has none:
+
+- the official MCP registry has verified the publisher's domain, and the server is hosted on it;
+- the registry lists the server, and a page of the publisher gives its address;
+- the server is not in the registry, and a page on the publisher's own site gives its full address.
+
+Official does not mean reviewed by the publisher for Timon, and Timon has no partnership with them: it says whose server you are connecting to. What the server can do with your account is decided by the publisher and by the access you approve.
 
 ## Connect a connector
 
@@ -21,11 +48,19 @@ Press **Connect**. The first time, the window asks [**Who can use it?**](#who-ca
 - **A key** (GitHub, for example). Paste the key in the masked field, then press **Connect**. The **Get a key** link opens the publisher's page that issues it. For GitHub, use a fine-grained personal access token: the token decides which repositories and actions your agents can reach. Timon keeps the key in its secrets vault, where it appears in **Settings → Secrets** as `MCP_APP_GITHUB_KEY`. No agent receives the key itself, and Timon sends it only to that connector. If the vault is switched off, a key connector cannot be connected.
 - **No account** (Context7, for example). Press **Connect** and the connector is ready.
 
-Connecting creates an MCP server named `app-<name>`, for example `app-linear`: it is an MCP server like the others, listed under **Connected**.
+Connecting creates an MCP server named `app-<name>`, for example `app-linear`: it is an MCP server like the others, listed under **My connectors**.
 
-## Connected: what works and what needs you
+## My connectors: what works and what needs you
 
-**Connected** lists every declared server: the official connectors, the servers you or an agent added, those a plugin brought, and those Claude loads from its local configuration on this machine (the [connectors of your claude.ai account](#connectors-of-your-claudeai-account) have their own line, at the bottom of the page). Each line says where the server stands, and when it needs you, offers the one step that repairs it: sign in again, replace the key, check the settings, open the plugin or open the vault. A connector a plugin declared, or one attached on its request, says **Provided by** and the plugin's name, which leads to the plugin's page.
+**My connectors** lists every declared server, in three blocks:
+
+- **To set up**: Timon's connectors that wait for a sign-in or do not respond. The block is not shown when there is none.
+- **In Timon**: those that work, with the agents that use them. The official connectors, the servers you or an agent added, those a plugin brought and your Google accounts are all there.
+- **From Claude**, folded: the servers Claude loads from its local configuration on this machine, and the line of the [connectors of your claude.ai account](#connectors-of-your-claudeai-account). Timon does not repair these: one that is down says **Not responding** and is not counted as something to set up.
+
+A service set up both in Timon and in Claude has a line in each block. The search narrows the three blocks, the folded one included.
+
+Each line says where the server stands, and when it needs you, offers the one step that repairs it: sign in again, replace the key, check the settings, open the plugin or open the vault. A connector a plugin declared, or one attached on its request, says **Provided by** and the plugin's name, which leads to the plugin's page.
 
 ## Who can use it?
 
@@ -59,9 +94,9 @@ Giving a server to all of Timon, or changing one that already is, asks for what 
 
 ## Connectors of your claude.ai account
 
-If you sign Claude in with a claude.ai account, the connectors you set up on claude.ai (Gmail, Asana, Box…) come with it. **Timon blocks them by default**: no agent loads them, in a chat, a task or a routine, whatever its own settings, and a connector you add on claude.ai later is blocked too. They are not listed among your connectors and do not count as connected.
+If you sign Claude in with a claude.ai account, the connectors you set up on claude.ai (Gmail, Asana, Box…) come with it. **Timon blocks them by default**: no agent loads them, in a chat, a task or a routine, whatever its own settings, and a connector you add on claude.ai later is blocked too. They are not listed one by one among your connectors, nor counted with them.
 
-When Timon has found some, one line at the bottom of **Marketplace → MCP connectors** says how many and where they stand. **Show the list** names them, **Allow** switches them on or off, and **Remove from Timon** takes them out. The same setting is on the page of the Claude provider, under **Settings → AI models → Providers → Anthropic**.
+When Timon has found some, one line at the end of **From Claude**, in **Marketplace → MCP connectors → My connectors**, says how many and where they stand. **Show the list** names them, **Allow** switches them on or off, and **Remove from Timon** takes them out. The same setting is on the page of the Claude provider, under **Settings → AI models → Providers → Anthropic**.
 
 | State | Agents | In Timon |
 |---|---|---|
@@ -90,7 +125,7 @@ If you added an MCP server called `app-<name>` by hand, the matching connector s
 
 ## Add a server that is not in the list
 
-**Add an MCP server**, at the top of the page and at the bottom of the side column, adds any MCP server: a remote address, or a program that runs on your machine. Paste what the service's documentation gives, in one field:
+**Add an MCP server**, at the top of the page, adds any MCP server: a remote address, or a program that runs on your machine. Paste what the service's documentation gives, in one field:
 
 - an `https://` address;
 - a command, such as `npx -y some-mcp-server` or `uvx some-mcp-server`;
@@ -111,9 +146,9 @@ A server you added this way is changed or deleted from its **Edit** window, whic
 
 The headers of a remote server, an API key for example, are kept in the secrets vault and are not written into the agents' configuration: the agent talks to Timon, which adds the headers when it relays each call to the server. Once saved, a header value shows as `***` in the form: leave it as is to keep the value, or type a new one to replace it. This needs the secrets vault. If it is switched off, the server's line reads **Needs the vault** and agents do not get the server until you switch the vault back on; the headers you typed are kept and move into the vault as soon as you switch it back on.
 
-A program that runs on your machine (a `stdio` server) with environment variables is handled the same way: its variables are kept in the secrets vault, show as `***` in the form, and are never written into the agent's configuration. Timon starts the program itself for each conversation that uses it, gives it its variables, and the agent reaches it through Timon. The program runs in the conversation's folder and stops when the conversation ends. Timon runs up to 8 such programs per conversation and, by default, as many as the parallel tasks need (at least 48 in all); **Settings → Missions → Bridged MCP servers** (`TIMON_MCP_BRIDGE_MAX`) sets that total yourself. Programs of conversations that already ended are stopped first when the total is reached. If it cannot start (the command is not found, or the total is reached, which the notification says), the agent runs without it and you receive a notification; its variables are never handed to the agent instead. A key passed on the command line is handled the same way when its flag or header names it, such as `--api-key xyz`, `--token=xyz` or `--header "Authorization: Bearer xyz"`: it is kept in the secrets vault and shows as `***` in the form; sending `***` back keeps it as long as the command and the other arguments are unchanged. The program still receives it on its command line, which other programs of your account can list: when a server accepts its key in an environment variable, prefer that. A program without variables or such keys is started by the agent's own tool, as before. Agents that cannot reach an MCP server through Timon yet, such as opencode and Hermes, start the program themselves and receive its variables, as in earlier versions. The **Run MCP servers with variables outside the agent** setting, under **Settings → Missions → Permissions**, turns this off: the agent's tool then starts the program and its variables are written into the agent's configuration, as in earlier versions.
+A program that runs on your machine (a `stdio` server) with environment variables is handled the same way: its variables are kept in the secrets vault, show as `***` in the form, and are never written into the agent's configuration. Timon starts the program itself for each conversation that uses it, gives it its variables, and the agent reaches it through Timon. The program runs in the conversation's folder and stops when the conversation ends. Timon runs up to 8 such programs per conversation and, by default, as many as the parallel tasks need (at least 48 in all); **Settings → Missions → Bridged MCP servers** (`TIMON_MCP_BRIDGE_MAX`) sets that total yourself. You receive a notification when three quarters of that total are running, while every conversation still gets its programs; it is sent again only if the load falls well below that level and climbs back. Programs of conversations that already ended are stopped first when the total is reached. If it cannot start (the command is not found, or the total is reached, which the notification says), the agent runs without it and you receive a notification; its variables are never handed to the agent instead. A key passed on the command line is handled the same way when its flag or header names it, such as `--api-key xyz`, `--token=xyz` or `--header "Authorization: Bearer xyz"`: it is kept in the secrets vault and shows as `***` in the form; sending `***` back keeps it as long as the command and the other arguments are unchanged. The program still receives it on its command line, which other programs of your account can list: when a server accepts its key in an environment variable, prefer that. A program without variables or such keys is started by the agent's own tool, as before. Agents that cannot reach an MCP server through Timon yet, such as opencode and Hermes, start the program themselves and receive its variables, as in earlier versions. The **Run MCP servers with variables outside the agent** setting, under **Settings → Missions → Permissions**, turns this off: the agent's tool then starts the program and its variables are written into the agent's configuration, as in earlier versions.
 
-A plugin can also provide an MCP server of its own: it appears in **Connected** as provided by that plugin, read-only, since the plugin declares and changes it. Attach it to an agent like any other server, or delete it. The agent reaches it through Timon, which passes each call to the plugin on this machine and tells the plugin which agent and conversation is calling; no key is written into the agent's configuration. If the plugin is disabled or removed, agents no longer receive the server.
+A plugin can also provide an MCP server of its own: it appears in **My connectors** as provided by that plugin, read-only, since the plugin declares and changes it. Attach it to an agent like any other server, or delete it. The agent reaches it through Timon, which passes each call to the plugin on this machine and tells the plugin which agent and conversation is calling; no key is written into the agent's configuration. If the plugin is disabled or removed, agents no longer receive the server.
 
 Agents on opencode and Hermes do not receive a remote server that Timon relays, nor a plugin's own server, since they only load programs they start themselves.
 
@@ -140,6 +175,6 @@ Which agents pass these requests on to you depends on their backend: Claude Code
 
 ## What a connector receives
 
-A connector receives what your agents send it: the requests they make and the data they include. The publisher processes that data under its own privacy policy and terms, linked from each connector's page. Timon only lists servers whose publisher is verified by the official MCP registry. Each one is reviewed before it ships, and its address and sign-in are checked. The publishers' logos ship with Timon, so nothing is loaded from a publisher's site to display them.
+A connector receives what your agents send it: the requests they make and the data they include. The publisher processes that data under its own privacy policy and terms, linked from each connector's page. Timon only lists [a publisher's own server](#what-makes-a-connector-official). Each one is reviewed before it ships, and its address and sign-in are checked; a full sign-in with an account at each publisher has not been tried for all of them. The publishers' logos ship with Timon, so nothing is loaded from a publisher's site to display them.
 
 Who can connect connectors: an account that holds the `mcp:manage` permission (administrators by default). Other accounts see the connectors and their state, without the buttons that change them. Agents cannot connect or disconnect one, because a connector acts with your own account at the publisher.

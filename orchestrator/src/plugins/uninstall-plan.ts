@@ -10,20 +10,25 @@ import { join } from 'node:path';
 import { CATALOG } from '../kernel/catalog.js';
 import { CONFIG_FILE } from '../config/load.js';
 import { PLUGINS_DIR } from '../paths.js';
-import { resolveBuiltins, type ResolvedBuiltin } from './builtin.js';
-import { builtinNamed, bundleChildIds, packageOfId } from './install.js';
+import type { ResolvedBuiltin } from './builtin.js';
+import { builtinNamed } from './builtin-names.js';
+import { bundleChildIds, packageOfId } from './install.js';
+import { requiredBy as requiring } from './dependencies.js';
 import { discoverPlugins } from './loader.js';
+import { presentBuiltins } from './removed-builtins.js';
 import { resolveId } from './toggle.js';
 
 export type UninstallPlan = {
   id: string;
   pkg: string;
   label: string | null;
+  /** Shipped with Timon: it leaves the app, not the disk, and can come back without a network. */
+  shipped?: true;
   /** The plugins a bundle takes with it. */
   children: Array<{ id: string; label: string | null }>;
 };
 
-export type UninstallRefusalCode = 'unknown' | 'module' | 'builtin' | 'required';
+export type UninstallRefusalCode = 'unknown' | 'module' | 'required';
 
 export class UninstallRefusal extends Error {
   constructor(
@@ -58,18 +63,30 @@ function dependenciesOf(dir: string): string[] {
   }
 }
 
+const required = (id: string, by: string[]) => new UninstallRefusal('required', `\`${id}\` is needed by ${by.join(', ')} — uninstall that first`, by);
+
+function planShipped(id: string, root: string, builtins: readonly ResolvedBuiltin[]): UninstallPlan {
+  const all = discoverPlugins(root, builtins).flatMap((d) => ('refusal' in d ? [] : [d]));
+  const target = all.find((d) => d.builtin && d.manifest.id === id);
+  if (!target) throw new UninstallRefusal('unknown', `unknown plugin \`${id}\``);
+  const others = all.filter((d) => d !== target).map((d) => d.manifest);
+  const by = [...new Set([...requiring(new Set([id]), others), ...others.filter((m) => m.contains.includes(id)).map((m) => m.id)])];
+  if (by.length) throw required(id, by);
+  return { id, pkg: target.pkg, label: labelOf(target), shipped: true, children: [] };
+}
+
 /** `id` is what the gallery shows: a manifest id, or the npm name of a refused package. */
 export function planUninstall(id: string, opts: UninstallPlanOptions = {}): UninstallPlan {
   const root = opts.root ?? PLUGINS_DIR;
-  const builtins = opts.builtins ?? resolveBuiltins();
+  const builtins = presentBuiltins({ config: opts.config, builtins: opts.builtins });
   const module = () => new UninstallRefusal('module', `\`${id}\` is a module of Timon, not an installed plugin — it can only be disabled`);
-  const builtin = () => new UninstallRefusal('builtin', `\`${id}\` is built into Timon and cannot be uninstalled — disable it instead`);
   if (CATALOG.some((m) => m.id === id)) throw module();
   // The gallery shows the built-in under its id; a user copy of it is listed under its npm name.
-  if (builtinNamed(id, builtins) === id) throw builtin();
+  if (builtinNamed(id, builtins) === id) return planShipped(id, root, builtins);
   const pkg = packageOfId(id, root);
   if (!pkg) {
-    if (builtinNamed(id, builtins)) throw builtin();
+    const shipped = builtinNamed(id, builtins);
+    if (shipped) return planShipped(shipped, root, builtins);
     if (CATALOG.some((m) => m.id === resolveId(id))) throw module();
     throw new UninstallRefusal('unknown', `unknown plugin \`${id}\``);
   }
@@ -84,13 +101,16 @@ export function planUninstall(id: string, opts: UninstallPlanOptions = {}): Unin
 
   const leaving = new Set([pkg, ...children.flatMap((c) => (c.pkg ? [c.pkg] : []))]);
   const leavingIds = new Set([...(manifest ? [manifest.id] : []), ...children.map((c) => c.id)]);
-  const requiredBy = installed
+  // A plugin shipped with Timon may require one that was installed, so those are asked too.
+  const declared = new Set(requiring(leavingIds, discoverPlugins(root, builtins).flatMap((d) => ('refusal' in d ? [] : [d.manifest]))));
+  const byPackage = installed
     .filter((d) => !leaving.has(d.pkg))
     .filter((d) => (!('refusal' in d) && d.manifest.contains.some((c) => leavingIds.has(c)))
       || dependenciesOf(d.dir).some((dependency) => leaving.has(dependency)))
     .map(idOf);
+  const requiredBy = [...new Set([...byPackage, ...declared])];
   if (requiredBy.length) {
-    throw new UninstallRefusal('required', `\`${id}\` is needed by ${requiredBy.join(', ')} — uninstall that first`, requiredBy);
+    throw required(id, requiredBy);
   }
   return { id: manifest?.id ?? pkg, pkg, label: labelOf(target), children: children.map(({ id: childId, label }) => ({ id: childId, label })) };
 }

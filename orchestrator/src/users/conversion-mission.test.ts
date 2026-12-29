@@ -20,11 +20,16 @@ import { markBrowserRecordingLearning, saveBrowserRecording } from '../browser-r
 import { issueMissionApiToken } from './api-tokens.js';
 import { conversionFormRefusal, conversionRouteAllowed } from './conversion-mission.js';
 import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
-import { registerNativeBrowserRoutes } from '../plugins-bundled/browser-embedded/native-routes.js';
-import { registerBrowserRecordingRoutes } from '../plugins-bundled/browser-recording/routes.js';
+import { registerNativeBrowserRoutes } from '../../../plugins/browser-embedded/src/native-routes.js';
+import { registerBrowserRecordingRoutes } from '../../../plugins/browser-recording/src/routes.js';
+import { useTimon } from '../../../plugins/browser-recording/src/timon.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
 import { registerRoutes as registerMissionRoutes } from '../plugins-bundled/missions/routes.js';
 import { listPending } from '../permissions.js';
 import { resolveMasterKey } from '../secrets/key.js';
+import { useTimon as useBrowserTimon } from '../../../plugins/browser-embedded/src/timon.js';
+
+useBrowserTimon(await systemApi('browser-embedded'));
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 resolveMasterKey({ keyring: null });
@@ -42,8 +47,9 @@ let reachedElsewhere = 0;
 const app = express();
 app.use(createDaemonAuthMiddleware({ required: true, token: 'conversion-test-daemon' }));
 app.use(express.json());
-// `shared`: the counts below are of page commands; opening a mission lane adds its own (`native-routes-lanes.test.ts`).
+// `shared`: the counts below are of page commands; opening a mission lane adds its own (`browser-embedded-routes-lanes.test.ts`).
 registerNativeBrowserRoutes(app, { laneMode: () => 'shared', capabilities: async () => ({ available: true }), call: fakeDesktop });
+useTimon(await systemApi('browser-recording'));
 registerBrowserRecordingRoutes(app, { call: fakeDesktop });
 registerMissionRoutes(app);
 // A route a later version adds, listed nowhere: closed to the conversion mission by default.

@@ -30,6 +30,7 @@
  *
  * Node only; `typescript` comes from the app's own dependencies.
  */
+import { officialPackageSources } from '../../scripts/official-packages.mjs';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -42,6 +43,7 @@ export const KINDS = ['jsxText', 'jsxAttr', 'french'];
 export const DEFAULT_ROOTS = [
   { dir: join(appDir, 'src'), kinds: KINDS },
   { dir: join(appDir, '..', 'desktop', 'src'), kinds: ['french'] },
+  ...officialPackageSources().map((dir) => ({ dir, kinds: KINDS })),
 ];
 export const BASELINE_FILE = join(appDir, 'scripts', 'hardcoded-text-baseline.json');
 /** Paths in the baseline are relative to the repository root, `/`-separated. */

@@ -16,16 +16,14 @@
 // (tsconfig `jsx: preserve`), like `settings-graft.tsx`.
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { composerTrayClass } from './composer-trays';
+import { composerTrayClass } from './composer-stack';
 import { t } from '@/lib/i18n';
 import type { Delegation } from '@/hooks/use-delegations';
 
 export function DelegationsBar({
   delegations,
-  compact = false,
 }: {
   delegations: Delegation[];
-  compact?: boolean;
 }) {
   if (delegations.length === 0) return null;
 
@@ -33,14 +31,12 @@ export function DelegationsBar({
   const agents = [...new Set(delegations.map((d) => d.agent_name))];
 
   return (
-    // A strip of `ComposerTrays`, which gives the gutters and the width: the
-    // same as the tool in flight, so both stack without a shift.
+    // A floor of `ComposerStack`, which gives the width and the background.
       <div
         className={cn(
-          composerTrayClass(compact),
-          'flex min-w-0 items-center gap-2 border-border/60 px-3 py-1 text-[11px] text-muted-foreground',
+          composerTrayClass(),
+          'flex min-w-0 items-center gap-2 px-3 py-1 text-[11px] text-muted-foreground',
         )}
-        style={{ backgroundColor: 'hsl(var(--background))' }}
       >
         <span
           className={cn(

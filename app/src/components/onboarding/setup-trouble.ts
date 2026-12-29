@@ -13,12 +13,22 @@
 /** What the chat itself reported (`ChatClient` `onSetupTrouble`). */
 export type SetupChatSignal = 'tool_error' | 'interrupted' | 'spawn_failed' | 'ended';
 
+/** The usage limit the AI met, as the daemon says it (`usage_limit`): `resetsAt` in epoch ms when the provider announced it. */
+export type SetupLimit = { ai: string; resetsAt: number | null };
+
 export type SetupMissionState = {
   /** `missions.status`: anything but `running` is a conversation that will not answer. */
   status: string | null;
   /** `missionLiveness` of the daemon, when it sent one. */
   liveness?: string | null;
+  limit?: SetupLimit | null;
 };
+
+/** The mission's `usage_limit`; `null` when it met none, and from a daemon that says nothing of it. */
+export function readLimit(raw: unknown): SetupLimit | null {
+  const { ai, resets_at: resetsAt } = (raw ?? {}) as { ai?: unknown; resets_at?: unknown };
+  return typeof ai === 'string' && ai ? { ai, resetsAt: typeof resetsAt === 'number' ? resetsAt : null } : null;
+}
 
 export type SetupTroubleInput = {
   signal: SetupChatSignal | null;
@@ -30,13 +40,19 @@ export type SetupTroubleInput = {
   spoke: boolean;
   /** Time since the conversation was put on screen. */
   elapsedMs: number;
+  /**
+   * This conversation met a usage limit before. The notice it left stays in the thread once the AI
+   * answers again: it no longer says the conversation is interrupted, the mission's own state does.
+   */
+  metLimit?: boolean;
 };
 
 export type SetupTroubleReason = 'tool_error' | 'interrupted' | 'ended' | 'silent' | 'disconnected';
 
 export type SetupTrouble =
   | { level: 'quiet' }
-  | { level: 'prominent'; reason: SetupTroubleReason; canRestart: boolean };
+  | { level: 'prominent'; reason: SetupTroubleReason; canRestart: boolean }
+  | { level: 'prominent'; reason: 'limit'; limit: SetupLimit };
 
 /**
  * The daemon already waits up to 60 s for the first turn before it answers the
@@ -53,12 +69,14 @@ function missionDead(mission: SetupMissionState | null): boolean {
 }
 
 export function setupTrouble(input: SetupTroubleInput): SetupTrouble {
-  // A dead mission comes first: it is the only case where starting over helps.
+  // Before a dead mission: the conversation is whole, and goes on with the same AI later or starts over with another now.
+  if (input.mission?.limit) return { level: 'prominent', reason: 'limit', limit: input.mission.limit };
+  // Then a dead mission: it is the only case where starting over helps.
   if (missionDead(input.mission) || input.signal === 'ended' || input.signal === 'spawn_failed') {
     return { level: 'prominent', reason: input.signal === 'spawn_failed' ? 'interrupted' : 'ended', canRestart: true };
   }
   if (input.signal === 'tool_error') return { level: 'prominent', reason: 'tool_error', canRestart: false };
-  if (input.signal === 'interrupted') return { level: 'prominent', reason: 'interrupted', canRestart: false };
+  if (input.signal === 'interrupted' && !input.metLimit) return { level: 'prominent', reason: 'interrupted', canRestart: false };
   if (input.pollFailures >= DISCONNECTED_AFTER) return { level: 'prominent', reason: 'disconnected', canRestart: false };
   if (!input.spoke && input.elapsedMs >= SILENT_AFTER_MS) return { level: 'prominent', reason: 'silent', canRestart: false };
   return { level: 'quiet' };
@@ -67,23 +85,48 @@ export function setupTrouble(input: SetupTroubleInput): SetupTrouble {
 /** A tool answer that says the agent cannot act: an error, or an HTTP refusal it got as text. */
 const REFUSAL = /\b(401|403)\b|unauthori[sz]ed|forbidden/i;
 
-type ToolLike = { result?: { text: string; isError: boolean } };
+/**
+ * Asking, delivering and ending: with one of them refused, the welcome cannot
+ * end by itself. Matched on the last part of the name, whose prefix is the
+ * harness's (`mcp__timon__setup_finish`, `timon_setup_finish`, `timon/setup_finish`).
+ */
+const VITAL_TOOLS = /(?:^|[^a-z])(?:question|ask_user|chat_post_message|setup_set_soul|setup_finish)$/;
+
+/**
+ * What a question brings back holds the person's own words, or the options they
+ * picked: "explain the 403 error of my site" is an answer, not a refusal. Some
+ * harnesses hand the result over still escaped, hence the optional backslash.
+ */
+const ASKING_TOOLS = /(?:^|[^a-z])(?:question|ask_user)$/;
+const ANSWERS = /\\?"answers\\?"\s*:/;
+
+function refused(tool: ToolLike): boolean {
+  if (!tool.result) return false;
+  if (tool.result.isError) return true;
+  if (tool.name && ASKING_TOOLS.test(tool.name) && ANSWERS.test(tool.result.text)) return false;
+  return REFUSAL.test(tool.result.text);
+}
+
+type ToolLike = { name?: string; result?: { text: string; isError: boolean } };
 type MessageLike = { role: string; tools?: ToolLike[] };
 
 /**
  * Reads the conversation for a failure the agent will not get past alone.
  *
- * Every tool error counts, not only the Timon tools': the setup skill only calls
- * those, so anything failing here is the conversation failing. A notice is
- * what the chat writes for an interrupted turn, a CLI that never started or a
- * replay given up on.
+ * Only the tools the welcome cannot do without count (`VITAL_TOOLS`): its first
+ * result is real work, where a file that is not there, a folder typed wrong or
+ * a search result quoting a "403" is ordinary, and the agent goes on. A call
+ * with no name counts too: nothing says it is not one of them. A notice is what
+ * the chat writes for an interrupted turn, a CLI that never started or a replay
+ * given up on.
  */
 export function chatTroubleSignal(messages: readonly MessageLike[]): SetupChatSignal | null {
   let signal: SetupChatSignal | null = null;
   for (const m of messages) {
     if (m.role === 'notice') signal = signal ?? 'interrupted';
     for (const tool of m.tools ?? []) {
-      if (tool.result && (tool.result.isError || REFUSAL.test(tool.result.text))) return 'tool_error';
+      if (tool.name && !VITAL_TOOLS.test(tool.name)) continue;
+      if (refused(tool)) return 'tool_error';
     }
   }
   return signal;

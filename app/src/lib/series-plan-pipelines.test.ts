@@ -11,7 +11,7 @@ import {
   answerPipelines, groupPipelineChoices, groupPipelinesAllowed, planChain, planGroupRoles, planMode, planPipelineOptions,
   planRoleBindings, planRoles, resolvePlanPipeline, stepDefault, whereOfMode, type PlanPipelineOption,
 } from './series-plan-pipelines';
-import type { KanbanPipelineView, PipelineStepView } from '@/plugins-client/kanban/pipeline-types';
+import type { KanbanPipelineView, PipelineStepView } from '@/lib/kanban/pipeline-types';
 
 function step(s: Partial<PipelineStepView> & Pick<PipelineStepView, 'id' | 'kind'>): PipelineStepView {
   return {

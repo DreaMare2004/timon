@@ -349,6 +349,18 @@ test('an erase that fails leaves the value unusable and the sweep finishes it', 
   assert.equal(dbApi.getSecretsByName('STUCK_CODE').length, 0);
 });
 
+test('a value for a page is refused while the built-in browser, which alone could type it, is gone', async () => {
+  const { setPackagedStates, resetActiveModules } = await import('../../kernel/module-state.js');
+  dbApi.createMission('m-browserless', 'asker.agent', 'title', undefined, ownerId);
+  const bearer = issueMissionApiToken('m-browserless');
+  try {
+    setPackagedStates(new Map());
+    const refused = await raise(bearer, { name: 'PAGE_PASSWORD', reason: 'sign in', lifetime: 'once', origin: 'https://app.example' });
+    assert.equal(refused.status, 409);
+    assert.equal((await raise(bearer, { name: 'PLAIN_PASSWORD', reason: 'x', lifetime: 'once' })).status, 202, 'a secret for no page is asked as before');
+  } finally { resetActiveModules(); }
+});
+
 test('a value for a page: origin checked at the request, shown on the card, kept out of the environment', async () => {
   dbApi.createMission('m-page', 'asker.agent', 'title', undefined, ownerId);
   const bearer = issueMissionApiToken('m-page');

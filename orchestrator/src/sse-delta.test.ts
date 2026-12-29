@@ -102,3 +102,31 @@ test('a delta from another mission does not cross the filter', () => {
   assert.equal(s.chunks.slice(before).join(''), '');
   s.close();
 });
+
+test('a reader who arrives in the middle of a message reads it from its first word', () => {
+  const mission = 'mission-sse-delta-late';
+  const say = (text: string, mode: 'append' | 'replace' = 'append'): void =>
+    bus.publish({ kind: 'event_delta', missionId: mission, type: 'assistant_delta', payload: { text, mode } });
+  const fragments = (s: { chunks: string[] }): Array<{ text: string; mode: string }> =>
+    [...s.chunks.join('').matchAll(/event: event_delta\ndata: (.+)\n/g)]
+      .map((m) => (JSON.parse(m[1]!) as { payload: { text: string; mode: string } }).payload);
+
+  say('Bonjour ');
+  say('Marc, ');
+  const late = fakeStream(mission);
+  say('peux-tu');
+  assert.deepEqual(fragments(late), [{ text: 'Bonjour Marc, ', mode: 'replace' }, { text: 'peux-tu', mode: 'append' }]);
+  late.close();
+
+  // Stored whole, the message comes from the history: nothing is under way any more.
+  for (const type of ['assistant', 'user', 'result']) {
+    say('half');
+    bus.publish({ kind: 'event', missionId: mission, type, timestamp: Date.now(), payload: {} });
+    const after = fakeStream(mission);
+    assert.deepEqual(fragments(after), [], type);
+    after.close();
+  }
+  say('cut');
+  bus.publish({ kind: 'mission_complete', missionId: mission, status: 'failed', exitCode: 1 });
+  assert.equal(bus.textBeingWritten(mission), '');
+});

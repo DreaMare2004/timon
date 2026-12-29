@@ -1,0 +1,15 @@
+{
+  "title": "Anonieme gebruiksstatistieken",
+  "share": "Anonieme gebruiksstatistieken delen",
+  "turnOff": "Uitschakelen",
+  "turnOn": "Inschakelen",
+  "details": "Wat er wordt verstuurd",
+  "more": "Meer acties",
+  "close": "Sluiten",
+  "sentTitle": "Wat er wordt verstuurd",
+  "sent": "App-versie, besturingssysteem, processortype en licentieniveau; starts en updates van de app; welke delen van de app worden geopend; installatiestappen; gebruikte functies en of ze werkten; beurten met hun duur, resultaat en aantal tokens; welke ingebouwde tools en AI-aanbieders worden gebruikt; een dagelijkse telling van agents, projecten en plug-ins; acties rond taken, plug-ins, licentie en browser.",
+  "neverTitle": "Wat er nooit wordt verstuurd",
+  "never": "Je prompts, antwoorden of bestanden; namen van je projecten, agents, skills, routines of MCP-servers; paden, URL’s en opdrachten; foutmeldingen; je e-mailadres, gebruikersnaam of computernaam. Je netwerkadres komt nooit in een gebeurtenis, al ziet de server het wel, zoals elke server.",
+  "learnMore": "Privacyverklaring lezen",
+  "loadFailed": "Deze instelling kon niet worden gelezen."
+}

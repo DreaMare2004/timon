@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseVaultNote, wikilinkLabel, wikilinkTarget } from './vault-frontmatter';
+import { parseVaultNote, wikilinkLabel, wikilinkTarget } from '../../../plugins/vault/src/vault-frontmatter';
 
 test('parseVaultNote reads scalars, inline lists and body', () => {
   const { props, body } = parseVaultNote(

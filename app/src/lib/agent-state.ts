@@ -13,6 +13,8 @@
 export type ActiveState = 'thinking' | 'needs_action' | 'done' | 'idle';
 
 export type ActiveAgent = {
+  /** Terminal failures share the rank and display window of completed missions. */
+  failed?: boolean;
   name: string;
   state: ActiveState;
   mission_id: string;

@@ -33,7 +33,10 @@ const { getBrowserProfile } = await import('./browser-profiles.js');
 const { resolveBrowserProject, taskIdOfSource } = await import('./browser-project.js');
 const { projectFromRegisteredCwd } = await import('./task-project.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
-const { registerNativeBrowserRoutes } = await import('./plugins-bundled/browser-embedded/native-routes.js');
+const { registerNativeBrowserRoutes } = await import('../../plugins/browser-embedded/src/native-routes.js');
+const { useTimon } = await import('../../plugins/browser-embedded/src/timon.js');
+const { systemApi } = await import('../tests/helpers/system-api.js');
+useTimon(await systemApi('browser-embedded'));
 const { hashSessionToken, SESSION_COOKIE } = await import('./users/session.js');
 const { resolveMasterKey } = await import('./secrets/key.js');
 

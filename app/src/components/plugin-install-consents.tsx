@@ -55,6 +55,7 @@ import { useCapabilities } from '@/lib/capabilities';
 import {
   DEVELOPER_MODE_TARGET, fetchDeveloperMode, previewHasUnsignedCode, setDeveloperMode, type DeveloperModeState,
 } from '@/lib/developer-mode';
+import { callLines } from '@/lib/voice/lines';
 import { declarationLines, readDictationDecl } from '@/lib/dictation/destination';
 import { t } from '@/lib/i18n';
 import {
@@ -342,7 +343,7 @@ export function InstallConsents({ consents, notice, page = false }: {
         />
       )}
 
-      <VoiceDestinationLines lines={dictation ? declarationLines(dictation) : []} />
+      <VoiceDestinationLines lines={[...(dictation ? declarationLines(dictation) : []), ...callLines(preview)]} />
 
       {preview.catalog && (
         <Block surface={surface}><PluginInstallCatalog catalog={preview.catalog} bundled={preview.catalogChildren ?? []} /></Block>
@@ -474,7 +475,7 @@ function Disclaimer({ consents, surface }: { consents: InstallConsentsValue; sur
     <div
       className={cn(
         'flex gap-2.5 rounded-2xl px-4 py-3.5 text-[13px] leading-relaxed',
-        calm ? surface : 'bg-amber-500/10 text-amber-900 dark:text-amber-200',
+        calm ? surface : 'bg-warning/10 text-warning',
       )}
       data-testid="install-disclaimer"
       data-signer={signer}

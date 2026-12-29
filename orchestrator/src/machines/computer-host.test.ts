@@ -16,7 +16,9 @@ import { dbApi } from '../db.js';
 import { NativeComputerError } from '../native-computer-provider.js';
 import { apiError } from '../api-error.js';
 import { ComputerHostRelay, executeHostCommand, hostScope, intersectApps } from './computer-host.js';
-import { registerMachineRoutes } from './http.js';
+import { systemApi } from '../../tests/helpers/system-api.js';
+import { registerRoutes } from '../../../plugins/machines/src/routes.js';
+import { useTimon } from '../../../plugins/machines/src/timon.js';
 import { deleteMachine, machineComputerPolicy, savePairedMachine, setMachineComputerPolicy, getMachineById } from './store.js';
 
 const alice = createTestAccount(dbApi, { email: 'host-alice@example.com', name: 'Alice', passwordHash: 'x', isSuperadmin: true });
@@ -304,7 +306,8 @@ test('the policy routes are for people only', async () => {
     else if (who === 'agent') req.auth = { kind: 'api-token', missionId: 'm1' } as typeof req.auth;
     next();
   });
-  registerMachineRoutes(app);
+  useTimon(await systemApi('machines'));
+  registerRoutes(app);
   const s = app.listen(0, '127.0.0.1');
   await once(s, 'listening');
   const base = `http://127.0.0.1:${(s.address() as AddressInfo).port}/api/machines/${kept.id}/computer-policy`;

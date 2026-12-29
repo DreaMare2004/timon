@@ -1,0 +1,68 @@
+{
+  "slug": "whop",
+  "name": "Whop",
+  "publisher": "Whop",
+  "category": "business",
+  "tagline": {
+    "en": "Products, payments and members of your Whop business",
+    "fr": "Produits, paiements et membres de votre activité Whop"
+  },
+  "description": {
+    "en": "Lets your agents read and change the live data of your Whop businesses, such as products, members and payments, and search the Whop developer documentation. Some calls move money or delete things, on your production account: check what an agent proposes before you approve it.",
+    "fr": "Vos agents lisent et modifient les données réelles de vos activités Whop, comme les produits, les membres et les paiements, et cherchent dans la documentation développeur. Certains appels déplacent de l’argent ou suppriment des données, en production : vérifiez ce qu’un agent propose avant de l’approuver."
+  },
+  "examples": {
+    "en": [
+      "How much did I sell this week?",
+      "Create a product for my new course",
+      "List the members who joined this month"
+    ],
+    "fr": [
+      "Combien ai-je vendu cette semaine ?",
+      "Crée un produit pour ma nouvelle formation",
+      "Liste les membres arrivés ce mois-ci"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.whop.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://whop.com",
+    "privacy": "https://whop.com/privacy/",
+    "terms": "https://whop.com/tos/"
+  },
+  "registry": {
+    "name": "com.whop/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Wh",
+    "color": "#FA4616",
+    "logo": {
+      "viewBox": "0 0 256 256",
+      "paths": [
+        {
+          "d": "M59.5369 84.7C46.3784 84.7 37.3076 90.4737 30.4432 97.0029C30.4432 97.0029 27.6714 99.6296 27.7064 99.7096L56.535 128.538L85.3586 99.7096C79.9001 92.1948 69.6084 84.7 59.5369 84.7Z",
+          "fill": "#FFFFFF"
+        },
+        {
+          "d": "M130.715 84.7039C117.557 84.7039 108.486 90.4776 101.622 97.0068C101.622 97.0068 99.0899 99.5635 98.9748 99.7135L63.3418 135.352L92.1254 164.135L156.537 99.7135C151.078 92.1987 140.792 84.7039 130.715 84.7039Z",
+          "fill": "#FFFFFF"
+        },
+        {
+          "d": "M202.102 84.7C188.943 84.7 179.872 90.4737 173.008 97.0029C173.008 97.0029 170.371 99.5796 170.271 99.7096L98.99 171.001L106.535 178.546C118.207 190.218 137.315 190.218 148.987 178.546L227.833 99.7096H227.923C222.465 92.1948 212.178 84.7 202.102 84.7Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://whop.com/static/docs/api-icons/v1/whop-avatar-orange.svg"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic registration 201 with the localhost callback"
+  }
+}

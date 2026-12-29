@@ -1,9 +1,9 @@
 /**
  * The marketplace kill switch, kept live (CDC F-UPD-6, F-APP-1, decision 8):
  * the revocation list is read from the cache at boot, before the first plugin
- * mounts, then fetched right after the boot and every 6 hours. A new list
- * recomposes the plugin tree, which is where it takes effect (`loader.ts`,
- * `skipped:revoked`).
+ * mounts, then fetched right after the boot and every hour: a malicious
+ * plugin must not run for long once it is revoked. A new list recomposes the
+ * plugin tree, which is where it takes effect (`loader.ts`, `skipped:revoked`).
  *
  * - Never blocking: the cache read is a file and a signature check; the fetch
  *   runs after the boot, and a failure keeps the last known state.
@@ -29,7 +29,7 @@ import type { VerifyFailure } from './envelope.js';
 import type { RevocationSubject, RevocationVerdict } from './revocation.js';
 import type { MarketplaceDocumentStore, StoreWarning } from './store.js';
 
-export const REVOCATION_REFRESH_MS = 6 * 60 * 60 * 1000;
+export const REVOCATION_REFRESH_MS = 60 * 60 * 1000;
 export const DEFAULT_REVOCATION_STALE_DAYS = 30;
 export const ALERTS_FILE = 'alerts.json';
 const DAY_MS = 86_400_000;
@@ -133,7 +133,7 @@ export class RevocationWatch {
     return this.deps.store.isRevoked(subject);
   }
 
-  /** The first fetch at once, then one every `intervalMs` (6 h). Idempotent. */
+  /** The first fetch at once, then one every `intervalMs` (1 h). Idempotent. */
   start(): void {
     if (this.timer) return;
     this.timer = setInterval(() => { void this.refresh(); }, this.deps.intervalMs ?? REVOCATION_REFRESH_MS);
@@ -236,4 +236,16 @@ export class RevocationWatch {
     if (this.timer && waiting && this.deps.hasMarketplacePlugins()) void this.refresh();
     return wave;
   }
+}
+
+let live: RevocationWatch | null = null;
+
+/** The watch of this daemon, so that a check asked by a person reads the list too. `null` clears it. */
+export function setLiveRevocationWatch(watch: RevocationWatch | null): void {
+  live = watch;
+}
+
+/** One fetch by the daemon's own watch, now rather than at its next tick. Never rejects; `null` without a watch. */
+export function refreshLiveRevocations(): Promise<RefreshOutcome | null> {
+  return live === null ? Promise.resolve(null) : live.refresh();
 }

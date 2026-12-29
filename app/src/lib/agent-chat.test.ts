@@ -1,5 +1,5 @@
 /**
- * The instance model of `@timon/agent-chat`.
+ * The instance model of the agent chats (package `agent-chat`).
   *
   * french-ok-file: an accented sub-agent label, as a user names one
  *
@@ -9,22 +9,15 @@
  * crashed on a hand-edited export, would take a cockpit down with it.
  */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 
-import {
-  shownAgent,
-  findMainAgent,
-  seedForAgent,
-  instancesOnLoad,
-  instanceModes,
-  normalizeInstances,
-  newInstanceId,
-  customizationOf,
-  customizeAgent,
-  removeAgent,
-  instanceTitle,
-  type AgentChatInstance,
-} from '@/plugins-client/agent-chat/instances';
+import { mainAgentOf } from '@/lib/main-agent';
+import { packagePart } from '@/lib/package-client-test-dom';
+import type * as Instances from '../../../plugins/agent-chat/src/instances';
+
+type AgentChatInstance = Instances.AgentChatInstance;
+let model: typeof Instances;
+before(async () => { model = await packagePart<typeof Instances>('agent-chat', ['instances.ts']); });
 
 const instance = (over: Partial<AgentChatInstance> = {}): AgentChatInstance => ({
   id: 'a',
@@ -37,7 +30,7 @@ const instance = (over: Partial<AgentChatInstance> = {}): AgentChatInstance => (
 });
 
 test('the stored list comes back with its order and its sub-agents', () => {
-  const read = normalizeInstances({
+  const read = model.normalizeInstances({
     instances: [
       { id: 'a', agent: 'alice.main', subAgents: [{ agent: 'Alice.helper', label: 'Santé' }] },
       { id: 'b', agent: 'initech.coder', title: 'Coder' },
@@ -49,31 +42,31 @@ test('the stored list comes back with its order and its sub-agents', () => {
 });
 
 test('a bare array is read too: the shape stored is the front\'s business', () => {
-  assert.equal(normalizeInstances([{ id: 'a', agent: 'alice.main' }]).length, 1);
+  assert.equal(model.normalizeInstances([{ id: 'a', agent: 'alice.main' }]).length, 1);
 });
 
 test('nothing stored yet, or stored garbage, gives no instance and no throw', () => {
   for (const raw of [null, undefined, 42, 'x', {}, { instances: 'nope' }, [null, 3]]) {
-    assert.deepEqual(normalizeInstances(raw), []);
+    assert.deepEqual(model.normalizeInstances(raw), []);
   }
 });
 
 test('an instance without id or without agent is unrenderable, so it is dropped', () => {
-  const read = normalizeInstances({
+  const read = model.normalizeInstances({
     instances: [{ agent: 'alice.main' }, { id: 'b' }, { id: 'c', agent: 'alice.main' }],
   });
   assert.deepEqual(read.map((i) => i.id), ['c']);
 });
 
 test('two instances sharing an id would share a placement: the second is dropped', () => {
-  const read = normalizeInstances({
+  const read = model.normalizeInstances({
     instances: [{ id: 'a', agent: 'alice.main' }, { id: 'a', agent: 'other' }],
   });
   assert.deepEqual(read.map((i) => i.agent), ['alice.main']);
 });
 
 test('the same agent listed twice under the avatar is one button, not two', () => {
-  const [read] = normalizeInstances({
+  const [read] = model.normalizeInstances({
     instances: [{
       id: 'a',
       agent: 'alice.main',
@@ -84,11 +77,11 @@ test('the same agent listed twice under the avatar is one button, not two', () =
 });
 
 test('a config written before shortcuts existed loads unchanged', () => {
-  const [read] = normalizeInstances({
+  const [read] = model.normalizeInstances({
     instances: [{ id: 'a', agent: 'alice.main', subAgents: [{ agent: 'Alice.helper' }] }],
   });
   assert.deepEqual(read?.subAgents, [{ agent: 'Alice.helper' }]);
-  assert.deepEqual(instanceModes(read!), [
+  assert.deepEqual(model.instanceModes(read!), [
     { value: 'alice.main', label: 'alice.main' },
     { value: 'Alice.helper', label: 'Alice.helper' },
   ]);
@@ -114,11 +107,11 @@ test('per-agent nickname and photo load; blank or malformed ones are dropped', (
       ],
     }],
   };
-  const [read] = normalizeInstances(stored);
+  const [read] = model.normalizeInstances(stored);
   assert.deepEqual(read?.subAgents, [{ agent: 'Alice.helper', label: 'Santé', avatar: '/health.png' }, { agent: 'a.two' }, { agent: 'a.three' }]);
   // The card's own avatar is the one the daemon writes at onboarding: kept.
   assert.equal(read?.avatar, '/api/uploads/avatars/nova.png');
-  assert.deepEqual(instanceModes(read!), [
+  assert.deepEqual(model.instanceModes(read!), [
     { value: 'Nova', label: 'Nova', avatar: '/api/uploads/avatars/nova.png' },
     { value: 'Alice.helper', label: 'Santé', avatar: '/health.png' },
     { value: 'a.two', label: 'a.two' },
@@ -132,18 +125,18 @@ test('per-agent nickname and photo load; blank or malformed ones are dropped', (
 
 test('there is no ceiling on the number of shortcuts', () => {
   const subAgents = Array.from({ length: 40 }, (_, i) => ({ agent: `agent.${i}` }));
-  const [read] = normalizeInstances({ instances: [{ id: 'a', agent: 'alice.main', subAgents }] });
+  const [read] = model.normalizeInstances({ instances: [{ id: 'a', agent: 'alice.main', subAgents }] });
   assert.equal(read?.subAgents.length, 40);
-  assert.equal(instanceModes(read!).length, 41);
+  assert.equal(model.instanceModes(read!).length, 41);
 });
 
 test('an untitled card is named after the agent it shows', () => {
-  assert.equal(instanceTitle(instance()), 'alice.main');
-  assert.equal(instanceTitle(instance({ title: 'Alice' })), 'Alice');
+  assert.equal(model.instanceTitle(instance()), 'alice.main');
+  assert.equal(model.instanceTitle(instance({ title: 'Alice' })), 'Alice');
 });
 
 test('fresh ids never collide inside one list', () => {
-  const ids = new Set(Array.from({ length: 50 }, () => newInstanceId()));
+  const ids = new Set(Array.from({ length: 50 }, () => model.newInstanceId()));
   assert.equal(ids.size, 50);
 });
 
@@ -154,16 +147,16 @@ test('an instance renders any agent: alice and its health sub-agent, as the hard
     title: 'Alice',
     subAgents: [{ agent: 'Alice.helper' }],
   });
-  assert.deepEqual(instanceModes(alice), [
+  assert.deepEqual(model.instanceModes(alice), [
     { value: 'alice.main', label: 'Alice' },
     { value: 'Alice.helper', label: 'Alice.helper' },
   ]);
   // Same widget, another agent entirely: nothing of alice is baked in.
-  assert.deepEqual(instanceModes(instance({ agent: 'initech.coder' })), [
+  assert.deepEqual(model.instanceModes(instance({ agent: 'initech.coder' })), [
     { value: 'initech.coder', label: 'initech.coder' },
   ]);
   // A sub-agent is named after the agent it opens.
-  assert.deepEqual(instanceModes(instance({ subAgents: [{ agent: 'x.main' }] }))[1], {
+  assert.deepEqual(model.instanceModes(instance({ subAgents: [{ agent: 'x.main' }] }))[1], {
     value: 'x.main',
     label: 'x.main',
   });
@@ -171,8 +164,8 @@ test('an instance renders any agent: alice and its health sub-agent, as the hard
 
 test('a selection the config no longer offers falls back to the card\'s own agent', () => {
   const alice = instance({ subAgents: [{ agent: 'Alice.helper' }] });
-  assert.equal(shownAgent(alice, 'Alice.helper'), 'Alice.helper');
-  assert.equal(shownAgent(alice, 'removed.agent'), 'alice.main');
+  assert.equal(model.shownAgent(alice, 'Alice.helper'), 'Alice.helper');
+  assert.equal(model.shownAgent(alice, 'removed.agent'), 'alice.main');
 });
 
 /**
@@ -189,23 +182,23 @@ test('the main agent is read from its role, not from its name', () => {
   ];
   // A named orchestrator beats the seed name; a hub `_main.<ws>` and a
   // project-bound orchestrator are never the main agent.
-  assert.equal(findMainAgent(agents), 'Nova');
+  assert.equal(mainAgentOf(agents), 'Nova');
   // Step 3 skipped: the placeholder is the answer because there is no other.
-  assert.equal(findMainAgent([{ name: '_main', role: 'orchestrator', project: null }]), '_main');
+  assert.equal(mainAgentOf([{ name: '_main', role: 'orchestrator', project: null }]), '_main');
   // Nothing to show: no card rather than a card pointing at nobody.
-  assert.equal(findMainAgent([{ name: 'coder', role: 'coder', project: 'x' }]), null);
-  assert.equal(findMainAgent([]), null);
+  assert.equal(mainAgentOf([{ name: 'coder', role: 'coder', project: 'x' }]), null);
+  assert.equal(mainAgentOf([]), null);
 });
 
 test('a never-written list is the seeded card; an emptied list stays empty', () => {
-  const seed = instancesOnLoad(null, [{ name: 'Nova', role: 'orchestrator', project: null }]);
-  assert.deepEqual(seed, [seedForAgent('Nova')]);
+  const seed = model.instancesOnLoad(null, [{ name: 'Nova', role: 'orchestrator', project: null }]);
+  assert.deepEqual(seed, [model.seedForAgent('Nova')]);
   assert.equal(seed[0]?.agent, 'Nova');
   assert.equal(seed[0]?.id, 'main', 'the id the cockpit starter places');
   assert.equal(seed[0]?.zone, 'centre', 'the seeded card opens in the cockpit centre');
   // Deleting the card writes `{ instances: [] }`: the seed must not come back.
-  assert.deepEqual(instancesOnLoad({ instances: [] }), []);
-  assert.deepEqual(instancesOnLoad([]), []);
+  assert.deepEqual(model.instancesOnLoad({ instances: [] }), []);
+  assert.deepEqual(model.instancesOnLoad([]), []);
 });
 
 /**
@@ -215,40 +208,40 @@ test('a never-written list is the seeded card; an emptied list stays empty', () 
  * seconds. A surface whose subject does not exist fades away.
  */
 test('the seeded card only shows if a main agent exists', () => {
-  assert.deepEqual(instancesOnLoad(null, []), []);
-  assert.deepEqual(instancesOnLoad(null, [{ name: 'coder', role: 'coder', project: 'x' }]), []);
+  assert.deepEqual(model.instancesOnLoad(null, []), []);
+  assert.deepEqual(model.instancesOnLoad(null, [{ name: 'coder', role: 'coder', project: 'x' }]), []);
   // Nothing written and nothing to show: no ghost card.
-  assert.deepEqual(instancesOnLoad(null, undefined), []);
+  assert.deepEqual(model.instancesOnLoad(null, undefined), []);
 });
 
 test('a card configured by the user keeps its thread, agent deleted or not', () => {
-  // Deliberate decision (see `use-agents.ts`): only the card NOBODY
+  // Deliberate decision (see `useAgents`): only the card NOBODY
   // chose fades away. A written card stays, whatever the list.
   const written = { instances: [{ id: 'a', agent: 'disparu.main' }] };
-  assert.deepEqual(instancesOnLoad(written, []).map((i) => i.agent), ['disparu.main']);
+  assert.deepEqual(model.instancesOnLoad(written, []).map((i) => i.agent), ['disparu.main']);
 });
 
 test('a stored instance without a zone keeps the host default, not the seed\'s centre', () => {
-  const [read] = normalizeInstances([{ id: 'a', agent: 'other.main' }]);
+  const [read] = model.normalizeInstances([{ id: 'a', agent: 'other.main' }]);
   assert.equal(read?.zone, '');
 });
 
 test('customising the card\'s own agent writes its title and avatar, a sub-agent its label and avatar', () => {
   const base = instance({ subAgents: [{ agent: 'Alice.helper' }] });
-  const main = customizeAgent(base, 'alice.main', { label: ' Boss ', avatar: '/b.png' });
+  const main = model.customizeAgent(base, 'alice.main', { label: ' Boss ', avatar: '/b.png' });
   assert.deepEqual([main.title, main.avatar], ['Boss', '/b.png']);
-  const sub = customizeAgent(base, 'Alice.helper', { label: 'Santé', avatar: '' });
+  const sub = model.customizeAgent(base, 'Alice.helper', { label: 'Santé', avatar: '' });
   assert.deepEqual(sub.subAgents, [{ agent: 'Alice.helper', label: 'Santé' }]);
-  assert.deepEqual(customizationOf(sub, 'Alice.helper'), { label: 'Santé', avatar: '' });
+  assert.deepEqual(model.customizationOf(sub, 'Alice.helper'), { label: 'Santé', avatar: '' });
   // Emptying both puts the agent's own name and picture back.
-  assert.deepEqual(customizeAgent(sub, 'Alice.helper', { label: '', avatar: '' }).subAgents, [{ agent: 'Alice.helper' }]);
+  assert.deepEqual(model.customizeAgent(sub, 'Alice.helper', { label: '', avatar: '' }).subAgents, [{ agent: 'Alice.helper' }]);
 });
 
 test('removing an agent: a sub-agent leaves, the main one hands over, the last one takes the card away', () => {
   const base = instance({ title: 'Boss', subAgents: [{ agent: 'a.two', label: 'Deux', avatar: '/2.png' }, { agent: 'a.three' }] });
-  assert.deepEqual(removeAgent(base, 'a.three')?.subAgents.map((s) => s.agent), ['a.two']);
-  const successor = removeAgent(base, 'alice.main');
+  assert.deepEqual(model.removeAgent(base, 'a.three')?.subAgents.map((s) => s.agent), ['a.two']);
+  const successor = model.removeAgent(base, 'alice.main');
   assert.deepEqual([successor?.agent, successor?.title, successor?.avatar], ['a.two', 'Deux', '/2.png']);
   assert.deepEqual(successor?.subAgents, [{ agent: 'a.three' }]);
-  assert.equal(removeAgent(instance(), 'alice.main'), null);
+  assert.equal(model.removeAgent(instance(), 'alice.main'), null);
 });

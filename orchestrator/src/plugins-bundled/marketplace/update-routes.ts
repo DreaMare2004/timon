@@ -4,7 +4,8 @@
  *  - `GET  /api/marketplace/updates` — the updates offered, their count for
  *    the navigation, the versions this daemon cannot run, and the per-plugin
  *    switches. A signed-in person, or the operator's CLI (`timon plugin outdated`);
- *  - `POST /api/marketplace/updates/check` — runs a check now;
+ *  - `POST /api/marketplace/updates/check` — fetches the revocation list and the
+ *    catalog index, then runs a check; `refresh` in the answer says whether the index could be fetched;
  *  - `POST /api/marketplace/updates/:id/prepare` — downloads and stages an
  *    update: the gallery's preview, plus what the version adds. The person
  *    confirms it on `POST /api/plugins/-/install/confirm`, the gallery's own;
@@ -22,10 +23,11 @@
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { apiError, type ApiErrorBody } from '../../api-error.js';
-import { LicenseCapabilityError } from '../../license/capabilities.js';
+import { LicenseCapabilityError } from '../../license/index.js';
 import { PluginSourceError } from '../../plugins/install-sources.js';
 import { isPluginId } from '../../plugins/marketplace/client.js';
 import { requireCatalogOperator, requirePersonOrOperator } from './routes.js';
+import type { RefreshOutcome } from './service.js';
 import { UpdateError, type MarketplaceUpdates, type UpdateErrorCode } from './updates.js';
 
 const NoQuery = z.object({}).strict();
@@ -121,7 +123,8 @@ function pluginId(req: Request, res: Response): string | null {
   return null;
 }
 
-export function registerUpdateRoutes(app: Router, updates: MarketplaceUpdates): void {
+/** `refresh` fetches the index and never throws: when it fails, the check runs on the index held. */
+export function registerUpdateRoutes(app: Router, updates: MarketplaceUpdates, refresh: () => Promise<RefreshOutcome>): void {
   app.get('/api/marketplace/updates', (req, res) => {
     if (!requirePersonOrOperator(req, res)) return;
     if (!NoQuery.safeParse(req.query).success) { res.status(400).json(apiError('invalid_request', 'invalid query')); return; }
@@ -133,7 +136,11 @@ export function registerUpdateRoutes(app: Router, updates: MarketplaceUpdates): 
     if (!requireCatalogOperator(req, res)) return;
     if (!NoBody.safeParse(req.body ?? {}).success) { res.status(400).json(apiError('invalid_request', 'expected an empty body')); return; }
     // Started inside a promise: a throw before the first await still reaches `sendFailure`.
-    Promise.resolve().then(() => updates.check()).then((report) => { res.json({ report, ...updates.list() }); }, (error: unknown) => { sendFailure(res, error, 'check'); });
+    Promise.resolve().then(async () => {
+      const outcome = await refresh();
+      const report = await updates.check();
+      res.json({ refresh: outcome, report, ...updates.list() });
+    }).catch((error: unknown) => { sendFailure(res, error, 'check'); });
   });
 
   app.post('/api/marketplace/updates/:id/prepare', (req, res) => {

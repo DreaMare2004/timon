@@ -145,6 +145,60 @@ test('setup: "Sign in" opens the page-and-code dialog, no terminal, and the flow
   }
 });
 
+/** The dialog alone, on a daemon whose flow the test drives. */
+async function openFlow(m: Awaited<ReturnType<typeof mount>>, strict = false): Promise<void> {
+  const { HostSignInDialog } = await import('./host-sign-in-dialog');
+  const element = m.React.createElement(HostSignInDialog, { backend: 'claude', name: 'Claude', kind: 'login', open: true, onOpenChange: () => {}, onDone: () => {} });
+  await m.render(strict ? m.React.createElement(m.React.StrictMode, null, element) : element);
+}
+const alertShown = () => document.querySelector('[data-host-sign-in] [role="alert"]')?.textContent ?? '';
+
+test('a dialog mounted twice in a row does not stop the sign-in it shows', async () => {
+  const server: Server = { list: [], flows: {}, calls: [], codes: [] };
+  const m = await mount(server);
+  try {
+    // Strict mode mounts every effect, takes it down, and mounts it again.
+    await openFlow(m, true);
+    await m.until(linkShown, 'the sign-in page link');
+    await m.React.act(async () => { await new Promise((r) => setTimeout(r, 1300)); });
+    assert.deepEqual(server.calls.filter((call) => call.startsWith('POST')), ['POST login', 'POST login']);
+    assert.ok(!server.calls.includes('DELETE login'), 'nobody closed it');
+    assert.ok(server.calls.includes('GET login'), 'its state was read again');
+    assert.ok(linkShown());
+    assert.equal(alertShown(), '');
+  } finally {
+    await m.unmount();
+  }
+  assert.ok(server.calls.includes('DELETE login'), 'closing it does stop it');
+});
+
+test('a sign-in stopped elsewhere, gone or refused says which, with a way to start again', async () => {
+  const server: Server = { list: [], flows: {}, calls: [], codes: [] };
+  const m = await mount(server);
+  const retry = () => Array.from(document.querySelectorAll('[data-host-sign-in] button')).find((b) => b.textContent === 'Try again');
+  try {
+    await openFlow(m);
+    await m.until(linkShown, 'the sign-in page link');
+    server.flows.login = { ...server.flows.login!, state: 'failed', failure: 'cancelled' };
+    await m.until(() => /stopped from another Timon window/.test(alertShown()), 'stopped from another window');
+
+    await m.click(retry());
+    await m.until(linkShown, 'a new sign-in');
+    delete server.flows.login;
+    await m.until(() => /Timon no longer has this sign-in/.test(alertShown()), 'the flow the daemon lost');
+
+    const own = globalThis.fetch;
+    globalThis.fetch = (async (input: string, init?: { method?: string }) => init?.method === 'POST'
+      ? Response.json({ error: 'unsupported', reason: 'create a long-lived token instead' }, { status: 409 })
+      : own(input, init)) as typeof fetch;
+    await m.click(retry());
+    await m.until(() => /create a long-lived token instead/.test(alertShown()), 'why it did not start');
+    assert.ok(retry());
+  } finally {
+    await m.unmount();
+  }
+});
+
 test('setup: a signed-in row offers no token, whatever the session: the token lives on the provider\'s page', async () => {
   for (const host of [
     view({ signedIn: true }),

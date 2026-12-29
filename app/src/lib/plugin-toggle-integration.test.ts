@@ -84,8 +84,8 @@ test('rendered gallery toggles through Next and session auth, persists and reloa
     return originalFetch(`${base}${path}`, init);
   });
   const root = createRoot(document.getElementById('root')!);
-  const memorySwitch = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[role="switch"]'))
-    .find((node) => node.getAttribute('aria-label')?.toLowerCase().includes('memory'));
+  const updatesSwitch = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[role="switch"]'))
+    .find((node) => node.getAttribute('aria-label')?.toLowerCase().includes('updates'));
   const settle = async (ready: () => boolean) => {
     // A shared CI runner renders this gallery in several seconds under load: wait long, fail late.
     const deadline = Date.now() + 15_000;
@@ -94,30 +94,30 @@ test('rendered gallery toggles through Next and session auth, persists and reloa
   };
   try {
     await React.act(async () => root.render(React.createElement(AppRouterContext.Provider, { value: router },
-      React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams('q=memory') },
+      React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams('q=updates') },
         React.createElement(PluginsAreaData, null, React.createElement(ModulesScreen))))));
-    await settle(() => !!memorySwitch());
+    await settle(() => !!updatesSwitch());
     for (let i = 0; i < 2; i++) {
-      const button = memorySwitch()!;
+      const button = updatesSwitch()!;
       const enabled = button.getAttribute('aria-checked') !== 'true';
       const before = catalogs.length;
       await React.act(async () => button.click());
-      await settle(() => catalogs.length > before && memorySwitch()?.disabled === false);
-      assert.deepEqual(payloads.at(-1), { id: '@timon/memory', enabled });
-      assert.equal(catalogs.at(-1)?.find((p) => p.id === '@timon/memory')?.wanted, enabled);
-      assert.equal(memorySwitch()?.getAttribute('aria-checked'), String(enabled));
-      assert.equal((JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as { modules: Record<string, boolean> }).modules['@timon/memory'], enabled);
+      await settle(() => catalogs.length > before && updatesSwitch()?.disabled === false);
+      assert.deepEqual(payloads.at(-1), { id: '@timon/updates', enabled });
+      assert.equal(catalogs.at(-1)?.find((p) => p.id === '@timon/updates')?.wanted, enabled);
+      assert.equal(updatesSwitch()?.getAttribute('aria-checked'), String(enabled));
+      assert.equal((JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as { modules: Record<string, boolean> }).modules['@timon/updates'], enabled);
     }
     const before = readFileSync(CONFIG_FILE, 'utf8');
     const post = (body: unknown) => session(() => POST(new Request('http://localhost/api/ui/plugins/enabled', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
     })));
     assert.equal((await post({ id: '', enabled: true })).status, 400);
-    const missing = await post({ id: '@timon/memory' });
+    const missing = await post({ id: '@timon/updates' });
     assert.equal(missing.status, 400);
     assert.deepEqual(await missing.json(), { error: '`enabled` must be a boolean' });
     authenticated = false;
-    assert.equal((await post({ id: '@timon/memory', enabled: false })).status, 401);
+    assert.equal((await post({ id: '@timon/updates', enabled: false })).status, 401);
     assert.equal(readFileSync(CONFIG_FILE, 'utf8'), before);
   } finally {
     await React.act(async () => root.unmount());

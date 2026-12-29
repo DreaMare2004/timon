@@ -31,7 +31,7 @@ import type { CatalogIndexPayload, IndexPlugin, IndexVersion, MarketplaceChannel
 import { sensitivePermissions } from '../../plugins/manifest.js';
 import type { RevocationSubject, RevocationVerdict } from '../../plugins/marketplace/revocation.js';
 import { ArchiveError, readArchivePackage, type ArchiveErrorCode } from '../../plugins/marketplace/archive.js';
-import { pluginsRootArchiveName, type UpdateStore } from '../../plugins/marketplace/update-store.js';
+import { pluginsRootArchiveName, type KeptRelease, type UpdateStore } from '../../plugins/marketplace/update-store.js';
 import { ProDownloadError, type ProRefusalCode } from '../../plugins/marketplace/pro-download.js';
 import {
   compareMarketplaceVersions, consentSurface, diffSurface, findUpdates, updateKey,
@@ -133,7 +133,7 @@ export type UpdateServiceDeps = {
   isRevoked?: (subject: RevocationSubject) => RevocationVerdict;
   /**
    * Bytes of a version's archive, size and SHA-256 checked against the index
-   * (`fetchCatalogArchive`, or `fetchProArchive` for a Pro plugin).
+   * (`fetchCatalogArchive`, or `LicensedCatalog.archive` for one under licence).
    */
   fetchArchive: (entry: IndexVersion, access: 'free' | 'pro') => Promise<Buffer>;
   installPath: () => UpdateInstallPath;
@@ -213,9 +213,15 @@ export class MarketplaceUpdates {
         id: plugin.id,
         version: plugin.version,
         auto: this.deps.store.autoEnabled(plugin.id),
-        rollback: this.deps.store.kept(plugin.id)?.version ?? null,
+        rollback: this.keptRunnable(plugin.id)?.version ?? null,
       })).sort((a, b) => a.id.localeCompare(b.id)),
     };
+  }
+
+  /** The release kept aside, unless it was revoked since: put back, it would be stopped at once. */
+  private keptRunnable(id: string): KeptRelease | null {
+    const kept = this.deps.store.kept(id);
+    return kept && !this.deps.isRevoked?.({ id, version: kept.version }).revoked ? kept : null;
   }
 
   /** The update offered for one plugin, for its gallery card; `null` when none. */
@@ -379,7 +385,7 @@ export class MarketplaceUpdates {
     return this.exclusive(id, async () => {
       const plugin = this.deps.installed().find((entry) => entry.id === id);
       if (!plugin) throw new UpdateError('not_installed', 'this plugin was not installed from the catalog');
-      const kept = this.deps.store.kept(id);
+      const kept = this.keptRunnable(id);
       if (!kept || kept.pkg !== plugin.pkg || kept.version === plugin.version) {
         throw new UpdateError('no_rollback', 'no previous version of this plugin is kept');
       }

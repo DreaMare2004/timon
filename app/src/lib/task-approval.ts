@@ -7,7 +7,7 @@
 import { responseErrorMessage } from '@/lib/api-error';
 import { t } from '@/lib/i18n';
 
-/** Mirror of `ApprovalView` (`plugins-bundled/kanban/approval-routes.ts`). */
+/** Mirror of `ApprovalView` (`plugins/kanban/src/approval-routes.ts`). */
 export type TaskApproval = {
   id: string;
   step_id: string;

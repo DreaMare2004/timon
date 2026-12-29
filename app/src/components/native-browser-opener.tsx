@@ -6,19 +6,30 @@ import { BROWSER_PANEL_OPEN, BROWSER_PANEL_QUERY, BROWSER_PANEL_TOGGLE, publishB
 import { desktopBridge } from '@/lib/desktop';
 import { activateIslandTab, closeIslandTab, islandTabOf, openInIsland, useIslandBus } from '@/lib/island-bus';
 import type { IslandContent } from '@/lib/island-tree';
+import { useBuiltInBrowser } from '@/lib/native-browser';
 
-/** The browser as a content of the island workspace (`components/browser-island.tsx` registers it). */
+/** The browser as a content of the island workspace (the package `browser-embedded` registers it). */
 export const BROWSER_ISLAND_KEY = 'view';
 export const BROWSER_ISLAND_TYPE = `@timon/browser-embedded:${BROWSER_ISLAND_KEY}`;
 
+/** "Open the browser", mounted once at the root of the app. */
+export function NativeBrowserPanel() {
+  return useBuiltInBrowser() ? <BrowserIslandOpener /> : <BrowserlessLinks />;
+}
+
+/** Without the built-in browser, the desktop still offers "Open in Timon's browser" on a link: it goes to the system's. */
+function BrowserlessLinks() {
+  useEffect(() => desktopBridge()?.browser?.onOpenUrl?.((url) => { window.open(url, '_blank', 'noopener'); }), []);
+  return null;
+}
+
 /**
- * "Open the browser", mounted once at the root of the app. The browser has no
- * window any more: it is an island (`browser-island.tsx`), one per agent — a
+ * The browser has no window of its own: it is an island, one per agent — a
  * profile has one native view and one control lease. The toggles of the chat
  * and the nav rail (`browser-panel-bus.ts`) land here: the first opens it as a
  * popup over the page, the next one closes it.
  */
-export function NativeBrowserPanel() {
+function BrowserIslandOpener() {
   const pathname = usePathname();
   const params = useSearchParams();
   const agent = params.get('agent') || '';
@@ -50,6 +61,7 @@ export function NativeBrowserPanel() {
       window.removeEventListener(BROWSER_PANEL_TOGGLE, toggle);
       window.removeEventListener(BROWSER_PANEL_QUERY, query);
       window.removeEventListener(BROWSER_PANEL_OPEN, show);
+      publishBrowserPanelState(false);
     };
   }, []);
   useEffect(() => { publishBrowserPanelState(!!islandTab); }, [islandTab]);

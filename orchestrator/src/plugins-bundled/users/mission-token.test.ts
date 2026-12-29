@@ -25,14 +25,20 @@ writeFileSync(join(process.env.TIMON_HOME, 'daemon-token'), TOKEN, { encoding: '
 
 const { createDaemonAuthMiddleware } = await import('../http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('./routes.js');
-const { registerRoutes: registerKanban } = await import('../kanban/routes.js');
-const { registerRoutes: registerKanbanCode } = await import('../kanban-code/routes.js');
-const { registerRoutes: registerNotifs } = await import('../notifications/routes.js');
+await import('../../../tests/helpers/board.js');
+const { registerRoutes: registerKanban } = await import('../../../../plugins/kanban/src/routes.js');
+const { registerRoutes: registerKanbanCode } = await import('../../../../plugins/kanban-code/src/routes.js');
+const { systemApi } = await import('../../../tests/helpers/system-api.js');
+const { useTimon: useNotificationCentre } = await import('../../../../plugins/notifications/src/timon.js');
+useNotificationCentre(await systemApi('notifications'));
+const { registerRoutes: registerNotifs } = await import('../../../../plugins/notifications/src/routes.js');
 const { registerRoutes: registerMissions } = await import('../missions/routes.js');
-const { registerRoutes: registerProjects } = await import('../projects/routes.js');
+const { registerProjectRoutes: registerProjects } = await import('../agents/project-routes.js');
 const { registerRoutes: registerAgents } = await import('../agents/routes.js');
 const { registerRoutes: registerSecrets } = await import('../secrets-vault/routes.js');
-const { registerRoutes: registerRoutines } = await import('../routines/routes.js');
+const { registerRoutes: registerRoutines } = await import('../../../../plugins/routines/src/routes.js');
+const { useTimon } = await import('../../../../plugins/routines/src/timon.js');
+useTimon(await systemApi('routines'));
 const { dbApi } = await import('../../db.js');
 const { hashApiToken, issueMissionApiToken } = await import('../../users/api-tokens.js');
 const { SETUP_ROLE_PRESETS } = await import('../../../tests/helpers/presets.js');

@@ -39,7 +39,6 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 export function normalizeInbound(name: string, cfg: ChannelConfig, raw: string, headers: Headers, now = Date.now()): InboundMessage {
-  if (cfg.type === 'discord') throw new InboundError(501, 'discord not implemented');
   if (cfg.type === 'telegram') {
     const timestamp = headers.get('x-timon-timestamp') ?? '';
     if (!/^\d{13}$/.test(timestamp) || Math.abs(now - Number(timestamp)) > 5 * 60_000

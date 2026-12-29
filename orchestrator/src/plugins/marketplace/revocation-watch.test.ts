@@ -13,7 +13,7 @@ import { FIXTURE_NOW, revocationsPayload, throwawaySigner } from '../../../tests
 import type { PluginStatus } from '../loader.js';
 
 const { MarketplaceDocumentStore } = await import('./store.js');
-const { RevocationWatch, ALERTS_FILE } = await import('./revocation-watch.js');
+const { RevocationWatch, ALERTS_FILE, refreshLiveRevocations, setLiveRevocationWatch } = await import('./revocation-watch.js');
 
 const signer = throwawaySigner();
 const DAY = 86_400_000;
@@ -100,6 +100,21 @@ test('a new list recomposes the plugins once; the same list again does not', asy
   assert.deepEqual(await s.watch.refresh(), { status: 'applied', seq: 4 });
   assert.equal(s.calls.apply, 2);
   assert.equal(revoked(s.watch), false, 'a lifted revocation');
+});
+
+test('a check asked by a person reads the list at once, through the watch of the daemon', async () => {
+  assert.equal(await refreshLiveRevocations(), null, 'no watch: nothing to read');
+  let body = listBody(3);
+  const s = setup({ source: async () => body });
+  setLiveRevocationWatch(s.watch);
+  try {
+    assert.deepEqual(await refreshLiveRevocations(), { status: 'applied', seq: 3 });
+    body = listBody(4, []);
+    assert.deepEqual(await refreshLiveRevocations(), { status: 'applied', seq: 4 });
+    assert.equal(revoked(s.watch), false, 'the lift applies without waiting for the hour');
+  } finally {
+    setLiveRevocationWatch(null);
+  }
 });
 
 test('offline, the last known list stays applied', async () => {

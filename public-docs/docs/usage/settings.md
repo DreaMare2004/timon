@@ -68,7 +68,9 @@ automatic default, unless a higher-priority value still controls it.
 The resource guard applies changes on its next tick (normally within 30 seconds)
 without restarting Timon. Lowering a ceiling can stop a process already over
 that limit. Enforcement uses the host's available confinement support;
-detecting RAM does not add systemd confinement to Windows or macOS.
+detecting RAM does not add systemd confinement to Windows or macOS. The guard
+is a plugin installed with Timon (**Resource guard**): without it, the shared day
+and night ceilings are neither applied nor watched.
 
 ## Providers and fallback choices
 
@@ -150,7 +152,8 @@ Use the live backend catalogue (`timon backends`) rather than copying model IDs 
 Open a provider in **Settings → AI models → Providers**: its **Program** section shows the command-line tool Timon runs for it on this computer (`claude`, `codex`, `grok`, `copilot`…). Only a superadmin, or an account with full access to the Providers screen, signed in to the app sees it. A provider reached over the network has no program, and no such section.
 
 - A **Version** row: the installed version, and the newer one when there is one (`v2.1.322 · 2.1.325 available`), or what stands in the way — **Not found on this computer**, **The path you set cannot be run**. Antigravity updates itself, so its row shows the installed version and never a newer one. Its **…** menu opens **Advanced settings**, which shows the one path Timon launches; when that path is a link, **About this path** shows the file it points to.
-- **Install** runs the vendor's official installer when the tool is missing (Claude Code, Codex, Grok, Copilot CLI, Pi, Antigravity; opencode on macOS and Linux); **Update** runs it again when the vendor has published a newer version. When the copy Timon runs was installed globally with npm, **Update** updates that copy with npm (`npm install -g --prefix <its folder> <package>@latest`) rather than installing a second one beside it. If a newer copy of the tool is elsewhere on the computer and Timon does not run it, the card says which copy missions run and where the newer one is, and no longer offers an update that would not reach the copy missions run: uninstall the older copy, or set the newer one as the path under **Advanced settings**. The command being run and the installer's own output appear while it works; **Run it yourself** shows the same command to paste into a terminal. Hermes, and opencode on Windows, link to their vendor's installation page instead. Pi's installer needs Node.js 22.19 or newer and npm already installed. Timon supports opencode 1: with opencode 2 installed, it says so and offers neither install nor update, which would replace it.
+- **Install** runs the vendor's official installer when the tool is missing (Claude Code, Codex, Grok, Copilot CLI, Pi, Antigravity); **Update** runs it again when the vendor has published a newer version. For these tools, when the copy Timon runs was installed globally with npm, **Update** updates that copy with npm (`npm install -g --prefix <its folder> <package>@latest`) rather than installing a second one beside it. If a newer copy of the tool is elsewhere on the computer and Timon does not run it, the card says which copy missions run and where the newer one is, and no longer offers an update that would not reach the copy missions run: uninstall the older copy, or set the newer one as the path under **Advanced settings**. The command being run and the installer's own output appear while it works; **Run it yourself** shows the same command to paste into a terminal. Hermes links to its installation page instead. Pi's installer needs Node.js 22.19 or newer and npm already installed.
+- **OpenCode** uses the [release tested with Timon](opencode.md#set-it-up) on Windows, macOS and Linux. Install and Update both use that version, including for global npm updates. A 1.x copy that is already newer stays as it is, even while Timon shows an update for it. If you used another package manager, use it to manage that copy.
 - Timon looks for new versions shortly after it starts and then every 12 hours. To stop these checks, turn off the **Check for CLI updates** setting (`TIMON_CLI_UPDATE_CHECK`); `TIMON_CLI_UPDATE_INTERVAL_HOURS` sets the interval, one hour at the least. Turned off, Timon asks the vendors for nothing and still shows the installed version.
 - **Check again**, in the row's **…** menu, looks for the tool once more, and for a newer version — after you installed one while Timon was running, or after you edited `host.binaries` in `timon.config.json` by hand — without restarting.
 - A provider installed from the agents catalog shows the version installed, and **Update to…** when the catalog has a newer one (**Reinstall** when its files changed or are missing). Its logo is the one the catalog publishes: an agent installed before Timon carried these logos gets it the next time the list reads the catalog, without a reinstall.
@@ -179,7 +182,7 @@ Choose a provider in **Settings → AI models → Providers** to open its page. 
 
 ### Model pool
 
-**Settings → AI models → Auto switch → Model pool** lists the accounts and models Timon may use when the planned one is unavailable: quota used up, account signed out or deleted, model at capacity or refused. Give each entry a level (**Large**, **Medium**, **Small**). At each launch, Timon keeps the entries that work at that moment, then takes:
+**Settings → AI models → Auto switch → Model pool** lists the accounts and models Timon may use when the planned one is unavailable: quota used up, provider or account signed out, account deleted, model at capacity or refused. Give each entry a level (**Large**, **Medium**, **Small**). At each launch, Timon keeps the entries that work at that moment, then takes:
 
 1. one of the same level as the planned model, otherwise one level below, otherwise a stronger one;
 2. inside a level, the one with the most quota left; the order of the list settles a tie. An account whose usage cannot be read counts as half full.
@@ -227,7 +230,7 @@ How sign-in works, who may use which account, instance accounts, assigning an ac
 
 **System › Backups & trash** holds the safety net of your data.
 
-- **Nightly backup**: Timon writes an archive of your data folder every night at 03:30, secrets excluded, under `backups/` in your data folder. It is on by default. A backup you turned off stays off; `timon backup enable` turns it back on and `timon backup status` shows the archives. The backup covers every account's data, so only a superadmin can see or switch it on.
+- **Nightly backup**: Timon writes an archive of your data folder every night at 03:30, secrets excluded, under `backups/` in your data folder. It is on by default. A backup you turned off stays off; `timon backup enable` turns it back on and `timon backup status` shows the archives. It runs as a routine: it stops while the **Routines** plugin is uninstalled or switched off. The backup covers every account's data, so only a superadmin can see or switch it on.
   Timon verifies a backup before recording it as successful. Keep the hidden backup receipt with the archives: after a restart Timon uses it to finish recording the interrupted run without creating a second archive. If an archive exists without matching proof, Timon preserves it and logs the problem instead of overwriting it or recording a success.
 - **Backups kept** (7 by default) and **Delete backups older than** (in days, `0` = no age limit): before and after each backup, the archives beyond these limits are deleted, even on a night the backup fails. The newest archive is always kept, and only complete archives count: a backup in progress is written as `timon-<date>.tar.gz.partial` and removed if it fails.
 - Before writing an archive, Timon checks that the disk has about one and a half times the size of the newest one free. If not, it skips the backup and alerts you in the Notification center. Any other failure is alerted after three nights in a row; the alert closes by itself at the next successful backup.
@@ -253,7 +256,7 @@ Two settings bound what Timon keeps about finished missions. They are independen
 
 `TIMON_EVENTS_RETENTION_DAYS` (180 by default) deletes for good, once a day, the history of a mission idle for that many days; past it, **Rebuild the timeline** has nothing left to rebuild from. `TIMON_LEARNINGS_RETENTION_DAYS` (0 by default, off) does the same for raw memory facts. Both are set in **Settings → System → Privacy**; see [Keeping less](privacy.md#keeping-less).
 
-The same tab holds **Share anonymous usage statistics**: its row says whether statistics are sent, **Turn off** stops them at once without a restart, and its **…** menu shows what is sent and opens the privacy notice. When `TIMON_TELEMETRY` or `timon.config.json` decides, the row says which one and offers no button. See [Usage statistics](privacy.md#usage-statistics).
+The same tab holds **Share anonymous usage statistics**: its row says whether statistics are sent, **Turn off** stops them at once without a restart, and its **…** menu shows what is sent and opens the privacy notice. When `TIMON_TELEMETRY` or `timon.config.json` decides, the row says which one and offers no button. The row belongs to the **Usage statistics** plugin: uninstalling it removes the row, and nothing is sent. See [Usage statistics](privacy.md#usage-statistics).
 
 ## Stopping stuck missions (Cleanup)
 
@@ -296,7 +299,7 @@ All three stay under the **Silent turn before reap** delay above.
 
 ## Conversation titles
 
-A conversation you open in the chat gets a short title at the end of its first reply: four to six words in the language of your message, shown in the chat's mission list, in the Missions table and in the multichat picker instead of the first line of your message. The model reads your first messages only, up to three, never the replies; if the first reply fails, the next one brings the title. Missions started by a Kanban task, a routine, a trigger, a workflow or another agent keep the name their launcher gave them, or the name of the mission that delegated them; nothing is generated for them. Right-click a mission in the chat's list and choose **Rename** to give it a name of your own: that name is kept, and never replaced by a generated one. Clear it to show the first line of your message again: Timon generates a title only once, and clearing it does not bring generation back.
+A conversation you open in the chat gets a short title as soon as the agent starts on your first message: four to six words in the language of your message, shown in the chat's mission list, in the Missions table and in the multichat picker instead of the first line of your message. The model reads your first messages only, up to three, never the replies; when the first message is only an image or a file, the next one with text brings the title. If the call that writes the title fails, Timon tries once more, then keeps the first line of your message. Missions started by a Kanban task, a routine, a trigger, a workflow or another agent keep the name their launcher gave them, or the name of the mission that delegated them; nothing is generated for them. Right-click a mission in the chat's list and choose **Rename** to give it a name of your own: that name is kept, and never replaced by a generated one. Clear it to show the first line of your message again: Timon generates a title only once, and clearing it does not bring generation back.
 
 **Settings → Missions → Execution → Conversation titles** chooses, for your account, the model that writes these titles:
 
@@ -305,7 +308,7 @@ A conversation you open in the chat gets a short title at the end of its first r
 - **A model of my choice…** opens the [model picker](missions.md#choosing-a-model) on the models that can write titles; a backend served remotely, which cannot answer such a short call, is left out and named under the picker with the reason;
 - **Off** generates nothing: only the names you type and the names launchers give remain.
 
-Each generated title is one short call on the quota or credits of the chosen backend, and the first message of the conversation is sent to that backend. Conversations that already exist are not renamed.
+Each generated title is one short call on the quota or credits of the chosen backend (two when the first one fails), and the first message of the conversation is sent to that backend. Conversations that already exist are not renamed.
 
 ## Appearance and plugin settings
 
@@ -327,7 +330,7 @@ Plugins can add fields to an existing tab or provide their own tab under **Plugi
 
 ## Layout preferences
 
-A fresh install starts with few widgets. The cockpit shows **Notifications** and a dashed **Your widget here** card on the left, your main agent in the middle, and **TODO** and **Tasks** on the right. A project's chat shows **Missions** and **Files** on the left, and **Git** and **Docker** on the right. The agents canvas starts with no widget, only a **Your widget here** card at the foot of each column. Click the **+** of a **Your widget here** card to open the widget window. You can move that card or delete it like any other widget.
+A fresh install starts with few widgets. The cockpit shows **Notifications** and a dashed **Your widget here** card on the left, your main agent in the middle, and **TODO** and **Tasks** on the right. The conversations of the cockpit come from the **Agent chat** plugin, which you can uninstall and reinstall like any other: its cards come back where they were. A project's chat shows **Missions** and **Files** on the left, and **Git** and **Docker** on the right. The agents canvas starts with no widget, only a **Your widget here** card at the foot of each column. Click the **+** of a **Your widget here** card to open the widget window. You can move that card or delete it like any other widget.
 
 Widgets move and resize at any time: there is no layout mode to switch on. Drag a widget by its title (a stack by the space beside its tabs, or by a tab to take that one alone) and drop it in any zone. Rest the pointer on a title for two seconds and the hand appears, with a small bar at the top of the card holding a grip (the keyboard's way to move it: focus it, then Space and the arrow keys) and a gear. The gear opens the widget's settings — appearance, detaching a tab — and, last and in red, **Delete**; a right click on the title (or on a tab) opens the same menu. Deleting offers **Undo** for a few seconds, and a removed card remains available in the palette. In a column, widgets always share its whole height; drag the gap between two of them to trade height, with natural stops at 25 %, 33 %, 50 % and 100 % of the column (Shift drags freely). **Add widget** opens the widget window (the catalog of removed widgets) with its **Done** button; Done, its cross or Escape close it. The window has one tab per page (Cockpit, Chat, Agents, Sidebars, Top bar), a search that reads each widget's name and description, and a one-line description under every name. Drag a card from the window into a zone: the widget itself follows your pointer, as it will appear; while you drag, empty zones show where they are. From the **Manage** mode of the appearance menu, you can also apply a saved layout to every project's view of the same page (the island tabs it replaces there close, and a replaced terminal ends its shell), or overwrite a saved layout with the current one. Host configuration and disabled modules can hide surfaces independently of your personal placement preferences.
 
@@ -364,34 +367,80 @@ The vault disc and its calendar, mission history and statistics, chat empty stat
 
 For dictation in the chat and the cockpit's voice mode, see [Voice dictation](voice-dictation.md).
 
-**Settings → Interface → Voice dictation** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes.
+**Settings → Interface → Voice** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes. It comes from two plugins of Timon, both installed: **GPT-Live voice**, the voice itself, and **Voice calls**, which keeps the conversation and follows the agent's answers. Remove or turn off either one in **Plugins** and voice conversations stop; bring it back from there.
 
 1. Install the [Codex CLI](https://developers.openai.com/codex/cli) (0.179.0 or later) on the computer that runs Timon, and sign in to it with ChatGPT.
-2. Turn on **Enable conversation mode**. The line below says whether Codex is ready, or what it lacks.
+2. Under **Voice calls**, turn on **Enable conversation mode**. The line below says whether Codex is ready, or what it lacks.
 
-Timon uses the Codex account your Codex missions would use. The voice session cannot read your project files and does no work of its own: your requests go to the mission, whatever its backend. It counts within the limits of your ChatGPT plan. One conversation runs per person, for 30 minutes at most, and it ends when you close the page. You need to be signed in with an account allowed to start missions.
+The first time you start a conversation, Timon asks whether GPT-Live may be used in your calls and says what leaves this computer: your voice, the replies and the last messages of the conversation. Your answer is kept for your account on that machine. To be asked again, after a refusal for instance, use **Ask again** under **Voice calls**. Another plugin can bring another voice: **Voice engine** then appears there to choose which one carries your calls.
 
-A conversation button then appears next to the mic in the chat composer. Click it and speak: GPT-Live handles the voice, with natural turn-taking and interruptions. It answers small talk and general questions itself, and hands everything that touches your projects, files, code, notes or memory, every action, and every fact worth checking to the mission. The mission's own agent does that work with its usual model, tools and project, writes its answer in the chat, and GPT-Live says it aloud. Long answers and code are cut short in speech, but they stay complete in the chat.
+With several ChatGPT accounts signed in to Codex, open **ChatGPT account for calls** under **Voice calls**. **Codex on this computer** is the computer’s own sign-in. Other accounts use the names you see in **Providers**. The menu also shows the email address when you can see it there.
+
+**Automatic** shows which account Timon would try first. It prefers your usual Codex account and switches to the next available one if the limit is reached. You can also pick an account to try first. If it reaches its limit during a call, the voice pauses for a few seconds, then the same call goes on with the next account that can answer, and Timon tells you which one. To see the account in use, point at the microphone on the edge of the sun. If no account can answer, Timon says when you can call again, if Codex says so. If an account you picked is no longer available, Timon tells you and goes back to **Automatic**.
+
+The voice session cannot read your project files and does no work of its own: your requests go to the mission, whatever its backend. It counts within the limits of your ChatGPT plan. One conversation runs per person, for 30 minutes at most, and it ends when you close or reload Timon. You need to be signed in with an account allowed to start missions.
+
+A conversation button then appears next to the mic in the chat composer. Click it and speak to your agent, with natural turn-taking and interruptions. The voice answers small talk and general questions itself, and hands everything that touches your projects, files, code, notes or memory, every action, and every fact worth checking to the mission. The agent does that work with its usual model, tools and project, writes its answer in the chat, and the voice says it aloud. Long answers and code are cut short in speech, but they stay complete in the chat.
 
 While the conversation runs:
 
-- A small sun in the background, in the colours of your theme, shows whether GPT-Live is listening, speaking or waiting for the agent. It moves with the sound of whoever is talking, you or GPT-Live, and looks the same on a phone as on a computer; if your system asks for reduced motion, only its light answers. While you talk, the message box fades back behind it and the conversation stays fully readable. The box returns in full when you point at it, type in it or reach it with the keyboard; the button that ends the conversation never fades.
-- The whole spoken exchange is written into the conversation as it happens, in bubbles tagged **voice**: your words as transcribed, and what GPT-Live said. They stay in the mission's history and come back when you reopen it.
-- When GPT-Live hands a request over, the agent also receives the recent spoken exchanges, so it knows what "that" refers to. GPT-Live in turn starts each conversation with the latest messages of the chat.
+- A small sun floats over Timon, in the colours of your theme, and shows whether your agent is listening, speaking or working. It moves with the sound of whoever is talking, you or your agent, and looks the same on a phone as on a computer; if your system asks for reduced motion, only its light answers. The first time, it opens clear of the message box, an open question and the buttons of the last message, where the screen has room for that.
+- Your words, as transcribed, and what the voice says appear in the conversation as it happens, with a small **voice** mark. The voice's lines carry the agent's name and picture. They stay in the mission's history and come back when you reopen it.
+- Nothing shows twice. A request you speak becomes an ordinary message, and its answer is the one the agent writes: what the voice says about it, from "I'll look into it" to the answer read aloud, gets no bubble. What is written nowhere else, such as small talk, a question read aloud or the news of a job, still does.
+- When the voice hands a request over, the agent also receives the recent spoken exchanges, so it knows what "that" refers to. The voice in turn starts each conversation with the latest messages of the chat.
 
-Click the button again, or the cross next to the status, to end the conversation. The microphone is released as soon as it ends.
+Ask for a page of Timon ("go to the Kanban", "open the settings") and it opens at once in the tab that holds the conversation, without a click; when the idea is the agent's, the voice asks first and opens it if you say yes.
 
-The voice speaks for the agent of the mission: it does not do the work itself. Ask it who is working and it names the agent, its backend and its model as they were when the conversation opened.
+### Answering the agent's questions by voice
+
+When the agent asks you something during a conversation, or was already waiting when you called, the voice reads its questions one at a time, with their choices. Answer with the name of a choice, its position ("the second one"; "the first and the third" or "I tried all three" when several are allowed), or your own words after "my answer is". The form on screen is ticked as you go, and you can mix voice and mouse.
+
+- Say "repeat", "skip", "go back", "change the second one" or "cancel" at any time.
+- Once every question has an answer, the voice reads your answers back. The form is not sent before you say yes.
+- An answer that is not clear, such as "the first or the second", "both" when there are three choices, or "all three but the last", is never guessed. It goes to the agent as a message, like anything else you say: the form is [set aside](./missions.md#when-the-agent-waits-for-your-answer). The answers you had already given to its other questions are written under your message, marked as not confirmed.
+
+A permission, a terminal command, a secret or a job plan is never answered by voice. A question you can only answer with a yes or a no (or go and cancel, confirm and refuse) is answered on the screen too, whatever it asks. So is a question that mentions something you cannot take back, such as pushing, merging, publishing, sending, sharing, paying or deleting, whether in the question itself, in one of its choices or in the message above it. The voice says that it waits on the screen, and you decide there. A "yes", a "no", an "OK" or a short order such as "push it" is not passed on to the agent; anything else you say still is.
+
+If the agent cannot take your message yet, the voice says so, and the message goes through as soon as it can.
+
+### Lost connection, other pages and hanging up
+
+If the connection drops while you send a request, Timon checks the conversation without sending the request again. If you see **Delivery not confirmed**, check for a message to the agent or a reply before repeating yourself. A **voice** bubble alone only shows what Timon heard.
+
+If Timon confirms delivery but warns that the reply may not be read aloud, look for the written answer in the conversation. You do not need to ask again.
+
+The conversation goes on when you open another page of Timon or another mission. It stays with the agent you called, and the sun stays where it is. It works the same in the conversation and everywhere else:
+
+- **Move it**: grab it anywhere and drag it. It stays where you let go, and starts there next time.
+- **Resize it**: turn the wheel or pinch on a trackpad while pointing at it, or use two fingers on a touch screen. Its size is kept too.
+- **See the controls**: point at it, or tap it. The name of the agent appears next to it, with buttons to mute the microphone, go back to the conversation when it is not on screen, and hang up. They come by themselves when something needs you, and while a dialog covers the sun.
+- **With the keyboard**: when it has the focus, the arrow keys move it, and **+** and **−** resize it.
+
+A small microphone on the edge of the sun shows whether yours is on or muted.
+
+You can swap the sun for another look. **Settings → Interface → Voice → Call sphere** shows four styles, yours among them; **See more** shows the others and **See less** folds them back. The previews play a short made-up call, without using your microphone: among Timon's own styles, only yours and the one you point at move, while a plugin's style always does. Timon comes with **Sun**, the default, and eleven animated orbs: **Quantum**, **Bricks**, **Pixels**, **Water light**, **Storm**, **Terminal**, **Planet**, **Radar**, **LED wall**, **Meadow** and **Thermal**. A [plugin](../plugins/call-sphere-style.md) can add more, listed after Timon's own. Everything above works the same with any of them. Your choice is kept for your account, on every device you use, and applies at once, even during a conversation.
+
+![The Call sphere setting on a phone: four styles, the chosen one in the last place, and See more](/img/call-sphere/first-four.webp)
+
+The orbs are drawn by your device's graphics chip. Where it cannot draw them (WebGL turned off, for instance), you get the sun, as you do when a plugin's style breaks or its plugin is removed. When your system asks for less motion, the orbs keep still: their look changes when the agent starts working or talking, and their light follows the voices. The orbs are adapted from [OrbKit](https://github.com/zzzzshawn/orbkit) by zzzzshawn, under the MIT licence.
+
+Click the conversation button again, or hang up from the sun's controls, to end the conversation. The microphone is released as soon as it ends. Dictation and a voice conversation never share the microphone: starting a conversation stops a dictation, which keeps what it wrote, and dictation waits for the end of the conversation.
+
+[Notification sounds](notifications.md#sounds) stay off from the moment the conversation connects until it ends, in every tab and window of the same browser, even while your microphone is muted. The notifications themselves still arrive, and the sounds you missed are not played afterwards.
+
+The voice tells you instead when a job started from this conversation is finished, blocked, or waiting for you: "The floating sphere is finished and merged." It waits until nobody is speaking, groups the jobs that end close together into one sentence, and does not repeat what the agent has already told you. If the agent comes back later to a job you have heard about, the voice only says what is new. You hear about a job as a whole, not about its review or its merge. Jobs from your other conversations, and those that ended before the call, are not mentioned. Say "stop telling me" to hear no more of them until the end of the call. To know where the work stands, ask "what is finished?": the agent answers.
+
+The voice is your agent's: ask who it is, and it gives the agent's name. The work itself is done in writing, and the voice does not claim any it was not told about. Ask what the agent runs on and it names the backend and the model as they were when the conversation opened. The service that hears your microphone is named in the settings, when Timon asks for your agreement, and next to the microphone mark of the sun.
 
 On a phone, the screen stays on during a conversation where the browser allows it. Do not lock it: with the screen locked, the voice may stop reaching the phone, which is what happened when we tried on Android. It can be heard again once the phone is unlocked, and the agent's written answers are in the chat. A call left in the background without a sign ends after 10 minutes, and Timon says so when you come back to a call that ended. Timon also announces the call to the system, with a hang-up button where the phone shows one.
 
-If the voice arrives but the device does not play it, **Tap to hear the voice** appears above the composer.
+If the voice arrives but the device does not play it, **Turn on sound** appears next to the sun.
 
 :::tip No sound on Android: check the call volume
 While the microphone is open, a phone can treat the conversation as a phone call. On Android, **call volume** is often a separate setting from **media volume**: turn it up in the phone's sound settings, or with the volume buttons during the conversation. The sound may also go to a connected Bluetooth or wired headset.
 :::
 
-Timon writes in its log (`[gpt-live] playback:`) what the player did, how smoothly the sun was drawn, and what kept arriving while the page was off screen, with no word of the conversation.
+Timon writes in its log (`[call] playback:`) what the player did, how smoothly the sun was drawn, and what kept arriving while the page was off screen, with no word of the conversation.
 
 **Speaking pace** sets how quickly the voice talks: **Calm**, **Normal** (natural and lively, the default) or **Fast**, for its own remarks as well as when it reads the agent's answers. The voice model is asked for that pace when a call opens, so a change applies from the next call, and it follows it more or less closely.
 

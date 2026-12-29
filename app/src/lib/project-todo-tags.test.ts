@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  effectiveProgress, PROGRESS_CLASS, TODO_PROGRESSES, TODO_URGENCIES, URGENCY_CLASS,
+  effectiveProgress, isCockpitAuthor, PROGRESS_CLASS, TODO_PROGRESSES, TODO_URGENCIES, URGENCY_CLASS,
 } from './project-todo-tags';
 import en from '../locales/en/core.json';
 import fr from '../locales/fr/core.json';
@@ -22,4 +22,9 @@ test('every tag has a colour and a label in both locales', () => {
 test('an untagged older idea reads as todo', () => {
   assert.equal(effectiveProgress(null), 'todo');
   assert.equal(effectiveProgress('to_test'), 'to_test');
+});
+
+test('an idea typed in the cockpit is told from one an agent wrote', () => {
+  assert.equal(isCockpitAuthor('user'), true);
+  assert.equal(isCockpitAuthor('acme.orchestrator'), false);
 });

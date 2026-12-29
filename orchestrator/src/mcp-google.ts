@@ -1,7 +1,7 @@
 /**
  * MCP servers bound to a Google account (docs/ADR-GOOGLE-AGENTS-CONNECTOR.md §5).
  *
- * The Google connector (`@timon/google-connector`) declares, per connected
+ * The Google connector (the `google-connector` package) declares, per connected
  * account, one MCP server per service Google granted: Gmail, Calendar, Drive,
  * each at Google's own remote MCP endpoint. Their file carries
  * `transport.google` (the account and the service) instead of an OAuth

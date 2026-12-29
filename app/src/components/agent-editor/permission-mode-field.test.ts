@@ -48,6 +48,19 @@ test('the mode is frozen with a warning only when the backend ignores it', async
     // The saved choice stays visible, so switching backend restores it.
     assert.equal(checkedMode(), 'auto');
 
+    const { managesOwnPermissions } = await import('@/lib/backends');
+    const catalog = { defaultBackend: 'opencode', backends: [{
+      id: 'opencode', label: 'OpenCode', models: [], defaultModel: 'opencode/deepseek-v4.1-flash-free', selfManagedPermissions: true,
+    }] };
+    for (const [model, ignored] of [
+      ['opencode/deepseek-v4.1-flash-free', false], ['opencode/paid', true],
+      ['opencode/big-pickle', false], ['another/model-free', true], ['', false],
+    ] as const) {
+      await render(managesOwnPermissions(catalog, 'opencode', model));
+      assert.equal(plan().disabled, ignored, model);
+      assert.equal(!!document.querySelector('[data-permission-mode-ignored]'), ignored);
+    }
+
     // A backend that honours only some modes offers only those…
     const show = (value: string, supported: readonly string[] | null) => React.act(async () => {
       root.render(React.createElement(PermissionModeField, { value, onChange: (m: string) => picked.push(m), ignored: false, supported }));

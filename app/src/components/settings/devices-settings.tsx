@@ -28,10 +28,10 @@ import {
 import { t } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/intl';
 import { requestAddMachine } from '@/lib/machines/add-request';
-import { MACHINES_MODULE, machinesSettingsPath } from '@/lib/machines/fleet';
+import { MACHINES_PLUGIN, machinesSettingsPath } from '@/lib/machines/fleet';
 import { LOCAL_MACHINE_ID } from '@/lib/machines/machine-id';
 import { activeMachineId } from '@/lib/machines/machine-storage';
-import { modulesHref } from '@/lib/plugins-routes';
+import { pluginHref } from '@/lib/plugins-routes';
 import { machinesModuleHere, type MachinesHere } from '@/lib/machines/module-here';
 import { useSettingsNavigation } from '@/lib/settings-navigation';
 import { cn } from '@/lib/utils';
@@ -227,8 +227,8 @@ function PairingCodeCard({ code, onRenew, onDismiss, busy, canPublish }: {
   );
 }
 
-/** Its card among Timon's modules: the search matches the module id and nothing else. */
-const MACHINES_CARD_HREF = modulesHref(MACHINES_MODULE);
+/** Its page in the plugins' catalogue, where it is switched on. */
+const MACHINES_CARD_HREF = pluginHref(MACHINES_PLUGIN);
 
 function machinesOffCause(here: Extract<MachinesHere, { on: false }>): string {
   if (here.cause === 'licence') return t('devicesSettings.enterCodeOff.licence');
@@ -417,7 +417,7 @@ export function DevicesSettings(): ReactElement {
     if (machines === null) return;
     if (!machines.on) { setExplainEntry(true); return; }
     requestAddMachine();
-    settings.select({ category: 'plugins', tab: MACHINES_MODULE });
+    settings.select({ category: 'plugins', tab: MACHINES_PLUGIN });
   };
 
   const ordered = devices ? sortDevices(devices) : [];

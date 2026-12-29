@@ -25,11 +25,10 @@ import { DevicesSettings } from '@/components/settings/devices-settings';
 import { DeveloperModeSettings } from '@/components/settings/developer-mode-settings';
 import { MissionIsolationSettings } from '@/components/settings/mission-isolation-settings';
 import { LanguageSettings } from '@/components/settings/language-settings';
-import { PushToggle } from '@/components/push-toggle';
+import { CallSphereStyleSettings } from '@/components/call/sphere-style-settings';
 import { VoiceDictationSettings } from '@/components/voice-dictation-settings';
 import { DictationEnginesSettings } from '@/components/dictation/dictation-engines-settings';
 import { SecretsClient } from '@/plugins-client/secrets-vault/secrets-page';
-import { GptLiveSettings } from '@/components/gpt-live-settings';
 import { WebUiSettings } from '@/components/webui-settings';
 import { SettingsAccount } from '@/components/settings/settings-account';
 import { ProfileClient } from '@/app/(main)/profile/profile-client';
@@ -456,7 +455,7 @@ function SettingsPanel({ onClose, unsavedRef }: { onClose: () => void; unsavedRe
         {/* The body fades out at the dialog's foot, like the Kanban columns,
             instead of slicing a thumbnail or a card through the middle; the
             deeper bottom padding lets the last section scroll clear of it. */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-4 [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] md:px-8 md:pb-9 md:pt-5">
+        <div key={target.dictationEngine} className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-4 [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] md:px-8 md:pb-9 md:pt-5">
           <div
             id="settings-tabpanel"
             role={searching ? undefined : 'tabpanel'}
@@ -488,6 +487,7 @@ function SettingsPanel({ onClose, unsavedRef }: { onClose: () => void; unsavedRe
               <NativeSettingsContext.Provider value={{ resourceMemory, refresh: load, includeAdvanced }}>
                 <TabContent
                   tab={resolved.tab}
+                  dictationEngine={target.dictationEngine}
                   rows={resolved.tab.kind === 'plugin'
                     ? []
                     : (resolved.tab.keys ?? []).flatMap((key) => byKey.get(key) ?? [])}
@@ -543,7 +543,7 @@ function CategoryItem({
         <Icon className="size-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{categoryLabel(category.id)}</span>
         {waiting > 0 && (
-          <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 text-[10.5px] font-medium tabular-nums text-amber-600 dark:text-amber-300">
+          <span className="shrink-0 rounded-full bg-warning/10 px-1.5 text-[10.5px] font-medium tabular-nums text-warning">
             <span aria-hidden>{waiting}</span>
             <span className="sr-only">{t('session.pluginLinksWaiting', { count: waiting })}</span>
           </span>
@@ -553,8 +553,19 @@ function CategoryItem({
   );
 }
 
+/** Says what this device's push switch is; without the package that paints the switch, there is nothing to say. */
+function DevicePushIntro(): ReactElement | null {
+  if (!useSlotEntries('settings.notifications').some((entry) => entry.key === 'push')) return null;
+  return (
+    <p className="mb-4 max-w-[65ch] text-[13px] leading-snug text-muted-foreground">
+      {t('settingsPage.notificationsDescription')}
+    </p>
+  );
+}
+
 function TabContent({
   tab,
+  dictationEngine,
   rows,
   drafts,
   saving,
@@ -564,6 +575,7 @@ function TabContent({
   onPluginsChanged,
 }: {
   tab: SettingsTab;
+  dictationEngine?: string;
   rows: Setting[];
   drafts: Record<string, string>;
   saving: string | null;
@@ -572,6 +584,7 @@ function TabContent({
   superadmin: boolean;
   onPluginsChanged: () => Promise<void>;
 }): ReactElement | null {
+  const { open, select } = useSettingsNavigation();
   if (tab.kind === 'plugin') {
     // The webhooks belong to the host: a plugin's own section cannot hide them.
     return tab.origin === 'occupant'
@@ -586,16 +599,33 @@ function TabContent({
       case 'push':
         return (
           <div>
-            <p className="mb-4 max-w-[65ch] text-[13px] leading-snug text-muted-foreground">
-              {t('settingsPage.notificationsDescription')}
-            </p>
-            {/* Push subscription requires a user gesture ON the device. */}
-            <PushToggle />
+            <DevicePushIntro />
             {grafts}
           </div>
         );
       case 'voice':
-        return <><VoiceDictationSettings /><DictationEnginesSettings /><GptLiveSettings />{grafts}</>;
+        return (
+          <DictationEnginesSettings
+            navigation={{
+              requested: dictationEngine,
+              open: (id) => open({ category: 'interface', tab: 'voice', dictationEngine: id }),
+              back: () => select({ category: 'interface', tab: 'voice' }),
+            }}
+            overview={(controls) => (
+              <div className="space-y-6">
+                {grafts}
+                <CallSphereStyleSettings />
+                <section className="max-w-2xl space-y-2" aria-labelledby="dictation-title">
+                  <h3 id="dictation-title" className="text-[13px] font-semibold tracking-[-0.01em]">{t('voiceSettings.title')}</h3>
+                  <div className="flex flex-col gap-4 rounded-xl bg-panel p-4">
+                    {controls}
+                    <VoiceDictationSettings />
+                  </div>
+                </section>
+              </div>
+            )}
+          />
+        );
       case 'webui':
         return (
           <div>

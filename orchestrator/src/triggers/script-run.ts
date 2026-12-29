@@ -11,7 +11,7 @@
  *
  * What protects the host:
  *  - the action needs `scripts:run`, which no mission token holds, and an
- *    agent is refused outright (`plugins-bundled/triggers/routes.ts`);
+ *    agent is refused outright (`plugins/triggers/src/routes.ts`);
  *  - argv, no shell, nothing from a payload;
  *  - `cwd` inside a registered project, symlinks resolved, at every run;
  *  - the local files the command runs fingerprinted when a person saves or

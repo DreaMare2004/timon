@@ -18,7 +18,11 @@ import { handleReadOnlyMessage } from '../../read-only-messages.js';
 import { READ_ONLY_MESSAGE_PATH } from '../../read-only-mission.js';
 import { startPermissionExpiry } from '../../permissions.js';
 import { startElicitationExpiry } from '../../elicitations.js';
+import { startCommandRequestExpiry } from '../../command-requests/requests.js';
+import { registerProposalRoute } from '../../command-requests/routes.js';
 import { startStdioBridgeLifecycle } from '../../mcp-stdio-bridges.js';
+import { startJobEvents } from '../../job-events.js';
+import { startWake } from '../../wake.js';
 import { startMissionTitles } from '../../mission-titles.js';
 import { purgeChatAttachmentsSteps } from '../../chat-attachments.js';
 import { purgeProviderScratchSteps, trimProviderCachesSteps } from '../../backends/provider-scratch.js';
@@ -134,6 +138,7 @@ export function apply(ctx: Context): void {
   registerMissionShareRoutes(ctx.http.router());
   registerRoutes(ctx.http.router());
   registerSubagentRoutes(ctx.http.router());
+  registerProposalRoute(ctx.http.router());
   // Authenticated by the credential of the mission's message server, before any other (`http/auth.ts`).
   ctx.http.router().post(READ_ONLY_MESSAGE_PATH, handleReadOnlyMessage);
   registerEgressRoutes(ctx.http.router());
@@ -145,12 +150,13 @@ export function apply(ctx: Context): void {
   ctx.effect(() => startPermissionExpiry());
   // Same for the MCP elicitations a mission left open.
   ctx.effect(() => startElicitationExpiry());
+  ctx.effect(() => startCommandRequestExpiry());
 
   // The stdio MCP servers the daemon runs for a mission end with it (TODO #1071).
   ctx.effect(() => startStdioBridgeLifecycle());
 
-  // A conversation opened by hand gets a short title at the end of its first
-  // turn (TODO #358); automated missions never do. Off the turn's path.
+  // A conversation opened by hand gets a short title as its first turn
+  // starts (TODO #358); automated missions never do. Off the turn's path.
   ctx.effect(() => startMissionTitles().stop);
 
   // Missions' outbound traffic, journaled per mission, never blocked (TODO #590).
@@ -177,6 +183,13 @@ export function apply(ctx: Context): void {
     });
     return () => { clearInterval(timer); bus.off('event', onEvent); offAccount(); offMembership(); };
   });
+
+  // Delivers the messages agents, plugins and finished missions leave to an agent,
+  // and wakes it. It belongs to the missions, not to the board: without the
+  // board, an agent still answers another agent.
+  ctx.effect(() => startWake());
+  // Says when a whole job is over, to whoever follows a conversation without being its agent.
+  ctx.effect(() => startJobEvents());
 
   ctx.effect(() => startMissionCleanup());
 }

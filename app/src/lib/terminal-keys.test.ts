@@ -4,7 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectTerminalPlatform, terminalClipboardAction, type TerminalKeyEvent } from './terminal-keys';
+import { terminalClipboardAction } from '../../../plugins/terminal-web/src/keys';
+import { detectTerminalPlatform, type TerminalKeyEvent } from './terminal-keys';
 
 function chord(spec: string, code?: string): TerminalKeyEvent {
   const parts = spec.split('+');

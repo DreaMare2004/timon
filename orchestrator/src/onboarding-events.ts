@@ -1,7 +1,7 @@
 /**
  * First-run wizard steps as the rest of the daemon hears them: a closed list
  * of step names and outcomes, published on the bus by the routes that answer
- * them. Product analytics (`@timon/telemetry`) counts where people stop; any
+ * them. Product analytics (the `telemetry` package) counts where people stop; any
  * other listener gets the same closed words and nothing the person typed.
  */
 import { bus } from './bus.js';
@@ -79,7 +79,7 @@ export function onboardingStep(step: OnboardingStepName, action: OnboardingStepA
  * `RETURNING_STEP_IDS`; `telemetry-v2.test.ts` holds the two lists together).
  * They are not the wizard routes above: a screen may call none, or several.
  */
-export const ONBOARDING_SCREENS = ['splash', 'background', 'account', 'llm', 'profile', 'agent', 'discover', 'signin', 'mascot'] as const;
+export const ONBOARDING_SCREENS = ['splash', 'account', 'llm', 'profile', 'agent', 'signin', 'mascot'] as const;
 export type OnboardingScreen = (typeof ONBOARDING_SCREENS)[number];
 
 /** `viewed` once per display; then how the person left it. */

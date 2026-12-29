@@ -1,0 +1,93 @@
+{
+  "slug": "fireflies",
+  "name": "Fireflies.ai",
+  "publisher": "Fireflies.ai",
+  "category": "productivity",
+  "tagline": {
+    "en": "Meeting transcripts and summaries",
+    "fr": "Transcriptions et résumés de réunions"
+  },
+  "description": {
+    "en": "Lets your agents search your Fireflies transcripts and summaries, rename meetings, create clips and import recordings. They can also share meetings and change who has access to them.",
+    "fr": "Vos agents cherchent dans vos transcriptions et résumés Fireflies, renomment des réunions, créent des extraits et importent des enregistrements. Ils peuvent aussi partager des réunions et changer qui y a accès."
+  },
+  "examples": {
+    "en": [
+      "What was said about the deadline in yesterday’s meeting?",
+      "List the action items from my calls this week",
+      "Share the recording of the kickoff with this colleague"
+    ],
+    "fr": [
+      "Qu’a-t-on dit sur l’échéance à la réunion d’hier ?",
+      "Liste les actions issues de mes appels de la semaine",
+      "Partage l’enregistrement du lancement avec ce collègue"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.fireflies.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://fireflies.ai",
+    "privacy": "https://fireflies.ai/privacy-policy",
+    "terms": "https://fireflies.ai/terms-of-service"
+  },
+  "registry": {
+    "name": "ai.fireflies/fireflies",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Ff",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 0 48 48",
+      "paths": [
+        {
+          "d": "M15.78 0H0V15.664H15.78V0Z",
+          "fill": "#A53D92"
+        },
+        {
+          "d": "M34.472 18.91H18.692V34.574H34.472V18.91Z",
+          "fill": "#D03183"
+        },
+        {
+          "d": "M34.472 0H18.692V15.664H48V13.426C48 9.865 46.574 6.45 44.038 3.932C41.501 1.414 38.061 0 34.474 0H34.472Z",
+          "fill": "#C8327C"
+        },
+        {
+          "d": "M0 18.91V34.574C0 38.135 1.426 41.55 3.962 44.068C6.499 46.586 9.939 48 13.527 48H15.78V18.91H0Z",
+          "fill": "#EE3D89"
+        },
+        {
+          "d": "M0 0L15.78 15.664H0V0Z",
+          "fill": "#93367F"
+        },
+        {
+          "d": "M18.692 18.91L34.472 34.574H18.692V18.91Z",
+          "fill": "#B92B75"
+        },
+        {
+          "d": "M0 34.574C0 38.135 1.426 41.55 3.962 44.068C6.499 46.586 9.939 48 13.527 48H15.78V18.91L0 34.574Z",
+          "fill": "#B22C6F"
+        },
+        {
+          "d": "M34.474 0C38.061 0 41.501 1.414 44.038 3.932C46.574 6.45 48 9.865 48 13.426V15.664H18.692L34.474 0Z",
+          "fill": "#D33779"
+        }
+      ],
+      "source": "https://fireflies.ai/images/logo-full-color.svg"
+    }
+  },
+  "palette": [
+    "#3D1152",
+    "#E82A73",
+    "#3B73FF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

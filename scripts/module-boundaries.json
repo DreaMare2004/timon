@@ -1,0 +1,123 @@
+{
+  "daemon": {
+    "imports": [],
+    "cycles": [
+      [
+        "agent-pair-breaker.ts",
+        "agent-seed.ts",
+        "agent.ts",
+        "auto-mode-preallow.ts",
+        "backend-fallback.ts",
+        "chain-approval.ts",
+        "code-gate.ts",
+        "delegation-guard.ts",
+        "dispatcher.ts",
+        "egress/service.ts",
+        "elicitations.ts",
+        "external-pr-review.ts",
+        "forge-links.ts",
+        "human-step.ts",
+        "integration-preview.ts",
+        "integration-visibility.ts",
+        "issue-closing.ts",
+        "job-github-steps.ts",
+        "kanban-pipeline-adjustments.ts",
+        "kanban-pipelines.ts",
+        "kanban-step-templates.ts",
+        "landing-repair.ts",
+        "main-agent.ts",
+        "mission-permission-mode.ts",
+        "notifications.ts",
+        "notify.ts",
+        "pipeline-step-runner.ts",
+        "pr-open.ts",
+        "preamble-mode.ts",
+        "publication-approval.ts",
+        "sandbox-cascade.ts",
+        "series-service.ts",
+        "task-deps-gate.ts",
+        "task-launch-guard.ts",
+        "todo-closure.ts",
+        "user-pipeline-step.ts",
+        "users/privileged-overrides.ts",
+        "verification-loop.ts",
+        "wake.ts",
+        "worktree-service.ts"
+      ],
+      [
+        "kernel/capabilities.ts",
+        "license/compliance.ts",
+        "license/refresh.ts",
+        "plugins/chat-facade.ts",
+        "plugins/context.ts",
+        "plugins/install.ts",
+        "plugins/layout-facade.ts",
+        "plugins/license-facade.ts",
+        "plugins/loader.ts",
+        "plugins/modules-facade.ts",
+        "plugins/package-binding.ts",
+        "plugins/permission-source-facade.ts",
+        "plugins/plugins-facade.ts",
+        "plugins/runtime.ts",
+        "plugins/toggle.ts"
+      ],
+      [
+        "plugins-bundled/http/auth.ts",
+        "remote-mcp/address.ts",
+        "remote-mcp/oauth-routes.ts",
+        "tailnet-publish.ts",
+        "tailscale-setup.ts",
+        "users/devices-http.ts",
+        "web-access.ts"
+      ],
+      [
+        "agent-config.ts",
+        "agent-message-account.ts",
+        "backends/index.ts",
+        "backends/provider-env.ts",
+        "read-only-mission.ts",
+        "users/agent-access.ts"
+      ],
+      [
+        "db.ts",
+        "host/index.ts",
+        "host/linux.ts",
+        "resources.ts",
+        "secrets/key.ts",
+        "settings.ts"
+      ],
+      [
+        "backends/model-preferences.ts",
+        "backends/registry.ts"
+      ],
+      [
+        "workflows/plugin-triggers.ts",
+        "workflows/triggers.ts"
+      ]
+    ]
+  },
+  "app": {
+    "imports": [
+      "app/layout.tsx -> plugins-client/ui-theme-variants.ts",
+      "components/agent-editor/agent-editor.tsx -> plugins-client/secrets-vault/sheets/agent-secrets-tab.tsx",
+      "components/chat/glass-bubbles.ts -> plugins-client/ui-theme-variants.ts",
+      "components/glass-profiles.tsx -> plugins-client/ui-theme-variants.ts",
+      "components/glass-scope.tsx -> plugins-client/ui-theme-variants.ts",
+      "components/project-panel/project-panel.tsx -> plugins-client/secrets-vault/sheets/project-secrets-section.tsx",
+      "components/settings/settings-dialog.tsx -> plugins-client/secrets-vault/secrets-page.tsx",
+      "components/theme-provider.tsx -> plugins-client/ui-theme-variants.ts",
+      "components/widget-host/use-widget-style.ts -> plugins-client/ui-theme-variants.ts",
+      "lib/glass-profiles.ts -> plugins-client/ui-theme-variants.ts",
+      "lib/plugin-host/slot-root.tsx -> plugins-client/ui-layout.tsx",
+      "lib/plugin-host/theme-floor-timon.tsx -> plugins-client/theme-timon-floor.ts",
+      "lib/plugin-host/theme-floor.tsx -> plugins-client/ui-theme-tokens.ts",
+      "lib/plugin-host/theme-floor.tsx -> plugins-client/ui-theme-variants.ts",
+      "lib/public-theme.ts -> plugins-client/theme-timon-floor.ts",
+      "plugins-client/missions/mission-secrets-opened.tsx -> plugins-client/secrets-vault/sheets/mission-secrets-widget.tsx",
+      "plugins-client/missions/mission-secrets-opened.tsx -> plugins-client/secrets-vault/sheets/sheet-parts.tsx",
+      "plugins-client/mount.ts -> plugins-client/ui-layout.tsx",
+      "plugins-client/mount.ts -> plugins-client/ui-theme.tsx"
+    ],
+    "cycles": []
+  }
+}

@@ -1,15 +1,201 @@
 {
-  "brandLogo": {"menu": "Logo", "productLogo": "Afficher le logo normal (captures d'écran)", "devLogo": "Afficher le logo de dev"},
-  "apps": {"loadFailed": "Impossible de charger les connecteurs. Vérifiez que Timon tourne, puis rechargez la page.", "footer": "Chaque connecteur est un serveur MCP distant hébergé par son éditeur, qui reçoit ce que vos agents lui envoient. Seuls les agents que vous choisissez le reçoivent. Les agents d’un backend qui ne charge que des serveurs MCP locaux ignorent les connecteurs distants.", "status": {"connected": "Connecté", "blocked": "Nom déjà pris"}, "action": {"connect": "Connecter", "disconnect": "Déconnecter"}, "details": {"status": {"available": "Non connecté"}, "examples": "Ce que vous pouvez demander", "keyKept": "La clé est gardée dans le coffre de secrets de Timon et n’est envoyée qu’à ce connecteur.", "vaultOff": "Le coffre de secrets est désactivé : ce connecteur ne peut pas être connecté.", "getKey": "Obtenir une clé", "consentPending": "Connectez-vous sur la page qui s’est ouverte, puis revenez ici.", "openConsent": "Rouvrir la page de connexion", "remoteOnly": "Les agents d’un backend qui ne charge que des serveurs MCP locaux ne reçoivent pas ce connecteur.", "website": "Site", "privacy": "Politique de confidentialité", "terms": "Conditions d’utilisation", "connection": "Connexion", "info": "Informations", "developer": "Développeur", "category": "Catégorie", "signInWith": "Connectez-vous avec votre compte {name} dans le navigateur.", "noAccount": "Aucun compte requis."}, "confirm": {"disconnect": "Déconnecter {name} ?"}, "toast": {"consentOpened": "{name} : terminez la connexion sur la page qui s’est ouverte.", "connectFailed": "Impossible de connecter {name} : {error}", "disconnected": "{name} déconnecté", "disconnectFailed": "Impossible de déconnecter {name} : {error}"}},
-  "pageToc": {"title": "Sur cette page", "label": "Sections de cette page"},
-  "roles": {"modified": "Modifié", "reset": "Réinitialiser le prompt", "resetConfirm": "Restaurer le prompt livré pour « {id} » ? Les modifications non enregistrées seront aussi perdues.", "resetDone": "Prompt de « {id} » réinitialisé", "builtinPromptHint": "Ce prompt s’applique à tous les agents utilisant ce rôle. Seul le prompt peut être modifié."},
-  "chatEntry": { "unavailable": "Impossible de trouver l’agent principal. Vérifiez vos agents ou réessayez.", "retry": "Réessayer", "openMain": "Parler à l’agent principal", "manageAgents": "Ouvrir les agents", "unreadable": "La liste des agents est illisible ({status}).", "unreadableNoStatus": "La liste des agents est illisible (daemon injoignable).", "undesignated": "Aucun agent n’est désigné comme agent principal. Choisissez-en un :", "makeMain": "Faire de {name} l’agent principal", "makeMainFailed": "Impossible de désigner {name} : {error}", "none": "Cette installation n’a aucun orchestrateur hors projet. Créez-en un ou donnez le rôle d’orchestrateur à un agent sans projet." },
-  "skillForm": {"unauthorized": "Reconnectez-vous pour enregistrer ce skill.", "forbidden": "Votre compte ne peut pas gérer les skills.", "failed": "Impossible d’enregistrer le skill. Vérifiez l’identifiant et les instructions, puis réessayez.", "network": "Timon est injoignable. Vérifiez votre connexion et réessayez.", "idLabel": "Identifiant du skill", "idError": "Saisissez un identifiant avec des minuscules, chiffres, « . », « _ » ou « - ». Il ne peut pas être « . » ou « .. ».", "contentError": "Saisissez des instructions avant d’enregistrer le skill."},
-  "dateTimePicker": {"clear": "Effacer la date", "time": "Heure", "done": "OK"},
-  "skillIsland": {"notFound": "Skill /{id} introuvable.", "loadFailed": "Impossible de charger le skill.", "saved": "/{id} enregistré", "pathCopied": "Chemin copié", "copyFailed": "Impossible de copier le chemin.", "copyPath": "Copier le chemin", "delete": "Supprimer le skill", "deleteConfirm": "Supprimer « {name} » ?", "deleted": "/{id} supprimé", "deleteFailed": "Impossible de supprimer le skill.", "command": "commande", "skill": "skill", "readOnly": "lecture seule", "storedAt": "Stocké dans {path}", "deleteHolders": "Agents qui le perdront ({count}) : {agents}.", "deleteNoHolder": "Aucun agent ne l'a.", "deleteHoldersUnknown": "Impossible de lire quels agents l'ont."},
-  "skillAttach": {"title": "Qui reçoit ce skill", "hint": "Le rattachement le plus étroit décide : celui d'un agent l'emporte sur son rôle, son rôle sur son projet, son projet sur tous les agents. Un changement s'applique au prochain lancement des agents concernés.", "needsManage": "Changer qui reçoit ce skill demande la permission agents:manage. Demandez-la à un administrateur.", "needsPrivileged": "Rattacher ce skill à tous les agents, à un projet ou à un rôle demande la permission agents:privileged-config. Demandez-la à un administrateur. Vous pouvez toujours le rattacher à un agent.", "loading": "Chargement…", "loadFailed": "Impossible de lire qui reçoit ce skill.", "empty": "Aucun agent ne reçoit encore ce skill.", "everyAgent": "Tous les agents", "scope": {"global": "Tous les agents", "project": "Projet", "role": "Rôle d'agent", "agent": "Agent"}, "kind": {"include": "Au catalogue", "import": "Importé en entier", "exclude": "Exclu"}, "kindOf": "Mode pour {target}", "remove": "Retirer le rattachement de {target}", "scopeLabel": "Portée", "targetLabel": "Cible", "kindLabel": "Mode", "targetPlaceholder": "Choisir…", "noTarget": "Plus rien à choisir", "globalTaken": "Déjà rattaché à tous les agents : changez son mode dans la liste.", "add": "Rattacher", "adding": "Enregistrement…", "saved": "/{id} rattaché. S'applique au prochain lancement des agents.", "removed": "Rattachement de /{id} retiré. S'applique au prochain lancement des agents.", "error": {"unauthorized": "Reconnectez-vous pour changer qui reçoit ce skill.", "forbidden": "Votre compte ne peut pas modifier ce rattachement.", "forbiddenReason": "Refusé : {reason}", "notFound": {"project": "Le projet « {target} » n'existe pas. La liste a été rechargée : choisissez-en un autre.", "role": "Le rôle d'agent « {target} » n'existe pas. La liste a été rechargée : choisissez-en un autre.", "agent": "L'agent « {target} » n'existe pas. La liste a été rechargée : choisissez-en un autre.", "skill": "Ce skill n'existe plus.", "attachment": "Ce rattachement n'existe plus. La liste a été rechargée.", "unknown": "Introuvable."}, "invalid": "Ce rattachement n'est pas valide.", "failed": "Impossible d'enregistrer le rattachement. Réessayez.", "network": "Impossible de joindre {brand}. Vérifiez votre connexion et réessayez."}},
-  "skillMission": {"unavailable": "Non disponible en mission", "unavailableHint": "Les missions ne chargent pas ~/.claude. Importez ce skill dans {brand} pour l’attacher à un agent.", "notAttachable": "Non disponible en mission : importez-le dans {brand} depuis Marketplace → Skills pour l’attacher", "import": "Importer dans {brand}", "importTitle": "Importer /{id} dans {brand}", "importHint": "Copie le dossier du skill dans {path}. La copie est un skill {brand} attachable à un agent ; l’original reste en place.", "importPluginHint": "Seul ce skill est copié, jamais les hooks ni les serveurs MCP du plugin.", "idLabel": "ID de la copie", "importing": "Import…", "imported": "Importé sous /{id}", "cancel": "Annuler", "idError": "Saisissez un ID en lettres minuscules, chiffres, « . », « _ » ou « - », commençant par une lettre ou un chiffre.", "exists": "Un skill {brand} porte déjà cet ID. Choisissez-en un autre.", "needsPrivileged": "Ce skill pré-autorise des outils : l’importer exige la permission agents:privileged-config.", "forbidden": "Votre compte ne peut pas gérer les skills.", "unauthorized": "Reconnectez-vous pour importer ce skill.", "tooLarge": "Le dossier de ce skill est trop volumineux pour être importé.", "notFound": "Ce skill n’existe plus.", "failed": "Impossible d’importer le skill.", "network": "Impossible de joindre {brand}. Vérifiez votre connexion et réessayez."},
-  "skillsPage": {"source": {"claude-user": "global", "project": "projet", "plugin": "plugin"}, "sectionTimon": "Skills {brand}", "sectionTimonHint": "~/.timon/skills — attachables à un agent, au catalogue ou importés en entier", "sectionUser": "Skills Claude globaux", "sectionUserHint": "~/.claude/skills et ~/.claude/commands — non chargés en mission, importez-en un dans {brand} pour l’attacher", "sectionProject": "Skills de projet", "sectionProjectHint": "<projet>/.claude — chargés nativement seulement par un agent Claude Code qui travaille dans ce projet", "sectionPlugin": "Plugins", "sectionPluginHint": "fournis par les plugins installés — lecture seule, non chargés en mission", "shadowed": "masqué", "readOnly": "Lecture seule", "createTitle": "Nouveau skill {brand}", "createHint": "Stocké dans {path}. Il s’ouvre dans l’éditeur une fois créé.", "create": "Créer", "cancel": "Annuler", "creating": "Création…", "exists": "Un skill {brand} porte déjà cet ID.", "noWorkspace": "Ouvrez une page qui a un espace pour afficher ce skill.", "template": "# {id}\n\nÉcrivez les instructions que l’agent doit suivre quand ce skill est actif.\n" },
+  "brandLogo": {
+    "menu": "Logo",
+    "productLogo": "Afficher le logo normal (captures d'écran)",
+    "devLogo": "Afficher le logo de dev"
+  },
+  "apps": {
+    "status": {
+      "connected": "Connecté",
+      "blocked": "Nom déjà pris"
+    },
+    "action": {
+      "connect": "Connecter",
+      "disconnect": "Déconnecter"
+    },
+    "details": {
+      "status": {
+        "available": "Non connecté"
+      },
+      "examples": "Ce que vous pouvez demander",
+      "keyKept": "La clé est gardée dans le coffre de secrets de Timon et n’est envoyée qu’à ce connecteur.",
+      "vaultOff": "Le coffre de secrets est désactivé : ce connecteur ne peut pas être connecté.",
+      "getKey": "Obtenir une clé",
+      "consentPending": "Connectez-vous sur la page qui s’est ouverte, puis revenez ici.",
+      "openConsent": "Rouvrir la page de connexion",
+      "remoteOnly": "Les agents d’un backend qui ne charge que des serveurs MCP locaux ne reçoivent pas ce connecteur.",
+      "website": "Site",
+      "privacy": "Politique de confidentialité",
+      "terms": "Conditions d’utilisation",
+      "connection": "Connexion",
+      "info": "Informations",
+      "developer": "Développeur",
+      "category": "Catégorie",
+      "signInWith": "Connectez-vous avec votre compte {name} dans le navigateur.",
+      "noAccount": "Aucun compte requis."
+    },
+    "confirm": {
+      "disconnect": "Déconnecter {name} ?"
+    },
+    "toast": {
+      "consentOpened": "{name} : terminez la connexion sur la page qui s’est ouverte.",
+      "connectFailed": "Impossible de connecter {name} : {error}",
+      "disconnected": "{name} déconnecté",
+      "disconnectFailed": "Impossible de déconnecter {name} : {error}"
+    }
+  },
+  "pageToc": {
+    "title": "Sur cette page",
+    "label": "Sections de cette page"
+  },
+  "roles": {
+    "modified": "Modifié",
+    "reset": "Réinitialiser le prompt",
+    "resetConfirm": "Restaurer le prompt livré pour « {id} » ? Les modifications non enregistrées seront aussi perdues.",
+    "resetDone": "Prompt de « {id} » réinitialisé",
+    "builtinPromptHint": "Ce prompt s’applique à tous les agents utilisant ce rôle. Seul le prompt peut être modifié."
+  },
+  "chatEntry": {
+    "unavailable": "Impossible de trouver l’agent principal. Vérifiez vos agents ou réessayez.",
+    "retry": "Réessayer",
+    "openMain": "Parler à l’agent principal",
+    "manageAgents": "Ouvrir les agents",
+    "unreadable": "La liste des agents est illisible ({status}).",
+    "unreadableNoStatus": "La liste des agents est illisible (daemon injoignable).",
+    "undesignated": "Aucun agent n’est désigné comme agent principal. Choisissez-en un :",
+    "makeMain": "Faire de {name} l’agent principal",
+    "makeMainFailed": "Impossible de désigner {name} : {error}",
+    "none": "Cette installation n’a aucun orchestrateur hors projet. Créez-en un ou donnez le rôle d’orchestrateur à un agent sans projet."
+  },
+  "skillForm": {
+    "unauthorized": "Reconnectez-vous pour enregistrer ce skill.",
+    "forbidden": "Votre compte ne peut pas gérer les skills.",
+    "failed": "Impossible d’enregistrer le skill. Vérifiez l’identifiant et les instructions, puis réessayez.",
+    "network": "Timon est injoignable. Vérifiez votre connexion et réessayez.",
+    "idLabel": "Identifiant du skill",
+    "idError": "Saisissez un identifiant avec des minuscules, chiffres, « . », « _ » ou « - ». Il ne peut pas être « . » ou « .. ».",
+    "contentError": "Saisissez des instructions avant d’enregistrer le skill."
+  },
+  "dateTimePicker": {
+    "clear": "Effacer la date",
+    "time": "Heure",
+    "done": "OK"
+  },
+  "skillIsland": {
+    "notFound": "Skill /{id} introuvable.",
+    "loadFailed": "Impossible de charger le skill.",
+    "saved": "/{id} enregistré",
+    "pathCopied": "Chemin copié",
+    "copyFailed": "Impossible de copier le chemin.",
+    "copyPath": "Copier le chemin",
+    "delete": "Supprimer le skill",
+    "deleteConfirm": "Supprimer « {name} » ?",
+    "deleted": "/{id} supprimé",
+    "deleteFailed": "Impossible de supprimer le skill.",
+    "command": "commande",
+    "skill": "skill",
+    "readOnly": "lecture seule",
+    "storedAt": "Stocké dans {path}",
+    "deleteHolders": "Agents qui le perdront ({count}) : {agents}.",
+    "deleteNoHolder": "Aucun agent ne l'a.",
+    "deleteHoldersUnknown": "Impossible de lire quels agents l'ont."
+  },
+  "skillAttach": {
+    "title": "Qui reçoit ce skill",
+    "hint": "Le rattachement le plus étroit décide : celui d'un agent l'emporte sur son rôle, son rôle sur son projet, son projet sur tous les agents. Un changement s'applique au prochain lancement des agents concernés.",
+    "needsManage": "Changer qui reçoit ce skill demande la permission agents:manage. Demandez-la à un administrateur.",
+    "needsPrivileged": "Rattacher ce skill à tous les agents, à un projet ou à un rôle demande la permission agents:privileged-config. Demandez-la à un administrateur. Vous pouvez toujours le rattacher à un agent.",
+    "loading": "Chargement…",
+    "loadFailed": "Impossible de lire qui reçoit ce skill.",
+    "empty": "Aucun agent ne reçoit encore ce skill.",
+    "everyAgent": "Tous les agents",
+    "scope": {
+      "global": "Tous les agents",
+      "project": "Projet",
+      "role": "Rôle d'agent",
+      "agent": "Agent"
+    },
+    "kind": {
+      "include": "Au catalogue",
+      "import": "Importé en entier",
+      "exclude": "Exclu"
+    },
+    "kindOf": "Mode pour {target}",
+    "remove": "Retirer le rattachement de {target}",
+    "scopeLabel": "Portée",
+    "targetLabel": "Cible",
+    "kindLabel": "Mode",
+    "targetPlaceholder": "Choisir…",
+    "noTarget": "Plus rien à choisir",
+    "globalTaken": "Déjà rattaché à tous les agents : changez son mode dans la liste.",
+    "add": "Rattacher",
+    "adding": "Enregistrement…",
+    "saved": "/{id} rattaché. S'applique au prochain lancement des agents.",
+    "removed": "Rattachement de /{id} retiré. S'applique au prochain lancement des agents.",
+    "error": {
+      "unauthorized": "Reconnectez-vous pour changer qui reçoit ce skill.",
+      "forbidden": "Votre compte ne peut pas modifier ce rattachement.",
+      "forbiddenReason": "Refusé : {reason}",
+      "notFound": {
+        "project": "Le projet « {target} » n'existe pas. La liste a été rechargée : choisissez-en un autre.",
+        "role": "Le rôle d'agent « {target} » n'existe pas. La liste a été rechargée : choisissez-en un autre.",
+        "agent": "L'agent « {target} » n'existe pas. La liste a été rechargée : choisissez-en un autre.",
+        "skill": "Ce skill n'existe plus.",
+        "attachment": "Ce rattachement n'existe plus. La liste a été rechargée.",
+        "unknown": "Introuvable."
+      },
+      "invalid": "Ce rattachement n'est pas valide.",
+      "failed": "Impossible d'enregistrer le rattachement. Réessayez.",
+      "network": "Impossible de joindre {brand}. Vérifiez votre connexion et réessayez."
+    }
+  },
+  "skillMission": {
+    "unavailable": "Non disponible en mission",
+    "unavailableHint": "Les missions ne chargent pas ~/.claude. Importez ce skill dans {brand} pour l’attacher à un agent.",
+    "notAttachable": "Non disponible en mission : importez-le dans {brand} depuis Marketplace → Skills pour l’attacher",
+    "import": "Importer dans {brand}",
+    "importTitle": "Importer /{id} dans {brand}",
+    "importHint": "Copie le dossier du skill dans {path}. La copie est un skill {brand} attachable à un agent ; l’original reste en place.",
+    "importPluginHint": "Seul ce skill est copié, jamais les hooks ni les serveurs MCP du plugin.",
+    "idLabel": "ID de la copie",
+    "importing": "Import…",
+    "imported": "Importé sous /{id}",
+    "cancel": "Annuler",
+    "idError": "Saisissez un ID en lettres minuscules, chiffres, « . », « _ » ou « - », commençant par une lettre ou un chiffre.",
+    "exists": "Un skill {brand} porte déjà cet ID. Choisissez-en un autre.",
+    "needsPrivileged": "Ce skill pré-autorise des outils : l’importer exige la permission agents:privileged-config.",
+    "forbidden": "Votre compte ne peut pas gérer les skills.",
+    "unauthorized": "Reconnectez-vous pour importer ce skill.",
+    "tooLarge": "Le dossier de ce skill est trop volumineux pour être importé.",
+    "notFound": "Ce skill n’existe plus.",
+    "failed": "Impossible d’importer le skill.",
+    "network": "Impossible de joindre {brand}. Vérifiez votre connexion et réessayez."
+  },
+  "skillsPage": {
+    "source": {
+      "claude-user": "global",
+      "project": "projet",
+      "plugin": "plugin"
+    },
+    "sectionTimon": "Skills {brand}",
+    "sectionTimonHint": "~/.timon/skills — attachables à un agent, au catalogue ou importés en entier",
+    "sectionUser": "Skills Claude globaux",
+    "sectionUserHint": "~/.claude/skills et ~/.claude/commands — non chargés en mission, importez-en un dans {brand} pour l’attacher",
+    "sectionProject": "Skills de projet",
+    "sectionProjectHint": "<projet>/.claude — chargés nativement seulement par un agent Claude Code qui travaille dans ce projet",
+    "sectionPlugin": "Plugins",
+    "sectionPluginHint": "fournis par les plugins installés — lecture seule, non chargés en mission",
+    "shadowed": "masqué",
+    "readOnly": "Lecture seule",
+    "createTitle": "Nouveau skill {brand}",
+    "createHint": "Stocké dans {path}. Il s’ouvre dans l’éditeur une fois créé.",
+    "create": "Créer",
+    "cancel": "Annuler",
+    "creating": "Création…",
+    "exists": "Un skill {brand} porte déjà cet ID.",
+    "noWorkspace": "Ouvrez une page qui a un espace pour afficher ce skill.",
+    "template": "# {id}\n\nÉcrivez les instructions que l’agent doit suivre quand ce skill est actif.\n"
+  },
   "kanbanDelete": {
     "confirm": "Supprimer cette tâche ? Cette action est irréversible.",
     "success": "Tâche supprimée.",
@@ -30,7 +216,12 @@
     "failed": "Impossible de supprimer la tâche. Réessayez.",
     "network": "Timon est injoignable. Vérifiez votre connexion et réessayez."
   },
-  "starterWidgets": {"loading": "Chargement...", "failed": "Chargement impossible.", "projectsEmpty": "Aucun projet. Créez un projet.", "missionsEmpty": "Aucune mission pour le moment."},
+  "starterWidgets": {
+    "loading": "Chargement...",
+    "failed": "Chargement impossible.",
+    "projectsEmpty": "Aucun projet. Créez un projet.",
+    "missionsEmpty": "Aucune mission pour le moment."
+  },
   "agentsViews": {
     "canvas": "Canvas",
     "projects": "Projets",
@@ -54,49 +245,77 @@
     "workspaceSaved": "Workspace {name} enregistré",
     "workspaceDeleted": "Workspace {name} supprimé"
   },
-  "agentsActions": {"label": "Actions de la page Agents", "createProject": "Créer un projet", "createWorkspace": "Créer un workspace"},
-  "agentsWheel": {"label": "Choisir un workspace", "all": "Tous les workspaces", "card": "{name} : {projects, plural, one {# projet} other {# projets}}, {agents, plural, one {# agent} other {# agents}}", "projects": "{count, plural, one {# projet} other {# projets}}", "agents": "{count, plural, one {# agent} other {# agents}}", "edit": "Modifier {name}", "fold": "Replier les cartes des workspaces", "unfold": "Afficher les cartes des workspaces", "unfoldNamed": "{name} : afficher les cartes des workspaces"},
-  "agentsArrangement": {"label": "Disposition du canvas", "free": "Constellation libre", "circle": "Cercle", "line": "Ligne", "orgChart": "Organigramme", "back": "{name} : sélectionner de nouveau pour revenir à {fallback}"},
-  "agentsMobile": {"all": "Tous", "menu": "Options", "help": "Aide", "workspace": "Workspace : {name}. En choisir un autre", "close": "Fermer", "expandWorkspaces": "Ouvrir la page Workspaces", "collapseWorkspaces": "Revenir à la roue des workspaces", "carousel": "carrousel", "slide": "carte", "slidePosition": "{index} sur {count}"},
-  "agentsSearch": {"label": "Trouver un agent", "placeholder": "Nom, projet ou workspace", "results": "Agents correspondants", "empty": "Aucun agent ne correspond", "working": "Au travail", "needsYou": "Vous attend", "resting": "Au repos"},
-  "agentsHelp": {"searchCanvas": "F3, Ctrl+F, Ctrl+K ou / pour trouver un agent (Cmd sur Mac).", "searchProjects": "F3, Ctrl+F, Ctrl+K ou / pour chercher un projet (Cmd sur Mac).", "workspaceWheel": "Choisissez un workspace en faisant tourner les cartes du bas (molette, glisser, flèches) ou en cliquant sur l'une d'elles ; leur flèche les replie.", "workspaceMenu": "Clic droit sur un workspace pour changer sa couleur, le renommer ou l'afficher seul.", "emptyWorkspace": "Un workspace vide apparaît comme un globe qui tourne.", "label": "Aide de la page Agents", "title": "Comment marche cette page", "workspace": "Un workspace regroupe des projets.", "workspaceLead": "L'agent pilote d'un workspace coordonne ses projets.", "project": "Un projet a un ou plusieurs agents.", "projectLead": "L'orchestrateur d'un projet coordonne ses agents.", "free": "Un agent peut être libre, sans projet.", "main": "Un agent sans responsable dépend de l'orchestrateur principal.", "drag": "Glissez un agent sur un autre nœud pour l'y rattacher.", "menuCanvas": "Clic droit sur un nœud ou sur le fond pour les actions.", "menu": "Clic droit sur le fond, ou bouton +, pour les actions.", "diagram": "Un workspace contient deux projets et leurs agents ; un agent libre reste à l'écart.", "diagramWorkspace": "Workspace", "diagramProject": "Projet", "diagramAgents": "Agents", "diagramFree": "Agent libre"},
-  "vaultNotConfigured": "Choisissez votre vault dans les paramètres pour afficher vos notes.",
+  "agentsActions": {
+    "label": "Actions de la page Agents",
+    "createProject": "Créer un projet",
+    "createWorkspace": "Créer un workspace"
+  },
+  "agentsWheel": {
+    "label": "Choisir un workspace",
+    "all": "Tous les workspaces",
+    "card": "{name} : {projects, plural, one {# projet} other {# projets}}, {agents, plural, one {# agent} other {# agents}}",
+    "projects": "{count, plural, one {# projet} other {# projets}}",
+    "agents": "{count, plural, one {# agent} other {# agents}}",
+    "edit": "Modifier {name}",
+    "fold": "Replier les cartes des workspaces",
+    "unfold": "Afficher les cartes des workspaces",
+    "unfoldNamed": "{name} : afficher les cartes des workspaces"
+  },
+  "agentsArrangement": {
+    "label": "Disposition du canvas",
+    "free": "Constellation libre",
+    "circle": "Cercle",
+    "line": "Ligne",
+    "orgChart": "Organigramme",
+    "back": "{name} : sélectionner de nouveau pour revenir à {fallback}"
+  },
+  "agentsMobile": {
+    "all": "Tous",
+    "menu": "Options",
+    "help": "Aide",
+    "workspace": "Workspace : {name}. En choisir un autre",
+    "close": "Fermer",
+    "expandWorkspaces": "Ouvrir la page Workspaces",
+    "collapseWorkspaces": "Revenir à la roue des workspaces",
+    "carousel": "carrousel",
+    "slide": "carte",
+    "slidePosition": "{index} sur {count}"
+  },
+  "agentsSearch": {
+    "label": "Trouver un agent",
+    "placeholder": "Nom, projet ou workspace",
+    "results": "Agents correspondants",
+    "empty": "Aucun agent ne correspond",
+    "working": "Au travail",
+    "needsYou": "Vous attend",
+    "resting": "Au repos"
+  },
+  "agentsHelp": {
+    "searchCanvas": "F3, Ctrl+F, Ctrl+K ou / pour trouver un agent (Cmd sur Mac).",
+    "searchProjects": "F3, Ctrl+F, Ctrl+K ou / pour chercher un projet (Cmd sur Mac).",
+    "workspaceWheel": "Choisissez un workspace en faisant tourner les cartes du bas (molette, glisser, flèches) ou en cliquant sur l'une d'elles ; leur flèche les replie.",
+    "workspaceMenu": "Clic droit sur un workspace pour changer sa couleur, le renommer ou l'afficher seul.",
+    "emptyWorkspace": "Un workspace vide apparaît comme un globe qui tourne.",
+    "label": "Aide de la page Agents",
+    "title": "Comment marche cette page",
+    "workspace": "Un workspace regroupe des projets.",
+    "workspaceLead": "L'agent pilote d'un workspace coordonne ses projets.",
+    "project": "Un projet a un ou plusieurs agents.",
+    "projectLead": "L'orchestrateur d'un projet coordonne ses agents.",
+    "free": "Un agent peut être libre, sans projet.",
+    "main": "Un agent sans responsable dépend de l'orchestrateur principal.",
+    "drag": "Glissez un agent sur un autre nœud pour l'y rattacher.",
+    "menuCanvas": "Clic droit sur un nœud ou sur le fond pour les actions.",
+    "menu": "Clic droit sur le fond, ou bouton +, pour les actions.",
+    "diagram": "Un workspace contient deux projets et leurs agents ; un agent libre reste à l'écart.",
+    "diagramWorkspace": "Workspace",
+    "diagramProject": "Projet",
+    "diagramAgents": "Agents",
+    "diagramFree": "Agent libre"
+  },
   "bots": {
-    "back": "Retour",
-    "botMenu": "Menu de {name}",
-    "teamMenu": "Menu de la team {team}",
-    "noTeamYet": "Aucune team pour l'instant : crées-en une depuis la barre du bas.",
-    "teamEmpty": "Aucun TIM pour l'instant : déplaces-en un ici depuis son menu.",
-    "noMatch": "Aucun TIM ne correspond.",
-    "search": "Rechercher",
-    "clearSearch": "Effacer la recherche",
-    "noTeam": "Sans team",
-    "newTeam": "Nouvelle team",
-    "renameTeam": "Renommer la team",
-    "deleteTeam": "Supprimer la team",
-    "teamName": "Nom",
-    "create": "Cr\u00e9er",
-    "save": "Enregistrer",
-    "teamCreated": "Team cr\u00e9\u00e9e",
-    "teamRenamed": "Team enregistr\u00e9e",
-    "teamDeleted": "Team \u00ab\u00a0{team}\u00a0\u00bb supprim\u00e9e \u2014 ses TIMs sont conserv\u00e9s, d\u00e9sormais sans team",
-    "teamsExplain": "Les TIMs d'une m\u00eame team peuvent se parler ; ceux de teams diff\u00e9rentes, non.",
-    "moveToTeam": "D\u00e9placer vers une team",
-    "leaveTeam": "Retirer de sa team",
-    "forbidden": "Ton compte n'a pas le droit de modifier les teams.",
-    "daemonUnreachable": "Timon est injoignable.",
-    "writeFailed": "La modification a \u00e9t\u00e9 refus\u00e9e.",
-    "newBot": "Nouveau TIM",
     "welcomeConversation": "Accueil de {name}",
-    "welcomeSkip": "Passer l\u2019accueil",
-    "emptyNoBots": "Aucun TIM pour l'instant. Cr\u00e9es-en un, puis parle-lui ici.",
-    "talksWithTeam": "{bot} est dans la team {team} : il ne parle qu'aux TIMs de cette team.",
-    "talksWithAll": "{bot} n'est dans aucune team : il peut parler \u00e0 tous les TIMs.",
-    "crossTeamRefused": "Refus\u00e9 : {from} et {to} ne sont pas dans la m\u00eame team.",
-    "emptyTitle": "Choisis un TIM \u00e0 gauche pour lui parler.",
-    "showRail": "Afficher la liste des TIMs",
-    "expandProject": "Afficher les agents de {project}",
-    "collapseProject": "Replier les agents de {project}"
+    "welcomeSkip": "Passer l’accueil"
   },
   "workingAgents": {
     "options": "Options des agents au travail",
@@ -125,11 +344,8 @@
   "nav": {
     "cockpit": "Cockpit",
     "chat": "Chat",
-    "brain": "Brain",
     "agents": "Agents",
-    "bots": "TIMs",
     "multichat": "Multichat",
-    "projects": "Projets",
     "kanban": "Kanban",
     "pipelines": "Pipelines",
     "git": "Git",
@@ -137,7 +353,6 @@
     "triggers": "Triggers",
     "workflows": "Workflows",
     "memory": "Mémoire",
-    "dreams": "Dreams",
     "settings": "Paramètres",
     "stats": "Stats",
     "missions": "Missions",
@@ -175,150 +390,19 @@
       "cancelled": "Déplacement de {page} annulé."
     }
   },
-  "workflows": {"agent": "Agent pilote", "agentHint": "Un agent existant : il répond dans le chat du canvas et est réveillé à chaque run.", "agentRequired": "Choisis l’agent qui pilote ce workflow.", "noAgent": "Aucun agent assigné", "agentSaveError": "Impossible de changer l’agent.", "runNeedsAgent": "Assigne un agent pilote dans les réglages avant de lancer.", "runNeedsPublish": "Publie le workflow pour lancer une version.", "issuesTitle": "Le workflow ne peut pas encore tourner.", "issuesHint": "Corrige les nœuds ci-dessous, puis publie ou relance.", "triggerNativeHint": "Ce nœud est un trigger natif : journal, limite de débit et filtre vivent sur la page Triggers.", "regenerateSecret": "Régénérer le secret de signature", "secretShownOnce": "Secret de signature, affiché une seule fois : donne-le à l’expéditeur.", "secretError": "Impossible de régénérer le secret.", 
-    "title": "Workflows",
-    "description": "Construisez, exécutez et inspectez des flux d’agents autonomes.",
-    "new": "Nouveau workflow",
-    "createTitle": "Nouveau workflow",
-    "create": "Créer",
-    "name": "Nom",
-    "slug": "Slug du workflow",
-    "slugHint": "Lettres minuscules, chiffres, points, tirets et underscores.",
-    "creating": "Création…",
-    "createError": "Impossible de créer le workflow.",
-    "notFound": "Ce workflow n’existe pas.",
-    "backToList": "Retour aux workflows",
-    "emptyTitle": "Aucun workflow",
-    "emptyHint": "Un workflow est un graphe de déclencheurs, d’agents et de conditions. Dessinez-le, publiez-le : chaque run montre ce que chaque agent a fait.",
-    "neverRun": "Jamais exécuté",
-    "runCount": "{n, plural, one {# run} other {# runs}}",
-    "draftOnly": "Brouillon",
-    "enabled": "Actif",
-    "disabled": "Inactif",
-    "add": "Ajouter",
-    "nodeCount": "{n, plural, one {# nœud} other {# nœuds}}",
-    "label": "Libellé",
-    "deleteNode": "Supprimer le nœud",
-    "identityRef": "Agent existant",
-    "identityInline": "Identité intégrée",
-    "agentRef": "Agent",
-    "agentRefHint": "Son config.json et son prompt système sont lus au moment du run ; les réglages ci-dessous les surchargent.",
-    "inline": "Identité intégrée",
-    "instructions": "Instructions",
-    "instructionsHint": "Prompt système de l’agent éphémère créé à la publication.",
-    "model": "Modèle",
-    "modelInheritRef": "Le modèle de l’agent référencé",
-    "modelInheritPilot": "Le modèle de la mission qui exécute le workflow",
-    "reasoning": "Raisonnement",
-    "permissionMode": "Mode de permission",
-    "inherit": "Hérité",
-    "skills": "Skills",
-    "mcpServers": "Serveurs MCP",
-    "allowedTools": "Outils",
-    "allowedToolsHint": "Noms ou motifs d’outils séparés par des virgules, fusionnés avec la liste de l’agent.",
-    "noCatalogue": "Rien dans le catalogue pour l’instant.",
-    "filter": "Filtrer…",
-    "execution": "Exécution",
-    "inputHint": "Brief envoyé à l’agent. Gabarits : '{{input.x}}', '{{vars.x}}', '{{nodes.<id>.output}}'.",
-    "routesHint": "Ports de sortie supplémentaires que l’agent peut choisir via un bloc ```json timon:output ('{ \"route\": \"…\" }').",
-    "headersHint": "Un secret du coffre va dans la valeur d’un en-tête sous la forme '{{secrets.NAME}}', jamais dans l’URL ni le corps.",
-    "allowPrivateNetworkHint": "Permet d’atteindre cette machine, le réseau local ou Tailscale. Seul le workflow d’un administrateur peut l’activer.",
-    "completionHint": "turn : le nœud se termine au résultat du premier tour. explicit : l’agent appelle `timon workflow node done`.",
-    "triggerState": "Déclencheur",
-    "triggerNotArmed": "Créé à la publication. Publie le workflow pour obtenir son trigger natif.",
-    "webhookHint": "POST un corps JSON sur cette route native, signé avec son secret (Standard Webhooks par défaut).",
-    "copied": "Copié",
-    "nextRun": "Prochain run",
-    "lastRun": "Dernier run",
-    "nativeStartedBy": "Lancé par ces triggers natifs :",
-    "nativeNone": "Aucun trigger natif ne lance ce nœud. Ajoutez l’action « Lancer un workflow » à un trigger :",
-    "nativeOpen": "ouvrir Triggers",
-    "nativeDisabled": "désactivé",
-    
-    "connections": "Connexions",
-    "noConnections": "Pas encore connecté. Tirez depuis un port vers un autre nœud.",
-    "incoming": "Entrantes",
-    "outgoing": "Sortantes",
-    "removeEdge": "Supprimer la connexion",
-    "ports": "Ports",
-    "edge": "Connexion",
-    "condition": "Condition",
-    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
-    "conditionHint": "Optionnelle. Chemins, littéraux, == != < <= > >= contains matches exists, and / or / not.",
-    "loopEdge": "Arête de boucle",
-    "loopHint": "Chaque fois que cette arête est prise, sa cible et les nœuds qui la suivent s’exécutent à nouveau, au plus « Itérations max » fois (100 au maximum).",
-    "maxIterations": "Itérations max",
-    "invalidJson": "JSON invalide.",
-    "tidy": "Ranger",
-    "variables": "Variables",
-    "variablesHint": "Disponibles en '{{vars.nom}}' dans chaque gabarit et condition.",
-    "noVariables": "Aucune variable.",
-    "addVariable": "Ajouter une variable",
-    "settings": "Réglages",
-    "settingsHint": "onError : fail arrête le run au premier nœud en échec ; continue laisse finir les autres branches. overlap : ce que fait un déclencheur pendant qu’un run est encore actif.",
-    "runs": "Runs",
-    "noRuns": "Aucun run.",
-    "runVersion": "Exécuter v{n}",
-    "neverPublished": "Non publié",
-    "runDraft": "Exécuter le brouillon",
-    "publish": "Publier",
-    "published": "v{n} publiée",
-    "publishError": "Impossible de publier le workflow.",
-    "runError": "Impossible de démarrer le run.",
-    "deleteWorkflow": "Supprimer le workflow",
-    "deleteConfirm": "Supprimer « {name} », toutes ses versions et ses runs ? Irréversible.",
-    "deleteError": "Impossible de supprimer le workflow.",
-    "save": {
-      "dirty": "Non enregistré",
-      "saving": "Enregistrement…",
-      "saved": "Enregistré",
-      "error": "Échec de l’enregistrement"
-    },
+  "workflows": {
     "trace": "Trace",
     "allKinds": "Tout",
     "openChat": "Ouvrir le chat",
     "openTrace": "Ouvrir la trace",
-    "openRun": "Ouvrir le run",
-    "wholeRun": "Run entier",
     "loadOlder": "Charger les spans plus anciens ({count} de plus)",
-    "spansTruncated": "Affichage des {shown} derniers spans sur {total}. Sélectionnez une mission pour parcourir tous ses spans.",
-    "runSpansTruncated": "{shown} spans affichés sur les {total} de ce run : ses étapes de workflow et les plus récents.",
     "spansPruned": "La frise de cette mission ({count, plural, one {# span} other {# spans}}) a été retirée par la rétention. Ses outils, erreurs et sa durée restent comptés, et ses événements sont intacts.",
     "rebuildSpans": "Reconstruire la frise",
     "rebuildFailed": "La frise n'a pas pu être reconstruite.",
-    "tracePruned": "{count, plural, one {# span ancien de cette trace a été retiré} other {# spans anciens de cette trace ont été retirés}} par la rétention. Sélectionnez une mission pour reconstruire sa frise.",
     "noSpans": "Aucun span enregistré.",
-    "traceWaiting": "En attente du premier span…",
     "noPayload": "Aucune charge utile.",
     "input": "Entrée",
     "output": "Sortie",
-    "run": "Run",
-    "draft": "brouillon",
-    "runNotFound": "Ce run n’existe pas.",
-    "backToBuilder": "Retour au builder",
-    "cancelRun": "Annuler le run",
-    "cancelConfirm": "Confirmer l’annulation",
-    "cancelError": "Impossible d’annuler le run.",
-    "openInBuilder": "Ouvrir dans le builder",
-    "noAgentNode": "Ce workflow n’a aucun nœud agent.",
-    "traceNotFound": "Cette trace n’existe pas.",
-    "backToMissions": "Missions",
-    "allMissions": "Toutes les missions",
-    "tasks": "Tasks",
-    "messages": "Messages",
-    "mode": {
-      "graph": "Graphe",
-      "agent": "Agent"
-    },
-    "status": {
-      "ok": "Terminé",
-      "running": "En cours",
-      "waiting": "En attente",
-      "error": "Échec",
-      "cancelled": "Annulé",
-      "skipped": "Ignoré",
-      "idle": "Inactif"
-    },
     "runStatus": {
       "pending": "En file",
       "running": "En cours",
@@ -347,222 +431,7 @@
       "node": "Nœud",
       "workflow": "Workflow"
     },
-    "human": {
-      "title": "En attente de vous",
-      "stale": "Cette question n’est plus en attente."
-    },
-    "kpi": {
-      "missions": "Missions",
-      "tools": "Outils",
-      "errors": "Erreurs",
-      "duration": "Durée",
-      "tokens": "Tokens",
-      "cost": "Coût"
-    },
-    "facets": {
-      "agent": "Agent",
-      "instructions": "Instructions",
-      "noInstructions": "Pas encore d’instructions.",
-      "refInstructions": "Prompt système de @{agent} (system-prompt.md).",
-      "schedule": "Planification",
-      "noSchedule": "Aucun déclencheur planifié.",
-      "triggers": "Déclencheurs",
-      "noTriggers": "Aucun déclencheur connecté.",
-      "channels": "Canaux",
-      "channelWorkflow": "Lancé par le moteur de workflow",
-      "channelChat": "Reprenable dans le chat après le run",
-      "setIdentity": "Définir l’identité",
-      "memory": "Mémoire",
-      "noMemory": "Aucun nœud mémoire voisin.",
-      "memoryScope": "Portée mémoire",
-      "tools": "Outils",
-      "inherited": "Hérités de la config de l’agent.",
-      "subagents": "Sous-agents",
-      "noSubagents": "Aucun sous-agent.",
-      "observed": "observé dans le run",
-      "skills": "Skills",
-      "noSkills": "Aucun skill."
-    },
-    "buildWithAi": "Construire avec l’IA",
-    "resizeChat": "Redimensionner le chat du workflow",
-    "chatAgentError": "Impossible de charger l’agent du workflow.",
-    "retryChatAgent": "Réessayer",
-    "architectError": "Impossible de joindre l’architecte.",
-    "proposal": "Proposition",
-    "accept": "Accepter",
-    "reject": "Refuser",
-    "noDiff": "Aucun changement proposé.",
-    "nodesAdded": "Ajoutés",
-    "nodesRemoved": "Retirés",
-    "nodesModified": "Modifiés",
-    "openInCanvas": "Ouvrir dans le canvas",
-    "convertToWorkflow": "Convertir en workflow",
-    "convertConfirm": "Convertir cette routine en workflow ? La routine sera désactivée, pas supprimée.",
-    "widget": {
-      "title": "Runs de workflow",
-      "all": "Tous les workflows",
-      "empty": "Aucun run."
-    },
-    "palette": {
-      "search": "Chercher un nœud…",
-      "hint": "Glissez sur le canvas, ou cliquez pour ajouter à côté de la sélection.",
-      "noMatch": "Aucun nœud ne correspond."
-    },
-    "cat": {
-      "trigger": "Déclencheurs",
-      "agent": "Agents",
-      "logic": "Logique",
-      "action": "Actions",
-      "human": "Humain",
-      "memory": "Mémoire",
-      "end": "Sortie"
-    },
-    "cron": {
-      "hourly": "Chaque heure",
-      "daily": "Chaque jour 9h",
-      "night": "Chaque nuit 2h",
-      "weekly": "Lundi 9h",
-      "monthly": "Le 1er du mois"
-    },
-    "summary": {
-      "manual": "Bouton Run, CLI ou API",
-      "noCron": "Aucune planification",
-      "webhook": "POST /api/triggers/hooks/…",
-      "noEvent": "Aucun type d’événement",
-      "explicit": "complétion explicite",
-      "noSkill": "Aucun skill",
-      "noExpr": "Aucune expression",
-      "cases": "{n} cas",
-      "noBin": "Aucune commande",
-      "noUrl": "Aucune URL",
-      "parallel": "Diffusion sur chaque arête sortante",
-      "noQuestion": "Aucune question",
-      "noDelay": "Aucun délai",
-      "noTemplate": "Aucun gabarit"
-    },
-    "fields": {"slug": "Route", "auth": "Signature", 
-      "cron": "Cron",
-      "tz": "Fuseau horaire",
-      "kind": "Type",
-      "filter": "Filtre",
-      "input": "Brief",
-      "completion": "Complétion",
-      "routes": "Routes de sortie",
-      "timeoutMs": "Délai (ms)",
-      "retries": "Tentatives",
-      "skillId": "Skill",
-      "expr": "Expression",
-      "on": "Chemin de la valeur",
-      "cases": "Cas",
-      "bin": "Commande",
-      "url": "URL",
-      "method": "Méthode",
-      "headers": "En-têtes",
-      "allowPrivateNetwork": "Réseau privé (administrateurs)",
-      "args": "Arguments",
-      "cwd": "Répertoire de travail",
-      "env": "Secrets (noms)",
-      "mode": "Mode",
-      "n": "N",
-      "question": "Question",
-      "options": "Options",
-      "type": "Type",
-      "title": "Titre",
-      "body": "Corps",
-      "scope": "Portée",
-      "query": "Requête",
-      "text": "Texte",
-      "agent": "Agent",
-      "project": "Projet",
-      "role": "Rôle",
-      "ms": "Délai (ms)",
-      "template": "Gabarit",
-      "name": "Nom",
-      "default": "Défaut",
-      "description": "Description"
-    },
-    "settingsKeys": {
-      "maxParallel": "Nœuds parallèles max",
-      "onError": "En cas d’erreur",
-      "overlap": "Chevauchement",
-      "timeoutMs": "Délai du run (ms)",
-      "maxCostUsd": "Coût max (USD)"
-    },
-    "node": {
-      "trigger_manual": {
-        "label": "Départ manuel",
-        "desc": "Bouton Run, CLI ou API."
-      },
-      "trigger_schedule": {
-        "label": "Planification",
-        "desc": "Une planification native : expression cron, avec fuseau horaire."
-      },
-      "trigger_webhook": {
-        "label": "Webhook",
-        "desc": "Une route webhook native, signée, avec un corps JSON en entrée."
-      },
-      "trigger_event": {
-        "label": "Événement",
-        "desc": "Un trigger natif sur événement : fin de mission, task terminée, TO DO…"
-      },
-      "agent": {
-        "label": "Agent",
-        "desc": "Une mission sur un agent existant ou intégré."
-      },
-      "skill": {
-        "label": "Skill",
-        "desc": "Un agent qui applique un skill à l’entrée."
-      },
-      "condition": {
-        "label": "Condition",
-        "desc": "true / false sur une expression."
-      },
-      "switch": {
-        "label": "Aiguillage",
-        "desc": "Un port par cas reconnu."
-      },
-      "script": {
-        "label": "Script",
-        "desc": "Une commande bornée ; stdout devient la sortie."
-      },
-      "http": {
-        "label": "Requête HTTP",
-        "desc": "Un appel borné à un service web ; la réponse devient la sortie."
-      },
-      "parallel": {
-        "label": "Parallèle",
-        "desc": "Diffusion sur chaque arête sortante."
-      },
-      "join": {
-        "label": "Jonction",
-        "desc": "Convergence : toutes, une ou n branches."
-      },
-      "human": {
-        "label": "Humain",
-        "desc": "Pose une question et attend la réponse."
-      },
-      "notify": {
-        "label": "Notifier",
-        "desc": "Un rapport ou une alerte dans le centre de notifications."
-      },
-      "memory_read": {
-        "label": "Lire la mémoire",
-        "desc": "Recherche dans les règles mémoire."
-      },
-      "memory_write": {
-        "label": "Écrire la mémoire",
-        "desc": "Consigne un apprentissage ou une règle."
-      },
-      "wait": {
-        "label": "Attendre",
-        "desc": "Pause d’une durée, robuste au redémarrage."
-      },
-      "output": {
-        "label": "Sortie",
-        "desc": "Termine le run avec une sortie gabarit."
-      }
-    },
-    "noMission": "Aucune mission ouverte."
+    "openInCanvas": "Ouvrir dans le canvas"
   },
   "session": {
     "logout": "Se déconnecter",
@@ -712,66 +581,16 @@
     "downgradeCancelled": "Licence actuelle conservée."
   },
   "notifications": {
-    "kind": { "alert": "Alerte", "action_required": "Besoin de toi", "report": "Rapport" },
+    "kind": {
+      "alert": "Alerte",
+      "action_required": "Besoin de toi",
+      "report": "Rapport"
+    },
     "urgent": "Urgent",
-    "dismissed": "Lue",
     "copy": "Copier",
     "copied": "Copié",
     "copyFailed": "Copie impossible (presse-papiers refusé par le navigateur)",
-    "archiveTitle": "Notifications — Archives",
-    "loading": "Chargement…",
-    "empty": "Aucune notification.",
-    "emptyFiltered": "Aucune notification des types affichés ici.",
-    "prefs": {
-      "title": "Menu de la cloche",
-      "hint": "Ce que listent le menu de la cloche et le widget Notifications, pour ce compte.",
-      "types": "Types affichés",
-      "type": {
-        "action_required": "Besoin de toi",
-        "alert": "Alertes",
-        "report": "Rapports"
-      },
-      "lastType": "Au moins un type reste affiché.",
-      "max": "Afficher au plus",
-      "maxRange": "notifications ({min}–{max})"
-    },
-    "sounds": {
-      "title": "Sons",
-      "hint": "Un son quand quelque chose se passe, pour ce compte. Un seul onglet ou une seule fenêtre ouverte le joue, une fois que tu y as cliqué.",
-      "volume": "Volume",
-      "muted": "Muet",
-      "sound": "Son",
-      "listen": "Écouter {sound}",
-      "enable": "Son pour « {event} »",
-      "event": {
-        "taskStarted": { "label": "Task démarrée", "description": "Une de vos tasks Kanban commence à s'exécuter : une fois par task, pas à chaque relance. Les suites de relecture, de merge et de doc restent silencieuses.", "toast": "Afficher aussi une notification", "toastDescription": "Un avis à l'écran avec le titre de la task, même son coupé." },
-        "taskDone": { "label": "Task terminée", "description": "Une task Kanban passe en terminée." },
-        "taskBlocked": { "label": "Task bloquée ou en échec", "description": "Une task Kanban s'arrête : bloquée, en échec ou à court de quota." },
-        "missionDone": { "label": "Mission terminée", "description": "Un agent termine son tour dans une conversation que vous avez lancée — pas les missions des tasks Kanban, qui ont leurs propres sons." },
-        "approval": { "label": "Approbation demandée", "description": "Un agent t'attend : une permission ou une carte de question." }
-      },
-      "toast": { "taskStarted": "Task démarrée" },
-      "custom": {
-        "option": "Mon fichier",
-        "browse": "Choisir un fichier son pour « {event} »",
-        "clear": "Retirer {name}",
-        "error": {
-          "too_large": "Ce fichier dépasse {kib} Kio.",
-          "too_long": "Ce son dépasse {seconds} secondes.",
-          "unsupported": "Ce navigateur ne sait pas lire ce fichier. Essayez WAV, MP3, OGG, FLAC ou M4A.",
-          "no_audio": "Aucune sortie audio disponible.",
-          "failed": "Le son n'a pas pu être enregistré. Réessayez."
-        }
-      },
-      "name": {
-        "chime": "Carillon",
-        "bell": "Cloche",
-        "pop": "Pop",
-        "ping": "Ping",
-        "rise": "Montée",
-        "fall": "Descente"
-      }
-    }
+    "empty": "Aucune notification."
   },
   "settings": {
     "title": "Paramètres",
@@ -1001,44 +820,11 @@
       }
     }
   },
-  "orchestratorSelf": {
-    "state": "état",
-    "rebuilding": "rebuild…",
-    "since": "depuis",
-    "mem": "mem",
-    "build": "build",
-    "restartTitle": "Redémarre le process orchestrateur — tue toutes les missions en vol. Confirmation requise.",
-    "rebuildTitle": "npm run build puis redémarrage si le build passe — tue toutes les missions en vol. Confirmation requise.",
-    "confirm": "Confirmer ?",
-    "restarting": "Redémarrage…",
-    "restart": "Redémarrer",
-    "building": "Build…",
-    "rebuild": "Rebuild"
-  },
   "common": {
     "cancel": "Annuler",
     "loading": "Chargement…",
     "close": "Fermer",
     "save": "Enregistrer"
-  },
-  "gitRemoteCreate": {
-    "title": "Créer le dépôt distant",
-    "repoName": "Nom du dépôt",
-    "charsReplaced": "caractères non autorisés remplacés par « - »",
-    "visibility": "Visibilité",
-    "private": "Privé",
-    "public": "Public",
-    "publicWarning": "Public = indexable et clonable par n'importe qui, immédiatement. Vérifie le",
-    "publicWarningEnd": "et l'absence de secrets dans l'historique.",
-    "description": "Description",
-    "optional": "optionnelle",
-    "branchPushed": "Branche poussée",
-    "becomesDefault": "elle deviendra la branche par défaut du dépôt.",
-    "commitsWillLeave": "{count, plural, one {# commit partira} other {# commits partiront}} au premier push.",
-    "account": "Compte",
-    "unknown": "inconnu",
-    "creating": "Création…",
-    "createAndPush": "Créer et pousser"
   },
   "browserToggle": {
     "close": "Replier le navigateur",
@@ -1232,6 +1018,11 @@
     "countFailed": "{count} en échec",
     "countRetrying": "{count} en reprise",
     "countQueued": "{count} en attente",
+    "listener": {
+      "connecting": "Connexion en cours",
+      "online": "En ligne",
+      "error": "Non connectée"
+    },
     "disabled": "Désactivée",
     "handledBy": "Traité par {agent}",
     "ownedBy": "Appartient à {name}",
@@ -1357,7 +1148,9 @@
       "plugins": "Plugins"
     },
     "tab": {
-      "plugins": { "developer": "Mode développeur" },
+      "plugins": {
+        "developer": "Mode développeur"
+      },
       "instructions": {
         "preamble": "Préambule Timon",
         "global": "Instructions globales"
@@ -1366,7 +1159,7 @@
         "appearance": "Apparence",
         "language": "Langue",
         "notifications": "Notifications",
-        "voice": "Dictée vocale",
+        "voice": "Voix",
         "terminal": "Terminal"
       },
       "models": {
@@ -1427,12 +1220,14 @@
     "empty": "Aucun réglage ne correspond à « {query} ».",
     "count": "{count, plural, one {# résultat} other {# résultats}}",
     "tabKeywords": {
-      "plugins": { "developer": "mode développeur plugin non signé signature charger local confiance code developer unsigned" },
+      "plugins": {
+        "developer": "mode développeur plugin non signé signature charger local confiance code developer unsigned"
+      },
       "interface": {
         "appearance": "thème sombre clair mode couleurs palette apparence",
         "language": "langue locale français anglais english traduction",
         "notifications": "push alertes navigateur son badge",
-        "voice": "microphone micro voix dictée parole whisper gpt-live conversation",
+        "voice": "microphone micro voix dictée parole whisper gpt-live conversation appel appels",
         "terminal": "shell console pty police"
       },
       "models": {
@@ -1542,45 +1337,6 @@
     "backendDefault": "{backend} · modèle par défaut",
     "clear": "Retirer",
     "saveFailed": "Impossible d'enregistrer le modèle de secours"
-  },
-  "dreamsPage": {
-    "improve": "amélioration",
-    "opportunity": "opportunité",
-    "loadInstrError": "chargement des directives échoué",
-    "instrSaved": "directives enregistrées — prises en compte au prochain rêve",
-    "loadError": "chargement des rêves échoué",
-    "kept": "gardé",
-    "rejected": "rejeté",
-    "snoozed": "reporté",
-    "dreamStatus": "rêve {label}",
-    "dreamingToast": "Rêve en cours… (jusqu'à ~quelques min)",
-    "failed": "échec",
-    "dreamDone": "Rêve terminé : {improve, plural, one {# amélioration} other {# améliorations}} + {opportunity, plural, one {# opportunité} other {# opportunités}}",
-    "dreamingEnabled": "Dreaming activé — une passe tournera cette nuit",
-    "dreamingDisabled": "Dreaming désactivé (ex. vacances) — aucune passe nocturne",
-    "tabActive": "À revoir",
-    "tabAccepted": "Gardés",
-    "tabSnoozed": "Reportés",
-    "tabRejected": "Rejetés",
-    "toggleOnTitle": "Dreaming actif — clic pour désactiver (ex. vacances)",
-    "toggleOffTitle": "Dreaming désactivé — clic pour réactiver",
-    "dreamingOn": "Dreaming ON",
-    "dreamingOff": "Dreaming OFF",
-    "instructions": "Instructions",
-    "dreaming": "Rêve en cours…",
-    "dreamNow": "Rêver maintenant",
-    "instrHelp1": "Directives lues à chaque nuit — oriente le contenu des rêves (focus du moment, angles, ce qu'il faut éviter). Sections",
-    "instrHelp2": "Le format de sortie reste fixe.",
-    "saving": "Enregistrement…",
-    "activeHelp": "Pistes rêvées chaque nuit. Garde = à transformer en task toi-même (rien ne s'exécute tout seul). Reporte = le ressort dans 14 j. Rejette = il ne le reproposera plus.",
-    "noneActive": "Aucune piste à revoir. Le rêve tourne cette nuit (ou clique « Rêver maintenant »).",
-    "nothingHere": "Rien ici.",
-    "effort": "effort",
-    "conviction": "conviction",
-    "source": "source",
-    "keep": "Garder",
-    "snooze": "Reporter",
-    "reject": "Rejeter"
   },
   "llmDialog": {
     "missingModel": "Modèle manquant",
@@ -1810,7 +1566,11 @@
     "orgTitle": "Organisation",
     "orgHint": "Glissez un agent sur un autre pour changer son responsable. Glissez le lead d'un projet sur un workspace pour y déplacer le projet.",
     "orgActions": "Actions pour {name}",
-    "orgRootDrop": "Déposez ici pour remettre un agent sous son responsable par défaut", "mainSeatEmpty": "Aucun orchestrateur principal", "mainSeatEmptyHint": "Les agents sans responsable restent à la racine tant que personne n'occupe la place. Depuis un terminal : `timon agent set-main <name>`.", "mainSeatNoCandidate": "Aucun agent ne peut occuper la place : donnez le rôle d'orchestrateur à un agent sans projet.", "mainSeatSet": "Définir {name} comme orchestrateur principal"
+    "orgRootDrop": "Déposez ici pour remettre un agent sous son responsable par défaut",
+    "mainSeatEmpty": "Aucun orchestrateur principal",
+    "mainSeatEmptyHint": "Les agents sans responsable restent à la racine tant que personne n'occupe la place. Depuis un terminal : `timon agent set-main <name>`.",
+    "mainSeatNoCandidate": "Aucun agent ne peut occuper la place : donnez le rôle d'orchestrateur à un agent sans projet.",
+    "mainSeatSet": "Définir {name} comme orchestrateur principal"
   },
   "chatPage": {
     "allowSession": "Autoriser pour cette session",
@@ -1830,7 +1590,9 @@
       "taskBlocked": "Tâche bloquée",
       "taskReturn": "Suivi de tâche",
       "missionReturn": "Retour de mission",
-      "agentMessage": "Message d'agent"
+      "agentNote": "Note pour l'agent",
+      "agentMessage": "Message d'agent",
+      "welcomeRetry": "Nouvel essai après la limite d’utilisation"
     },
     "returnCard": {
       "details": "Détails",
@@ -1841,6 +1603,8 @@
       "inProgress": "En cours",
       "missionEnded": "Mission terminée",
       "missionFailed": "Mission en échec",
+      "needsDecision": "Décision attendue",
+      "noConclusion": "Arrêtée sans conclusion",
       "verdictPass": "Approuvée",
       "verdictChanges": "Corrections demandées",
       "verdictUnknown": "Sans verdict",
@@ -1864,11 +1628,11 @@
     "attachmentsUnsupported": "{backend} n’accepte pas de fichiers joints (images seulement). Retirez-les, ou passez sur un backend local.",
     "dropToAttach": "Déposez pour joindre",
     "slashPopupHelp": "Skills & commandes · ↑↓ naviguer · ⏎/⇥ insérer · échap fermer",
-    "imagesLostOnSwitch": "Les images jointes n'ont pas suivi la bascule — renvoie-les si besoin.",
-    "backendSwitched": "{from} n'a plus de quota — conversation reprise sur {backend}, ton message est parti dessus.{lost}",
+    "imagesLostOnSwitch": "Les images jointes n'ont pas suivi la bascule — renvoyez-les si besoin.",
+    "backendSwitched": "{from} n'a plus de quota — conversation reprise sur {backend}, votre message est parti dessus.{lost}",
     "theBackend": "le backend",
     "reopensAt": "réouverture vers {time}",
-    "quotaExhausted": "{backend} n'a plus de quota{when}. Ton message part dès la reprise.",
+    "quotaExhausted": "{backend} n'a plus de quota{when}. Votre message part dès la reprise.",
     "untitled": "(sans titre)",
     "copyFailed": "Copie impossible (presse-papier refusé par le navigateur)",
     "copied": "Copié",
@@ -1892,13 +1656,13 @@
     "turnCutByRestart": "tour interrompu : Timon a redémarré",
     "conversationResumable": "la conversation reste reprenable — le prochain message repart avec le contexte",
     "hardStop": "ARRÊT DÉFINITIF : ce backend ne sait pas reprendre sa session, le prochain message repartira de zéro",
-    "spawnFailedMissing": "Le CLI {backend} n'a pas pu démarrer : la commande `{binary}` est introuvable sur cette machine. Installe-la, ou indique son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
-    "spawnFailedNotExecutable": "Le CLI {backend} n'a pas pu démarrer : `{binary}` existe mais n'est pas exécutable. Corrige ses permissions, ou indique une autre copie à Timon avec `host.binaries.{binary}` dans la configuration.",
-    "spawnFailedUnknown": "Le CLI {backend} n'a pas pu démarrer : impossible de lancer `{binary}`. Vérifie qu'il est installé, ou indique son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
-    "spawnFailedCwdMissing": "La mission n'a pas pu démarrer : son dossier de travail {cwd} n'existe pas sur cette machine. Restaure le dossier, ou change le dossier de l'agent ou de son projet.",
-    "spawnFailedTaskWorktreeGone": "La mission n'a pas pu démarrer : sa tâche est terminée et Timon a nettoyé sa copie de travail {cwd}. Envoie un nouveau travail à l'orchestrateur, ou ouvre une nouvelle tâche ; Timon ne la recréera pas.",
-    "spawnFailedCwdDenied": "La mission n'a pas pu démarrer : Timon n'a pas le droit d'ouvrir son dossier de travail {cwd}. Donne à Timon l'accès à ce dossier, ou change le dossier de l'agent ou de son projet.",
-    "spawnFailedCwdNotDirectory": "La mission n'a pas pu démarrer : son dossier de travail {cwd} est un fichier, pas un dossier. Change le dossier de l'agent ou de son projet.",
+    "spawnFailedMissing": "Le CLI {backend} n'a pas pu démarrer : la commande `{binary}` est introuvable sur cette machine. Installez-la, ou indiquez son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
+    "spawnFailedNotExecutable": "Le CLI {backend} n'a pas pu démarrer : `{binary}` existe mais n'est pas exécutable. Corrigez ses permissions, ou indiquez une autre copie à Timon avec `host.binaries.{binary}` dans la configuration.",
+    "spawnFailedUnknown": "Le CLI {backend} n'a pas pu démarrer : impossible de lancer `{binary}`. Vérifiez qu'il est installé, ou indiquez son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
+    "spawnFailedCwdMissing": "La mission n'a pas pu démarrer : son dossier de travail {cwd} n'existe pas sur cette machine. Restaurez le dossier, ou changez le dossier de l'agent ou de son projet.",
+    "spawnFailedTaskWorktreeGone": "La mission n'a pas pu démarrer : sa tâche est terminée et Timon a nettoyé sa copie de travail {cwd}. Envoyez un nouveau travail à l'orchestrateur, ou ouvrez une nouvelle tâche ; Timon ne la recréera pas.",
+    "spawnFailedCwdDenied": "La mission n'a pas pu démarrer : Timon n'a pas le droit d'ouvrir son dossier de travail {cwd}. Donnez à Timon l'accès à ce dossier, ou changez le dossier de l'agent ou de son projet.",
+    "spawnFailedCwdNotDirectory": "La mission n'a pas pu démarrer : son dossier de travail {cwd} est un fichier, pas un dossier. Changez le dossier de l'agent ou de son projet.",
     "fenceRefusedTimonHome": "{stage, select, launch {Mission non lancée : la} other {La}} clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}, dont sa CLI {backend} a besoin. C’est un défaut de Timon, pas de votre configuration : signalez-le. Contournement : passez l’isolation des missions sur Désactivé dans {settingsPath}, puis relancez la mission.",
     "fenceRefusedTimonHomeKept": "La clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}. C’est voulu : la clôture tient toujours les fichiers de Timon (sa configuration, ses secrets et ses jetons) hors de portée des missions ; rien n’est à changer.",
     "fenceRefusedGrantable": "{stage, select, launch {Mission non lancée : la} other {La}} clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}, dont sa CLI {backend} a besoin. Pour l’autoriser, ajoutez le dossier aux exceptions en écriture de cet agent dans {settingsPath} ; cela vaut dès la mission suivante.",
@@ -1907,7 +1671,7 @@
     "fenceRefusedProtectedUnguarded": "{stage, select, launch {Mission non lancée : la} other {La}} clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}, dont sa CLI {backend} a besoin. Même en accès complet, la clôture tient ce dossier hors de portée des missions (un autre home de Timon, ou un chemin listé dans host.isolation.deny) ; voir {settingsPath}.",
     "fenceSuspectedUnguarded": "La CLI {backend} s’est arrêtée sur « {said} » sans nommer de chemin. Cette mission tourne en accès complet : la clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne tient hors de sa portée que les fichiers de Timon, ce qui n’est la cause que si la commande y a touché. Passer l’isolation des missions sur Désactivé dans {settingsPath} lève aussi cette protection.",
     "fenceSuspected": "La CLI {backend} s’est arrêtée sur « {said} » sans nommer de chemin. Cette mission tourne dans la clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}), qui l’a peut-être refusé : ajoutez le dossier dont l’agent a besoin à ses dossiers supplémentaires, sur la page de l’agent, ou voyez l’isolation des missions dans {settingsPath}.",
-    "backendFailed": "Le backend {backend} s'est arrêté sans répondre (code de sortie {code}). Vérifie qu'il est connecté et autorisé à tourner sur cette machine.",
+    "backendFailed": "Le backend {backend} s'est arrêté sans répondre (code de sortie {code}). Vérifiez qu'il est connecté et autorisé à tourner sur cette machine.",
     "backendFailedDetail": "Ses derniers mots : {detail}",
     "backendFailedMission": "Mission {missionId}",
     "backendFailedSession": "Mission {missionId} · session {sessionId}",
@@ -1917,7 +1681,7 @@
     "noPriorContext": "aucun contexte antérieur à transmettre",
     "contextTailOnly": "résumé impossible — seule la FIN du transcript a traversé{reason}",
     "backendNotice": "backend {from}{target} — {ctx}",
-    "backendSwitchFailed": "Le passage de {from} à {target} a échoué : {reason}. La conversation reste sur {from}, tu peux réessayer.",
+    "backendSwitchFailed": "Le passage de {from} à {target} a échoué : {reason}. La conversation reste sur {from}, vous pouvez réessayer.",
     "modelNotApplied": "{backend} n'a pas pris le modèle {model} : {reason}. Cette mission tourne sur {active}.",
     "modelNotAppliedDefault": "{backend} n'a pas pris le modèle {model} : {reason}. Cette mission tourne sur le modèle par défaut de l'agent.",
     "effortNotApplied": "{backend} n'a pas pris le niveau de réflexion {effort} : {reason}. Le niveau par défaut du modèle s'applique.",
@@ -1957,7 +1721,7 @@
     "steerUnavailableQueued": "cet agent ne peut pas être réorienté pour l'instant — message mis en file pour la fin du tour",
     "messageQueuedInline": "message en attente — il partira à la fin du tour en cours",
     "voiceDictationUnavailable": "La dictée vocale n'est pas disponible dans ce navigateur.",
-    "voiceDictationDesktopUnavailable": "La dict\u00e9e vocale n'est pas disponible dans cette application desktop : mettez Timon \u00e0 jour, ou cet ordinateur n'est pas pris en charge. Elle fonctionne quand Timon est ouvert dans Chrome ou Edge.",
+    "voiceDictationDesktopUnavailable": "La dictée vocale n'est pas disponible dans cette application desktop : mettez Timon à jour, ou cet ordinateur n'est pas pris en charge. Elle fonctionne quand Timon est ouvert dans Chrome ou Edge.",
     "dictationUnavailable": "Dictée indisponible : {error}",
     "messagePlaceholder": "Message {name}…",
     "stopDictation": "Arrêter la dictée",
@@ -1970,7 +1734,7 @@
     "interruptTurn": "Interrompre le tour",
     "agentHasOneQuestion": "L'agent a une question :",
     "agentHasQuestions": "L'agent a quelques questions :",
-    "yourAnswer": "Ta réponse…",
+    "yourAnswer": "Votre réponse…",
     "askActorAgent": "Agent",
     "askActorUser": "Vous",
     "askTab": "Question {n}",
@@ -1979,13 +1743,13 @@
     "permExpiresIn": "Expire dans {time}",
     "permExpiring": "Expiration…",
     "permExpiresHint": "Mission autonome : sans réponse d'ici là, l'agent continue sans elle.",
-    "askFreeTextLabel": "Tes propres mots",
-    "askFreeTextPlaceholder": "Ajoute une remarque, ou réponds avec tes propres mots…",
+    "askFreeTextLabel": "Vos propres mots",
+    "askFreeTextPlaceholder": "Ajoutez une remarque, ou répondez avec vos propres mots…",
     "askAnswered": "répondu",
     "askExpired": "expiré",
     "askCancelled": "annulé",
     "formNotDisplayable": "Formulaire non affichable — payload absent",
-    "formNotDisplayableBody": "{agentName} attend une réponse à un formulaire dont les questions ne sont pas parvenues jusqu'à cette carte. Rien ne t'est demandé tant qu'elles ne sont pas là.",
+    "formNotDisplayableBody": "{agentName} attend une réponse à un formulaire dont les questions ne sont pas parvenues jusqu'à cette carte. Rien ne vous est demandé tant qu'elles ne sont pas là.",
     "recovering": "Récupération…",
     "retryLoad": "Réessayer de charger",
     "reAskAgent": "Redemander à l'agent",
@@ -2095,11 +1859,9 @@
     "openRootInExplorer": "Ouvrir la racine dans l'explorateur système",
     "revealNoDesktop": "Ce fichier est sur l'ordinateur qui fait tourner le démon Timon, et celui-ci n'a pas de session de bureau où l'afficher. Ouvrez-le depuis l'application de bureau Timon sur cet ordinateur.",
     "refreshFiles": "Rafraîchir les fichiers",
-    "cannotOpen": "impossible d'ouvrir {path}",
     "dirtyWorkingTreeConfirm": "Working tree non-propre ({count, plural, one {# fichier} other {# fichiers}}). Switcher quand même vers \"{branch}\" ?",
     "checkoutFailed": "checkout échoué",
     "refresh": "Rafraîchir",
-    "clean": "Propre",
     "occupiedByWorktree": "occupée par un worktree",
     "currentBranch": "branche courante",
     "openInSystemExplorer": "Ouvrir dans l'explorateur système — {name}",
@@ -2116,10 +1878,6 @@
       "pathCopied": "Chemin copié",
       "pathCopyFailed": "Copie du chemin impossible (presse-papiers refusé par le navigateur)"
     },
-    "less": "moins",
-    "attachedClickToDetach": "Attaché — clic pour détacher",
-    "clickToAttach": "Clic pour attacher à l'agent",
-    "availableNatively": "Chargé nativement par les agents Claude Code seulement, pas par les autres backends comme Codex (non attachable)",
     "stepIndex": "étape {n}",
     "editAgent": "Modifier {name}",
     "thinkingLabel": "Réflexion",
@@ -2132,6 +1890,7 @@
     "originMissionReturn": "retour de mission",
     "originDispatcher": "brief de task",
     "originFork": "fork",
+    "originChannel": "messagerie",
     "originSystem": "système",
     "handover": {
       "titleRecovery": "Session native indisponible",
@@ -2144,7 +1903,7 @@
       "titleFallback": "Repli automatique",
       "fallbackExplained": "Le backend précédent n'avait plus de quota — la conversation a continué sur celui-ci, contexte conservé.",
       "fallbackRepointed": "Le backend précédent n'avait plus de quota — la conversation s'est arrêtée et continuera sur celui-ci.",
-      "contextPending": "Arrêtée, pas relancée : la conversation enregistrée passe à ce backend avec ton prochain message ici",
+      "contextPending": "Arrêtée, pas relancée : la conversation enregistrée passe à ce backend avec votre prochain message ici",
       "defaultModel": "modèle par défaut",
       "effectApplied": "Actif immédiatement",
       "effectQueued": "Appliqué à la fin du tour en cours",
@@ -2308,8 +2067,6 @@
     "deactivate": "Désactiver",
     "restore": "Restaurer",
     "switch": "Basculer quand même",
-    "convert": "Convertir",
-    "renew": "Renouveler",
     "detach": "Détacher",
     "cut": "Couper quand même",
     "discardChanges": "Abandonner les modifications non enregistrées ?",
@@ -2469,6 +2226,7 @@
     "permissionsSelfBadge": "Gère ses permissions lui-même",
     "permissionsSelfBadgeHint": "Cet agent décide seul de ses tool uses : c'est le bac à sable de sa propre configuration qui s'applique, et TIMON n'affiche aucune carte Allow/Deny pour lui.",
     "permissionModeLabel": "Mode de permission",
+    "permissionHintFree": "Avec un modèle gratuit d’OpenCode, Timon demande votre accord avant chaque commande. Le mode sans garde-fous les autorise sans confirmation.",
     "permissionModeIgnored": "Ce mode est ignoré : le backend applique sa propre configuration de permissions. Pour opencode, modifiez la clé permission de son fichier opencode.json.",
     "permissionModeRunsAsPlan": "Ce backend ne sait pas exécuter {mode} : l'agent tourne en plan (lecture seule). Choisissez l'un des modes qu'il prend en charge.",
     "permissionModeRunsAsAcceptEdits": "Ce backend n'a pas de juge à lui : l'agent tourne en Accepter les modifs.",
@@ -2478,9 +2236,6 @@
   "route": {
     "unknown": "Aucune page n'est enregistrée pour {path}.",
     "loading": "Chargement des plugins…",
-    "pluginOff": "Ce plugin est éteint.",
-    "pluginOffHint": "Réactivez-le depuis Marketplace pour utiliser {path}.",
-    "openPlugins": "Ouvrir Marketplace",
     "forbiddenTitle": "Accès refusé",
     "forbidden": "Vous n'avez pas la permission de voir cette page."
   },
@@ -2500,22 +2255,13 @@
     "close": "Fermer"
   },
   "widgetCatalog": {
-    "jobs": {"title": "Chantiers", "description": "Les chantiers Kanban qui atterrissent par une pull request, rangés par ce qu'ils attendent : état, contrôles, et aperçu du diff avant le push."},
-    "botsRail": {
-      "title": "TIMs",
-      "description": "Vos TIMs et agents de projet, regroupés par équipe et par projet : choisissez-en un pour ouvrir son chat."
+    "jobs": {
+      "title": "Chantiers",
+      "description": "Les chantiers Kanban qui atterrissent par une pull request, rangés par ce qu'ils attendent : état, contrôles, et aperçu du diff avant le push."
     },
     "clock": {
       "title": "Horloge",
       "description": "L'heure et la date."
-    },
-    "dreams": {
-      "title": "Rêves",
-      "description": "Ce que les agents ont imaginé pendant la nuit : améliorations et opportunités à valider."
-    },
-    "vault": {
-      "title": "Graphe du vault",
-      "description": "Les notes de votre vault de connaissances et leurs liens, sous forme de graphe."
     },
     "recentMissions": {
       "title": "Missions récentes",
@@ -2546,14 +2292,6 @@
       "tab": "PR",
       "description": "Les pull requests ouvertes sur le dépôt d'un projet, leur diff et le brief de leur relecture."
     },
-    "workflowRuns": {
-      "title": "Exécutions de workflows",
-      "description": "Les dernières exécutions de vos workflows et leur issue."
-    },
-    "projects": {
-      "title": "Aperçu des projets",
-      "description": "Vos projets ; un clic ouvre le projet dans Agents."
-    },
     "workingAgents": {
       "title": "Agents au travail",
       "description": "Vos agents au travail, les épinglés en tête ; un clic ouvre le chat de l'agent. Options : tous les agents, orchestrateurs seuls, regroupés par projet."
@@ -2570,69 +2308,17 @@
       "title": "Injections des agents",
       "description": "Tout ce que Timon remet à un agent à son démarrage (règles, mémoire, skills), pour comprendre celui qui dérive."
     },
-    "bell": {
-      "title": "Cloche de notifications",
-      "description": "Une cloche avec le nombre de notifications actives ; la liste s'ouvre au clic."
-    },
-    "newAgentChat": {
-      "title": "Nouveau chat d'agent",
-      "description": "Une carte vierge pour créer la carte de chat d'un agent de plus."
-    },
-    "agentChat": {
-      "title": "Chat d'agent",
-      "description": "Discutez avec {agent} depuis le cockpit ; ajoutez d'autres avatars d'agents en haut pour passer de l'un à l'autre."
-    },
     "missionsList": {
       "title": "Liste des missions",
       "description": "Les missions de l'agent ouvert dans le chat : en choisir une, en démarrer une ou en arrêter une."
-    },
-    "files": {
-      "title": "Fichiers",
-      "description": "Parcourir et modifier les fichiers du dossier de travail du projet."
-    },
-    "gitBranches": {
-      "title": "Branches",
-      "description": "L’arbre de travail et les branches du dépôt : voir les changements, changer de branche."
-    },
-    "gitGraph": {
-      "title": "Graphe",
-      "description": "Le graphe des commits du dépôt, avec ses branches et ses worktrees."
-    },
-    "gitPublish": {
-      "title": "Publier",
-      "description": "Où en est la publication du dépôt : remote, commits à pousser, push et fetch."
     },
     "agentTasks": {
       "title": "Liste de tâches de l'agent",
       "description": "La checklist que l'agent tient pour la mission en cours."
     },
-    "videoFactory": {
-      "title": "Production vidéo",
-      "description": "L'avancement de chaque job vidéo dans son étape en cours."
-    },
-    "docker": {
-      "title": "Conteneurs Docker",
-      "description": "Si la stack du projet tourne, sur quelle URL locale, et quel service est tombé ; la démarrer, redémarrer ou arrêter."
-    },
-    "timonDaemon": {
-      "title": "Daemon Timon",
-      "description": "L'état de Timon lui-même, pour le projet timon."
-    },
     "missionDetails": {
       "title": "Détails de la mission",
       "description": "La mission ouverte dans le chat : son état, son modèle et son coût."
-    },
-    "agentSkills": {
-      "title": "Skills de l'agent",
-      "description": "Les skills de l'agent ouvert dans le chat, à activer ou désactiver."
-    },
-    "mcpServers": {
-      "title": "Serveurs MCP",
-      "description": "Les serveurs MCP de l'agent ouvert dans le chat, à activer ou désactiver."
-    },
-    "trace": {
-      "title": "Trace de la mission",
-      "description": "La trace pas à pas de la mission ouverte dans le chat : ses tours et appels d'outils."
     }
   },
   "widgets": {
@@ -2654,7 +2340,14 @@
       "noMatch": "Aucun widget ne correspond.",
       "empty": "Tous les widgets sont déjà à l'écran.",
       "pages": "Pages",
-      "page": {"all": "Tous", "cockpit": "Cockpit", "chat": "Chat", "agents": "Agents", "sidebars": "Barres latérales", "topbar": "Barre du haut"},
+      "page": {
+        "all": "Tous",
+        "cockpit": "Cockpit",
+        "chat": "Chat",
+        "agents": "Agents",
+        "sidebars": "Barres latérales",
+        "topbar": "Barre du haut"
+      },
       "origin": "{surface} · {plugin}"
     },
     "surface": {
@@ -2683,7 +2376,6 @@
     "transparent": "Fond transparent",
     "untitled": "Masquer le titre",
     "detach": "Détacher l’onglet",
-    "manage": "Gérer",
     "tabs": "Widgets",
     "insert": "Insérer ici",
     "append": "Ajouter en dessous",
@@ -2783,6 +2475,7 @@
       "addApart": "+ Une autre valeur pour un projet, un agent ou un plugin",
       "delete": "Supprimer ce secret",
       "close": "Fermer",
+      "expand": "Ouvrir en grand",
       "search": "Rechercher",
       "pick": "Choisissez un secret pour voir qui peut l’utiliser."
     },
@@ -3067,7 +2760,10 @@
     "timelineLabel": "Étapes d'injection, dans l'ordre d'envoi",
     "pickStep": "Choisis une étape pour la lire.",
     "total": "Total",
-    "view": { "rendered": "Rendu", "source": "Source" },
+    "view": {
+      "rendered": "Rendu",
+      "source": "Source"
+    },
     "origin": {
       "timon": "timon",
       "user": "toi",
@@ -3081,7 +2777,10 @@
     "cancel": "Annuler",
     "editor": "Modifier cette injection",
     "freshConversation": "L’agent repartira d’une nouvelle conversation à sa prochaine mission : l’ancienne contenait encore cette règle ({agents}).",
-    "skillMode": { "include": "catalogue", "import": "importé" },
+    "skillMode": {
+      "include": "catalogue",
+      "import": "importé"
+    },
     "skillVia": {
       "global": "tous les agents",
       "project": "projet",
@@ -3244,26 +2943,26 @@
     "logsFolderHint": "Un fichier par jour pour le daemon et l’application, gardé 14 jours par défaut (réglage « Log retention »). Les lignes les plus récentes sont à la fin de chaque fichier."
   },
   "desktopUninstall": {
-  "category": "Application de bureau",
-  "title": "Désinstaller Timon",
-  "description": "Arrête les agents, workflows et navigateurs sur cet ordinateur, retire le service et désactive le lancement automatique. Les PWA connectées à cette instance seront déconnectées.",
-  "dataPath": "Dossier des données de cette installation",
-  "dataChoice": "Que faire de vos données ?",
-  "keep": "Conserver mes données (recommandé)",
-  "keepDescription": "Gardez agents, conversations, réglages, identifiants et profils navigateur pour une réinstallation. Les copies du programme utilisées par le service seront retirées.",
-  "delete": "Tout supprimer",
-  "deleteDescription": "Efface définitivement tout le contenu du dossier Timon affiché ci-dessus, notamment agents, conversations, réglages, secrets, cookies et profils navigateur. Cette action est irréversible.",
-  "external": "Les dossiers de projets et les configurations externes (Claude, Codex, etc.) situés en dehors du dossier Timon sont conservés. Les liens symboliques vers des dossiers externes ne sont pas suivis.",
-  "confirmation": "Saisissez SUPPRIMER pour autoriser l’effacement définitif.",
-  "finish": {
-    "mac": "Une fois Timon fermé et le nettoyage terminé, déplacez Timon.app dans la corbeille depuis le Finder.",
-    "windows": "Une fois le nettoyage terminé, retirez Timon depuis les paramètres Applications de Windows.",
-    "appimage": "Une fois le nettoyage terminé, supprimez le fichier AppImage.",
-    "linux": "Une fois le nettoyage terminé, retirez le paquet Timon avec le gestionnaire de logiciels de votre distribution."
+    "category": "Application de bureau",
+    "title": "Désinstaller Timon",
+    "description": "Arrête les agents, workflows et navigateurs sur cet ordinateur, retire le service et désactive le lancement automatique. Les PWA connectées à cette instance seront déconnectées.",
+    "dataPath": "Dossier des données de cette installation",
+    "dataChoice": "Que faire de vos données ?",
+    "keep": "Conserver mes données (recommandé)",
+    "keepDescription": "Gardez agents, conversations, réglages, identifiants et profils navigateur pour une réinstallation. Les copies du programme utilisées par le service seront retirées.",
+    "delete": "Tout supprimer",
+    "deleteDescription": "Efface définitivement tout le contenu du dossier Timon affiché ci-dessus, notamment agents, conversations, réglages, secrets, cookies et profils navigateur. Cette action est irréversible.",
+    "external": "Les dossiers de projets et les configurations externes (Claude, Codex, etc.) situés en dehors du dossier Timon sont conservés. Les liens symboliques vers des dossiers externes ne sont pas suivis.",
+    "confirmation": "Saisissez SUPPRIMER pour autoriser l’effacement définitif.",
+    "finish": {
+      "mac": "Une fois Timon fermé et le nettoyage terminé, déplacez Timon.app dans la corbeille depuis le Finder.",
+      "windows": "Une fois le nettoyage terminé, retirez Timon depuis les paramètres Applications de Windows.",
+      "appimage": "Une fois le nettoyage terminé, supprimez le fichier AppImage.",
+      "linux": "Une fois le nettoyage terminé, retirez le paquet Timon avec le gestionnaire de logiciels de votre distribution."
+    },
+    "action": "Désinstaller Timon…",
+    "busy": "Désinstallation en cours…"
   },
-  "action": "Désinstaller Timon…",
-  "busy": "Désinstallation en cours…"
-},
   "freeLicense": {
     "restrictedAccounts": "{count, plural, one {# compte supplémentaire suspendu} other {# comptes supplémentaires suspendus}}. Le premier superadmin actif conserve l’accès ; aucun compte ni aucune donnée n’a été supprimé.",
     "local_free": "Aucune licence n’est installée sur cette machine.",
@@ -3279,31 +2978,114 @@
     "transfer_pending": "Le jeton de la machine précédente n’a pas encore expiré. Patientez avant d’activer cette machine.",
     "transfer_pending_until": "Le jeton de la machine précédente n’a pas encore expiré : cette machine pourra s’activer à partir du {until}."
   },
-  "todoOutcomes": {
-    "fieldResolution": "issue",
-    "resolutionHint": "Chaque changement est annoncé à l’auteur sur son canal, avec la note publique. Clique l’issue active pour l’effacer.",
-    "resolutionClosesHint": "Cette issue ferme aussi l’idée. Elle est annoncée à l’auteur sur son canal, avec la note publique.",
-    "fieldDuplicateOf": "doublon de",
-    "duplicateOfInvalid": "Attendu : TIM-0001 ou SUG-0001.",
-    "fieldPublicNote": "note publique",
-    "publicNotePlaceholder": "Un mot pour l’auteur : ce qui change, ce qui manque…",
-    "publicNoteWarning": "Visible de l’auteur, là d’où vient l’idée. Garde le privé dans la description.",
-    "noteOnlyWarning": "La note sera enregistrée mais pas annoncée à l’auteur — pour le notifier, change l’issue en même temps.",
-    "resolution": {
-      "fixed": "Corrigée",
-      "declined": "Refusée",
-      "duplicate": "Doublon",
-      "needs_info": "Besoin d’infos",
-      "in_progress": "Prise en charge",
-      "planned": "Planifiée"
-    },
-    "save": "Enregistrer l’issue",
-    "saved": "Issue enregistrée",
-    "saveError": "Impossible d’enregistrer l’issue"
-  },
   "pullRequests": {
     "openDetail": "Ouvrir la pull request #{number} : {title}",
-    "detail": {"noDescription": "Aucune description.", "textCut": "Coupé ici : la suite est sur GitHub.", "more": {"timeline": "{count, plural, one {# entrée plus ancienne non affichée} other {# entrées plus anciennes non affichées}}", "threads": "{count, plural, one {# fil de plus sur GitHub} other {# fils de plus sur GitHub}}", "commits": "{count, plural, one {# commit de plus sur GitHub} other {# commits de plus sur GitHub}}", "files": "{count, plural, one {# fichier de plus sur GitHub} other {# fichiers de plus sur GitHub}}", "checks": "{count, plural, one {# check de plus sur GitHub} other {# checks de plus sur GitHub}}", "comments": "{count, plural, one {# réponse de plus sur GitHub} other {# réponses de plus sur GitHub}}", "people": "et {count} de plus"}, "reviewState": {"approved": "Approuvée", "changes_requested": "Modifications demandées", "commented": "Relue", "dismissed": "Écartée", "pending": "En attente"}, "hiddenComment": "Ce commentaire a été masqué sur GitHub.", "event": {"labeled": "a ajouté le label", "unlabeled": "a retiré le label", "forcePushed": "a réécrit la branche (force-push)", "compare": "Comparer les deux têtes sur GitHub"}, "reactions": "Réactions", "reaction": "{count, plural, one {# réaction {emoji}} other {# réactions {emoji}}}", "thread": {"resolved": "Résolu", "open": "Non résolu", "outdated": "Obsolète", "noFile": "Toute la pull request", "line": "ligne {line}"}, "threadsTitle": "Fils de revue", "threadsCount": "{open} non résolus sur {total}", "threadsError": "Les fils de revue n'ont pas pu être lus : {detail}", "noCommits": "Aucun commit.", "openCommit": "Ouvrir le commit sur GitHub", "checkLog": "Afficher la fin du log", "openCheck": "Ouvrir le check sur GitHub", "emptyLog": "Le log est vide.", "logCut": "Seule la fin du log est affichée.", "noChecks": "Aucun check sur cette pull request.", "checksUnreadable": "Le compte avec lequel Timon se connecte ne peut pas lire les checks de cette pull request (un jeton fine-grained ne le peut pas). Consultez-les sur GitHub.", "checksSummary": "{fail} en échec · {pending} en cours · {pass} réussis · {skipped} ignorés", "fileCut": "Le diff de ce fichier s'arrête ici : la suite est sur GitHub.", "noFiles": "Aucun fichier modifié.", "filesSummary": "{files, plural, one {# fichier modifié} other {# fichiers modifiés}}", "fileThreads": "{count, plural, one {# fil} other {# fils}}", "noPatch": "Pas de diff pour ce fichier (binaire, renommé, ou au-delà de la limite du diff).", "reviewers": "Relecteurs", "assignees": "Assignés", "labels": "Étiquettes", "milestone": "Jalon", "issues": "Issues qu'elle ferme", "job": "Chantier Timon", "refresh": "Relire depuis GitHub", "description": "La pull request telle que GitHub la montre : conversation, commits, checks et fichiers.", "state": {"open": "Ouverte", "draft": "Brouillon", "merged": "Fusionnée", "closed": "Fermée"}, "branches": "veut fusionner {commits, plural, one {# commit} other {# commits}} dans {base} depuis {head}", "opened": "ouverte", "actions": "Actions sur la pull request", "box": {"label": "État de fusion", "showChecks": "Voir les checks", "reading": "Lecture de la pull request sur GitHub…", "checks": {"none": "Aucun check", "unreadable": "Checks illisibles avec ce compte", "failed": "Des checks ont échoué", "pending": "Des checks sont en cours", "passed": "Tous les checks sont passés"}, "checksCount": "{pass, plural, one {# réussi} other {# réussis}} · {fail} en échec · {pending} en cours", "merge": {"ready": "Aucun conflit avec la branche de base", "conflict": "Cette branche est en conflit avec la branche de base", "behind": "Cette branche est en retard sur la branche de base", "blocked": "La fusion est bloquée par les règles de la branche de base", "draft": "Cette pull request est encore un brouillon", "unknown": "GitHub vérifie encore si elle peut être fusionnée", "merged": "Fusionnée", "closed": "Fermée sans fusion"}, "decision": {"approved": "Approuvée", "changes_requested": "Modifications demandées", "review_required": "Une relecture est requise"}}, "timonVerdict": "Timon : {verdict}", "retry": "Réessayer", "tab": {"conversation": "Conversation", "commits": "Commits", "checks": "Checks", "files": "Fichiers"}},
+    "detail": {
+      "noDescription": "Aucune description.",
+      "textCut": "Coupé ici : la suite est sur GitHub.",
+      "more": {
+        "timeline": "{count, plural, one {# entrée plus ancienne non affichée} other {# entrées plus anciennes non affichées}}",
+        "threads": "{count, plural, one {# fil de plus sur GitHub} other {# fils de plus sur GitHub}}",
+        "commits": "{count, plural, one {# commit de plus sur GitHub} other {# commits de plus sur GitHub}}",
+        "files": "{count, plural, one {# fichier de plus sur GitHub} other {# fichiers de plus sur GitHub}}",
+        "checks": "{count, plural, one {# check de plus sur GitHub} other {# checks de plus sur GitHub}}",
+        "comments": "{count, plural, one {# réponse de plus sur GitHub} other {# réponses de plus sur GitHub}}",
+        "people": "et {count} de plus"
+      },
+      "reviewState": {
+        "approved": "Approuvée",
+        "changes_requested": "Modifications demandées",
+        "commented": "Relue",
+        "dismissed": "Écartée",
+        "pending": "En attente"
+      },
+      "hiddenComment": "Ce commentaire a été masqué sur GitHub.",
+      "event": {
+        "labeled": "a ajouté le label",
+        "unlabeled": "a retiré le label",
+        "forcePushed": "a réécrit la branche (force-push)",
+        "compare": "Comparer les deux têtes sur GitHub"
+      },
+      "reactions": "Réactions",
+      "reaction": "{count, plural, one {# réaction {emoji}} other {# réactions {emoji}}}",
+      "thread": {
+        "resolved": "Résolu",
+        "open": "Non résolu",
+        "outdated": "Obsolète",
+        "noFile": "Toute la pull request",
+        "line": "ligne {line}"
+      },
+      "threadsTitle": "Fils de revue",
+      "threadsCount": "{open} non résolus sur {total}",
+      "threadsError": "Les fils de revue n'ont pas pu être lus : {detail}",
+      "noCommits": "Aucun commit.",
+      "openCommit": "Ouvrir le commit sur GitHub",
+      "checkLog": "Afficher la fin du log",
+      "openCheck": "Ouvrir le check sur GitHub",
+      "emptyLog": "Le log est vide.",
+      "logCut": "Seule la fin du log est affichée.",
+      "noChecks": "Aucun check sur cette pull request.",
+      "checksUnreadable": "Le compte avec lequel Timon se connecte ne peut pas lire les checks de cette pull request (un jeton fine-grained ne le peut pas). Consultez-les sur GitHub.",
+      "checksSummary": "{fail} en échec · {pending} en cours · {pass} réussis · {skipped} ignorés",
+      "fileCut": "Le diff de ce fichier s'arrête ici : la suite est sur GitHub.",
+      "noFiles": "Aucun fichier modifié.",
+      "filesSummary": "{files, plural, one {# fichier modifié} other {# fichiers modifiés}}",
+      "fileThreads": "{count, plural, one {# fil} other {# fils}}",
+      "noPatch": "Pas de diff pour ce fichier (binaire, renommé, ou au-delà de la limite du diff).",
+      "reviewers": "Relecteurs",
+      "assignees": "Assignés",
+      "labels": "Étiquettes",
+      "milestone": "Jalon",
+      "issues": "Issues qu'elle ferme",
+      "job": "Chantier Timon",
+      "refresh": "Relire depuis GitHub",
+      "description": "La pull request telle que GitHub la montre : conversation, commits, checks et fichiers.",
+      "state": {
+        "open": "Ouverte",
+        "draft": "Brouillon",
+        "merged": "Fusionnée",
+        "closed": "Fermée"
+      },
+      "branches": "veut fusionner {commits, plural, one {# commit} other {# commits}} dans {base} depuis {head}",
+      "opened": "ouverte",
+      "actions": "Actions sur la pull request",
+      "box": {
+        "label": "État de fusion",
+        "showChecks": "Voir les checks",
+        "reading": "Lecture de la pull request sur GitHub…",
+        "checks": {
+          "none": "Aucun check",
+          "unreadable": "Checks illisibles avec ce compte",
+          "failed": "Des checks ont échoué",
+          "pending": "Des checks sont en cours",
+          "passed": "Tous les checks sont passés"
+        },
+        "checksCount": "{pass, plural, one {# réussi} other {# réussis}} · {fail} en échec · {pending} en cours",
+        "merge": {
+          "ready": "Aucun conflit avec la branche de base",
+          "conflict": "Cette branche est en conflit avec la branche de base",
+          "behind": "Cette branche est en retard sur la branche de base",
+          "blocked": "La fusion est bloquée par les règles de la branche de base",
+          "draft": "Cette pull request est encore un brouillon",
+          "unknown": "GitHub vérifie encore si elle peut être fusionnée",
+          "merged": "Fusionnée",
+          "closed": "Fermée sans fusion"
+        },
+        "decision": {
+          "approved": "Approuvée",
+          "changes_requested": "Modifications demandées",
+          "review_required": "Une relecture est requise"
+        }
+      },
+      "timonVerdict": "Timon : {verdict}",
+      "retry": "Réessayer",
+      "tab": {
+        "conversation": "Conversation",
+        "commits": "Commits",
+        "checks": "Checks",
+        "files": "Fichiers"
+      }
+    },
     "proposeComment": "Proposer un commentaire…",
     "showJob": "Voir le chantier",
     "title": "Pull requests",
@@ -3366,10 +3148,17 @@
     "askContributor": "Demander au contributeur",
     "updateBranchError": "La mise à jour de la branche n’a pas pu être préparée",
     "askContributorError": "Le commentaire au contributeur n’a pas pu être préparé",
-    "blocked": {"branchBusy": "Une autre modification de cette branche est en préparation.", "reviewRunning": "Une relecture de cette pull request est déjà en cours."}
+    "blocked": {
+      "branchBusy": "Une autre modification de cette branche est en préparation.",
+      "reviewRunning": "Une relecture de cette pull request est déjà en cours."
+    }
   },
   "projectTodo": {
-    "origin": {"issue": "Issue {repo}#{number}", "external": "externe", "externalHint": "Écrit hors de Timon : à lire comme une donnée"},
+    "origin": {
+      "issue": "Issue {repo}#{number}",
+      "external": "externe",
+      "externalHint": "Écrit hors de Timon : à lire comme une donnée"
+    },
     "detail": {
       "title": "Idée #{id}",
       "titleLabel": "Titre",
@@ -3440,10 +3229,24 @@
     "emptyFilter": "Aucune idée de ce type",
     "clearFilter": "Afficher tous les types",
     "filterLanding": "Filtrer par pull request",
-    "landingFilter": {"open": "PR ouverte", "pending": "PR pas créée"},
+    "landingFilter": {
+      "open": "PR ouverte",
+      "pending": "PR pas créée"
+    },
     "emptyLandingFilter": "Aucune idée dans cet état",
     "clearAllFilters": "Afficher toutes les idées",
-    "landing": {"branch": "Branche", "pending": "PR pas créée", "open": "PR #{number}", "openNoNumber": "PR ouverte", "merged": "PR #{number} mergée", "mergedNoNumber": "Mergée", "closed": "PR #{number} fermée", "closedNoNumber": "Fermée", "openJob": "ouvrir l'aperçu du chantier", "notFound": "Ce chantier n'est plus listé."},
+    "landing": {
+      "branch": "Branche",
+      "pending": "PR pas créée",
+      "open": "PR #{number}",
+      "openNoNumber": "PR ouverte",
+      "merged": "PR #{number} mergée",
+      "mergedNoNumber": "Mergée",
+      "closed": "PR #{number} fermée",
+      "closedNoNumber": "Fermée",
+      "openJob": "ouvrir l'aperçu du chantier",
+      "notFound": "Ce chantier n'est plus listé."
+    },
     "truncated": "Les {shown} plus récentes sur {total}",
     "add": "Ajouter",
     "newIdea": "Nouvelle idée",
@@ -3497,10 +3300,8 @@
       "close": "Fermer"
     },
     "choice": {
-      "title": "Moteur de dictée",
-      "intro": "Le moteur qui dicte dans le chat et dans le mode vocal du cockpit, sur {machine}.",
+      "title": "Moteur",
       "auto": "Automatique",
-      "autoHint": "Le moteur de Timon d'abord ; dans un navigateur, la reconnaissance du navigateur avant tout plugin.",
       "webSpeech": "Navigateur (Web Speech)",
       "webSpeechHint": "La reconnaissance de votre navigateur. Chrome et Edge envoient la voix au service de leur éditeur.",
       "unavailableOption": "{engine} (indisponible)",
@@ -3520,52 +3321,52 @@
       "undeclared": "Inutilisé : son plugin ne dit pas où part votre voix."
     },
     "errors": {
-      "modelMissing": "La dict\u00e9e locale a besoin de son mod\u00e8le vocal : t\u00e9l\u00e9chargez-le dans {settingsPath}.",
-      "microphoneDenied": "Timon n'a pas le droit d'utiliser le micro. Autorisez-le dans les r\u00e9glages de confidentialit\u00e9 du syst\u00e8me, puis r\u00e9essayez.",
-      "microphoneLost": "Le micro a \u00e9t\u00e9 d\u00e9branch\u00e9 : la dict\u00e9e s'est arr\u00eat\u00e9e.",
-      "busy": "Dict\u00e9e arr\u00eat\u00e9e : elle a \u00e9t\u00e9 lanc\u00e9e dans une autre fen\u00eatre ou un autre panneau.",
-      "engineCrashed": "Le moteur de dict\u00e9e s'est arr\u00eat\u00e9 brusquement. Cliquez sur le micro pour recommencer.",
-      "engineUnavailable": "La dict\u00e9e locale n'est pas disponible sur cet ordinateur.",
-      "initFailed": "Le moteur de dict\u00e9e n'a pas pu d\u00e9marrer. R\u00e9essayez, ou supprimez puis ret\u00e9l\u00e9chargez le mod\u00e8le vocal dans {settingsPath}.",
+      "modelMissing": "La dictée locale a besoin de son modèle vocal : téléchargez-le dans {settingsPath}.",
+      "microphoneDenied": "Timon n'a pas le droit d'utiliser le micro. Autorisez-le dans les réglages de confidentialité du système, puis réessayez.",
+      "microphoneLost": "Le micro a été débranché : la dictée s'est arrêtée.",
+      "busy": "Dictée arrêtée : elle a été lancée dans une autre fenêtre ou un autre panneau.",
+      "engineCrashed": "Le moteur de dictée s'est arrêté brusquement. Cliquez sur le micro pour recommencer.",
+      "engineUnavailable": "La dictée locale n'est pas disponible sur cet ordinateur.",
+      "initFailed": "Le moteur de dictée n'a pas pu démarrer. Réessayez, ou supprimez puis retéléchargez le modèle vocal dans {settingsPath}.",
       "engineNotAllowed": "Ce moteur de dictée n'est pas autorisé. Autorisez-le dans {settingsPath}.",
       "engineUndeclared": "Ce moteur de dictée ne dit pas où part votre voix : Timon ne l'utilise pas."
     },
     "model": {
-      "consentTitle": "Dict\u00e9e locale",
-      "consentBody": "Un mod\u00e8le vocal de {size} sera t\u00e9l\u00e9charg\u00e9 une seule fois. Votre voix reste sur votre machine.",
+      "consentTitle": "Dictée locale",
+      "consentBody": "Un modèle vocal de {size} sera téléchargé une seule fois. Votre voix reste sur votre machine.",
       "consentBodyModel": "{model}, un modèle vocal de {size}, sera téléchargé une seule fois. Votre voix reste sur votre machine.",
-      "download": "T\u00e9l\u00e9charger",
+      "download": "Télécharger",
       "cancel": "Annuler",
       "pause": "Pause",
       "resume": "Reprendre",
-      "retry": "R\u00e9essayer",
+      "retry": "Réessayer",
       "close": "Fermer",
-      "loading": "Lecture de l'\u00e9tat du moteur de dict\u00e9e\u2026",
-      "unavailable": "La dict\u00e9e locale n'est pas disponible sur cet ordinateur.",
-      "progressLabel": "T\u00e9l\u00e9chargement du mod\u00e8le vocal",
-      "downloading": "T\u00e9l\u00e9chargement\u2026 {received} sur {total}",
-      "paused": "En pause \u00e0 {received} sur {total}",
-      "verifying": "V\u00e9rification des fichiers t\u00e9l\u00e9charg\u00e9s\u2026",
-      "ready": "Mod\u00e8le vocal t\u00e9l\u00e9charg\u00e9 ({size}). Cliquez sur le micro pour dicter.",
+      "loading": "Lecture de l'état du moteur de dictée…",
+      "unavailable": "La dictée locale n'est pas disponible sur cet ordinateur.",
+      "progressLabel": "Téléchargement du modèle vocal",
+      "downloading": "Téléchargement… {received} sur {total}",
+      "paused": "En pause à {received} sur {total}",
+      "verifying": "Vérification des fichiers téléchargés…",
+      "ready": "Modèle vocal téléchargé ({size}). Cliquez sur le micro pour dicter.",
       "errors": {
-        "network": "Le t\u00e9l\u00e9chargement a \u00e9chou\u00e9 : pas de connexion. V\u00e9rifiez le r\u00e9seau et r\u00e9essayez.",
-        "http": "Le serveur de t\u00e9l\u00e9chargement a refus\u00e9 la requ\u00eate. R\u00e9essayez plus tard.",
-        "stalled": "Le t\u00e9l\u00e9chargement est bloqu\u00e9. R\u00e9essayez pour le reprendre.",
-        "integrity": "Les fichiers t\u00e9l\u00e9charg\u00e9s sont endommag\u00e9s. R\u00e9essayez pour les ret\u00e9l\u00e9charger.",
-        "diskFull": "Espace disque insuffisant : le mod\u00e8le occupe {size}. Lib\u00e9rez de la place et r\u00e9essayez.",
-        "io": "Le mod\u00e8le n'a pas pu \u00eatre \u00e9crit sur le disque. R\u00e9essayez."
+        "network": "Le téléchargement a échoué : pas de connexion. Vérifiez le réseau et réessayez.",
+        "http": "Le serveur de téléchargement a refusé la requête. Réessayez plus tard.",
+        "stalled": "Le téléchargement est bloqué. Réessayez pour le reprendre.",
+        "integrity": "Les fichiers téléchargés sont endommagés. Réessayez pour les retélécharger.",
+        "diskFull": "Espace disque insuffisant : le modèle occupe {size}. Libérez de la place et réessayez.",
+        "io": "Le modèle n'a pas pu être écrit sur le disque. Réessayez."
       }
     },
     "settings": {
-      "title": "Dict\u00e9e locale (application desktop)",
-      "description": "Dans l'application desktop, la dict\u00e9e tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un mod\u00e8le vocal de {size}, t\u00e9l\u00e9charg\u00e9 une seule fois.",
-      "descriptionNoSize": "Dans l'application desktop, la dict\u00e9e tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un mod\u00e8le vocal, t\u00e9l\u00e9charg\u00e9 une seule fois.",
-      "notDownloaded": "Le mod\u00e8le vocal n'est pas t\u00e9l\u00e9charg\u00e9.",
-      "delete": "Supprimer le mod\u00e8le vocal"
+      "models": "Modèles",
+      "manage": "Gérer",
+      "description": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal de {size}, téléchargé une seule fois.",
+      "descriptionNoSize": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal, téléchargé une seule fois.",
+      "notDownloaded": "Le modèle vocal n'est pas téléchargé.",
+      "delete": "Supprimer le modèle vocal"
     },
     "voice": {
-      "intro": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Les modèles vocaux sont téléchargés une seule fois et restent sur cet ordinateur.",
-      "language": "Langue de dictée",
+      "language": "Langue",
       "auto": "Auto",
       "languageHint": "La dictée se fait en {language}. Le modèle qui la connaît le mieux est utilisé dès qu'il est installé.",
       "languageAutoHint": "Auto laisse le modèle deviner la langue ; il peut passer à l'anglais sur une phrase courte.",
@@ -3656,15 +3457,13 @@
     "hint": "La langue du système suit celle de votre navigateur ou de votre ordinateur. La changer recharge la page."
   },
   "voiceSettings": {
-    "title": "Dict\u00e9e vocale",
-    "graceHint": "La dict\u00e9e traverse les h\u00e9sitations : elle se termine d'elle-m\u00eame apr\u00e8s {seconds} secondes de silence, ou d\u00e8s que vous l'arr\u00eatez.",
-    "pushToTalk": "Maintenir une touche pour parler",
-    "pushToTalkDescription": "La dict\u00e9e s'ouvre tant que la touche est maintenue et se ferme d\u00e8s qu'elle est rel\u00e2ch\u00e9e. Sans ce mode, le bouton micro fait la bascule.",
-    "key": "Touche",
-    "keyDescription": "Appuyez sur la touche \u00e0 maintenir. \u00c9chap annule. Les touches qui \u00e9crivent sont refus\u00e9es \u2014 elles casseraient la saisie d'un message.",
+    "title": "Dictée",
+    "pushToTalk": "Maintenir une touche",
+    "pushToTalkDescription": "La dictée s'ouvre tant que la touche est maintenue et se ferme dès qu'elle est relâchée. Sans ce mode, le bouton micro fait la bascule.",
+    "keyDescription": "Appuyez sur la touche à maintenir. Échap annule. Les touches qui écrivent sont refusées — elles casseraient la saisie d'un message.",
     "changeKey": "Changer la touche",
-    "capturing": "Appuyez sur une touche\u2026",
-    "keyRefused": "{key} ne peut pas \u00eatre utilis\u00e9e : cette touche \u00e9crit ou pilote la page."
+    "capturing": "Appuyez sur une touche…",
+    "keyRefused": "{key} ne peut pas être utilisée : cette touche écrit ou pilote la page."
   },
   "backendsSettings": {
     "thinking": {
@@ -3761,6 +3560,7 @@
       "ok": "Le point d'accès répond et accepte la clé.",
       "okModels": "Le point d'accès répond et accepte la clé — {count} modèles trouvés.",
       "keyRefused": "Le point d'accès répond, mais refuse la clé (HTTP {status}).",
+      "managementKey": "C'est une clé de gestion : elle ne sert qu'à gérer d'autres clés et ne peut pas faire tourner un modèle. Créez une clé d'API ordinaire et utilisez-la.",
       "unreachable": "Aucune réponse à cette adresse.",
       "unexpected": "Le point d'accès répond HTTP {status} à la liste des modèles : la clé n'a pas pu être vérifiée.",
       "noListing": "L'endpoint répond mais n'énumère aucun modèle à cette adresse — saisissez-les vous-même ci-dessous."
@@ -3799,103 +3599,18 @@
       "tasks": "Tasks en attente"
     }
   },
-  "gptLiveSettings": {
-    "title": "Conversation GPT-Live",
-    "description": "Parlez \u00e0 une mission \u00e0 voix haute, avec des tours de parole naturels et la possibilit\u00e9 de couper. OpenAI GPT-Live porte la voix ; l'agent de la mission fait toujours le travail et \u00e9crit sa r\u00e9ponse dans le chat.",
-    "enable": "Activer le mode conversation",
-    "enableDescription": "Ajoute un bouton conversation à côté du micro dans le chat. Expérimental : passe par votre connexion ChatGPT dans Codex, dans les limites de votre abonnement.",
-    "toggleFailed": "Le r\u00e9glage n'a pas pu \u00eatre modifi\u00e9.",
-    "pace": "Débit de la voix",
-    "paceCalm": "Calme",
-    "paceNormal": "Normal",
-    "paceFast": "Rapide",
-    "codexChecking": "Vérification de Codex…",
-    "codexUnavailable": "L’état de Codex n’a pas pu être lu.",
-    "codexCliMissing": "Le CLI Codex n’est pas installé sur cet ordinateur.",
-    "codexCliOutdated": "Codex {version} est trop ancien : passez à la version {required} ou plus récente.",
-    "codexNoAccount": "Vous n’avez aucun compte Codex utilisable.",
-    "codexSignedOut": "Codex n’est pas connecté avec ChatGPT.",
-    "codexReady": "Prêt : votre connexion ChatGPT est utilisée (Codex {version})."
-  },
-  "gptLive": {
-    "start": "D\u00e9marrer une conversation vocale (GPT-Live)",
+  "voiceCall": {
+    "start": "Démarrer une conversation vocale",
     "stop": "Terminer la conversation vocale",
-    "connecting": "Connexion de la conversation vocale\u2026",
+    "connecting": "Connexion de la conversation vocale…",
     "live": "Conversation vocale en cours",
-    "errorMic": "L'acc\u00e8s au micro a \u00e9t\u00e9 refus\u00e9.",
-    "errorGeneric": "La conversation vocale n'a pas pu d\u00e9marrer : {detail}",
-    "errorDropped": "La conversation vocale a \u00e9t\u00e9 interrompue.",
-    "mediaTitle": "Conversation vocale Timon",
-    "silent": "La voix ne sort pas sur cet appareil.",
-    "hear": "Toucher pour entendre la voix",
-    "voiceTag": "voix",
-    "voiceUserHint": "Dit pendant une conversation GPT-Live (transcription)",
-    "voiceAgentHint": "Dit \u00e0 voix haute par GPT-Live"
-  },
-  "routinesPage": {
-    "edit": "Modifier la routine",
-    "new": "Nouvelle routine",
-    "close": "Fermer",
-    "name": "Nom *",
-    "namePlaceholder": "Sauvegarde quotidienne, audit hebdomadaire…",
-    "prompt": "Prompt / description de la task *",
-    "promptPlaceholder": "Ce que l'agent doit faire à chaque passage",
-    "agent": "Agent *",
-    "taskType": "Type de task",
-    "project": "Projet (slug, facultatif)",
-    "enabled": "Active",
-    "strictAgent": "Seul cet agent exécute ses tâches",
-    "strictAgentHint": "Ses tâches ne sont jamais réattribuées à l'agent auquel le projet confie leur type. L'orchestrateur du projet est accepté ; un agent qui tient un autre rôle ne l'est pas.",
-    "mcpServers": "Serveurs MCP de chaque tâche",
-    "mcpServersHint": "Une tâche démarre sans serveur MCP : choisissez ceux dont l'agent a besoin à chaque exécution.",
-    "noMcpServers": "Aucun serveur MCP configuré",
-    "cancel": "Annuler",
-    "saving": "Enregistrement…",
-    "creating": "Création…",
-    "save": "Enregistrer",
-    "create": "Créer la routine",
-    "updated": "Routine mise à jour",
-    "created": "Routine créée",
-    "failed": "Échec : {status}",
-    "conversionFailed": "Échec de la conversion",
-    "workflowCreated": "Workflow créé"
+    "dictationStopped": "Dictée arrêtée : un appel vocal utilise le micro.",
+    "dictationBlocked": "Un appel vocal utilise le micro. Terminez-le pour dicter.",
+    "tag": "voix",
+    "userHint": "Dit pendant une conversation vocale (transcription)",
+    "agentHint": "Dit à voix haute pendant une conversation vocale"
   },
   "triggersPage": {
-    "eventUnavailable": {
-      "event_not_registered": "Le plugin qui publie cet événement est désactivé ou désinstallé. Le trigger repart tout seul dès que le plugin revient.",
-      "owner_not_an_account": "Ce trigger n’appartient à aucun compte : il ne peut pas recevoir d’événements de plugin.",
-      "owner_cannot_use_plugin": "Le compte propriétaire de ce trigger n’a pas le droit d’utiliser ce plugin : il ne peut pas recevoir ses événements."
-    },
-    "title": "Triggers",
-    "redirecting": "Les routines sont désormais sur la page Triggers…",
-    "loopback": {
-      "none": "Une route sans authentification ne répond qu'aux appels faits depuis cette machine, directement au daemon : ne l'expose jamais derrière un tunnel."
-    },
-    "loading": "Chargement…",
-    "forbidden": "Ton compte ne peut pas gérer les triggers (permission triggers:manage).",
-    "loadFailed": "Impossible de charger les triggers : {error}",
-    "deleteConfirm": "Supprimer le trigger « {name} » ? Son journal part avec lui.",
-    "deleted": "Trigger supprimé",
-    "copyUrl": "Copier l'adresse du webhook",
-    "urlCopied": "Adresse copiée",
-    "copyFailed": "Échec de la copie : le presse-papiers l’a refusée.",
-    "byAgent": "par {agent}",
-    "auth": {
-      "github": "Signature GitHub",
-      "gitlab": "Jeton GitLab",
-      "standard": "Standard Webhooks",
-      "generic": "Signature Timon",
-      "none": "Sans authentification"
-    },
-    "events": {
-      "task_done": "Task terminée",
-      "task_blocked": "Task bloquée",
-      "mission_complete": "Mission terminée",
-      "agent_message": "Message d'agent",
-      "notification": "Notification",
-      "todo_done": "Idée TO DO terminée",
-      "todo_resolved": "Issue d’une idée TO DO"
-    },
     "actions": {
       "todo": "Idée TO DO",
       "task": "Task d'agent",
@@ -3903,210 +3618,6 @@
       "workflow": "Lancer un workflow",
       "webhook": "Webhook (envoi)",
       "script": "Script (exécuter)"
-    },
-    "sources": {
-      "schedule": "planifié",
-      "webhook": "webhook",
-      "event": "d'événement"
-    },
-    "saved": "Trigger enregistré",
-    "rotateConfirm": "Donner un nouveau secret à « {name} » ? L'actuel cesse de marcher aussitôt : il faudra mettre l'émetteur à jour.",
-    "rotateFailed": "Le daemon n'a pas renvoyé de secret",
-    "rotateOutboundConfirm": "Donner un nouveau secret de signature à « {name} » ? Le destinataire refuse ses appels tant qu'il n'a pas le nouveau.",
-    "scriptApproval": {
-      "unapproved": "Script non approuvé",
-      "changed": "Script modifié depuis son approbation",
-      "reapprove": "Ré-approuver",
-      "confirm": "Approuver le script de « {name} » tel qu'il est maintenant ? Ses prochaines exécutions utiliseront ces fichiers.",
-      "done": "Script approuvé"
-    },
-    "secret": {
-      "title": "Secret du webhook",
-      "outboundTitle": "Secret de signature des appels envoyés",
-      "howtoOutbound": "Colle-le dans le service destinataire : chaque appel porte webhook-id, webhook-timestamp et webhook-signature (Standard Webhooks, HMAC-SHA256 de « id.timestamp.corps » avec ce secret whsec_). Ce n'est le secret d'aucun webhook que Timon reçoit.",
-      "once": "Copie-le maintenant : il ne sera plus jamais affiché. Perdu, il se remplace par un nouveau.",
-      "label": "Secret (masqué)",
-      "copy": "Copier le secret",
-      "copied": "Secret copié",
-      "copyFailed": "Échec de la copie : le secret est affiché ici, sélectionné — copie-le à la main (Ctrl+C / ⌘C) avant de fermer.",
-      "revealedLabel": "Secret (affiché car la copie a échoué)",
-      "done": "Je l'ai copié",
-      "howto": {
-        "github": "GitHub : Settings du dépôt → Webhooks → Add webhook. Payload URL : l'adresse ci-dessous, content type application/json, Secret : celui-ci.",
-        "gitlab": "GitLab : Settings → Webhooks. URL : l'adresse ci-dessous, Secret token : celui-ci. GitLab l'envoie tel quel, un appel intercepté peut donc être rejoué : préfère un schéma signé quand l'émetteur en propose un.",
-        "standard": "Standard Webhooks (Svix, Clerk, Resend…) : colle ce secret de signature (whsec_…) dans les réglages de l'endpoint chez le fournisseur.",
-        "generic": "Ton propre émetteur : envoie X-Timon-Timestamp (secondes Unix) et X-Timon-Signature: sha256=<HMAC-SHA256 hexadécimal de « timestamp.body » avec ce secret>. Un appel de plus de 5 minutes est refusé.",
-        "none": "Pas de secret : cette route ne répond qu'aux appels faits depuis cette machine."
-      }
-    },
-    "editor": {
-      "newTitle": "Nouveau trigger {source}",
-      "editTitle": "Modifier le trigger {source}",
-      "create": "Créer le trigger",
-      "refused": "Refusé par le daemon : {error}",
-      "discardPrompt": "Abandonner vos modifications de ce trigger ?",
-      "keepEditing": "Continuer l'édition",
-      "discard": "Abandonner",
-      "name": "Nom *",
-      "namePlaceholder": {
-        "schedule": "Bilan hebdomadaire",
-        "webhook": "Issues GitHub",
-        "event": "Alerte sur les tasks bloquées"
-      },
-      "tz": "Fuseau horaire (facultatif)",
-      "tzHint": "Nom IANA. Vide : le fuseau du daemon.",
-      "slug": "Nom de la route *",
-      "slugHint": "Minuscules, chiffres et tirets. Il termine l'adresse que l'émetteur appelle.",
-      "auth": "Authentification",
-      "authHint": {
-        "github": "X-Hub-Signature-256 : HMAC du corps. Le secret est généré à la création.",
-        "gitlab": "X-Gitlab-Token : le secret lui-même, envoyé à chaque appel.",
-        "standard": "En-têtes webhook-id, webhook-timestamp et webhook-signature, ±5 minutes.",
-        "generic": "X-Timon-Timestamp et X-Timon-Signature, ±5 minutes.",
-        "none": "Aucune preuve d'origine : seuls les appels faits depuis cette machine, directement au daemon, sont acceptés."
-      },
-      "event": "Événement",
-      "advanced": "Limite de débit et regroupement",
-      "rateLimit": "Appels par minute (30 par défaut)",
-      "coalesceKey": "Regrouper sur (chemin)",
-      "coalesceQuiet": "Période de calme (secondes)",
-      "coalesceMax": "Plafond (secondes, facultatif)",
-      "coalesceHint": "Une rafale d'appels sur la même entité lance les actions une seule fois, après la période de calme ; une rafale qui ne se calme jamais part quand même une fois le plafond atteint.",
-      "enabled": "Actif",
-      "noFilterForSchedule": "Un horaire ne reçoit aucun payload : il n'y a rien à filtrer. Passe aux actions.",
-      "filterMode": "Filtre",
-      "filterModes": {
-        "none": "Tous les appels",
-        "simple": "Conditions",
-        "json": "JSON (avancé)"
-      },
-      "combine": "Lancer quand",
-      "combineAll": "toutes les conditions sont vraies",
-      "combineAny": "une condition au moins est vraie",
-      "conditionPath": "Chemin de la condition {n}",
-      "conditionOp": "Opérateur de la condition {n}",
-      "conditionValue": "Valeur de la condition {n}",
-      "removeCondition": "Retirer la condition {n}",
-      "caseInsensitive": "ignorer la casse",
-      "addCondition": "+ Condition",
-      "ops": {
-        "equals": "vaut",
-        "not_equals": "diffère de",
-        "contains": "contient",
-        "in": "fait partie de",
-        "regex": "correspond à (regex)",
-        "exists": "est présent",
-        "missing": "est absent"
-      },
-      "pathHint": "Chemins pointés dans le payload : issue.title, commits.0.id ; headers.X-GitHub-Event lit un en-tête. « fait partie de » prend des valeurs séparées par des virgules.",
-      "filterJson": "Filtre (JSON)",
-      "filterJsonHint": "Des feuilles '{\"op\", \"path\", …}' combinées par '{\"all\": […]}', '{\"any\": […]}' ou '{\"not\": …}'.",
-      "filterIgnored": "Un appel écarté par le filtre reçoit la réponse « ignored » et part au journal, sans rien lancer.",
-      "templateHint": "Insère une valeur du payload avec '{champ.chemin}', par exemple '{issue.title}'.",
-      "variables": "Disponibles ici :",
-      "untrusted": "Les valeurs du payload sont des entrées non fiables : un prompt de task les reçoit derrière un avertissement, et l'agent se choisit ici, jamais dans le payload.",
-      "actionN": "Action {n}",
-      "actionType": "Type de l'action {n}",
-      "webhookUrl": "Adresse (https) *",
-      "webhookHint": "Timon y envoie en POST '{type, timestamp, data}', data étant la charge reçue, signée avec un secret affiché une seule fois à l'enregistrement. Nouvel essai avec délai croissant, 10 tentatives au plus. Tout ce que le filtre laisse passer sort de cette machine.",
-      "removeAction": "retirer",
-      "addAction": "+ Action",
-      "todoText": "Idée *",
-      "todoNotes": "Notes",
-      "project": "Projet (slug)",
-      "urgency": "Urgence",
-      "urgencyHint": "Gardée seulement si elle vaut l'une de : {list}.",
-      "agent": "Agent *",
-      "agentHint": "L'agent qui reçoit la task.",
-      "taskType": "Type de task",
-      "taskTitle": "Titre de la task",
-      "taskPrompt": "Prompt *",
-      "rawPrompt": "Ce prompt part tel qu'écrit, gabarits compris.",
-      "priority": "Priorité",
-      "notifyTitle": "Titre *",
-      "notifyBody": "Corps",
-      "levelReport": "Rapport",
-      "levelAlert": "Alerte",
-      "urgent": "Urgente",
-      "silentReturn": "Retour silencieux",
-      "silentReturnHint": "Le rapport de l'agent reste là où la task le place (notes d'une idée, notification) ; son retour ne remonte jamais à l'orchestrateur.",
-      "strictAgent": "Seul cet agent exécute la task",
-      "strictAgentHint": "La task n'est jamais réattribuée à l'agent auquel le projet confie son type. Si cet agent ne peut pas l'exécuter, elle reste bloquée.",
-      "workflow": "Workflow",
-      "workflowHint": "Sa version publiée s’exécute ; le payload devient l’entrée du run.",
-      "workflowUnpublished": "{name} (non publié)",
-      "workflowNode": "Démarrer à",
-      "workflowNoEntry": "Ce workflow n’a aucun nœud d’entrée (manuel, horaire, webhook ou événement) par où démarrer.",
-      "workflowsOff": "Le module Workflows est éteint : cette action ne fait rien tant qu’il n’est pas rallumé.",
-      "scriptNote": "Lance un programme sur cette machine, sans agent ni modèle : un passage ne coûte aucun token. Vous seul pouvez le configurer, jamais un agent.",
-      "scriptCommand": "Programme *",
-      "scriptCommandHint": "Un nom présent dans le PATH, un chemin absolu, ou un chemin relatif au dossier. Pas de shell : pour en utiliser un, écrivez-le (bash, puis -c et la ligne en arguments).",
-      "scriptArgs": "Arguments",
-      "scriptArgsHint": "Un par ligne, passés tels quels. Rien d'un payload n'y est jamais inséré.",
-      "scriptCwd": "Dossier *",
-      "scriptCwdHint": "Chemin absolu dans un projet enregistré. Le programme s'y exécute.",
-      "scriptEnv": "Secrets à injecter",
-      "scriptEnvHint": "Noms de secrets du coffre, séparés par des virgules (mode inject, accordés globalement ou à ce projet). Leurs valeurs n'apparaissent jamais dans le journal.",
-      "scriptTimeout": "Durée max (s)",
-      "scriptNotify": "M'alerter en cas d'échec",
-      "scriptOverlap": "Autoriser une exécution pendant que la précédente tourne encore"
-    },
-    "errors": {
-      "name": "Donne un nom au trigger.",
-      "cron": "Saisis une expression cron.",
-      "slug": "Nom de route : minuscules, chiffres et tirets, en commençant par une lettre ou un chiffre.",
-      "rateLimit": "Appels par minute : un entier supérieur à zéro.",
-      "coalesceQuiet": "Période de calme : entre 0,5 et 3600 secondes.",
-      "coalesceMax": "Plafond : entre 0,5 et 86400 secondes, ou vide.",
-      "path": "Chemin invalide : {path}",
-      "value": "Condition sur {path} : saisis une valeur.",
-      "filterJson": "Le filtre n'est pas un objet JSON valide.",
-      "noAction": "Ajoute au moins une action.",
-      "todoText": "Action {n} : l'idée a besoin d'un texte.",
-      "webhookUrl": "Action {n} : une adresse https, sans identifiant ni mot de passe.",
-      "taskAgent": "Action {n} : choisis un agent.",
-      "taskPrompt": "Action {n} : la task a besoin d'un prompt.",
-      "notifyTitle": "Action {n} : la notification a besoin d'un titre.",
-      "workflowTarget": "Action {n} : choisissez un workflow et le nœud où il démarre.",
-      "scriptCommand": "Action {n} : indiquez le programme à lancer.",
-      "scriptCwd": "Action {n} : le dossier doit être un chemin absolu.",
-      "scriptEnv": "Action {n} : « {name} » n'est pas un nom de secret (A-Z, 0-9, _).",
-      "scriptTimeout": "Action {n} : la durée max est un nombre entier de secondes, de 1 à {max}."
-    },
-    "status": {
-      "received": "reçu",
-      "ignored": "ignoré",
-      "duplicate": "doublon",
-      "coalesced": "regroupé",
-      "error": "erreur",
-      "rejected": "refusé",
-      "test": "test",
-      "dry_run": "à blanc"
-    },
-    "test": {
-      "title": "Envoyer un exemple — {name}",
-      "payload": "Payload (JSON, collé)",
-      "headers": "En-têtes (JSON, facultatif)",
-      "schedule": "Un horaire n'a pas de payload : l'exemple prend l'heure du clic.",
-      "execute": "Lancer vraiment les actions",
-      "dryRunHint": "Essai à blanc : montre ce que les actions créeraient, sans rien créer.",
-      "executeHint": "Les actions s'exécutent pour de vrai et l'appel entre au journal comme un test.",
-      "send": "Envoyer l'exemple",
-      "badPayload": "Le payload n'est pas un JSON valide.",
-      "badHeaders": "En-têtes : un objet JSON de valeurs texte, par exemple '{\"X-GitHub-Event\": \"issues\"}'.",
-      "ignored": "Le filtre écarte ce payload : rien ne serait lancé.",
-      "done": "créé ({id})"
-    },
-    "journal": {
-      "title": "Journal — {name}",
-      "hint": "Les derniers appels : reçu, ignoré par le filtre, erreur, doublon (rejeu ou nouvel essai déjà vu)…",
-      "refresh": "Actualiser",
-      "empty": "Aucun appel pour l'instant.",
-      "payload": "Payload reçu",
-      "scriptExit": "code de sortie {code}",
-      "scriptTimedOut": "arrêté à sa durée max",
-      "scriptNotStarted": "n'a pas démarré",
-      "scriptDuration": "{s} s"
     }
   },
   "backendAccounts": {
@@ -4175,7 +3686,8 @@
     },
     "failure": {
       "expired": "La connexion a pris trop de temps et a été arrêtée. Recommence.",
-      "cancelled": "La connexion a été annulée.",
+      "cancelled": "Cette connexion a été arrêtée depuis une autre fenêtre ou un autre onglet de Timon. Recommence.",
+      "lost": "Timon n’a plus cette connexion : elle a été relancée ailleurs, ou Timon a redémarré. Recommence.",
       "code_rejected": "Le fournisseur a refusé ce code. Recommence et colle le code de la nouvelle page.",
       "duplicate": "Cet abonnement est déjà connecté sous un autre compte sur cette machine.",
       "mismatch": "Ce compte appartient à {identity} : connecte-toi avec cet abonnement, ou ajoute un autre compte.",
@@ -4193,12 +3705,10 @@
     "deleteFailed": "Échec de la suppression : {error}",
     "external": {
       "claudeAi": {
-        "badge": "claude.ai",
         "readOnly": "Connecteur de votre compte claude.ai — lecture seule",
         "hint": "Chargé par claude depuis votre compte claude.ai — activable par agent dans la barre latérale du chat"
       },
       "claudeCli": {
-        "badge": "claude (config locale)",
         "readOnly": "Serveur de votre configuration claude locale — lecture seule",
         "hint": "Chargé par claude depuis sa propre configuration sur cette machine (~/.claude.json, .mcp.json d'un projet, un plugin) — activable par agent dans la barre latérale du chat"
       }
@@ -4206,7 +3716,7 @@
   },
   "missionTitles": {
     "title": "Titres des conversations",
-    "description": "Une conversation que vous ouvrez reçoit un titre court à la fin de sa première réponse, affiché dans les listes de missions. Choisissez le modèle qui l'écrit : Automatique prend le modèle le plus léger du backend de la conversation ; un backend servi à distance ne peut pas le faire.",
+    "description": "Une conversation que vous ouvrez reçoit un titre court dès le début de sa première réponse, affiché dans les listes de missions. Choisissez le modèle qui l'écrit : Automatique prend le modèle le plus léger du backend de la conversation ; un backend servi à distance ne peut pas le faire.",
     "quotaNote": "Chaque titre généré consomme le quota ou les crédits du backend choisi, et le premier message de la conversation est envoyé à ce backend.",
     "model": "Modèle des titres",
     "mode": "Réglage du modèle des titres",
@@ -4315,6 +3825,10 @@
       "skip": "Passer cette étape",
       "restart": "Relancer la conversation",
       "skipFailed": "Impossible de passer cette étape. Réessayez dans un instant.",
+      "limit": {
+        "reached": "{name} a atteint sa limite d’utilisation.",
+        "reachedUntil": "{name} a atteint sa limite d’utilisation (de nouveau disponible : {time})."
+      },
       "tool_error": {
         "title": "Votre assistant ne peut pas utiliser Timon",
         "body": "Ses requêtes sont refusées : il ne peut pas finir de se configurer. Passez cette étape, vous pourrez lui donner un nom et un caractère plus tard, depuis sa page."
@@ -4341,7 +3855,44 @@
     "voiceStop": "Arrêter la dictée",
     "send": "Envoyer",
     "toTour": "On fait le tour de Timon…",
-    "starting": "Réveil de votre assistant…",
+    "answerKept": "Votre réponse est gardée. Elle partira dès qu’une IA sera prête.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Bonjour {name} !",
+      "helloPlain": "Bonjour !",
+      "assist": {
+        "question": "Par quoi commençons-nous ?",
+        "week": "Planifier ma semaine",
+        "list": "Trier une liste de tâches en vrac",
+        "meeting": "Préparer une réunion"
+      },
+      "code": {
+        "question": "Quel projet regardons-nous ?",
+        "demo": "Le projet de démonstration",
+        "demoHint": "Un tout petit projet pour me voir travailler",
+        "folder": "Un dossier de mon ordinateur",
+        "folderHint": "Vous me donnez son chemin",
+        "page": "Je n’ai pas encore de projet : créons une petite page web"
+      },
+      "watch": {
+        "question": "Quel sujet voulez-vous que je suive pour vous ?",
+        "ai": "L’intelligence artificielle au travail",
+        "news": "L’actualité de mon métier",
+        "competitors": "Mes concurrents"
+      },
+      "write": {
+        "question": "Qu’écrivons-nous ?",
+        "email": "Un e-mail délicat",
+        "post": "Un post LinkedIn",
+        "minutes": "Le compte rendu d’une réunion"
+      },
+      "custom": {
+        "question": "Que puis-je faire pour vous ?",
+        "email": "Écrire un e-mail",
+        "week": "Organiser ma semaine",
+        "show": "Montrez-moi ce que vous savez faire"
+      }
+    },
     "name": {
       "title": "Comment voulez-vous appeler votre assistant ?",
       "submit": "Faire sa connaissance",
@@ -4356,6 +3907,16 @@
       "title": "Votre assistant ne peut pas encore démarrer",
       "body": "Timon n'a pas pu joindre un modèle d'IA. Vérifiez que votre compte est connecté dans {settingsPath}, puis réessayez — ou passez cette étape et réglez-la plus tard.",
       "retry": "Réessayer"
+    },
+    "chooseAnother": "Choisir une autre IA",
+    "failed": {
+      "signed_out": "{name} n’a pas répondu : aucun compte n’y est connecté.",
+      "limit": "{name} n’a pas répondu : sa limite d’utilisation est atteinte pour le moment.",
+      "model": "{name} n’a pas répondu : il ne propose pas le modèle choisi pour votre assistant.",
+      "unreachable": "{name} n’a pas répondu : son service ne répond pas pour le moment.",
+      "missing": "{name} n’a pas répondu : il est introuvable sur cet ordinateur.",
+      "freeRules": "OpenCode 2.x ne charge pas les règles que Timon impose aux modèles gratuits. Rien n’a été envoyé. Choisissez une autre IA ou utilisez OpenCode 1.x avec Timon.",
+      "unknown": "{name} n’a pas répondu, et Timon n’a pas pu savoir pourquoi."
     },
     "avatar": {
       "title": "Voulez-vous me donner une photo ?",
@@ -4432,6 +3993,25 @@
     "overlap": "exécutions simultanées autorisées",
     "noAlert": "pas d'alerte en cas d'échec",
     "warning": "Ce programme s'exécutera sur cet ordinateur avec vos droits, sans redemander. N'approuvez que ce que vous lanceriez vous-même dans un terminal."
+  },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Activer cette routine ?",
+    "agent": "Confiée à {agent}",
+    "inZone": "{when} (heure de {zone})",
+    "project": "Projet : {project}",
+    "taskType": "Type de tâche : {type}",
+    "tools": "Outils ajoutés : {names}",
+    "skills": "Skills ajoutés : {names}",
+    "mcpServers": "Serveurs MCP ajoutés : {names}",
+    "strictAgent": "Seulement avec cet agent",
+    "turnOn": "Activer",
+    "notNow": "Pas maintenant",
+    "applied": "Routine activée",
+    "stateApplied": "Activée",
+    "stale": "Cette carte n’est plus à jour : la routine a changé ou a été supprimée. Redemandez-la, ou activez-la depuis la page Triggers.",
+    "policyRefused": "Cet agent ne peut pas exécuter la routine avec les réglages actuels. Vérifiez son rôle et les autorisations de délégation.",
+    "forbidden": "Votre compte ne peut pas activer une routine (permission manquante : {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Appliquée aussi à la même page pour : {names}.",
@@ -4563,8 +4143,6 @@
   "uiDocument": {
     "unavailable": "Les documents sont désactivés sur ce Timon : celui-ci ne peut pas s'afficher.",
     "expired": "Ce document n'est plus conservé : sa conversation est terminée depuis un moment.",
-    "dismissed": "Ce document a été fermé.",
-    "answered": "répondu",
     "enter": "Interagir avec le document",
     "arm": "Cliquer pour utiliser le document",
     "neutralized": "Ce document a tenté de prendre le focus. Il reste affiché, mais n'est plus utilisable.",
@@ -4572,7 +4150,6 @@
     "focusTaken": "Ce document a tenté de prendre le focus.",
     "loadFailed": "Ce document n'a pas pu être chargé.",
     "left": "Ce document a quitté sa page : il n'est plus affiché.",
-    "pending": "réponse attendue",
     "fullscreen": "Plein écran",
     "exitFullscreen": "Quitter le plein écran",
     "dismissPending": "Fermer sans répondre",
@@ -4646,22 +4223,6 @@
     "nudgeBody": "Compacte maintenant pour continuer avec un contexte réduit.",
     "nudgeAction": "Compacter"
   },
-  "pushToggle": {
-    "loading": "Push…",
-    "unsupported": "Push indisponible ici : il faut une origine HTTPS (par exemple une adresse Tailscale) ou localhost.",
-    "disabled": "Push non configuré côté serveur : les clés VAPID manquent (TIMON_VAPID_PUBLIC_KEY, et TIMON_VAPID_PRIVATE_KEY dans le coffre). Redémarre le service une fois qu'elles sont posées.",
-    "denied": "Notifications refusées pour ce site. Réautorise-les dans les réglages du navigateur, puis recharge la page.",
-    "serverRefused": "Le serveur a refusé l'abonnement.",
-    "enabled": "Notifications activées sur cet appareil.",
-    "disabledHere": "Notifications désactivées sur cet appareil.",
-    "sent": "Envoyé à {count, plural, one {# appareil} other {# appareils}}.",
-    "failed": "échec",
-    "on": "Notifications actives sur cet appareil",
-    "off": "Notifications inactives sur cet appareil",
-    "test": "Tester",
-    "turnOff": "Désactiver",
-    "turnOn": "Activer les notifications sur cet appareil"
-  },
   "privacySettings": {
     "section": "Conservé sur cet ordinateur",
     "history": {
@@ -4694,43 +4255,15 @@
     "pluginDisabled": "Le plugin de télémétrie est désactivé",
     "pluginNotRunning": "Le plugin de télémétrie ne tourne pas",
     "reenablePlugin": "Réactiver le plugin",
-    "turnOff": "Désactiver",
-    "turnOn": "Activer",
-    "details": "Ce qui est envoyé",
     "more": "Plus d'actions",
-    "close": "Fermer",
     "lockedEnv": "Fixé par la variable d'environnement TIMON_TELEMETRY : changez-le là.",
     "lockedEnvMalformed": "TIMON_TELEMETRY contient une valeur qui n'est ni oui ni non : le partage est coupé.",
     "lockedConfig": "Fixé par telemetry.enabled dans timon.config.json : changez-le là.",
     "lockedConfigMalformed": "telemetry.enabled dans timon.config.json n'est ni true ni false : le partage est coupé.",
     "inactiveBuild": "Cette version de Timon n'envoie rien, quel que soit ce réglage.",
-    "sentTitle": "Ce qui est envoyé",
-    "sent": "Version de l'app, système d'exploitation, type de processeur et niveau de licence ; démarrages et mises à jour ; parties de l'app ouvertes ; étapes de l'installation ; fonctionnalités utilisées et leur réussite ; tours, leur durée, leur issue et leur nombre de jetons ; outils intégrés et fournisseurs d'IA utilisés ; un décompte quotidien des agents, projets et plugins ; actions sur les tâches, plugins, licence et navigateur.",
-    "neverTitle": "Ce qui n'est jamais envoyé",
-    "never": "Vos prompts, réponses ou fichiers ; les noms de vos projets, agents, skills, routines ou serveurs MCP ; chemins, URL et commandes ; messages d'erreur ; votre e-mail, nom d'utilisateur ou nom d'ordinateur. Votre adresse réseau n'est jamais mise dans un événement, même si le serveur la voit, comme tout serveur.",
     "learnMore": "Lire la notice de confidentialité",
-    "loadFailed": "Impossible de lire ce réglage.",
     "saveFailed": "Impossible d'enregistrer ce réglage.",
     "forbidden": "Seul un administrateur de ce Timon peut changer ce réglage."
-  },
-  "dockerPanel": {
-    "unreachable": "Daemon Docker injoignable — impossible de lire l’état des conteneurs.",
-    "stack": "stack",
-    "state": "état",
-    "upCount": "{up}/{total} en marche",
-    "url": "url",
-    "building": "build…",
-    "rebuildContainer": "Rebuild {name}",
-    "rebuildFailed": "Rebuild : {error}",
-    "restartContainer": "Redémarrer {name}",
-    "startContainer": "Démarrer {name}",
-    "start": "Démarrer",
-    "starting": "Démarrage…",
-    "stop": "Arrêter",
-    "stopping": "Arrêt…",
-    "restart": "Redémarrer",
-    "rebuilding": "Rebuild…",
-    "rebuildStack": "Rebuild (docker compose up -d --build, toute la stack)"
   },
   "mobileAgentList": {
     "open": "Liste des agents",
@@ -4936,13 +4469,527 @@
       "generic": "L'isolation des missions n'a pas pu être enregistrée (erreur {status})."
     }
   },
-  "hostSignIn": {"signInWith": "1. Connectez-vous avec votre abonnement {name} :", "login": {"title": "Se connecter à {name}", "description": "Timon connecte cet ordinateur pour vous : suivez les étapes ci-dessous dans votre navigateur. Aucun terminal.", "done": "{name} est connecté en tant que {identity}."}, "token": {"title": "Créer un jeton longue durée", "description": "Valable un an, il laisse les missions tourner sans jamais renouveler la connexion. Ouvrez la page, connectez-vous, puis collez le code qu’elle affiche.", "done": "Jeton longue durée créé et rangé chiffré.", "create": "Créer", "renew": "Renouveler", "paste": "Coller un jeton", "createAction": "Créer un jeton"}, "status": {"kept": "Connecté avec Timon en tant que {identity}", "tokenOnly": "Hors de votre session : jeton longue durée requis", "tokenOnlySet": "Tourne sur le jeton longue durée"}, "useTerminal": "Utiliser plutôt la session du terminal", "useBrowser": "Se connecter plutôt par le navigateur", "reconnectTerminal": "Se reconnecter depuis un terminal", "forgotten": "Les missions utilisent de nouveau la session du terminal.", "tokenOnlyHint": "Timon tourne en service hors de votre session, où cette connexion est illisible : les missions tournent sur un jeton longue durée."},
-  "landings": {"title": "Chantiers", "groups": {"attention": "À traiter", "review": "En revue", "progress": "En cours", "landed": "Atterries · 7 jours", "kept": "Gardées sur une branche"}, "allProjects": "Tous les projets", "selectProject": "Projet", "reload": "Rafraîchir", "loading": "Chargement…", "empty": "Aucun chantier n'atterrit encore par une pull request.", "local": {"text": "Ce projet merge ses chantiers en local.", "setUp": "Configurer les pull requests"}, "into": "vers {target}", "preview": "Aperçu", "more": "Plus d'actions", "openPr": "Ouvrir la pull request", "refresh": "Rafraîchir les contrôles", "conflict": "Conflit", "draft": "Brouillon", "state": {"branch": "Pas poussée", "open": "PR #{number}", "merged": "Mergée", "landed": "Atterrie", "closed": "Fermée", "kept": "Gardée", "keptOn": "Gardée sur {branch}"}, "checks": {"unreadable": "Contrôles illisibles : le compte avec lequel Timon se connecte ne peut pas les lire (un jeton fine-grained ne le peut pas)", "pass": "{count, plural, one {# contrôle réussi} other {# contrôles réussis}}", "fail": "{count, plural, one {# contrôle en échec} other {# contrôles en échec}}", "pending": "{count, plural, one {# contrôle en cours} other {# contrôles en cours}}"}, "review": {"approved": "Approuvée", "changes_requested": "Changements demandés", "review_required": "Relecture requise"}, "precheck": {"branch_name": "Nom de branche", "account": "Compte", "remote_url": "URL du remote", "target": "Branche cible", "commits": "Commits", "commit_identity": "Identité", "commit_messages": "Messages", "pr_text": "Titre et description", "private_paths": "Fichiers ignorés", "public_tree": "Arbre public", "remote_branch": "Branche distante"}, "previewDialog": {"description": "Les commits, le diff et les pré-contrôles de la pull request du chantier, avant tout push.", "summary": "{commits, plural, one {# commit} other {# commits}}, {files, plural, one {# fichier} other {# fichiers}}", "conflict": {"clean": "Se merge sans conflit dans {target}", "conflicting": "En conflit avec {target}", "unknown": "Merge avec {target} non vérifié"}, "conflictFiles": "Fichiers en conflit : {files}", "tabChanges": "Modifications", "tabCommits": "Commits", "tabChecks": "Pré-contrôles", "binary": "Fichier binaire", "noPatch": "Diff non affiché", "fileCut": "Le diff de ce fichier est coupé.", "filesCut": "{shown} fichiers affichés sur {total}.", "patchCut": "Le diff est coupé : lisez la suite sur la branche.", "commitsCut": "{shown} commits affichés sur {total}.", "nothing": "La branche n'apporte rien au-delà de {target}.", "ready": "Prête à ouvrir", "refused": "{count, plural, one {# contrôle refuse} other {# contrôles refusent}}", "prechecksNotRun": "Pré-contrôles non lancés : {reason}", "skipped": "sauté"}, "links": {"title": "Liens", "todo": "{count, plural, one {TODO} other {TODO}}", "issue": "{count, plural, one {Issue} other {Issues}}", "job": "Chantier", "openMission": "Ouvrir la mission", "branch": "Branche", "closes": "ferme", "issueCloses": "{ref}, fermée par la PR à la fusion", "showTodo": "Voir la TODO (#{id})", "openJob": "Ouvrir le chantier", "todoGone": "La TODO #{id} ne peut pas être affichée."}, "repair": {"checks": "Corriger les checks", "comments": "Traiter les commentaires", "conflict": "Résoudre le conflit", "hint": {"checks": "Lance l'agent du chantier avec les checks en échec comme données", "comments": "Lance l'agent du chantier avec les commentaires de revue comme données", "conflict": "Lance l'agent du chantier pour fusionner {target} dans la branche"}, "started": "Réparation lancée", "notStarted": "La réparation n'a pas démarré", "running": "Réparation {used}/{max}", "runningTitle": "{kind} : réparation {used} sur {max} en cours", "counter": "Réparations {used}/{max}", "spentTitle": "{used} réparations sur {max} utilisées : reprenez le chantier à la main", "counterLabel": "Réparations automatiques", "underWay": "En cours : {kind}", "last": {"running": "Dernière réparation en cours", "pushed": "Dernière réparation poussée", "unchanged": "La dernière réparation n'a rien changé", "failed": "Dernière réparation non poussée"}, "takeOver": "Reprendre à la main", "takeOverTitle": "Plus de réparation possible : ouvrez la pull request et reprenez le chantier à la main"}, "checksIsland": {"title": "Checks", "none": "Pas encore lus", "status": {"pass": "ok", "fail": "échec", "pending": "en cours", "skipped": "ignoré"}}, "kept": {"waiting": "{count, plural, one {# TO DO attend l'atterrissage} other {# TO DO attendent l'atterrissage}}", "lastMergeTitle": "Dernier merge dans {branch} : {sha}, {date}"}, "land": {"merge": "Fusionner dans {target}", "openPr": "Ouvrir la PR", "underWay": "{count, plural, one {# task du chantier tourne encore : fusionnez une fois qu'elle est finie} other {# tasks du chantier tournent encore : fusionnez une fois qu'elles sont finies}}", "confirmMerge": "Fusionner {branch} dans {target} ?", "confirmPr": "Ouvrir la PR de {branch} vers {target} ?", "commits": "{count, plural, =0 {Aucun commit au-delà de {target}.} one {# commit arrive dans {target}.} other {# commits arrivent dans {target}.}}", "notMerged": "Pas fusionnée", "notOpened": "PR non ouverte", "conflict": "La branche entre en conflit avec {target} sur {files} : résolvez-le sur la branche, puis relancez. Rien n'a été fusionné.", "merged": "{branch} fusionnée dans {target}", "prOpened": "PR ouverte", "titleLabel": "Titre de la pull request", "reopenPr": "Ouvrir une nouvelle PR", "confirmReopen": "Ouvrir une nouvelle PR de {branch} vers {target} ?", "prTitle": "Titre : {title}", "editTitle": "Pour changer le titre d'abord, choisissez {preview} dans le menu de la ligne.", "push": "Pousser vers la PR", "pushTitle": "{count, plural, one {Pousser # nouveau commit vers la pull request} other {Pousser # nouveaux commits vers la pull request}}", "confirmPush": "Pousser {branch} vers sa pull request ?", "pushCommits": "{count, plural, one {# commit que la pull request n'a pas encore y est envoyé.} other {# commits que la pull request n'a pas encore y sont envoyés.}} La branche n'est jamais forcée.", "pushed": "Pull request mise à jour", "nothingToPush": "La pull request a déjà tous les commits", "notPushed": "Pull request non mise à jour"}, "ahead": "{count, plural, one {# commit pas encore sur la pull request} other {# commits pas encore sur la pull request}}"},
-  "contributorConflicts": {"personRequired": "Seule une personne connectée à Timon peut le laisser résoudre les conflits des contributeurs.", "title": "Conflits des contributeurs", "dialogTitle": "Conflits des contributeurs · {project}", "configure": "Configurer", "mode": {"ask": "Demander au contributeur", "resolve": "Laisser Timon les résoudre"}, "hint": {"ask": "Un commentaire, que vous publiez, demande à l’auteur de fusionner la base.", "resolve": "Fusion ici sans arbre de travail, poussée après votre accord."}, "cancel": "Annuler", "save": "Enregistrer", "saving": "Enregistrement…"},
-  "prSetting": {"title": "Pull requests", "dialogTitle": "Pull requests · {project}", "more": "Plus d’actions", "setUp": "Activer", "configure": "Configurer", "verify": "Vérifier la connexion de gh", "backToLocal": "Revenir au merge local", "status": {"local": "Les jobs sont mergés en local", "pr": "Pull request vers {base} · compte {account}", "prNoAccount": "Pull request vers {base}", "invalid": "Réglage devenu invalide : configurez-le de nouveau", "restricted": "Visible des comptes qui gèrent les projets", "loading": "Lecture du réglage…"}, "field": {"remote": "Remote", "target": "Branche cible", "remoteUrl": "URL de push du remote", "account": "Compte GitHub", "accountPlaceholder": "Le login sous lequel gh se connecte", "branchPrefix": "Préfixe de branche", "ghConfigDir": "Dossier de configuration de gh", "ghConfigDirPlaceholder": "Facultatif : connexion par défaut de gh"}, "check": {"run": "Vérifier", "matches": "gh se connecte en {login}.", "mismatch": "gh se connecte en {login}, pas en {account}.", "noAccount": "gh se connecte en {login}. Saisissez-le comme compte si c’est le bon.", "code": {"gh_missing": "La CLI GitHub (gh) est introuvable sur la machine qui fait tourner Timon.", "gh_failed": "gh n’a pas pu répondre.", "timed_out": "gh n’a pas répondu à temps.", "unexpected_answer": "gh n’a pas répondu un login GitHub."}}, "checking": "Vérification…", "cancel": "Annuler", "save": "Enregistrer", "enable": "Activer", "saving": "Enregistrement…"},
-  "forgeConflict": {"title": "Résoudre le conflit · #{number} {branch}", "titleLoading": "Résoudre le conflit · #{number}", "files": "{count, plural, one {# fichier} other {# fichiers}}", "preparing": "Fusion sans arbre de travail…", "steps": {"title": "Étapes", "checks": "Contrôles", "resolution": "Résolution", "preview": "Aperçu du commit", "publish": "Publier"}, "checks": {"title": "Contrôles (aucun code du contributeur n’est exécuté)", "account": "Compte qui poussera", "noAccount": "aucun compte réglé", "method": "Méthode", "methodValue": "fusion sans extraction (aucun arbre de travail)"}, "file": {"blocks": "{count, plural, one {# bloc} other {# blocs}}", "sensitive": "sensible", "sensitiveHint": "Un workflow ou un réglage Git : relisez-le deux fois.", "state": {"todo": "à résoudre", "contributor": "le sien gardé", "target": "{base} gardé", "text": "modifié"}, "keepContributor": "Garder le sien", "keepTarget": "Garder {base}", "edit": "Modifier à la main", "suggest": "Proposer (agent sans outil)", "suggesting": "L’agent lit…", "unreadable": "Cette version ne peut pas être affichée.", "resolutionDiff": "Ce que le commit change sur la branche du contributeur", "noChange": "Aucun changement : la version du contributeur est gardée.", "suggestion": "Proposé par un agent sans outil, pas appliqué : relisez d’abord.", "apply": "Appliquer", "ignore": "Ignorer", "save": "Enregistrer", "saving": "Enregistrement…", "cancel": "Annuler", "markersLeft": "Retirez d’abord les marqueurs de conflit.", "editLabel": "Texte résolu de {path}"}, "gap": "{count, plural, one {# ligne inchangée} other {# lignes inchangées}}", "hidden": "{count, plural, one {# ligne de plus non affichée} other {# lignes de plus non affichées}}", "preview": {"title": "Aperçu du commit : seuls les fichiers qui étaient en conflit", "commit": "Commit", "cut": "Le diff s’arrête ici.", "unavailable": "Le diff n’a pas pu être relu."}, "note": "Rien n’est poussé avant l’étape 4 et votre accord.", "close": "Fermer", "discard": "Abandonner", "discarding": "Abandon…", "discarded": "Résolution abandonnée", "next": "Aperçu du commit", "committing": "Commit en cours…", "left": "{count, plural, one {# fichier reste à résoudre} other {# fichiers restent à résoudre}}", "publish": "Proposer la publication"},
-  "forgePublish": {"conflictChanged": "La pull request ou le dépôt distant du projet a changé depuis la préparation de cet envoi : rien n’a été poussé. Choisissez Ne pas pousser, puis résolvez à nouveau le conflit.", "title": "Publier sur GitHub", "description": "Le texte exact qui serait publié sur GitHub, où il part et sous quel compte.", "state": {"pending": "à valider", "published": "publiée", "discarded": "abandonnée", "publishing": "en cours d’envoi"}, "onIssue": "l’issue #{number}", "onPull": "la PR #{number}", "commentOn": "Commentaire sur {where} (public)", "preparedHint": "Brouillon préparé par Timon : relisez-le, modifiable avant l’envoi.", "preparedByPlugin": "Écrit par un plugin, pas par Timon : relisez chaque mot avant l’envoi.", "problem": {"empty": "Le texte est vide.", "tooLong": "Trop long : GitHub accepte 8 000 caractères au plus.", "control": "Le texte contient des caractères de contrôle.", "marker": "Le texte contient un marqueur de publication."}, "lastError": "Le dernier essai a échoué : {reason}", "whatLeaves": "Ce qui partira", "where": "Où", "account": "Compte", "noAccount": "Aucun compte réglé sur le projet", "triggeredBy": "Déclenché par", "trigger": {"person": "Vous", "landing": "Chantier atterri", "todo_resolved": "TODO résolue", "plugin": "Plugin {plugin}"}, "once": "Une seule fois", "onceValue": "pas de doublon", "cancel": "Annuler", "keep": "Garder pour plus tard", "saving": "Enregistrement…", "save": "Enregistrer", "edit": "Modifier", "discard": "Ne pas commenter", "discarding": "Fermeture…", "publish": "Publier", "publishing": "Publication…", "close": "Fermer", "published": "Publié sur GitHub", "saved": "Brouillon gardé", "openComment": "Ouvrir le commentaire", "noTarget": "Aucune cible de publication.", "tabWaiting": "{count, plural, one {# publication à valider} other {# publications à valider}}", "toApprove": "{count, plural, one {à valider} other {# à valider}}", "heading": {"update_branch": "Mise à jour de la branche de {where}", "conflict_push": "Push sur la branche du contributeur de {where}", "close_issue": "Fermer {where}", "delete_branch": "Supprimer la branche de {where}"}, "update": {"branch": "Branche", "merges": "GitHub fusionne", "mergesValue": "{base} dans la branche", "head": "Tête attendue", "runs": "Sur cette machine", "runsValue": "rien ne s’exécute"}, "push": {"to": "Pousse vers", "toValue": "{repository} sur {host}", "branch": "Branche", "commit": "Commit", "files": "Résout", "filesValue": "{count, plural, one {# fichier} other {# fichiers}} en conflit avec {base}", "head": "Tête attendue"}, "discardKind": {"comment": "Ne pas commenter", "update_branch": "Ne pas mettre à jour", "conflict_push": "Ne pas pousser", "close_issue": "La laisser ouverte", "delete_branch": "Garder la branche"}, "publishKind": {"comment": "Publier", "update_branch": "Mettre à jour la branche", "conflict_push": "Pousser et commenter", "close_issue": "Fermer l'issue", "delete_branch": "Supprimer la branche"}, "closeIssue": {"as": "Fermée comme", "reason": {"not_planned": "non prévue", "duplicate": "un doublon"}, "comment": "Commentaire", "commentValue": "aucun, la réponse est proposée à part"}, "deleteBranch": {"branch": "Branche", "head": "Se termine sur", "condition": "Condition", "conditionValue": "supprimée seulement si elle se termine encore sur ce commit"}},
-  "agentFolders": {"section":"Dossiers supplémentaires","add":"Ajouter un dossier","more":"Plus d'actions pour {name}","retry":"Réessayer","loadError":"Impossible de lire les dossiers","emptyTitle":"Aucun dossier supplémentaire","emptyStatus":"Ses missions n'atteignent que leur dossier de travail","dropped":"Écarté de ses missions : ce dossier ne peut plus leur être ouvert","copyPath":"Copier le chemin","pathCopied":"Chemin copié","copyFailed":"Impossible de copier le chemin","saved":"Dossiers enregistrés","savedNextMission":"Dossiers enregistrés : ils s'appliquent à la prochaine mission de l'agent","makeRead":"Passer en lecture seule","makeWrite":"Autoriser l'écriture","remove":"Retirer","mode":{"read":"Lecture seule","write":"Lecture et écriture"},"dialog":{"title":"Ajouter un dossier","description":"Les missions de l'agent atteignent ce dossier en plus de leur dossier de travail. Le dossier de Timon et les dossiers d'identifiants ne sont jamais ouverts.","agent":"Agent","path":"Dossier","pathPlaceholder":"Chemin absolu du dossier","browse":"Parcourir…","notAbsolute":"Donnez le chemin complet du dossier, depuis la racine du disque.","access":"Accès","cancel":"Annuler","add":"Ajouter","owner":"Pour"},"project":{"title":"Dossiers des agents","none":"Ni le projet ni ses agents n'atteignent de dossier hors du leur","summary":"{count, plural, one {# dossier supplémentaire} other {# dossiers supplémentaires}} pour le projet et ses agents","manage":"Gérer","dialogTitle":"Dossiers des agents · {project}","dialogDescription":"Les dossiers hors de leur dossier de travail que tout le projet, ou chacun de ses agents, peut lire ou écrire.","emptyStatus":"Ni le projet ni ses agents n'ont de dossier supplémentaire"},"projectOwner":"Tout le projet · {project}","savedProject":"Dossiers enregistrés : ils s'appliquent aux prochaines missions du projet"},
-  "agencyOffer": {"label": "Partenaires", "title": "Programme partenaires", "status": {"none": "Pas encore candidaté", "sent": "Candidature envoyée", "sentOn": "Candidature envoyée le {date}", "pending": "Candidature en attente d’envoi", "withdrawing": "Retrait en attente d’envoi", "invalid": "Candidature refusée : vérifiez-la et candidatez à nouveau", "refused": "Candidature non envoyée : candidatez à nouveau"}, "apply": "Candidater", "update": "Mettre à jour la candidature", "withdraw": "Retirer la candidature", "more": "Plus", "loadFailed": "La candidature au programme partenaires n’a pas pu être lue.", "failed": "La demande n’a pas pu être enregistrée. Réessayez.", "withdrawn": "Candidature retirée.", "recorded": "Candidature enregistrée."},
-  "agencyApplication": {"title": "Candidater au programme partenaires", "description": "Parlez-nous de votre agence. L’équipe Timon vous répond par e-mail.", "agencyName": "Nom de l’agence", "firstName": "Prénom", "lastName": "Nom", "email": "Adresse e-mail", "phone": "Téléphone", "country": "Pays", "countryPlaceholder": "Choisir un pays", "message": "Message", "optional": "Facultatif", "consent": "J’accepte que Timon utilise ces informations pour traiter ma candidature.", "privacyLink": "Politique de confidentialité", "submit": "Envoyer la candidature", "sending": "Envoi…", "cancel": "Annuler", "failed": "La candidature n’a pas pu être enregistrée. Réessayez.", "rejected": "La candidature a été refusée. Vérifiez les champs et réessayez.", "error": {"required": "Obligatoire.", "tooLong": "{max} caractères au plus.", "singleLine": "Une seule ligne.", "email": "Saisissez une adresse e-mail valide.", "phone": "Chiffres, espaces et + ( ) . - uniquement.", "country": "Choisissez un pays.", "consent": "Cochez la case pour candidater."}}
+  "hostSignIn": {
+    "signInWith": "1. Connectez-vous avec votre abonnement {name} :",
+    "login": {
+      "title": "Se connecter à {name}",
+      "description": "Timon connecte cet ordinateur pour vous : suivez les étapes ci-dessous dans votre navigateur. Aucun terminal.",
+      "done": "{name} est connecté en tant que {identity}."
+    },
+    "token": {
+      "title": "Créer un jeton longue durée",
+      "description": "Valable un an, il laisse les missions tourner sans jamais renouveler la connexion. Ouvrez la page, connectez-vous, puis collez le code qu’elle affiche.",
+      "done": "Jeton longue durée créé et rangé chiffré.",
+      "create": "Créer",
+      "renew": "Renouveler",
+      "paste": "Coller un jeton",
+      "createAction": "Créer un jeton"
+    },
+    "status": {
+      "kept": "Connecté avec Timon en tant que {identity}",
+      "tokenOnly": "Hors de votre session : jeton longue durée requis",
+      "tokenOnlySet": "Tourne sur le jeton longue durée"
+    },
+    "useTerminal": "Utiliser plutôt la session du terminal",
+    "useBrowser": "Se connecter plutôt par le navigateur",
+    "reconnectTerminal": "Se reconnecter depuis un terminal",
+    "forgotten": "Les missions utilisent de nouveau la session du terminal.",
+    "tokenOnlyHint": "Timon tourne en service hors de votre session, où cette connexion est illisible : les missions tournent sur un jeton longue durée."
+  },
+  "landings": {
+    "title": "Chantiers",
+    "groups": {
+      "attention": "À traiter",
+      "review": "En revue",
+      "progress": "En cours",
+      "landed": "Atterries · 7 jours",
+      "kept": "Gardées sur une branche"
+    },
+    "allProjects": "Tous les projets",
+    "selectProject": "Projet",
+    "reload": "Rafraîchir",
+    "loading": "Chargement…",
+    "empty": "Aucun chantier n'atterrit encore par une pull request.",
+    "local": {
+      "text": "Ce projet merge ses chantiers en local.",
+      "setUp": "Configurer les pull requests"
+    },
+    "into": "vers {target}",
+    "preview": "Aperçu",
+    "more": "Plus d'actions",
+    "openPr": "Ouvrir la pull request",
+    "refresh": "Rafraîchir les contrôles",
+    "conflict": "Conflit",
+    "draft": "Brouillon",
+    "state": {
+      "branch": "Pas poussée",
+      "open": "PR #{number}",
+      "merged": "Mergée",
+      "landed": "Atterrie",
+      "closed": "Fermée",
+      "kept": "Gardée",
+      "keptOn": "Gardée sur {branch}"
+    },
+    "checks": {
+      "unreadable": "Contrôles illisibles : le compte avec lequel Timon se connecte ne peut pas les lire (un jeton fine-grained ne le peut pas)",
+      "pass": "{count, plural, one {# contrôle réussi} other {# contrôles réussis}}",
+      "fail": "{count, plural, one {# contrôle en échec} other {# contrôles en échec}}",
+      "pending": "{count, plural, one {# contrôle en cours} other {# contrôles en cours}}"
+    },
+    "review": {
+      "approved": "Approuvée",
+      "changes_requested": "Changements demandés",
+      "review_required": "Relecture requise"
+    },
+    "precheck": {
+      "branch_name": "Nom de branche",
+      "account": "Compte",
+      "remote_url": "URL du remote",
+      "target": "Branche cible",
+      "commits": "Commits",
+      "commit_identity": "Identité",
+      "commit_messages": "Messages",
+      "pr_text": "Titre et description",
+      "private_paths": "Fichiers ignorés",
+      "public_tree": "Arbre public",
+      "remote_branch": "Branche distante"
+    },
+    "previewDialog": {
+      "description": "Les commits, le diff et les pré-contrôles de la pull request du chantier, avant tout push.",
+      "summary": "{commits, plural, one {# commit} other {# commits}}, {files, plural, one {# fichier} other {# fichiers}}",
+      "conflict": {
+        "clean": "Se merge sans conflit dans {target}",
+        "conflicting": "En conflit avec {target}",
+        "unknown": "Merge avec {target} non vérifié"
+      },
+      "conflictFiles": "Fichiers en conflit : {files}",
+      "tabChanges": "Modifications",
+      "tabCommits": "Commits",
+      "tabChecks": "Pré-contrôles",
+      "binary": "Fichier binaire",
+      "noPatch": "Diff non affiché",
+      "fileCut": "Le diff de ce fichier est coupé.",
+      "filesCut": "{shown} fichiers affichés sur {total}.",
+      "patchCut": "Le diff est coupé : lisez la suite sur la branche.",
+      "commitsCut": "{shown} commits affichés sur {total}.",
+      "nothing": "La branche n'apporte rien au-delà de {target}.",
+      "ready": "Prête à ouvrir",
+      "refused": "{count, plural, one {# contrôle refuse} other {# contrôles refusent}}",
+      "prechecksNotRun": "Pré-contrôles non lancés : {reason}",
+      "skipped": "sauté"
+    },
+    "links": {
+      "title": "Liens",
+      "todo": "{count, plural, one {TODO} other {TODO}}",
+      "issue": "{count, plural, one {Issue} other {Issues}}",
+      "job": "Chantier",
+      "openMission": "Ouvrir la mission",
+      "branch": "Branche",
+      "closes": "ferme",
+      "issueCloses": "{ref}, fermée par la PR à la fusion",
+      "showTodo": "Voir la TODO (#{id})",
+      "openJob": "Ouvrir le chantier",
+      "todoGone": "La TODO #{id} ne peut pas être affichée."
+    },
+    "repair": {
+      "checks": "Corriger les checks",
+      "comments": "Traiter les commentaires",
+      "conflict": "Résoudre le conflit",
+      "hint": {
+        "checks": "Lance l'agent du chantier avec les checks en échec comme données",
+        "comments": "Lance l'agent du chantier avec les commentaires de revue comme données",
+        "conflict": "Lance l'agent du chantier pour fusionner {target} dans la branche"
+      },
+      "started": "Réparation lancée",
+      "notStarted": "La réparation n'a pas démarré",
+      "running": "Réparation {used}/{max}",
+      "runningTitle": "{kind} : réparation {used} sur {max} en cours",
+      "counter": "Réparations {used}/{max}",
+      "spentTitle": "{used} réparations sur {max} utilisées : reprenez le chantier à la main",
+      "counterLabel": "Réparations automatiques",
+      "underWay": "En cours : {kind}",
+      "last": {
+        "running": "Dernière réparation en cours",
+        "pushed": "Dernière réparation poussée",
+        "unchanged": "La dernière réparation n'a rien changé",
+        "failed": "Dernière réparation non poussée"
+      },
+      "takeOver": "Reprendre à la main",
+      "takeOverTitle": "Plus de réparation possible : ouvrez la pull request et reprenez le chantier à la main"
+    },
+    "checksIsland": {
+      "title": "Checks",
+      "none": "Pas encore lus",
+      "status": {
+        "pass": "ok",
+        "fail": "échec",
+        "pending": "en cours",
+        "skipped": "ignoré"
+      }
+    },
+    "kept": {
+      "waiting": "{count, plural, one {# TO DO attend l'atterrissage} other {# TO DO attendent l'atterrissage}}",
+      "lastMergeTitle": "Dernier merge dans {branch} : {sha}, {date}"
+    },
+    "land": {
+      "merge": "Fusionner dans {target}",
+      "openPr": "Ouvrir la PR",
+      "underWay": "{count, plural, one {# task du chantier tourne encore : fusionnez une fois qu'elle est finie} other {# tasks du chantier tournent encore : fusionnez une fois qu'elles sont finies}}",
+      "confirmMerge": "Fusionner {branch} dans {target} ?",
+      "confirmPr": "Ouvrir la PR de {branch} vers {target} ?",
+      "commits": "{count, plural, =0 {Aucun commit au-delà de {target}.} one {# commit arrive dans {target}.} other {# commits arrivent dans {target}.}}",
+      "notMerged": "Pas fusionnée",
+      "notOpened": "PR non ouverte",
+      "conflict": "La branche entre en conflit avec {target} sur {files} : résolvez-le sur la branche, puis relancez. Rien n'a été fusionné.",
+      "merged": "{branch} fusionnée dans {target}",
+      "prOpened": "PR ouverte",
+      "titleLabel": "Titre de la pull request",
+      "reopenPr": "Ouvrir une nouvelle PR",
+      "confirmReopen": "Ouvrir une nouvelle PR de {branch} vers {target} ?",
+      "prTitle": "Titre : {title}",
+      "editTitle": "Pour changer le titre d'abord, choisissez {preview} dans le menu de la ligne.",
+      "push": "Pousser vers la PR",
+      "pushTitle": "{count, plural, one {Pousser # nouveau commit vers la pull request} other {Pousser # nouveaux commits vers la pull request}}",
+      "confirmPush": "Pousser {branch} vers sa pull request ?",
+      "pushCommits": "{count, plural, one {# commit que la pull request n'a pas encore y est envoyé.} other {# commits que la pull request n'a pas encore y sont envoyés.}} La branche n'est jamais forcée.",
+      "pushed": "Pull request mise à jour",
+      "nothingToPush": "La pull request a déjà tous les commits",
+      "notPushed": "Pull request non mise à jour"
+    },
+    "ahead": "{count, plural, one {# commit pas encore sur la pull request} other {# commits pas encore sur la pull request}}"
+  },
+  "contributorConflicts": {
+    "personRequired": "Seule une personne connectée à Timon peut le laisser résoudre les conflits des contributeurs.",
+    "title": "Conflits des contributeurs",
+    "dialogTitle": "Conflits des contributeurs · {project}",
+    "configure": "Configurer",
+    "mode": {
+      "ask": "Demander au contributeur",
+      "resolve": "Laisser Timon les résoudre"
+    },
+    "hint": {
+      "ask": "Un commentaire, que vous publiez, demande à l’auteur de fusionner la base.",
+      "resolve": "Fusion ici sans arbre de travail, poussée après votre accord."
+    },
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…"
+  },
+  "prSetting": {
+    "title": "Pull requests",
+    "dialogTitle": "Pull requests · {project}",
+    "more": "Plus d’actions",
+    "setUp": "Activer",
+    "configure": "Configurer",
+    "verify": "Vérifier la connexion de gh",
+    "backToLocal": "Revenir au merge local",
+    "status": {
+      "local": "Les jobs sont mergés en local",
+      "pr": "Pull request vers {base} · compte {account}",
+      "prNoAccount": "Pull request vers {base}",
+      "invalid": "Réglage devenu invalide : configurez-le de nouveau",
+      "restricted": "Visible des comptes qui gèrent les projets",
+      "loading": "Lecture du réglage…"
+    },
+    "field": {
+      "remote": "Remote",
+      "target": "Branche cible",
+      "remoteUrl": "URL de push du remote",
+      "account": "Compte GitHub",
+      "accountPlaceholder": "Le login sous lequel gh se connecte",
+      "branchPrefix": "Préfixe de branche",
+      "ghConfigDir": "Dossier de configuration de gh",
+      "ghConfigDirPlaceholder": "Facultatif : connexion par défaut de gh"
+    },
+    "check": {
+      "run": "Vérifier",
+      "matches": "gh se connecte en {login}.",
+      "mismatch": "gh se connecte en {login}, pas en {account}.",
+      "noAccount": "gh se connecte en {login}. Saisissez-le comme compte si c’est le bon.",
+      "code": {
+        "gh_missing": "La CLI GitHub (gh) est introuvable sur la machine qui fait tourner Timon.",
+        "gh_failed": "gh n’a pas pu répondre.",
+        "timed_out": "gh n’a pas répondu à temps.",
+        "unexpected_answer": "gh n’a pas répondu un login GitHub."
+      }
+    },
+    "checking": "Vérification…",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "enable": "Activer",
+    "saving": "Enregistrement…"
+  },
+  "forgeConflict": {
+    "title": "Résoudre le conflit · #{number} {branch}",
+    "titleLoading": "Résoudre le conflit · #{number}",
+    "files": "{count, plural, one {# fichier} other {# fichiers}}",
+    "preparing": "Fusion sans arbre de travail…",
+    "steps": {
+      "title": "Étapes",
+      "checks": "Contrôles",
+      "resolution": "Résolution",
+      "preview": "Aperçu du commit",
+      "publish": "Publier"
+    },
+    "checks": {
+      "title": "Contrôles (aucun code du contributeur n’est exécuté)",
+      "account": "Compte qui poussera",
+      "noAccount": "aucun compte réglé",
+      "method": "Méthode",
+      "methodValue": "fusion sans extraction (aucun arbre de travail)"
+    },
+    "file": {
+      "blocks": "{count, plural, one {# bloc} other {# blocs}}",
+      "sensitive": "sensible",
+      "sensitiveHint": "Un workflow ou un réglage Git : relisez-le deux fois.",
+      "state": {
+        "todo": "à résoudre",
+        "contributor": "le sien gardé",
+        "target": "{base} gardé",
+        "text": "modifié"
+      },
+      "keepContributor": "Garder le sien",
+      "keepTarget": "Garder {base}",
+      "edit": "Modifier à la main",
+      "suggest": "Proposer (agent sans outil)",
+      "suggesting": "L’agent lit…",
+      "unreadable": "Cette version ne peut pas être affichée.",
+      "resolutionDiff": "Ce que le commit change sur la branche du contributeur",
+      "noChange": "Aucun changement : la version du contributeur est gardée.",
+      "suggestion": "Proposé par un agent sans outil, pas appliqué : relisez d’abord.",
+      "apply": "Appliquer",
+      "ignore": "Ignorer",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "cancel": "Annuler",
+      "markersLeft": "Retirez d’abord les marqueurs de conflit.",
+      "editLabel": "Texte résolu de {path}"
+    },
+    "gap": "{count, plural, one {# ligne inchangée} other {# lignes inchangées}}",
+    "hidden": "{count, plural, one {# ligne de plus non affichée} other {# lignes de plus non affichées}}",
+    "preview": {
+      "title": "Aperçu du commit : seuls les fichiers qui étaient en conflit",
+      "commit": "Commit",
+      "cut": "Le diff s’arrête ici.",
+      "unavailable": "Le diff n’a pas pu être relu."
+    },
+    "note": "Rien n’est poussé avant l’étape 4 et votre accord.",
+    "close": "Fermer",
+    "discard": "Abandonner",
+    "discarding": "Abandon…",
+    "discarded": "Résolution abandonnée",
+    "next": "Aperçu du commit",
+    "committing": "Commit en cours…",
+    "left": "{count, plural, one {# fichier reste à résoudre} other {# fichiers restent à résoudre}}",
+    "publish": "Proposer la publication"
+  },
+  "forgePublish": {
+    "conflictChanged": "La pull request ou le dépôt distant du projet a changé depuis la préparation de cet envoi : rien n’a été poussé. Choisissez Ne pas pousser, puis résolvez à nouveau le conflit.",
+    "title": "Publier sur GitHub",
+    "description": "Le texte exact qui serait publié sur GitHub, où il part et sous quel compte.",
+    "state": {
+      "pending": "à valider",
+      "published": "publiée",
+      "discarded": "abandonnée",
+      "publishing": "en cours d’envoi"
+    },
+    "onIssue": "l’issue #{number}",
+    "onPull": "la PR #{number}",
+    "commentOn": "Commentaire sur {where} (public)",
+    "preparedHint": "Brouillon préparé par Timon : relisez-le, modifiable avant l’envoi.",
+    "preparedByPlugin": "Écrit par un plugin, pas par Timon : relisez chaque mot avant l’envoi.",
+    "problem": {
+      "empty": "Le texte est vide.",
+      "tooLong": "Trop long : GitHub accepte 8 000 caractères au plus.",
+      "control": "Le texte contient des caractères de contrôle.",
+      "marker": "Le texte contient un marqueur de publication."
+    },
+    "lastError": "Le dernier essai a échoué : {reason}",
+    "whatLeaves": "Ce qui partira",
+    "where": "Où",
+    "account": "Compte",
+    "noAccount": "Aucun compte réglé sur le projet",
+    "triggeredBy": "Déclenché par",
+    "trigger": {
+      "person": "Vous",
+      "landing": "Chantier atterri",
+      "todo_resolved": "TODO résolue",
+      "plugin": "Plugin {plugin}"
+    },
+    "once": "Une seule fois",
+    "onceValue": "pas de doublon",
+    "cancel": "Annuler",
+    "keep": "Garder pour plus tard",
+    "saving": "Enregistrement…",
+    "save": "Enregistrer",
+    "edit": "Modifier",
+    "discard": "Ne pas commenter",
+    "discarding": "Fermeture…",
+    "publish": "Publier",
+    "publishing": "Publication…",
+    "close": "Fermer",
+    "published": "Publié sur GitHub",
+    "saved": "Brouillon gardé",
+    "openComment": "Ouvrir le commentaire",
+    "noTarget": "Aucune cible de publication.",
+    "tabWaiting": "{count, plural, one {# publication à valider} other {# publications à valider}}",
+    "toApprove": "{count, plural, one {à valider} other {# à valider}}",
+    "heading": {
+      "update_branch": "Mise à jour de la branche de {where}",
+      "conflict_push": "Push sur la branche du contributeur de {where}",
+      "close_issue": "Fermer {where}",
+      "delete_branch": "Supprimer la branche de {where}"
+    },
+    "update": {
+      "branch": "Branche",
+      "merges": "GitHub fusionne",
+      "mergesValue": "{base} dans la branche",
+      "head": "Tête attendue",
+      "runs": "Sur cette machine",
+      "runsValue": "rien ne s’exécute"
+    },
+    "push": {
+      "to": "Pousse vers",
+      "toValue": "{repository} sur {host}",
+      "branch": "Branche",
+      "commit": "Commit",
+      "files": "Résout",
+      "filesValue": "{count, plural, one {# fichier} other {# fichiers}} en conflit avec {base}",
+      "head": "Tête attendue"
+    },
+    "discardKind": {
+      "comment": "Ne pas commenter",
+      "update_branch": "Ne pas mettre à jour",
+      "conflict_push": "Ne pas pousser",
+      "close_issue": "La laisser ouverte",
+      "delete_branch": "Garder la branche"
+    },
+    "publishKind": {
+      "comment": "Publier",
+      "update_branch": "Mettre à jour la branche",
+      "conflict_push": "Pousser et commenter",
+      "close_issue": "Fermer l'issue",
+      "delete_branch": "Supprimer la branche"
+    },
+    "closeIssue": {
+      "as": "Fermée comme",
+      "reason": {
+        "not_planned": "non prévue",
+        "duplicate": "un doublon"
+      },
+      "comment": "Commentaire",
+      "commentValue": "aucun, la réponse est proposée à part"
+    },
+    "deleteBranch": {
+      "branch": "Branche",
+      "head": "Se termine sur",
+      "condition": "Condition",
+      "conditionValue": "supprimée seulement si elle se termine encore sur ce commit"
+    }
+  },
+  "agentFolders": {
+    "section": "Dossiers supplémentaires",
+    "add": "Ajouter un dossier",
+    "more": "Plus d'actions pour {name}",
+    "retry": "Réessayer",
+    "loadError": "Impossible de lire les dossiers",
+    "emptyTitle": "Aucun dossier supplémentaire",
+    "emptyStatus": "Ses missions n'atteignent que leur dossier de travail",
+    "dropped": "Écarté de ses missions : ce dossier ne peut plus leur être ouvert",
+    "copyPath": "Copier le chemin",
+    "pathCopied": "Chemin copié",
+    "copyFailed": "Impossible de copier le chemin",
+    "saved": "Dossiers enregistrés",
+    "savedNextMission": "Dossiers enregistrés : ils s'appliquent à la prochaine mission de l'agent",
+    "makeRead": "Passer en lecture seule",
+    "makeWrite": "Autoriser l'écriture",
+    "remove": "Retirer",
+    "mode": {
+      "read": "Lecture seule",
+      "write": "Lecture et écriture"
+    },
+    "dialog": {
+      "title": "Ajouter un dossier",
+      "description": "Les missions de l'agent atteignent ce dossier en plus de leur dossier de travail. Le dossier de Timon et les dossiers d'identifiants ne sont jamais ouverts.",
+      "agent": "Agent",
+      "path": "Dossier",
+      "pathPlaceholder": "Chemin absolu du dossier",
+      "browse": "Parcourir…",
+      "notAbsolute": "Donnez le chemin complet du dossier, depuis la racine du disque.",
+      "access": "Accès",
+      "cancel": "Annuler",
+      "add": "Ajouter",
+      "owner": "Pour"
+    },
+    "project": {
+      "title": "Dossiers des agents",
+      "none": "Ni le projet ni ses agents n'atteignent de dossier hors du leur",
+      "summary": "{count, plural, one {# dossier supplémentaire} other {# dossiers supplémentaires}} pour le projet et ses agents",
+      "manage": "Gérer",
+      "dialogTitle": "Dossiers des agents · {project}",
+      "dialogDescription": "Les dossiers hors de leur dossier de travail que tout le projet, ou chacun de ses agents, peut lire ou écrire.",
+      "emptyStatus": "Ni le projet ni ses agents n'ont de dossier supplémentaire"
+    },
+    "projectOwner": "Tout le projet · {project}",
+    "savedProject": "Dossiers enregistrés : ils s'appliquent aux prochaines missions du projet"
+  },
+  "agencyOffer": {
+    "usage": {
+      "title": "Pour qui utilisez-vous Timon ?",
+      "optional": "Facultatif",
+      "loadFailed": "Impossible de lire votre réponse",
+      "solo": "Pour moi",
+      "team": "Pour mon équipe ou mon entreprise",
+      "agency": "Pour mon agence / mes clients",
+      "failed": "Votre réponse n’a pas pu être enregistrée. Réessayez."
+    },
+    "label": "Partenaires",
+    "title": "Programme partenaires",
+    "status": {
+      "none": "Pas encore candidaté",
+      "sent": "Candidature envoyée",
+      "sentOn": "Candidature envoyée le {date}",
+      "pending": "Candidature en attente d’envoi",
+      "withdrawing": "Retrait en attente d’envoi",
+      "invalid": "Candidature refusée : vérifiez-la et candidatez à nouveau",
+      "refused": "Candidature non envoyée : candidatez à nouveau"
+    },
+    "apply": "Candidater",
+    "update": "Mettre à jour la candidature",
+    "withdraw": "Retirer la candidature",
+    "more": "Plus",
+    "loadFailed": "La candidature au programme partenaires n’a pas pu être lue.",
+    "failed": "La demande n’a pas pu être enregistrée. Réessayez.",
+    "withdrawn": "Candidature retirée.",
+    "recorded": "Candidature enregistrée."
+  },
+  "agencyApplication": {
+    "title": "Candidater au programme partenaires",
+    "description": "Parlez-nous de votre agence. L’équipe Timon vous répond par e-mail.",
+    "agencyName": "Nom de l’agence",
+    "firstName": "Prénom",
+    "lastName": "Nom",
+    "email": "Adresse e-mail",
+    "phone": "Téléphone",
+    "country": "Pays",
+    "countryPlaceholder": "Choisir un pays",
+    "message": "Message",
+    "optional": "Facultatif",
+    "consent": "J’accepte que Timon utilise ces informations pour traiter ma candidature.",
+    "privacyLink": "Politique de confidentialité",
+    "submit": "Envoyer la candidature",
+    "sending": "Envoi…",
+    "cancel": "Annuler",
+    "failed": "La candidature n’a pas pu être enregistrée. Réessayez.",
+    "rejected": "La candidature a été refusée. Vérifiez les champs et réessayez.",
+    "error": {
+      "required": "Obligatoire.",
+      "tooLong": "{max} caractères au plus.",
+      "singleLine": "Une seule ligne.",
+      "email": "Saisissez une adresse e-mail valide.",
+      "phone": "Chiffres, espaces et + ( ) . - uniquement.",
+      "country": "Choisissez un pays.",
+      "consent": "Cochez la case pour candidater."
+    }
+  }
 }

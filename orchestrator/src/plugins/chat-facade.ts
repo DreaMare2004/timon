@@ -60,7 +60,7 @@ export function chatFor(scope: ChatCallerScope): ScopedChat {
     async proposeCommand(input) {
       if (typeof input !== 'object' || input === null) throw new PluginLayoutError('invalid', 'expected an object');
       const { user, mission } = own(input.missionId);
-      const { raiseCommandRequest } = await import('../plugins-bundled/terminal-web/proposals.js');
+      const { raiseCommandRequest } = await import('../command-requests/routes.js');
       const body: Record<string, unknown> = { command: input.command };
       if (input.note !== undefined) body.note = input.note;
       if (input.sessionId !== undefined) body.session_id = input.sessionId;

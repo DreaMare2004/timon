@@ -28,6 +28,7 @@
  * inactive, exactly like a profile of the repo).
  */
 
+import { readdirSync } from 'node:fs';
 import { modelPreferences, mergeModelPreferences } from './model-preferences.js';
 import { dbApi } from '../db.js';
 import { dialectProblems } from './dialect-check.js';
@@ -125,6 +126,10 @@ function invalidate(): void {
   cache = null;
   notify();
 }
+
+// requiredBinary is checked only when computing the profile list. Rebuild it
+// after a binary recheck without putting filesystem probes on every read.
+export { invalidate as invalidateProfileBinaries };
 
 // An account's state and its grants are not in the cache key (what a viewer
 // sees is filtered later, per request): the account store says when they move.
@@ -1292,9 +1297,35 @@ export function oneShotProviderIds(): string[] {
 }
 
 /** C4 — is the user signed in to this provider, as the provider says it? `null` when it declared no way to tell. */
-/** What the provider's own check would miss: the sign-in sits in Timon's folder, not the CLI's. */
+/**
+ * What the provider's own check would miss: the sign-in sits in Timon's folder, not the CLI's.
+ * The record outlives that folder: emptied by hand or by a restore, nothing is signed in any more,
+ * unless the provider also keeps a long-lived token of its own.
+ */
 function keptStatus(id: string): ProviderAuthStatus | null {
-  return hostSignInKept(id) ? { ok: true, detail: 'Signed in through Timon', signInCommand: null, source: 'file' } : null;
+  if (!hostSignInKept(id)) return null;
+  if (!keptFolderEmpty(id) || hostTokenKept(id)) {
+    return { ok: true, detail: 'Signed in through Timon', signInCommand: null, source: 'file' };
+  }
+  return { ok: false, detail: 'The sign-in kept by Timon is missing: sign in again from the provider\'s page (Settings, Providers)', signInCommand: null, source: null };
+}
+
+/** Only a folder that is gone or holds nothing proves the loss: what a CLI writes in it is its own affair. */
+function keptFolderEmpty(id: string): boolean {
+  try {
+    return readdirSync(hostSignInDir(id)).length === 0;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'ENOENT';
+  }
+}
+
+function hostTokenKept(id: string): boolean {
+  const entry = activeProfiles().find((candidate) => candidate.profile.id === id && !candidate.account);
+  try {
+    return (entry && profileAccountsDeclaration(entry)?.host?.token?.stored()) === true;
+  } catch {
+    return false;
+  }
 }
 
 /**

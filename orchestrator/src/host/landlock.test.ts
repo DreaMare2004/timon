@@ -321,6 +321,29 @@ test('a writable folder holding the Timon home is listed once, by its own walk, 
   assert.doesNotThrow(() => renderLandlockPolicy(policy, { ...inTmp, maxRules: crowded.length + 20 }));
 });
 
+test('a neighbour whose name starts like the folder holding a refused path keeps its level', { skip: LINUX_FIXTURES }, () => {
+  const neighbours = ['.timon-old', '.timo', '..timon', '.timon.bak'];
+  const crowded = tree({
+    '/': ['home', 'tmp', 'dev'],
+    '/home': ['u', 'u2', 'uu'],
+    [HOME]: ['.timon', ...neighbours],
+    [TH]: ['daemon-token', 'worktrees'],
+    [`${TH}/worktrees`]: ['task-1', 'task-10'],
+    '/tmp': [],
+    '/dev': ['null'],
+  });
+  const policy = resolveFence(cfg(), {
+    timonHome: TH, home: HOME, platform: 'linux', cwd: `${TH}/worktrees/task-1`, missionId: MISSION, realpath: crowded.realpath,
+  });
+  const rules = renderLandlockPolicy(policy, crowded);
+  assertFaithful(policy, rules, crowded.paths);
+  for (const path of [...neighbours.map((name) => `${HOME}/${name}`), '/home/u2', '/home/uu']) {
+    assert.ok(rules.readOnly.includes(path), `${path} is granted as one rule`);
+  }
+  assert.equal(landlockLevel(rules, `${TH}/worktrees/task-1`), 'rw');
+  assert.equal(landlockLevel(rules, `${TH}/worktrees/task-10`), 'none');
+});
+
 test('a policy needing more rules than the ceiling is refused, not truncated', () => {
   assert.throws(() => renderLandlockPolicy(fakePolicy(), { ...FAKE, maxRules: 5 }), LandlockRenderError);
   assert.throws(() => renderLandlockPolicy(resolveFence(cfg({ filesystem: 'off' }), { timonHome: TH }), FAKE), /off/);

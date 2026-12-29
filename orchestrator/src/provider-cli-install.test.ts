@@ -94,7 +94,7 @@ test('a job: one per CLI, joined while it runs, its verdict kept once it ends', 
   assert.equal(calls, 1);
   assert.equal(first.state, 'running');
   assert.equal(second.startedAt, first.startedAt);
-  assert.throws(() => startCliInstall('opencode', { ...deps, platform: 'win32' }), /no official installer/);
+  assert.throws(() => startCliInstall('hermes-acp', { ...deps, platform: 'win32' }), /no standalone installer/);
   (finish as (() => void) | null)?.();
   const result = await cliInstallDone('claude');
   assert.equal(result?.ok, false);

@@ -17,7 +17,7 @@
  */
 import { z } from 'zod';
 import { dbApi, LastSuperadminError, type UserRow } from '../db.js';
-import { LicenseCapabilityError } from '../license/capabilities.js';
+import { LicenseCapabilityError } from '../license/index.js';
 import {
   accountInstance, grantBackendAccount, listBackendAccountGrants, listBackendAccountsFor, revokeBackendAccountGrant,
   getBackendAccountFor,

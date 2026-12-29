@@ -46,7 +46,7 @@ export type TodoResolvedSnapshot = Readonly<{
   id: number;
   text: string;
   project: string | null;
-  /** Published by `@timon/todo-outcomes`; its closed list lives there. */
+  /** Published by the `todo-outcomes` package; its closed list lives there. */
   resolution: string;
   public_note: string | null;
   duplicate_of: string | null;
@@ -179,6 +179,18 @@ export type BusEvent =
   // polling. Carries `missionId` (the child) so that the ownership filter and
   // the per-mission channel of `sse.ts` apply without a special case.
   | { kind: 'mission_child_started'; missionId: string; parentMissionId: string; agent: string }
+  /** The agent of a delegated mission said how its job stands (`mission-return.ts`).
+   *  Never its summary: that is its own text. */
+  | { kind: 'mission_outcome'; missionId: string; outcome: 'done' | 'blocked' | 'needs_decision'; at: number }
+  /** A delegated job stopped without a conclusion: its pilot was told `no_conclusion`. */
+  | { kind: 'mission_quiet'; missionId: string; at: number }
+  /** A whole job is over, stuck, or waits for a person (`job-events.ts`): once per
+   *  job, where `task_done` tells each step. `missionId` is the mission that started
+   *  it. For the plugins: the live stream never carries it, its words are a task's. */
+  | {
+      kind: 'job_settled'; missionId: string; job: { kind: 'task' | 'mission'; id: string }; agent: string; title: string | null;
+      outcome: 'done' | 'blocked' | 'failed' | 'needs_decision' | 'needs_person'; merged: boolean; summary: string | null; at: number;
+    }
   | { kind: 'task_done'; taskId: string }
   // A user pipeline step closed and its chain waits for a person's approval
   // (`chain-approval.ts`), then that person decided. Ids only: the step's
@@ -197,8 +209,8 @@ export type BusEvent =
   | { kind: 'todo_done'; todoId: number; previousProgress: string | null }
   /**
    * A mission's title was written (TODO #358): renamed by hand, named by its
-   * launcher at spawn, read from the CLI's session or generated at the end of
-   * the first turn. `title` null = cleared. Carries `missionId`, so the browser
+   * launcher at spawn, read from the CLI's session or generated as the
+   * first turn starts. `title` null = cleared. Carries `missionId`, so the browser
    * stream relays it under the mission's own visibility, and plugins receive
    * it translated (`mission-events.ts`) under `missions:read`.
    */
@@ -348,6 +360,17 @@ export type BusEvent =
   | { kind: 'marketplace_changed'; seq: number };
 
 class Bus extends EventEmitter {
+  /** The message each mission is writing right now, as its readers got it. */
+  private readonly beingWritten = new Map<string, string>();
+
+  /**
+   * What a reader who arrives in the middle of a message has missed of it:
+   * fragments are never stored, so nothing else can give it back.
+   */
+  textBeingWritten(missionId: string): string {
+    return this.beingWritten.get(missionId) ?? '';
+  }
+
   publish(ev: BusEvent): void {
     // Output redaction (SECRETS-VAULT.md §7) for the SSE stream, applied at the
     // single point every producer goes through rather than at each of them.
@@ -417,7 +440,20 @@ class Bus extends EventEmitter {
     });
   }
 
+  /** Dropped on the same events as the chat's provisional bubble (`endsStreamingBubble`, app). */
+  private followText(ev: BusEvent): void {
+    if (ev.kind === 'event_delta') {
+      const { text, mode } = (ev.payload ?? {}) as { text?: unknown; mode?: unknown };
+      if (ev.type !== ASSISTANT_DELTA || typeof text !== 'string') return;
+      this.beingWritten.set(ev.missionId, mode === 'replace' ? text : this.textBeingWritten(ev.missionId) + text);
+    } else if (ev.kind === 'turn_complete' || ev.kind === 'mission_complete'
+      || (ev.kind === 'event' && (ev.type === 'assistant' || ev.type === 'result' || ev.type === 'user'))) {
+      this.beingWritten.delete(ev.missionId);
+    }
+  }
+
   private dispatch(ev: BusEvent): void {
+    this.followText(ev);
     this.emit('event', ev);
     // task_blocked is not attached to a mission → no per-mission channel.
     if ('missionId' in ev) this.emit(`mission:${ev.missionId}`, ev);

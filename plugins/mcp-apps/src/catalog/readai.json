@@ -1,0 +1,73 @@
+{
+  "slug": "readai",
+  "name": "Read AI",
+  "publisher": "Read AI",
+  "category": "productivity",
+  "tagline": {
+    "en": "Meeting notes, transcripts and recordings",
+    "fr": "Notes, transcriptions et enregistrements de réunion"
+  },
+  "description": {
+    "en": "Lets your agents find your Read AI meetings and read their summaries, action items, transcripts and recordings, and tidy folders. They can also share a report, with an email invitation to anyone you name, and send the Read AI notetaker into a video meeting.",
+    "fr": "Vos agents retrouvent vos réunions Read AI, lisent résumés, actions, transcriptions et enregistrements, et rangent les dossiers. Ils peuvent aussi partager un compte rendu, avec invitation par e-mail à la personne désignée, et envoyer le preneur de notes Read AI dans une visioconférence."
+  },
+  "examples": {
+    "en": [
+      "What was decided about pricing in last week’s meetings?",
+      "List the action items assigned to me since Monday",
+      "Share the report of today’s client call with a colleague"
+    ],
+    "fr": [
+      "Qu’a-t-on décidé sur les tarifs dans les réunions de la semaine dernière ?",
+      "Liste les actions qui me reviennent depuis lundi",
+      "Partage le compte rendu de l’appel client du jour avec un collègue"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.read.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.read.ai",
+    "privacy": "https://www.read.ai/privacy-policy",
+    "terms": "https://www.read.ai/termsofservice"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://support.read.ai/api/v2/help_center/en-us/articles/49381158409491.json"
+  },
+  "icon": {
+    "monogram": "Re",
+    "color": "#5861F4",
+    "logo": {
+      "viewBox": "143 143 294 294",
+      "paths": [
+        {
+          "d": "M399.317 288.907C399.317 349.885 349.885 399.317 288.907 399.317C227.929 399.317 178.497 349.885 178.497 288.907C178.497 227.929 227.929 178.497 288.907 178.497C349.885 178.497 399.317 227.929 399.317 288.907ZM288.907 373.081C335.395 373.081 373.081 335.395 373.081 288.907C373.081 242.419 335.395 204.733 288.907 204.733C242.419 204.733 204.733 242.419 204.733 288.907C204.733 335.395 242.419 373.081 288.907 373.081Z",
+          "fill": "#FFFFFF"
+        },
+        {
+          "d": "M253.252 301.182C253.792 300.986 254.389 301.266 254.6 301.801C260.011 315.474 273.349 325.115 288.907 325.115C304.465 325.115 317.803 315.474 323.213 301.801C323.425 301.266 324.021 300.986 324.562 301.182L347.264 309.426C347.805 309.623 348.084 310.222 347.879 310.759C338.817 334.476 315.849 351.351 288.907 351.351C261.965 351.351 238.997 334.476 229.935 310.759C229.729 310.222 230.009 309.623 230.55 309.426L253.252 301.182Z",
+          "fill": "#FFFFFF"
+        },
+        {
+          "d": "M410.248 401.503V358.818C410.248 358.243 410.715 357.776 411.29 357.776H435.443C436.018 357.776 436.484 358.243 436.484 358.818V401.503C436.484 420.823 420.823 436.484 401.503 436.484H358.818C358.243 436.484 357.776 436.018 357.776 435.443V411.29C357.776 410.715 358.243 410.248 358.818 410.248H401.503C406.333 410.248 410.248 406.333 410.248 401.503Z",
+          "fill": "#FFFFFF"
+        },
+        {
+          "d": "M169.752 178.497V221.182C169.752 221.757 169.285 222.224 168.71 222.224H144.557C143.982 222.224 143.516 221.757 143.516 221.182V178.497C143.516 159.177 159.177 143.516 178.497 143.516H221.182C221.757 143.516 222.224 143.982 222.224 144.557V168.71C222.224 169.285 221.757 169.752 221.182 169.752H178.497C173.667 169.752 169.752 173.667 169.752 178.497Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://www.read.ai"
+    }
+  },
+  "palette": ["#4361EE", "#7B61FF"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (200)"
+  }
+}

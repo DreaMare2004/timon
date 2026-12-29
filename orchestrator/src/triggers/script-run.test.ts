@@ -19,7 +19,8 @@ import type { RequestAuth } from '../users/identity.js';
 
 const { db, dbApi } = await import('../db.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
-const { registerRoutes } = await import('../plugins-bundled/triggers/routes.js');
+const { registerRoutes } = await import('../../../plugins/triggers/src/routes.js');
+(await import('../../../plugins/triggers/src/timon.js')).useTimon(await (await import('../../tests/helpers/system-api.js')).systemApi('triggers'));
 const { registerLayoutProposalRoutes } = await import('../plugins-bundled/settings/layout-proposals.js');
 const { createBodyParser } = await import('../kernel/body-parser.js');
 const { getTrigger, listDeliveries, setNextRun } = await import('./store.js');

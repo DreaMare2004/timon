@@ -449,7 +449,7 @@ export class NativeBrowserEngine {
   /**
    * The agent's gestures are trusted input like the user's: while a profile records, only the
    * user drives it. The daemon sets `commandActor` on every command from the caller's
-   * authentication (`commandActorOf` in `native-routes.ts`), dropping whatever the caller sent:
+   * authentication (`commandActorOf` in `plugins/browser-embedded/src/native-routes.ts`), dropping whatever the caller sent:
    * `'human'` for a person's session, `'agent'` otherwise. Anything not marked human is an agent's.
    */
   private assertRecordingAllows(profileId: string, body: Record<string, unknown>): void {

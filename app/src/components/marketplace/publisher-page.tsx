@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BadgeCheck, CloudOff, ExternalLink, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AreaBackButton } from '@/components/plugins-area/area-nav';
+import { AreaBackLine } from '@/components/plugins-area/area-nav';
 import { usePluginsArea } from '@/components/plugins-area/area-data';
 import { AreaNotices, Loading, replaceAddress, Screen, ScreenHead } from '@/components/plugins-area/screen-parts';
 import { PluginResults } from '@/components/plugins-area/screens/plugin-results';
@@ -121,12 +121,13 @@ export function PublisherRoute({ handle }: { handle: string }): ReactElement {
   return (
     <Screen testId="publisher-page">
       <div className="mb-3">
-        <AreaBackButton />
+        <AreaBackLine />
       </div>
       {waiting && <Loading />}
       {!waiting && (
         <>
           <ScreenHead
+            under
             title={t('pluginsList.publisher', { publisher: name })}
             subtitle={t('pluginsList.published', { count: theirs.length })}
           />

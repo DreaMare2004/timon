@@ -44,16 +44,16 @@ export const FIRST_RUN_PATH = '/onboarding?step=llm';
 /**
  * Where a configured install whose main agent has not welcomed its person yet
  * is sent: the TIMs page, where the main agent speaks first (its welcome,
- * `plugins-client/bots/bots-welcome.tsx`). The page sends an agent not named
+ * `components/onboarding/main-agent-welcome.tsx`). The page sends an agent not named
  * yet back to the onboarding's agent step. The same address as
  * `SETUP_LANDING` (`app/setup/agent/setup-landing.ts`, held by the test).
  */
 export const WELCOME_PATH = '/bots';
 
 /**
- * The same conversation, on the repair screen: where the welcome happens when
- * the TIMs page is not reachable (its module switched off, a surface the
- * account's role does not grant).
+ * The same conversation, on a screen of the app's own: where the welcome
+ * happens when the TIMs page is not reachable (its package removed or switched
+ * off, a surface the account's role does not grant).
  */
 export const MAIN_AGENT_REPAIR_PATH = '/setup/agent';
 
@@ -124,16 +124,15 @@ export function firstRunTarget(state: {
    *  ended (`setup_finish`), so the team screen is not yet the destination. */
   mainAgentOnboarding?: boolean;
   /**
-   * Can this viewer open the TIMs page (`setupLanding(caps) === '/bots'`)?
-   * `false` sends the welcome to the repair screen instead; `undefined`
+   * Can this viewer open the TIMs page (`setupLanding(caps) === '/bots'`), and
+   * did its package mount it? `false` sends the welcome to `/setup/agent` instead; `undefined`
    * (capabilities not read) counts as yes, the page being the product's own.
    */
   welcomeAvailable?: boolean;
   /**
-   * `capabilities.restartOnboarding`: the daemon is still the process that
-   * wrote `timon.config.json`, so it runs on the configuration the wizard
-   * replaced. Step 5 — the LAST one, checked after the team: it is the ending
-   * of the wizard, not a detour inside it.
+   * `capabilities.restartOnboarding`: the first setup wrote a value the daemon
+   * reads only at startup, and it has not restarted since. Holds nobody: the
+   * banner offers the restart.
    */
   restartOnboarding?: boolean;
   /**
@@ -154,8 +153,8 @@ export function firstRunTarget(state: {
     // The onboarding leads to the same steps on its own.
     if (path === '/onboarding' || path.startsWith('/onboarding/')) return null;
     // The welcome before step 4: until the main agent ends it, every page
-    // leads back to its conversation, on the TIMs page — or on the repair
-    // screen, which hosts the same conversation, when that page is out of reach.
+    // leads back to its conversation, on the TIMs page, or on
+    // `/setup/agent`, which hosts the same conversation, when that page is out of reach.
     if (state.mainAgentOnboarding === true) {
       if (path === MAIN_AGENT_REPAIR_PATH || path.startsWith(`${MAIN_AGENT_REPAIR_PATH}/`)) return null;
       if (state.welcomeAvailable === false) return MAIN_AGENT_REPAIR_PATH;
@@ -174,4 +173,13 @@ export function firstRunTarget(state: {
     return null;
   }
   return FIRST_RUN_PATH;
+}
+
+/** The restart route refuses with steps_pending while the welcome or team is unfinished. */
+export function canOfferSetupRestart(state: {
+  restartOnboarding?: boolean;
+  teamOnboarding?: boolean;
+  mainAgentOnboarding?: boolean;
+} | null | undefined): boolean {
+  return state?.restartOnboarding === true && !state.teamOnboarding && !state.mainAgentOnboarding;
 }

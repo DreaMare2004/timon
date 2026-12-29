@@ -95,7 +95,7 @@ function LinkRow({
       </button>
       {answer ? (
         <Button
-          type="button" size="icon" variant="ghost" className="mr-1 size-8 shrink-0 text-amber-600 hover:text-foreground dark:text-amber-300"
+          type="button" size="icon" variant="ghost" className="mr-1 size-8 shrink-0 text-warning hover:text-foreground"
           aria-haspopup="dialog"
           disabled={saving}
           aria-label={t('accountLinks.reviewOf', { name: title })}

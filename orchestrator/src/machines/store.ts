@@ -219,7 +219,7 @@ export function recordMachineStatus(
   db.prepare(`UPDATE machines SET status = ?, last_checked_at = ? WHERE id = ?`).run(seen.status, now, id);
 }
 
-/** What this machine's agents may do on THIS computer. Written by a person only (`machines/http.ts`). */
+/** What this machine's agents may do on THIS computer. Written by a person only (`plugins/machines/src/routes.ts`). */
 const policyAgentSchema = z.object({
   agent: z.string().trim().min(1).max(200),
   apps: z.array(z.object({

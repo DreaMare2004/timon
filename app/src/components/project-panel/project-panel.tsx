@@ -35,8 +35,8 @@ import { PROJECT_SETTINGS_SLOT } from '@/lib/plugin-host/slots';
 import { MOBILE_MQ } from '@/hooks/use-mobile';
 import { t } from '@/lib/i18n';
 import { NativeViewCover } from '@/lib/native-view-cover';
-import { isAsleep } from '@/app/agents-grid/project-health';
-import { humanAge } from '@/app/agents-grid/types';
+import { isAsleep } from '@/lib/project-health';
+import { humanAge } from '@/lib/project-records';
 import { BottomSheet } from '@/app/agents/bottom-sheet';
 import { PageFrameProbe } from '@/app/agents/page-frame';
 import { ActionTip, IconAction, PanelBlock, PanelSection } from './panel-rows';
@@ -49,8 +49,8 @@ import { UsageSection } from './usage-section';
 import { useProjectPanelData, type ProjectPanelData } from './use-project-panel-data';
 import { AgentsSection } from './work-tabs';
 
-/** The module whose line the Git section holds; every other line is a service of the project. */
-const GIT_MODULE = '@timon/git';
+/** The package whose line the Git section holds; every other line is a service of the project. */
+const GIT_MODULE = 'git';
 
 /** The rows plugins add to the project (`project.settings`), under their own label; nothing while none paints. */
 function IntegrationsSection({ slug }: ProjectSectionProps): ReactElement | null {

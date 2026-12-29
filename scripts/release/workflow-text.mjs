@@ -60,12 +60,21 @@ export function readWorkflow(name) {
     return found;
   }
 
-  /** The steps of a job, each as its lines (a `      - ` item and what it holds). */
+  /**
+   * The steps of a job, each as its lines (a `      - ` item and what it holds).
+   * `steps: *name` reads the job that anchors them (`steps: &name`).
+   */
   function steps(jobName) {
+    const alias = /^\*(\S+)$/.exec(keyOf(jobName, 'steps') ?? '')?.[1];
+    if (alias) {
+      const source = [...jobs().keys()].find((other) => keyOf(other, 'steps') === `&${alias}`);
+      assert.ok(source, `${name}: no job anchors its steps as &${alias}`);
+      return steps(source);
+    }
     const found = [];
     let inSteps = false;
     for (const line of job(jobName)) {
-      if (/^ {4}steps:\s*$/.test(line)) { inSteps = true; continue; }
+      if (/^ {4}steps:(?:\s+&\S+)?\s*$/.test(line)) { inSteps = true; continue; }
       if (!inSteps) continue;
       if (/^ {4}\S/.test(line)) { inSteps = false; continue; }
       if (/^ {6}- /.test(line)) found.push([line]);

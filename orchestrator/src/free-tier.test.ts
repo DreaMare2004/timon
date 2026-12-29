@@ -70,6 +70,9 @@ app.use(express.json());
 // exercises what Free does once it is the policy — see `setup-policy.test.ts`.
 userRoutes(app, { setupPolicy: 'free' }); licenseRoutes(app); pluginRoutes(app);
 const server = app.listen(0, '127.0.0.1');
+// The steps between two calls can outlast the server's 5 s idle timer on a slow Windows machine: without
+// this, it closes the kept-alive socket just as fetch reuses it ("fetch failed").
+server.keepAliveTimeout = 0;
 await once(server, 'listening');
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 const actualFetch = globalThis.fetch;
@@ -138,9 +141,9 @@ test('Free signed policy and all local admission boundaries', async (t) => {
     await assert.rejects(removePlugin('base', dir, opts), LicenseCapabilityError);
     assert.equal(ran, false); assert.equal(existsSync(dir), false);
     assert.throws(() => setPluginEnabled('external', true), LicenseCapabilityError);
-    assert.throws(() => setModuleEnabled('@timon/vault', false), LicenseCapabilityError);
+    assert.throws(() => setModuleEnabled('@timon/updates', false), LicenseCapabilityError);
     assert.equal(unsignedPluginsAllowed(true, { keys: [] }), false);
-    const r = await call('/api/plugins/%40timon%2Fvault/enabled', { enabled: false });
+    const r = await call('/api/plugins/%40timon%2Fupdates/enabled', { enabled: false });
     assert.equal(r.status, 403); assert.equal(r.body.error, 'plugin_composition_fixed');
   });
   await t.test('a built-in stays switchable under the fixed composition', async () => {
@@ -159,11 +162,11 @@ test('Free signed policy and all local admission boundaries', async (t) => {
     activateFree();
     const { assertCompositionMutable } = await import('./license/capabilities.js');
     assert.doesNotThrow(() => assertCompositionMutable(licenseState()));
-    assert.doesNotThrow(() => setModuleEnabled('@timon/vault', false));
-    assert.doesNotThrow(() => setModuleEnabled('@timon/vault', true));
+    assert.doesNotThrow(() => setModuleEnabled('@timon/updates', false));
+    assert.doesNotThrow(() => setModuleEnabled('@timon/updates', true));
     assert.doesNotThrow(() => setPluginEnabled('external', true));
     assert.equal(unsignedPluginsAllowed(true, { keys: [] }), true);
-    const r = await call('/api/plugins/%40timon%2Fvault/enabled', { enabled: false });
+    const r = await call('/api/plugins/%40timon%2Fupdates/enabled', { enabled: false });
     assert.notEqual(r.body.error, 'plugin_composition_fixed');
     fixedPaid();
   });
@@ -333,8 +336,8 @@ test('Free signed policy and all local admission boundaries', async (t) => {
     await loop.localTick();
     assert.equal(licenseState().status, 'unlicensed');
     assert.equal(licenseState().localFree, true);
-    assert.doesNotThrow(() => setModuleEnabled('@timon/vault', false));
-    setModuleEnabled('@timon/vault', true);
+    assert.doesNotThrow(() => setModuleEnabled('@timon/updates', false));
+    setModuleEnabled('@timon/updates', true);
     paid(); installLicenseToken(paidToken());
     rmSync(LICENSE_FILE);
     await loop.localTick();

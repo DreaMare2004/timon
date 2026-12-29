@@ -26,9 +26,10 @@ import { listPending, requestPermission } from './permissions.js';
 import { resolveFormBlocs } from './series-plan.js';
 import { issueMissionApiToken } from './users/api-tokens.js';
 import { createDaemonAuthMiddleware } from './plugins-bundled/http/auth.js';
-import { registerRoutes as projectRoutes } from './plugins-bundled/projects/routes.js';
-import { registerRoutes as kanbanRoutes } from './plugins-bundled/kanban/routes.js';
-import { registerKanbanPipelineRoutes } from './plugins-bundled/kanban/kanban-pipeline-routes.js';
+import { registerProjectRoutes as projectRoutes } from './plugins-bundled/agents/project-routes.js';
+import '../tests/helpers/board.js';
+import { registerRoutes as kanbanRoutes } from '../../plugins/kanban/src/routes.js';
+import { registerKanbanPipelineRoutes } from '../../plugins/kanban/src/kanban-pipeline-routes.js';
 import { createTestAccount, grantTestPermissions } from '../tests/helpers/accounts.js';
 import { mkAgent } from '../tests/helpers/kanban-chain.js';
 

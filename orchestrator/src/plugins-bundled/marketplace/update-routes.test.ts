@@ -62,7 +62,7 @@ const app = express();
 app.use(createDaemonAuthMiddleware({ token: DAEMON_TOKEN, required: false }));
 app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
-registerUpdateRoutes(app, new FakeUpdates());
+registerUpdateRoutes(app, new FakeUpdates(), () => { calls.push('refresh'); return Promise.resolve('unchanged'); });
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -148,7 +148,8 @@ test('a member reads the listing, and may not change anything', async () => {
 test('a superadmin reaches the service; bodies and ids are strict, refusals map to statuses', async () => {
   calls.length = 0;
   const cookie = await login('admin@example.com', 'admin-secret');
-  assert.equal((await call('POST', '/api/marketplace/updates/check', {}, { cookie })).status, 200);
+  const check = await call('POST', '/api/marketplace/updates/check', {}, { cookie });
+  assert.deepEqual([check.status, check.body.refresh, check.body.count], [200, 'unchanged', 0]);
   const auto = await call('PUT', '/api/marketplace/updates/acme-notes/auto', { enabled: true }, { cookie });
   assert.deepEqual(auto, { status: 200, body: { id: 'acme-notes', auto: true } });
   const prepare = await call('POST', '/api/marketplace/updates/acme-notes/prepare', {}, { cookie });
@@ -161,5 +162,6 @@ test('a superadmin reaches the service; bodies and ids are strict, refusals map 
   assert.equal((await call('POST', '/api/marketplace/updates/acme-notes/rollback', { url: 'x' }, { cookie })).status, 400);
   assert.equal((await call('POST', '/api/marketplace/updates/..%2Fadmin/rollback', {}, { cookie })).status, 404);
   assert.equal((await call('GET', '/api/marketplace/updates?x=1', undefined, { cookie })).status, 400);
-  assert.deepEqual(calls, ['check', 'list', 'auto:acme-notes:true', 'prepare:acme-notes', 'rollback:acme-notes']);
+  // The index first: a version published since the last refresh is found.
+  assert.deepEqual(calls, ['refresh', 'check', 'list', 'auto:acme-notes:true', 'prepare:acme-notes', 'rollback:acme-notes']);
 });

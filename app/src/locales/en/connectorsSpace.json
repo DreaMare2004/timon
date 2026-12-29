@@ -72,10 +72,16 @@
       "connectNamed": "Connect {name}",
       "reconnectNamed": "Reconnect {name}"
     },
+    "tabs": {
+      "label": "Views of the connectors",
+      "discover": "Discover",
+      "mine": "My connectors",
+      "toFix": "{count, plural, one {# to set up} other {# to set up}}"
+    },
     "home": {
       "manage": "Manage",
-      "nothing": "Nothing connected yet. Pick a service below, or add your own MCP server.",
-      "nothingReadOnly": "Nothing connected yet. Ask an administrator to connect a service."
+      "known": "Well-known services",
+      "nothingLeft": "Every official connector is already added. You can still add your own MCP server."
     },
     "bento": {
       "label": "What connectors are for",
@@ -85,6 +91,19 @@
     },
     "connected": {
       "empty": "Nothing connected yet"
+    },
+    "mine": {
+      "toFix": "To set up",
+      "timon": "In {brand}",
+      "claude": "From Claude",
+      "claudeHint": "What Claude already has on this computer and in your claude.ai account.",
+      "discover": "Discover connectors"
+    },
+    "about": {
+      "claude": "For your agents that run on Claude.",
+      "gmail": "Your agents work with the mail of this account.",
+      "calendar": "Your agents work with the calendar of this account.",
+      "drive": "Your agents work with the files of this account."
     },
     "outcome": {
       "done": "{name} is connected.",

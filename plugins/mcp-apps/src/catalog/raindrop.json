@@ -1,0 +1,77 @@
+{
+  "slug": "raindrop",
+  "name": "Raindrop.io",
+  "publisher": "Raindrop.io",
+  "category": "research",
+  "tagline": {
+    "en": "Bookmarks, collections, tags and highlights",
+    "fr": "Signets, collections, tags et surlignages"
+  },
+  "description": {
+    "en": "Lets your agents search your Raindrop.io bookmarks, read their content, save new ones and organise collections, tags and highlights. They can delete: a bookmark goes to the trash, and is removed for good if already there. Text and semantic search need a Pro plan.",
+    "fr": "Vos agents cherchent dans vos signets Raindrop.io, en lisent le contenu, en ajoutent et rangent collections, tags et surlignages. Ils peuvent supprimer : un signet va à la corbeille, ou disparaît pour de bon s’il y est déjà. La recherche plein texte et sémantique demande un abonnement Pro."
+  },
+  "examples": {
+    "en": [
+      "Find the articles I saved about pricing",
+      "Save these links in my reading list",
+      "Which of my tags are duplicates? Merge them"
+    ],
+    "fr": [
+      "Retrouve les articles que j’ai gardés sur les tarifs",
+      "Enregistre ces liens dans ma liste de lecture",
+      "Quels tags font doublon ? Fusionne-les"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.raindrop.io/rest/v2/ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://raindrop.io",
+    "privacy": "https://help.raindrop.io/privacy",
+    "terms": "https://help.raindrop.io/terms"
+  },
+  "registry": {
+    "name": "io.raindrop/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Ra",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "0 0 48 48",
+      "paths": [
+        {
+          "d": "M35.314 9.686c6.248 6.249 6.248 16.38 0 22.628q-.314.313-.64.605L24 43 13.326 32.92q-.326-.293-.64-.606c-6.248-6.249-6.248-16.38 0-22.628s16.38-6.248 22.628 0",
+          "fill": "#1988E0"
+        },
+        {
+          "d": "M12 19c6.627 0 12 5.373 12 12v12H12C5.373 43 0 37.627 0 31s5.373-12 12-12",
+          "fill": "#2CC3ED"
+        },
+        {
+          "d": "M24 43V31l.004-.305C24.166 24.209 29.474 19 36 19c6.627 0 12 5.373 12 12s-5.373 12-12 12z",
+          "fill": "#3147FF"
+        },
+        {
+          "d": "M24 43 13.326 32.92q-.326-.293-.64-.606a15.97 15.97 0 0 1-4.63-12.65A12 12 0 0 1 12 19c6.525 0 11.834 5.209 11.996 11.695L24 31Z",
+          "fill": "#0CB5E0"
+        },
+        {
+          "d": "M36 19c1.382 0 2.71.234 3.945.664a15.97 15.97 0 0 1-5.27 13.255L24 43V31l.004-.305C24.166 24.209 29.474 19 36 19Z",
+          "fill": "#3152FF"
+        }
+      ],
+      "source": "https://help.raindrop.io/integrations/mcp"
+    }
+  },
+  "palette": ["#1988E0", "#2CC3ED", "#3147FF"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

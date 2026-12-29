@@ -9,7 +9,7 @@ import { useChatRail } from '@/components/chat/chat-rails';
 import type { WidgetProps } from '@/components/widget-host/widget-props';
 import { formatTokens, tokensByOrigin, type InjectionBlock, type SkillReads } from '@/lib/agent-injections';
 import { t } from '@/lib/i18n';
-import { useAgents } from '../agent-chat/use-agents';
+import { useAgents } from '@/lib/installed-agents';
 import { BlockBadges, BlockDetail, OnDemandNote, OriginBar, tokensLabel } from './injection-detail';
 import { useAgentInjections } from './use-agent-injections';
 

@@ -13,9 +13,9 @@ The **Marketplace** menu entry opens one area that holds three kinds of things:
 - MCP connectors, the services your agents can act in, your MCP servers included, see [Official connectors](connectors.md);
 - skills, the instructions you give your agents, see [Skills](agents.md#skills).
 
-The types at the top of the page (**All**, **Applications**, **MCP connectors**, **Skills**, **AI providers**, **Appearance**) filter them, each with its count. You see only what your account may open: an account limited to skills, or to connectors, sees those alone, with no types to choose from.
+The types at the top of the page (**All**, **Applications**, **MCP connectors**, **Skills**, **AI providers**, **Appearance**) filter them, with their count where there is room. On a window too narrow for all six, an edge fades where the line hides some: swipe it, turn the mouse wheel over it, or press and pull it. You see only what your account may open: an account limited to skills, or to connectors, sees those alone, with no types to choose from.
 
-The area has one search, at the top of the side column (**Search everywhere**): it lists plugins, connectors and skills together. On **Installed**, **Connected**, **Timon modules** and a skill origin, it narrows the list on screen instead, and says so in the field; when nothing matches there, **Search the whole marketplace** looks everywhere for the same words.
+The area has one search, at the top right of every page (**Search everywhere**): it lists plugins, connectors and skills together. `Ctrl+F` or `Ctrl+K` (`Cmd+F` or `Cmd+K` on a Mac), `F3` and `/` put the cursor in it. When the types need the room, it folds to its icon and its key, and opens when you click it or press the key. On **Installed**, **Connected**, **Timon modules** and a skill origin, it narrows the list on screen instead, and says so in the field; when nothing matches there, **Search the whole marketplace** looks everywhere for the same words.
 
 Each view has its own address, so you can bookmark it or share it:
 
@@ -35,35 +35,39 @@ Addresses from earlier versions still work: `/capabilities` (with `?tab=skills` 
 The side column, the same everywhere, leads to:
 
 - **Discover**, Timon's online catalog, see [Find and install plugins](find-and-install-plugins.md);
-- **Installed**, what you added to this computer, grouped into what needs a look, what has an update, what is on and what is off, then your connected MCP connectors and your skills;
+- **Installed**, what you added to this computer, grouped into what needs a look, what has an update, what is on and what is off, then your connected MCP connectors and your skills, with a link to the [Timon modules](#timon-modules) at the bottom;
 - **Timon Pro**, the plugins that need a paid licence, see [Timon Pro](find-and-install-plugins.md#timon-pro);
 - **What for**: the subjects that hold something, such as **Communication** or **Development**, plugins and MCP connectors together. A skill says no subject, so it is in none; with the **Skills** type on, **Origin** takes this place: **Timon**, **Global**, **Project** and **Plugins**;
-- **Timon modules**, the parts shipped with Timon, updated with it, which you can turn off when you do not use them;
-- **Install a file**, to [install a plugin from your computer](#install-a-plugin-from-your-computer), **Add an MCP server**, **Create a skill** and **Import** (the skills of your other tools).
+- **Install a file**, to [install a plugin from your computer](#install-a-plugin-from-your-computer).
 
-With the **Plugin catalog** plugin off, there is no **Discover**, the subjects list your installed plugins and the MCP connectors only, and nothing contacts the catalog. On a phone or a narrow window there is no column: the head of the page holds on two lines, the search with **+** (add an MCP server, create or import a skill, install a plugin file, open the Timon modules), then the views and **Filters**, which opens the types, then the subjects (the origins for skills) from the bottom. The filters in use show under it: tap one to remove it. The first line slides away while you scroll down, unless your system asks for reduced motion. Press `/` to start a search; each view has its own address, which **Back** returns to where you left it.
+The rest is added from its own page: **Add an MCP server** at the top of **MCP connectors**, and a skill at the top of **Skills**, where you create one or **Import** those of your other tools.
+
+With the **Plugin catalog** plugin off, there is no **Discover**, the subjects list your installed plugins and the MCP connectors only, and nothing contacts the catalog. On a phone or a narrow window there is no column: the head of the page holds on two lines, the search with **+** (install a plugin file), then the views and **Filters**, which opens the subjects (the origins for skills) from the bottom. The types have their own line under it; on the views without that line, such as **Installed**, **Filters** opens them too. The filters in use show under it: tap one to remove it. The first line slides away while you scroll down, unless your system asks for reduced motion. Each view has its own address, which **Back** returns to where you left it.
 
 A row shows the plugin's name, description and version, with one action. A disabled plugin stays listed so it can be enabled again. A plugin from the catalog carries its trust level (**Official**, **Verified** or **Community**, see [Find and install plugins](find-and-install-plugins.md)); a package without a signature says **Unsigned**. Click a row for [the plugin's page](find-and-install-plugins.md#a-plugins-page): its **Settings**, **Permissions** and **Versions** tabs, and [**Uninstall**](find-and-install-plugins.md#uninstall-a-plugin).
 
 ### Installed
 
-**Installed** lists your plugins in four groups; an empty group is not shown.
+**Installed** lists your plugins in groups; an empty group is not shown.
 
 - **To check**: what should run and does not (not loaded, altered files, revoked, refused for another reason, or waiting for your approval), each with the reason. **View** opens its page.
 - **To update**: the installed and the new version, with the first line of what changed. **Update** shows what the version asks for before installing it. **Update all** applies, one after the other, only the updates that ask for nothing new. The others stay listed with **Needs your approval**: give it one by one. An update that fails says why on its row and does not stop the following ones.
-- **On** and **Off**, each with its switch. An unsigned plugin that runs in developer mode is listed here like any other, marked **Unsigned**.
+- **On** and **Off**, each with its switch. An unsigned plugin that runs in developer mode is listed here like any other, marked **Unsigned**. A built-in plugin this machine cannot run (Docker without a container engine, for example) is **Off**, and its row says what is missing.
+- **Removed**: the plugins shipped with Timon that you uninstalled, each with **Reinstall**. Only a superadmin sees this group.
 
-Under the plugins come your connected MCP connectors, then the skills: **Timon skills**, all of them, and **Other skills** (global, project and plugin ones), six at most with **See the N skills** for the rest.
+Under the plugins come your connected MCP connectors, then the skills: **Timon skills**, all of them, and **Other skills** (global, project and plugin ones), six at most with **See the N skills** for the rest. The last line, **Timon modules**, leads to the modules, with their number.
 
 The area's search narrows the list by name. When nothing matches, **Search the whole marketplace** looks everywhere for the same words.
 
 ### Timon modules
 
-**Timon modules** groups the parts of Timon by use: **Work**, **Chat and widgets**, **Connections**, **Browser and machine** and **Foundation**. A module Timon needs says **Always on**. A module that does not run says why: your licence does not include it, this machine lacks something it needs, or another module must be turned on first.
+These are the parts the rest stands on: accounts, agents, missions, settings, secrets, the marketplace, updates and the interface itself. Open them from the bottom of **Installed**. Everything else that ships with Timon, the Kanban included, is a [built-in plugin](#built-in-plugins) you can uninstall.
+
+**Timon modules** groups the parts of Timon by use: **Work**, **Connections** and **Foundation**. A module Timon needs says **Always on**. A module that does not run says why: your licence does not include it, this machine lacks something it needs, or another module must be turned on first.
 
 ## Enable or disable
 
-Use the plugin's switch or the CLI with the **manifest ID**:
+Use the plugin's switch in **Installed**, **⋯ → Turn off** or **Turn on** at the top of its page, or the CLI with the **manifest ID**:
 
 ```bash
 timon plugin list
@@ -87,7 +91,7 @@ When the plugin is on again, or the licence covers it again, its blocked tasks g
 
 A refused plugin displays its reason. An incompatible contract, invalid signature or missing licence cannot be repaired by toggling repeatedly. A Timon module your licence does not include says **Not included in your licence**, with its switch off. Core modules needed for the daemon have no usable off switch, and neither have the product theme and the product layout: without them the interface has no colours or no screen at all. Change either in Appearance instead.
 
-A built-in plugin can also run with part of it missing because this machine lacks a tool. Its row then says what is lost — for example the Kanban without Git refuses the code, review and merge tasks of a Git project. The **Git** plugin is the Branches, Graph and Publish widgets of the chat's [Git stack](git.md) and the branch shown above the message box, and works whether the Kanban is on or off. It needs Git on the machine, and its row in **Timon modules** shows whether your licence includes it. The **Files** widget plugin (`@timon/files-widget`) is the Files card of the chat, the agent's working folder; it relies on the built-in Agents module, and turning it off removes the card without touching the folder or the agent. The **Skills** (`@timon/skills-widget`) and **MCP** (`@timon/mcp-widget`) widget plugins are, likewise, the Skills and MCP cards of the chat: turning one off removes its card, while the agent's skills and MCP servers, and the skills and MCP connectors of **Marketplace**, stay as they are.
+A built-in plugin can also run with part of it missing because this machine lacks a tool. Its row then says what is lost — for example the Kanban without Git refuses the code, review and merge tasks of a Git project. The **Git** plugin is the Branches, Graph and Publish widgets of the chat's [Git stack](git.md) and the branch shown above the message box, and works whether the Kanban is on or off. It needs Git on the machine, and can be uninstalled and reinstalled like the others. The **Files** widget plugin (`files-widget`) is the Files card of the chat, the agent's working folder; it relies on the built-in Agents module, and turning it off removes the card, and the viewer files open in, without touching the folder or the agent. The **Skills** (`skills-widget`) and **MCP** (`mcp-widget`) widget plugins are, likewise, the Skills and MCP cards of the chat: turning one off removes its card, while the agent's skills and MCP servers, and the skills and MCP connectors of **Marketplace**, stay as they are. All three can also be uninstalled, and reinstalled later.
 
 A plugin from Timon's catalog can also be **revoked** (the reason in red, plugin stopped, data kept) or have an **update** waiting: see [Revoked plugins](find-and-install-plugins.md#revoked-plugins) and [Updates](find-and-install-plugins.md#updates).
 
@@ -118,7 +122,7 @@ A team pack brings a whole team of agents. A pack is listed in the category its 
 
 ## Built-in plugins
 
-Some plugins ship with Timon itself and are already there, marked **Official** — for example the LLM quota monitor, **GitHub issues** (an issue of a project's repository imported as a TO DO idea, see [GitHub issues](git.md#github-issues)), and the **Codex (OpenAI)**, **Ollama Cloud**, **LLMTR**, **Grok Build**, **GitHub Copilot**, **ACP agents (opencode, Hermes)** and **Pi** providers. They are active after installation, work offline and with every licence, and need no `timon plugin add`. **Hermes Gateway** is the exception to the first point: it ships switched off, since it only serves people who run a Hermes gateway; turn it on with its switch or with `timon plugin enable hermes-gateway`. You can disable them with their switch or with `timon plugin disable <id>`, but not uninstall them: `timon plugin remove` refuses and suggests disabling instead. If you had installed your own copy of a built-in plugin earlier, that copy is ignored and can be removed with `timon plugin remove <npm name>`.
+Some plugins ship with Timon itself and are already there, marked **Official** — for example the [Kanban](kanban.md), the [Brain](brain.md), the terminal, the voice, the LLM quota monitor, **GitHub issues** (an issue of a project's repository imported as a TO DO idea, see [GitHub issues](git.md#github-issues)), and the **Codex (OpenAI)**, **Ollama Cloud**, **LLMTR**, **Grok Build**, **GitHub Copilot**, **ACP agents (opencode, Hermes)** and **Pi** providers. They are active after installation, work offline and need no `timon plugin add`. Every licence includes them, except the few sold with an offer, such as **Code pipeline** and **Dreams**: those say **Not included in your licence** instead of running. **Hermes Gateway** is the exception to the first point: it ships switched off, since it only serves people who run a Hermes gateway; turn it on with its switch or with `timon plugin enable hermes-gateway`. You can disable them with their switch or with `timon plugin disable <id>`, or uninstall them like any other plugin: an uninstalled one leaves the app and an update of Timon does not bring it back. Its pages, widgets, menu entry and agent tools go with it; its data and settings are kept. Timon refuses to uninstall a plugin another one needs, and names it: **Code pipeline**, for example, needs the **Kanban**. To have it again, use **Reinstall** under **Removed** in **Installed**, or `timon plugin restore <id>`: it comes back from the copy shipped with Timon, without a network. If you had installed your own copy of a built-in plugin earlier, that copy is ignored and can be removed with `timon plugin remove <npm name>`.
 
 ## Install a plugin from your computer
 

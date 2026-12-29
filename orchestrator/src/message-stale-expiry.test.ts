@@ -31,6 +31,24 @@ test('a plain msg still waits in the inbox after the stale window', () => {
   assert.ok(inbox.some((m) => m.id === plain), 'agent_recv_messages still lists it');
 });
 
+test('the return of a task waits as long as the task exists', () => {
+  const taskId = randomUUID();
+  dbApi.createTask(taskId, 'held for hours', 'worker');
+  const returned = (id: string): string => {
+    const row = dbApi.enqueueMessage({
+      id: randomUUID(), fromMission: missionId, fromAgent: 'stale-sender', toAgent: 'stale-recipient',
+      kind: 'notification', payload: JSON.stringify({ kind: 'task_closed', task_id: id }),
+    });
+    db.prepare('UPDATE agent_messages SET created_at = ? WHERE id = ?').run(Date.now() - 3 * TWO_HOURS, row.id);
+    return row.id;
+  };
+  const held = returned(taskId);
+  const orphan = returned(randomUUID());
+  dbApi.expireStalePending(TWO_HOURS);
+  assert.equal(dbApi.getMessage(held)?.status, 'pending');
+  assert.equal(dbApi.getMessage(orphan)?.status, 'expired', 'nothing is left to read about a deleted task');
+});
+
 test('a stale request and a stale notification still expire, a fresh one does not', () => {
   const request = aged('request', TWO_HOURS + 60_000);
   const notification = aged('notification', TWO_HOURS + 60_000);
@@ -39,4 +57,16 @@ test('a stale request and a stale notification still expire, a fresh one does no
   assert.equal(dbApi.getMessage(request)?.status, 'expired');
   assert.equal(dbApi.getMessage(notification)?.status, 'expired');
   assert.equal(dbApi.getMessage(fresh)?.status, 'pending');
+});
+
+test('a request put off for a busy recipient is as old as its last deferral (issue #708)', () => {
+  const waiting = aged('request', 2 * TWO_HOURS);
+  const forgotten = aged('request', 3 * TWO_HOURS);
+  const notification = aged('notification', 2 * TWO_HOURS);
+  dbApi.markRequestsDeferred([waiting, forgotten, notification]);
+  db.prepare('UPDATE agent_messages SET deferred_at = ? WHERE id = ?').run(Date.now() - TWO_HOURS - 60_000, forgotten);
+  dbApi.expireStalePending(TWO_HOURS);
+  assert.equal(dbApi.getMessage(waiting)?.status, 'pending');
+  assert.equal(dbApi.getMessage(forgotten)?.status, 'expired', 'nobody has been putting it off for two hours');
+  assert.equal(dbApi.getMessage(notification)?.status, 'expired', 'only a request is owed an answer');
 });

@@ -1,0 +1,10 @@
+{
+  "panel": {
+    "remaining": "약 {duration} 남음",
+    "stalledFor": "{duration} 동안 멈춤"
+  },
+  "widget": {
+    "title": "비디오 팩토리",
+    "description": "각 비디오 작업의 현재 단계 내 진행 상황."
+  }
+}

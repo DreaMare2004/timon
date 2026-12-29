@@ -464,7 +464,7 @@ function ConfirmSwitch({ catalog, from, to, missionId, thinking, busy, onCancel,
         </p>
       )}
       {blocked && (
-        <p className="rounded-md bg-amber-500/10 px-2 py-1.5 text-[10px] leading-relaxed text-amber-700 dark:text-amber-300">
+        <p className="rounded-md bg-warning/10 px-2 py-1.5 text-[10px] leading-relaxed text-warning">
           {t('llm.confirmTurnBlocked')}
         </p>
       )}

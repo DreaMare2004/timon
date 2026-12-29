@@ -1,7 +1,7 @@
 import { redactDeep } from '../secrets/redact.js';
 import { callIntegration, integrationId, integrationTimeout, PluginIntegrationError } from './integration-primitives.js';
 import type {
-  PluginBusinessEvent, PluginBusinessEventDefinition, PluginConnectionField, PluginConnectionSecretField, PluginConnectionTypeDefinition, PluginIntegrationDefinition, PluginIntegrationSchema,
+  PluginBusinessEvent, PluginBusinessEventDefinition, PluginConnectionField, PluginConnectionSecretField, PluginConnectionTypeDefinition, PluginContractDefinition, PluginContractHandler, PluginIntegrationDefinition, PluginIntegrationSchema,
   PluginTransportDefinition, PluginWorkflowExecutorDefinition, PluginWorkflowTriggerDefinition,
 } from './integration-types.js';
 
@@ -34,11 +34,15 @@ export class IntegrationRegistry<T extends PluginIntegrationDefinition> {
   readonly #entries = new Map<string, IntegrationRegistration<T>>();
   readonly #listeners = new Set<() => void>();
 
-  constructor(private readonly normalize: (definition: T) => T) {}
+  /** `identify` gives the registration its full name; by default it carries the registering plugin's prefix. */
+  constructor(
+    private readonly normalize: (definition: T) => T,
+    private readonly identify: (pluginId: string, definition: T) => string = (pluginId, { name, version }) => integrationId(pluginId, name, version),
+  ) {}
 
   register(pluginId: string, definition: T): IntegrationRegistration<T> {
     if (!definition || typeof definition !== 'object') throw new PluginIntegrationError('invalid', 'Integration definition is required');
-    const id = integrationId(pluginId, definition.name, definition.version);
+    const id = this.identify(pluginId, definition);
     if (this.#entries.has(id)) throw new PluginIntegrationError('conflict', `Integration ${id} is already registered`);
     const snapshot = Object.freeze(this.normalize(definition));
     const controller = new AbortController();
@@ -183,6 +187,36 @@ export class BusinessEventListeners {
   }
 }
 
+/** One plugin answering one contract. `name` and `version` are the contract's, `contract` its full name. */
+export type ContractImplementation = PluginIntegrationDefinition & {
+  readonly contract: string;
+  readonly label: string | null;
+  readonly timeoutMs: number;
+  readonly handler: PluginContractHandler;
+};
+
+/** Key of one implementer of one contract: two owners may name their contracts alike. */
+export function contractImplementationId(contract: string, implementerId: string): string {
+  return `${contract}#${implementerId}`;
+}
+
+const OPERATION = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
+function normalizeContract(definition: PluginContractDefinition): PluginContractDefinition {
+  const { operations, concurrency = 4 } = definition;
+  if (!Array.isArray(operations) || operations.length < 1 || operations.length > 64 || new Set(operations).size !== operations.length
+    || operations.some((operation) => typeof operation !== 'string' || operation.length > 80 || !OPERATION.test(operation))) {
+    throw new PluginIntegrationError('invalid', 'Contract requires 1 to 64 distinct named operations');
+  }
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 16) {
+    throw new PluginIntegrationError('invalid', 'Contract concurrency must be between 1 and 16');
+  }
+  return {
+    name: definition.name, version: definition.version, operations: Object.freeze([...operations]),
+    requestSchema: schemaSnapshot(definition.requestSchema), replySchema: schemaSnapshot(definition.replySchema),
+    timeoutMs: integrationTimeout(definition.timeoutMs), concurrency,
+  };
+}
+
 const PAYLOAD_FIELD = /^[A-Za-z0-9_-]{1,64}$/;
 const payloadFields = new WeakMap<object, readonly string[]>();
 
@@ -234,17 +268,51 @@ export function createIntegrationRegistries() {
       };
     }),
     transports: new IntegrationRegistry<PluginTransportDefinition>((definition) => {
-      requireFunction(definition.receive, 'receive');
+      if (definition.listen === undefined) requireFunction(definition.receive, 'receive');
       requireFunction(definition.send, 'send');
+      if (definition.access !== undefined && definition.access !== 'host' && definition.access !== 'transport') {
+        throw new PluginIntegrationError('invalid', "access must be 'host' or 'transport'");
+      }
+      const cards = transportCards(definition.cards);
+      const optional: Partial<PluginTransportDefinition> = {};
+      for (const member of ['receive', 'listen', 'onAccepted', 'onProgress', 'onFinished', 'onQuestion', 'places', 'post'] as const) {
+        const value = definition[member];
+        if (value === undefined) continue;
+        requireFunction(value, member);
+        Object.assign(optional, { [member]: value.bind(definition) });
+      }
       return {
         name: definition.name, version: definition.version, configSchema: schemaSnapshot(definition.configSchema),
         timeoutMs: integrationTimeout(definition.timeoutMs),
-        receive: definition.receive.bind(definition), send: definition.send.bind(definition),
+        send: definition.send.bind(definition), ...optional,
+        ...(cards ? { cards } : {}),
+        sendsAttachments: definition.sendsAttachments === true,
+        access: definition.access ?? (definition.listen ? 'host' : 'transport'),
       };
     }),
     connectionTypes: new IntegrationRegistry<PluginConnectionTypeDefinition>(normalizeConnectionType),
+    contracts: new IntegrationRegistry<PluginContractDefinition>(normalizeContract),
+    implementations: new IntegrationRegistry<ContractImplementation>((definition) => {
+      requireFunction(definition.handler, 'handler');
+      return { ...definition };
+    }, (pluginId, { contract }) => contractImplementationId(contract, pluginId)),
     listeners: new BusinessEventListeners(),
   };
+}
+
+/** A copy: the limits a transport declared cannot move under the host. */
+function transportCards(value: PluginTransportDefinition['cards']): PluginTransportDefinition['cards'] {
+  if (value === undefined) return undefined;
+  const limit = (bytes: unknown): bytes is number => typeof bytes === 'number' && Number.isSafeInteger(bytes) && bytes > 0;
+  if (!value || typeof value !== 'object' || !limit(value.maxHtmlBytes) || (value.maxCompressedBytes !== undefined && !limit(value.maxCompressedBytes))) {
+    throw new PluginIntegrationError('invalid', 'cards needs maxHtmlBytes, and maxCompressedBytes when set, as positive whole numbers');
+  }
+  const guide = text(value.guide, 2000, 'cards.guide', true);
+  return Object.freeze({
+    maxHtmlBytes: value.maxHtmlBytes,
+    ...(value.maxCompressedBytes === undefined ? {} : { maxCompressedBytes: value.maxCompressedBytes }),
+    ...(guide === undefined ? {} : { guide }),
+  });
 }
 
 const FIELD_KEY = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;

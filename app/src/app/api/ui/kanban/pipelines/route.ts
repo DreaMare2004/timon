@@ -1,6 +1,6 @@
 /**
  * Same-origin proxy to the Kanban pipelines of the signed-in account
- * (`plugins-bundled/kanban/kanban-pipeline-routes.ts`). Authentication: the
+ * (`plugins/kanban/src/kanban-pipeline-routes.ts`). Authentication: the
  * session cookie names the reader, as for every `/api/ui` route; the daemon
  * judges the rights (`kanban:read` to list, `kanban-pipelines:manage` to
  * create) and answers 401 without a session. The proxy never adds the daemon

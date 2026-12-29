@@ -179,7 +179,7 @@ export const REMOTE_MCP_USER_TOKEN_SCOPE = 'remote-mcp-user';
  * account rewrite the agent, the permission mode or the tools of its tasks.
  * TODO #787 extended it to the other Kanban writes: closing another task,
  * mark-merged, the worktree and merged-sha routes, pipelines. A mission keeps
- * closing the task it runs without it (`plugins-bundled/kanban/own-task.ts`).
+ * closing the task it runs without it (`kanban/own-task.ts`).
  *
  * Verified developer-owner missions bypass this cap (agent-permissions.ts).
  * `missions:spawn` is deliberately absent: an injected agent must not
@@ -233,7 +233,7 @@ export const REMOTE_MCP_USER_TOKEN_SCOPE = 'remote-mcp-user';
  *
  * `triggers:manage` (TODO #216): an agent may create a trigger, but the
  * trigger's actions are frozen to what the token itself holds, and an agent
- * can never create an unauthenticated webhook (`plugins-bundled/triggers`).
+ * can never create an unauthenticated webhook (`plugins/triggers`).
  *
  * `missions:stop`: an orchestrator told "STOP" by its user must be able to
  * turn it into the technical stop (`POST /api/stop`). Owner-bounded like every

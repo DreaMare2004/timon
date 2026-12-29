@@ -13,6 +13,7 @@
 import { join } from 'node:path'
 import { withAgyStartDiagnosis } from './antigravity-start.js'
 import { ACP_AGENTS, ACP_SUPPORTED_MODES, antigravityLaunchArgs, antigravityReadings } from './agents.js'
+import { rememberServers, withFreeOffer } from './opencode-free.js'
 import { ANTIGRAVITY_PROFILE, HERMES_PROFILE, OPENCODE_PROFILE } from './profiles.js'
 
 export const name = 'provider-acp'
@@ -200,16 +201,22 @@ export function withSupportedModes(definition) {
 /** @param {import('@timon-ai/sdk/provider').ProviderPluginContext} ctx */
 export function apply(ctx) {
   const { acp } = ctx.provider.runtime
+  // What each opencode mission was handed: the free offer tells Timon's tools from another server's by it.
+  const handed = rememberServers((spawn, options) => ctx.provider.mcp(spawn, options))
   for (const agent of ACP_AGENTS) {
     /** @type {import('@timon-ai/sdk/provider').AcpAgentSpec} */
     const spec = agent.id === 'antigravity'
       ? { ...agent, launchArgs: (spawn) => antigravityLaunchArgs(spawn, skipPermissionsOn(ctx)) }
       : agent
+    const services = agent.id === 'opencode' ? { mcp: handed.mcp, binary: ctx.provider.binary } : ctx.provider
     // The ACP factory always returns a persistent process with a session driver.
-    const definition = withSupportedModes(/** @type {AcpDefinition} */ (acp.defineProvider(ctx.provider, spec)))
+    const definition = withSupportedModes(/** @type {AcpDefinition} */ (acp.defineProvider(services, spec)))
     // Only Antigravity reports a quota; the row has no field for it (`agents.js`).
     if (agent.id === 'antigravity') ctx.provider.registerProvider(withAgyStartDiagnosis(withAntigravityKeychain(ctx, definition), ctx.provider.runtime))
-    else if (agent.id === 'opencode') ctx.provider.registerProvider(withOpencodeStateFolders(definition, ctx.provider.scratch))
+    else if (agent.id === 'opencode') {
+      const state = withOpencodeStateFolders(definition, ctx.provider.scratch)
+      ctx.provider.registerProvider(withFreeOffer(state, ctx.provider.scratch, (spawn) => ctx.provider.env(spawn), handed.serversOf))
+    }
     else if (agent.id === 'hermes') ctx.provider.registerProvider(withHermesPycacheFolder(definition, ctx.provider.scratch))
     else ctx.provider.registerProvider(definition)
   }

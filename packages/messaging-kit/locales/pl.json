@@ -1,0 +1,135 @@
+{
+  "chat": {
+    "claimed": "To połączenie należy teraz do Ciebie. Pisz do mnie, kiedy chcesz.",
+    "requested": "Twoja prośba została przekazana. Możesz tu pisać, gdy zostanie przyjęta w Timon.",
+    "nothingToStop": "Nic tu teraz nie działa.",
+    "needsTimon": "Agent czeka na odpowiedź w Timon.",
+    "settled": "Już rozstrzygnięte w Timon.",
+    "closed": "To pytanie jest zamknięte.",
+    "notYours": "Ta decyzja nie należy do Ciebie.",
+    "typeNumber": "Odpowiedz numerem wybranej opcji.",
+    "typeNumbers": "Odpowiedz numerami wybranych opcji, na przykład 1, 3.",
+    "ownWords": "Możesz też odpowiedzieć własnymi słowami.",
+    "done": "Potwierdź",
+    "allow": "Zezwól raz",
+    "deny": "Odmów",
+    "filesSkipped": "Nie odczytano: {names}. Wiadomość może zawierać 10 plików i 18 MB.",
+    "failed": "Agent nie mógł odpowiedzieć. Szczegóły są w Timon."
+  },
+  "mode": {
+    "title": "Połącz {name}",
+    "another": "Dodaj połączenie",
+    "official": "Aplikacja Timon",
+    "officialHint": "Jednym kliknięciem, przez przekaźnik Timon",
+    "own": "Twój własny bot",
+    "ownHint": "Bezpośrednio, bez naszych serwerów",
+    "checking": "Sprawdzanie…",
+    "off": "Aplikacja Timon nie jest jeszcze dostępna dla {name}.",
+    "unreachable": "Przekaźnik Timon jest teraz nieosiągalny."
+  },
+  "state": {
+    "row": "Odbieraj wiadomości",
+    "connecting": "Łączenie…",
+    "online": "Połączono",
+    "error": "Nie można połączyć",
+    "off": "Wyłączone"
+  },
+  "agent": {
+    "row": "Agent, który odpowiada",
+    "choose": "Wybierz agenta"
+  },
+  "owner": {
+    "row": "Właściciel",
+    "none": "Jeszcze nikt"
+  },
+  "chats": {
+    "section": "Powiązano z",
+    "none": "Jeszcze nic",
+    "offline": "Przekaźnik nie odpowiada"
+  },
+  "key": {
+    "row": "Dane dostępowe bota",
+    "kept": "W sejfie"
+  },
+  "leave": {
+    "row": "Rozłącz {name}",
+    "title": "Rozłączyć {name}?",
+    "detail": "Agent przestanie tam odpowiadać. Jego osoby i miejsca zostaną zapomniane."
+  },
+  "requests": {
+    "section": "Prośby"
+  },
+  "people": {
+    "section": "Osoby",
+    "direct": "Czat bezpośredni",
+    "refused": "Odrzucono"
+  },
+  "places": {
+    "section": "Kanały i grupy",
+    "none": "Brak otwartych",
+    "members": "Kto może rozmawiać z agentem",
+    "listed": "Osoby, którym zezwolisz",
+    "everyone": "Wszyscy członkowie",
+    "warning": "Każdy, kto może tam pisać, uruchomi pracę agenta na tym komputerze.",
+    "post": "Agent może tam pisać z własnej inicjatywy",
+    "posts": "Pisze z własnej inicjatywy",
+    "pick": "Wybierz kanał lub grupę",
+    "empty": "Bot nie widzi jeszcze żadnego kanału ani grupy."
+  },
+  "link": {
+    "title": "Powiąż {name}",
+    "check": "Potwierdź tylko wtedy, gdy {name} pokazuje te same cyfry",
+    "asked": "Otwieraj tylko link, który pochodzi z Twojej prośby.",
+    "code": "Albo wyślij ten kod do bota",
+    "waiting": "Oczekiwanie na Twoje potwierdzenie w {name}…",
+    "done": "Powiązano: {label}",
+    "expired": "Ten link wygasł."
+  },
+  "claim": {
+    "title": "Zostań właścicielem",
+    "send": "Wyślij ten kod do bota",
+    "sendTo": "Wyślij ten kod do {bot}",
+    "waiting": "Oczekiwanie na kod…",
+    "done": "Właściciel: {name}",
+    "expired": "Ten kod wygasł."
+  },
+  "action": {
+    "connect": "Połącz",
+    "cancel": "Anuluj",
+    "close": "Zamknij",
+    "save": "Zapisz",
+    "open": "Otwórz {name}",
+    "openGroup": "Powiąż grupę",
+    "openDirect": "Otwórz czat bezpośredni",
+    "link": "Powiąż",
+    "unlink": "Usuń powiązanie z {name}",
+    "claim": "Pokaż kod",
+    "change": "Zmień",
+    "replace": "Zastąp",
+    "disconnect": "Rozłącz",
+    "allow": "Zezwól: {name}",
+    "refuse": "Odrzuć: {name}",
+    "forget": "Usuń: {name}",
+    "edit": "Zmień: {name}",
+    "add": "Dodaj",
+    "remove": "Usuń",
+    "more": "Pokaż więcej",
+    "again": "Zacznij od nowa",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano"
+  },
+  "error": {
+    "person_required": "Zaloguj się, aby to zrobić.",
+    "not_found": "To połączenie już nie istnieje.",
+    "invalid": "Czegoś brakuje lub wpisana wartość jest błędna.",
+    "bot_refused": "Te dane zostały odrzucone. Sprawdź, czy skopiowano je w całości.",
+    "bot_unreachable": "{name} jest teraz nieosiągalny.",
+    "host_closed": "Timon nie pozwala jeszcze tej wtyczce łączyć się z {name}. Zezwól na to na stronie wtyczki i spróbuj ponownie.",
+    "bot_taken": "Inne połączenie już używa tego bota.",
+    "bot_other": "Te dane należą do innego bota. Dodaj dla niego połączenie.",
+    "official_off": "Aplikacja Timon nie jest jeszcze dostępna dla {name}.",
+    "relay_unreachable": "Przekaźnik Timon jest teraz nieosiągalny.",
+    "relay_busy": "Zbyt wiele żądań. Poczekaj chwilę.",
+    "failed": "Nie udało się. Szczegóły są w dzienniku Timon."
+  }
+}

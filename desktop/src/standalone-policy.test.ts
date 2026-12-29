@@ -143,8 +143,10 @@ test('the bridge takes a count and a notification of the page\'s own bounds, not
   assert.deepEqual(parseNotifyRequest({ title: 'New mail', body: 'From Ada\r\nHello\u0007there' }), { title: 'New mail', body: 'From Ada\nHello there' });
   assert.deepEqual(parseNotifyRequest({ title: ' Hi ', body: '   ' }), { title: 'Hi' });
   assert.deepEqual(parseNotifyRequest({ title: 'x'.repeat(STANDALONE_TITLE_MAX) }), { title: 'x'.repeat(STANDALONE_TITLE_MAX) });
+  assert.deepEqual(parseNotifyRequest({ title: 'Hi', silent: true }), { title: 'Hi', silent: true });
+  assert.deepEqual(parseNotifyRequest({ title: 'Hi', silent: false }), { title: 'Hi' });
   for (const bad of [
-    { title: '' }, { title: '   ' }, { title: 'a\nb' }, { title: 'x'.repeat(STANDALONE_TITLE_MAX + 1) }, { title: 'a', body: 'x'.repeat(STANDALONE_NOTIFY_BODY_MAX + 1) },
+    { title: 'a', silent: 'yes' }, { title: '' }, { title: '   ' }, { title: 'a\nb' }, { title: 'x'.repeat(STANDALONE_TITLE_MAX + 1) }, { title: 'a', body: 'x'.repeat(STANDALONE_NOTIFY_BODY_MAX + 1) },
     { title: 'a', icon: 'file:///etc/passwd' }, { title: 'a', body: 3 }, { body: 'b' }, 'a', null,
   ]) {
     assert.equal(parseNotifyRequest(bad), null, JSON.stringify(bad));

@@ -174,161 +174,13 @@
         "label": "Misiones",
         "description": "Lanza, sigue y registra misiones. Páginas: /missions, /multichat, /messages."
       },
-      "@timon/projects": {
-        "label": "Proyectos",
-        "description": "Registro de proyectos: cwd, roles y la asignación de una carpeta a un agente."
-      },
-      "@timon/notifications": {
-        "label": "Notificaciones",
-        "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
-      },
-      "@timon/web-push": {
-        "label": "Web push",
-        "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
-      },
-      "@timon/memory": {
-        "label": "Memoria",
-        "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
-      },
-      "@timon/kanban": {
-        "label": "Kanban",
-        "description": "Tablero de tareas: código, revisión, merge y el resto del pipeline. Su columna « TO DO » guarda las ideas que aparcas: el orquestador nunca toma trabajo de ahí."
-      },
-      "@timon/kanban-code": {
-        "label": "Pipeline de código",
-        "description": "Da a cada tarea de código su propio worktree de git y su rama, y luego la revisa y la integra. Requiere el plugin Git."
-      },
-      "@timon/git": {
-        "label": "Git",
-        "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
-      },
-      "@timon/todo-outcomes": {
-        "label": "Resultados de TODO",
-        "description": "Da a una idea de TO DO un resultado y una nota pública para su autor, anunciados mediante el evento todo_resolved al canal del que vino la idea. Activa Resultados de ideas en Configuración para usarlo."
-      },
-      "@timon/routines": {
-        "label": "Rutinas",
-        "description": "Trabajos programados: rutinas tipo cron que lanzan misiones por sí solas."
-      },
-      "@timon/triggers": {
-        "label": "Disparadores",
-        "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
-      },
-      "@timon/workflows": {
-        "label": "Workflows",
-        "description": "Flujos de automatización visuales, sus ejecuciones y su traza completa."
-      },
-      "@timon/dreams": {
-        "label": "Sueños",
-        "description": "La pasada nocturna: pistas de mejora y oportunidades que propone el orquestador, y la puntuación de proyectos que las clasifica."
-      },
-      "@timon/agent-chat": {
-        "label": "Chat del agente",
-        "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
-      },
-      "@timon/resources-guard": {
-        "label": "Guardián de recursos",
-        "description": "Evita que se acumulen los cgroups de las misiones. Requiere systemd; sin él, dos daemons en la misma máquina se matan entre sí."
-      },
-      "@timon/vault": {
-        "label": "Vault",
-        "description": "Vault de Obsidian: la tarjeta del grafo en el cockpit y el disco de /brain."
-      },
-      "@timon/grepai": {
-        "label": "Grepai",
-        "description": "Índice semántico de un proyecto. Requiere el binario grepai y systemd para mantener vivo el watcher."
-      },
-      "@timon/docker-supervision": {
-        "label": "Docker",
-        "description": "Estado de los contenedores por proyecto e inicio/parada. Requiere un motor de contenedores."
-      },
-      "@timon/browser-embedded": {
-        "label": "Navegador integrado",
-        "description": "Chromium por proyecto con perfil persistente, publicado mediante Traefik."
-      },
-      "@timon/browser-recording": {
-        "label": "Grabación del navegador",
-        "description": "Graba un flujo en el navegador integrado, revísalo y deja que un agente lo convierta en una skill."
-      },
-      "@timon/browser-annotations": {
-        "label": "Anotaciones del navegador",
-        "description": "Señala un elemento del navegador integrado, di qué cambiar y envíalo a un agente."
-      },
-      "@timon/terminal-native": {
-        "label": "Terminal del host",
-        "description": "Abre el terminal o el gestor de archivos de la máquina en una ventana de escritorio. Requiere una sesión gráfica."
-      },
-      "@timon/terminal-web": {
-        "label": "Terminal integrado",
-        "description": "Un terminal dentro de Timon (escritorio, navegador o móvil) que ejecuta un shell en esta máquina. Reservado a las cuentas autorizadas a abrir uno."
-      },
-      "@timon/ui-documents": {
-        "label": "Documentos en el chat",
-        "description": "Documentos HTML interactivos que un agente, tú o un plugin muestra en una conversación, aislados de Timon en un marco con sandbox."
-      },
-      "@timon/orchestrator-self": {
-        "label": "Daemon",
-        "description": "Reinicia y reconstruye el orquestador desde la interfaz. Requiere systemd."
-      },
       "@timon/web-app": {
         "label": "Aplicación web",
         "description": "Lanza la interfaz Next.js como hija del daemon, en lugar de Compose."
       },
-      "@timon/telegram": {
-        "label": "Telegram",
-        "description": "Canal entrante de Telegram: habla con un agente desde un chat."
-      },
-      "@timon/tts": {
-        "label": "Voz",
-        "description": "Síntesis de voz para la salida de las misiones."
-      },
-      "@timon/gpt-live": {
-        "label": "Voz GPT-Live",
-        "description": "Conversación de voz en directo con una misión, con tecnología de OpenAI GPT-Live."
-      },
-      "@timon/video-factory": {
-        "label": "Fábrica de vídeo",
-        "description": "Genera vídeos a partir de una imagen fija y un prompt."
-      },
       "@timon/marketplace": {
         "label": "Catálogo de plugins",
         "description": "Explora el catálogo en línea de plugins en timon-ai.com, firmado por Timon, y lo conserva para usarlo sin conexión. Desactivado, nada contacta el sitio y Marketplace solo muestra los plugins instalados."
-      },
-      "@timon/telemetry": {
-        "label": "Estadísticas de uso",
-        "description": "Envía estadísticas de uso anónimas al equipo de Timon: qué funciones se usan, cómo van los turnos, dónde se detiene la configuración. Nunca tu contenido, nombres ni rutas. Se puede desactivar en los ajustes de Privacidad."
-      },
-      "@timon/machines": {
-        "label": "Máquinas",
-        "description": "Empareja otras máquinas Timon con esta y guarda su acceso en el almacén de secretos, para cambiar la interfaz de una máquina a otra. Desactivado hasta que lo actives."
-      },
-      "@timon/company": {
-        "label": "Empresa",
-        "description": "Organiza tus agentes en un organigrama editable."
-      },
-      "@timon/agents-projects": {
-        "label": "Agentes · Proyectos",
-        "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
-      },
-      "@timon/bots": {
-        "label": "TIMs",
-        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
-      },
-      "@timon/files-widget": {
-        "label": "Archivos",
-        "description": "La tarjeta Archivos del chat: explora y edita los archivos de la carpeta de trabajo del agente."
-      },
-      "@timon/skills-widget": {
-        "label": "Skills",
-        "description": "La tarjeta Skills del chat: activa y desactiva las skills del agente."
-      },
-      "@timon/mcp-widget": {
-        "label": "MCP",
-        "description": "La tarjeta MCP del chat: activa y desactiva los servidores MCP del agente."
-      },
-      "@timon/mcp-apps": {
-        "label": "Conectores oficiales",
-        "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
       }
     },
     "install": {
@@ -585,6 +437,7 @@
         "backends": "Leer o añadir proveedores de IA",
         "workflows": "Leer o ejecutar workflows",
         "transports": "Añadir una forma de transportar mensajes",
+        "contracts": "Trabajar con otros plugins mediante un contrato común",
         "connections": "Leer o gestionar conexiones con servicios externos",
         "webhooks": "Recibir llamadas de servicios externos",
         "agents": "Leer o gestionar agentes",
@@ -602,6 +455,7 @@
         "chat": "Añadir archivos multimedia o comandos al chat",
         "onboarding": "Leer tus respuestas de la bienvenida",
         "dictation": "Proporcionar un motor de dictado",
+        "callSphere": "Dibujar la esfera de las llamadas de voz",
         "forge": "Leer o proponer cambios en plataformas de código",
         "google": "Usar tu conexión con Google"
       }
@@ -609,6 +463,172 @@
     "discover": {
       "updateAdds": "Actualización de {from} a {to}. Esta versión pide más de lo que se concedió: {list}.",
       "updateAddsNothing": "Actualización de {from} a {to}. No pide nada más de lo que se concedió."
+    },
+    "packages": {
+      "browser-annotations": {
+        "label": "Anotaciones del navegador",
+        "description": "Señala un elemento del navegador integrado, di qué cambiar y envíalo a un agente."
+      },
+      "docker-supervision": {
+        "label": "Docker",
+        "description": "Estado de los contenedores por proyecto e inicio/parada. Requiere un motor de contenedores."
+      },
+      "discord": {
+        "label": "Discord",
+        "description": "Habla con un agente en mensajes directos, canales e hilos de Discord, con tu propio bot o la app de Timon."
+      },
+      "video-factory": {
+        "label": "Fábrica de vídeo",
+        "description": "Genera vídeos a partir de una imagen fija y un prompt."
+      },
+      "orchestrator-self": {
+        "label": "Daemon",
+        "description": "Reinicia y reconstruye el orquestador desde la interfaz. Requiere systemd."
+      },
+      "browser-recording": {
+        "label": "Grabación del navegador",
+        "description": "Graba un flujo en el navegador integrado, revísalo y deja que un agente lo convierta en una skill."
+      },
+      "todo-outcomes": {
+        "label": "Resultados de TODO",
+        "description": "Da a una idea de TO DO un resultado y una nota pública para su autor, anunciados mediante el evento todo_resolved al canal del que vino la idea. Activa Resultados de ideas en Configuración para usarlo."
+      },
+      "terminal-web": {
+        "label": "Terminal integrado",
+        "description": "Un terminal dentro de Timon (escritorio, navegador o móvil) que ejecuta un shell en esta máquina. Reservado a las cuentas autorizadas a abrir uno."
+      },
+      "tts": {
+        "label": "Voz",
+        "description": "Síntesis de voz para la salida de las misiones."
+      },
+      "web-push": {
+        "label": "Web push",
+        "description": "Notificaciones del sistema en tu móvil, mediante Web Push. Requiere el centro de notificaciones y claves VAPID."
+      },
+      "mcp-apps": {
+        "label": "Conectores oficiales",
+        "description": "Los conectores oficiales de la pestaña MCP: conecta con un clic los servidores MCP remotos de GitHub, Linear, Notion y otros editores."
+      },
+      "ui-documents": {
+        "label": "Documentos en el chat",
+        "description": "Documentos HTML interactivos que un agente, tú o un plugin muestra en una conversación, aislados de Timon en un marco con sandbox."
+      },
+      "routines": {
+        "label": "Rutinas",
+        "description": "Trabajos programados: rutinas tipo cron que lanzan misiones por sí solas."
+      },
+      "git": {
+        "label": "Git",
+        "description": "Las ramas, el checkout y el remoto de GitHub de tu proyecto, en las tarjetas Git del chat. Funciona con o sin Kanban; requiere git en esta máquina."
+      },
+      "grepai": {
+        "label": "Grepai",
+        "description": "Índice semántico de un proyecto. Requiere el binario grepai y systemd para mantener vivo el watcher."
+      },
+      "terminal-native": {
+        "label": "Terminal del host",
+        "description": "Abre el terminal o el gestor de archivos de la máquina en una ventana de escritorio. Requiere una sesión gráfica."
+      },
+      "slack": {
+        "label": "Slack",
+        "description": "Habla con un agente por mensaje directo o en un hilo con tu aplicación de Slack o la de Timon."
+      },
+      "telegram": {
+        "label": "Telegram",
+        "description": "Habla con un agente en chats privados, grupos y temas, con tu propio bot o la app de Timon."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Habla con un agente desde WhatsApp, a través del relé de Timon."
+      },
+      "resources-guard": {
+        "label": "Guardián de recursos",
+        "description": "Evita que se acumulen los cgroups de las misiones. Requiere systemd; sin él, dos daemons en la misma máquina se matan entre sí."
+      },
+      "vault": {
+        "label": "Vault",
+        "description": "Vault de Obsidian: la tarjeta del grafo en el cockpit y el disco de /brain."
+      },
+      "call": {
+        "label": "Llamadas de voz",
+        "description": "Mantiene una conversación hablada con un agente, sea cual sea el motor de voz. GPT-Live lo necesita."
+      },
+      "gpt-live": {
+        "label": "Voz GPT-Live",
+        "description": "Conversación de voz en directo con una misión, con tecnología de OpenAI GPT-Live."
+      },
+      "dreams": {
+        "label": "Sueños",
+        "description": "La pasada nocturna: pistas de mejora y oportunidades que propone el orquestador, y la puntuación de proyectos que las clasifica."
+      },
+      "memory": {
+        "label": "Memoria",
+        "description": "Reglas de memoria a largo plazo y la auditoría de lo que se inyecta en las misiones."
+      },
+      "mcp-widget": {
+        "label": "MCP",
+        "description": "La tarjeta MCP del chat: activa y desactiva los servidores MCP del agente."
+      },
+      "skills-widget": {
+        "label": "Skills",
+        "description": "La tarjeta Skills del chat: activa y desactiva las skills del agente."
+      },
+      "files-widget": {
+        "label": "Archivos",
+        "description": "La tarjeta Archivos del chat: explora y edita los archivos de la carpeta de trabajo del agente."
+      },
+      "agent-chat": {
+        "label": "Chat del agente",
+        "description": "Una tarjeta, el hilo de un agente. Cada instancia elige su agente y los subagentes listados bajo el avatar."
+      },
+      "company": {
+        "label": "Empresa",
+        "description": "Organiza tus agentes en un organigrama editable."
+      },
+      "kanban": {
+        "label": "Kanban",
+        "description": "Tablero de tareas: código, revisión, merge y el resto del pipeline. Su columna « TO DO » guarda las ideas que aparcas: el orquestador nunca toma trabajo de ahí."
+      },
+      "kanban-code": {
+        "label": "Pipeline de código",
+        "description": "Da a cada tarea de código su propio worktree de git y su rama, y luego la revisa y la integra. Requiere git."
+      },
+      "bots": {
+        "label": "TIMs",
+        "description": "Tus TIMs y los agentes de tus proyectos, agrupados por equipo y por proyecto, con el chat del que elijas."
+      },
+      "telemetry": {
+        "label": "Estadísticas de uso",
+        "description": "Envía estadísticas de uso anónimas al equipo de Timon: qué funciones se usan, cómo van los turnos, dónde se detiene la configuración. Nunca tu contenido, nombres ni rutas. Se puede desactivar en los ajustes de Privacidad."
+      },
+      "agents-projects": {
+        "label": "Agentes · Proyectos",
+        "description": "Agentes agrupados por proyecto. Se puede desactivar independientemente del lienzo."
+      },
+      "workflows": {
+        "label": "Workflows",
+        "description": "Flujos de automatización visuales, sus ejecuciones y su traza completa."
+      },
+      "triggers": {
+        "label": "Disparadores",
+        "description": "Disparadores nativos: una programación, un webhook o un evento interno ejecuta una idea de TO DO, una tarea de agente o una notificación."
+      },
+      "browser-embedded": {
+        "label": "Navegador integrado",
+        "description": "Chromium por proyecto con perfil persistente, publicado mediante Traefik."
+      },
+      "notifications": {
+        "label": "Notificaciones",
+        "description": "Centro de notificaciones de la aplicación. El canal que usan los agentes para avisarte."
+      },
+      "machines": {
+        "label": "Máquinas",
+        "description": "Empareja otras máquinas Timon con esta y guarda su acceso en el almacén de secretos, para cambiar la interfaz de una máquina a otra. Desactivado hasta que lo actives."
+      },
+      "projects": {
+        "label": "Proyectos",
+        "description": "Tus proyectos de un vistazo, su actividad y lo que han consumido."
+      }
     }
   },
   "providersSettings": {

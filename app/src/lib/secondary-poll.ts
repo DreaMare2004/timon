@@ -15,6 +15,15 @@
 let overlays = 0;
 const listeners = new Set<() => void>();
 
+export function settingsOverlayOpen(): boolean {
+  return overlays > 0;
+}
+
+export function subscribeSettingsOverlay(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
 /** Settings is open over the page: the polls under it pause until the returned function runs. */
 export function registerSettingsOverlay(): () => void {
   if (++overlays === 1) for (const fn of listeners) fn();

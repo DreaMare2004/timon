@@ -85,3 +85,35 @@ export function openChat(href: string, router: Pusher): void {
   preloadTarget(to);
   router.push(relative(to));
 }
+
+/** Answers of the server rather than pages: the browser fetches them itself. */
+const NOT_A_PAGE = /^\/(api|_next|static|assets)(\/|$)/;
+
+/** The in-app address this click opens in place, `null` when it is the browser's to follow. */
+function clickedAppHref(event: MouseEvent, root: HTMLElement | null): string | null {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return null;
+  const link = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+  if (!link || !root?.contains(link)) return null;
+  const target = link.getAttribute('target');
+  if ((target && target !== '_self') || link.hasAttribute('download') || link.getAttribute('href')?.startsWith('#')) return null;
+  let to: URL;
+  try { to = new URL(link.href); } catch { return null; }
+  return to.origin === window.location.origin && !NOT_A_PAGE.test(to.pathname) ? relative(to) : null;
+}
+
+/**
+ * Opens in place the links to Timon's own pages written in a message: their
+ * `<a>` comes from rendered markdown, so no `next/link` answers it and the
+ * browser would load the page anew, which ends a call. On `window`, after
+ * every handler of React: a click someone already answered is left alone.
+ */
+export function followAppLinks(root: () => HTMLElement | null, router: Pusher): () => void {
+  const onClick = (event: MouseEvent) => {
+    const href = clickedAppHref(event, root());
+    if (href === null) return;
+    event.preventDefault();
+    openChat(href, router);
+  };
+  window.addEventListener('click', onClick);
+  return () => window.removeEventListener('click', onClick);
+}

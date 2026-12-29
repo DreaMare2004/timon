@@ -158,12 +158,5 @@
       "later": "{title} naar rechts",
       "moved": "{title} verplaatst"
     }
-  },
-  "terminal": {
-    "island": {
-      "marker": "In de werkruimte openen",
-      "openedThere": "Deze sessie is in de werkruimte geopend.",
-      "show": "Tonen"
-    }
   }
 }

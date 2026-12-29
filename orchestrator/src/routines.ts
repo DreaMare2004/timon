@@ -22,6 +22,7 @@ import { CronExpressionParser } from 'cron-parser';
 import { db, dbApi, taskProjectOf, type RoutineExtras, type RoutineRow, type TaskType } from './db.js';
 import type { ExportResult } from './export.js';
 import type { BackupReply, BackupRequest } from './backup-worker.js';
+import { BACKUP_ROUTINE_ID } from './backup-routine-id.js';
 import { backupsDir, BackupSpaceError, listBackupArchives, pruneArchives, type BackupRetention } from './backup-archives.js';
 import { config } from './config/load.js';
 import { bus } from './bus.js';
@@ -59,10 +60,12 @@ export type CreateRoutineInput = {
 
 /**
  * Why the tasks of a strict routine would be blocked at dispatch, or null.
- * Judged on the task the tick opens: no project of its own, so the agent's.
+ * Judged on the task the tick opens: on the routine's project, else the agent's.
  */
-export function routineStrictRefusal(r: { agent_name: string; task_type?: TaskType }): string | null {
-  return strictAgentRefusal({ agent_name: r.agent_name, type: r.task_type ?? 'chore', project: null, creator_mission_id: null });
+export function routineStrictRefusal(r: { agent_name: string; task_type?: TaskType; project?: string | null }): string | null {
+  return strictAgentRefusal({
+    agent_name: r.agent_name, type: r.task_type ?? 'chore', project: r.project ?? null, creator_mission_id: null,
+  });
 }
 
 /** A stored extras list, read as none when it is missing or malformed. */
@@ -97,6 +100,9 @@ export function openRoutineTask(taskId: string, r: RoutineRow): void {
     description: r.prompt,
     type: r.task_type,
     priority: 3,
+    // Without it, an agent attached to no project loses the project's roles
+    // and the MCP servers they give.
+    project: r.project,
     // The routine's creator: the task, and the mission it starts, run on
     // that account's behalf.
     ownerUserId: r.owner_user_id,
@@ -181,8 +187,7 @@ export function updateRoutine(
   return dbApi.getRoutine(id)!;
 }
 
-/** Stable id: `timon backup enable` is idempotent, not a new UUID. */
-export const BACKUP_ROUTINE_ID = 'timon-backup-nightly';
+export { BACKUP_ROUTINE_ID };
 export const BACKUP_CRON = '30 3 * * *';
 /** Default of `TIMON_BACKUP_KEEP`; the setting decides (`backupRetention`). */
 export const BACKUP_KEEP = 7;
@@ -545,23 +550,25 @@ async function tickBackup(occurrence: number): Promise<void> {
   }
 }
 
-/** What a routine's save checks (`plugins-bundled/routines/routes.ts`): it opens tasks. */
+/** What a routine's save checks (`plugins/routines/src/routes.ts`): it opens tasks. */
 const ROUTINE_TASK_PERMISSION = 'kanban:write';
 
 /**
  * Throws when the account that owns a routine may not have it run now:
  * disabled, suspended by the licence, without the right its save needed, or
- * no longer able to launch work on the project of the routine's agent.
+ * no longer able to launch work on the project its task lands on: the
+ * routine's own, else its agent's.
  */
-export function assertRoutineOwnerMayRun(ownerUserId: string | null, agentName?: string): void {
+export function assertRoutineOwnerMayRun(ownerUserId: string | null, agentName?: string, project?: string | null): void {
   const block = accountBlock(ownerUserId);
   if (block === 'inactive') throw new AccountInactiveError();
   if (block === 'suspended') throw new Error('not permitted: the licence no longer serves the routine\'s account');
   if (!accountHolds(ownerUserId, ROUTINE_TASK_PERMISSION)) {
     throw new Error(`not permitted: the routine's account no longer holds ${ROUTINE_TASK_PERMISSION}`);
   }
-  if (agentName && projectWorkRefusal(ownerUserId, taskProjectOf({ project: null, agent_name: agentName }))) {
-    throw new Error('not permitted: the routine\'s account may no longer launch work on its agent\'s project');
+  if ((agentName || project)
+    && projectWorkRefusal(ownerUserId, taskProjectOf({ project: project ?? null, agent_name: agentName ?? '' }))) {
+    throw new Error('not permitted: the routine\'s account may no longer launch work on the routine\'s project');
   }
 }
 
@@ -595,7 +602,7 @@ export async function tickRoutines(): Promise<void> {
       // An account's routine runs while that account may act and still holds
       // the right its save was checked against; otherwise this occurrence is
       // skipped, and the next one asks again.
-      assertRoutineOwnerMayRun(r.owner_user_id, r.agent_name);
+      assertRoutineOwnerMayRun(r.owner_user_id, r.agent_name, r.project);
       // Checked on save, judged again here: the agent may have been deleted
       // or given another role since. The refusal is this occurrence's failed
       // delivery (Triggers page), not one more BLOCKED task at every tick.

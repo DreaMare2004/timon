@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  // The plugins' sources live beside app/, where a clean checkout has no
+  // node_modules: `npm run typecheck` finds React's types here. Kept out of
+  // tsconfig.json, whose paths the test runner also follows at run time.
+  "compilerOptions": {
+    "paths": {
+      "@timon/ui": ["src/lib/plugin-host/ui-kit.ts"],
+      "@timon/system": ["src/lib/plugin-host/system-kit.ts"],
+      "@/*": ["src/*"],
+      "lucide-react": ["node_modules/lucide-react"],
+      "react": ["node_modules/@types/react"],
+      "react/*": ["node_modules/@types/react/*"],
+      "react-dom": ["node_modules/@types/react-dom"],
+      "react-dom/*": ["node_modules/@types/react-dom/*"]
+    }
+  }
+}

@@ -11,6 +11,7 @@ import { SHIPPED_PRO_PLUGINS } from '@/lib/plugin-pro';
 import { directoryViews } from '@/lib/plugin-view';
 import { cn } from '@/lib/utils';
 import { usePluginsArea } from '../area-data';
+import { AreaBackLine } from '../area-nav';
 import { proActions, ProBanner } from '../pro-banner';
 import { useProStanding } from '../pro-actions';
 import { ProPluginCard } from '../pro-plugin';
@@ -54,6 +55,7 @@ export function ProScreen(): ReactElement {
 
   return (
     <Screen testId="plugins-pro">
+      <div className="mb-4"><AreaBackLine /></div>
       <ProBanner
         value={{
           variant: 'hero',
@@ -65,7 +67,7 @@ export function ProScreen(): ReactElement {
       />
       <AreaNotices />
       {standing.ended && (
-        <p className="m-0 mt-4 rounded-2xl bg-amber-500/10 px-4 py-3 text-[13.5px] text-amber-700 dark:text-amber-400" role="status" data-testid="pro-ended">
+        <p className="m-0 mt-4 rounded-2xl bg-warning/10 px-4 py-3 text-[13.5px] text-warning" role="status" data-testid="pro-ended">
           {t('pluginsPro.gate.ended')}
         </p>
       )}

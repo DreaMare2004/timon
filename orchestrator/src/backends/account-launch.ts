@@ -51,6 +51,14 @@ export class BackendAccountError extends Error {
   }
 }
 
+/** The provider refused to build a launch because nobody is signed in to `backend`. */
+export class ProviderSignedOutError extends BackendAccountError {
+  constructor(readonly backend: string, message: string) {
+    super('reauth', message);
+    this.name = 'ProviderSignedOutError';
+  }
+}
+
 export type LaunchBackend = {
   /** What the mission runs on: the bare backend or the account instance. */
   backend: string;

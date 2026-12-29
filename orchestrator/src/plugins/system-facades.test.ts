@@ -215,14 +215,14 @@ test('plugins: list through the curtain; a job lists everything', async () => {
   assert.ok(all.every((p) => !('settings' in p) && !('client' in p) && !('error' in p)));
   const seen = await as(plain, () => plugin.plugins.list());
   assert.ok(seen.length <= all.length);
-  await assert.rejects(as(plain, () => plugin.plugins.setEnabled('@timon/vault', false)), PluginPermissionError);
+  await assert.rejects(as(plain, () => plugin.plugins.setEnabled('@timon/updates', false)), PluginPermissionError);
   await dispose();
 });
 
 test('plugins.setEnabled: never a job, never itself, a bundled module for plugins:manage, a third-party one for a superadmin', async () => {
   const { plugin, dispose } = await pluginWith(['plugins:read', 'plugins:manage'], 'switcher');
-  await assert.rejects(plugin.plugins.setEnabled('@timon/vault', false), PluginCallerError);
-  await assert.rejects(as(plain, () => plugin.plugins.setEnabled('@timon/vault', false)), code('forbidden'));
+  await assert.rejects(plugin.plugins.setEnabled('@timon/updates', false), PluginCallerError);
+  await assert.rejects(as(plain, () => plugin.plugins.setEnabled('@timon/updates', false)), code('forbidden'));
   await assert.rejects(as(pluginManager, () => plugin.plugins.setEnabled('switcher', false)), code('forbidden'));
   await assert.rejects(as(admin, () => plugin.plugins.setEnabled('switcher', false)), code('forbidden'));
   // A third-party plugin is a superadmin's call, even for the holder of plugins:manage.
@@ -230,9 +230,9 @@ test('plugins.setEnabled: never a job, never itself, a bundled module for plugin
   await assert.rejects(as(admin, () => plugin.plugins.setEnabled('some-third-party', false)), code('not_found'));
   // A core module cannot be switched off, whoever asks.
   await assert.rejects(as(admin, () => plugin.plugins.setEnabled('@timon/db', false)), code('forbidden'));
-  assert.equal(await as(pluginManager, () => plugin.plugins.setEnabled('@timon/vault', false)), true);
-  assert.ok(dbApi.listAuditLog(50).some((a) => a.action === 'plugin.disable' && a.target === 'plugin:@timon/vault' && a.actor === 'plugin:switcher'));
-  assert.equal(await as(pluginManager, () => plugin.plugins.setEnabled('@timon/vault', true)), true);
+  assert.equal(await as(pluginManager, () => plugin.plugins.setEnabled('@timon/updates', false)), true);
+  assert.ok(dbApi.listAuditLog(50).some((a) => a.action === 'plugin.disable' && a.target === 'plugin:@timon/updates' && a.actor === 'plugin:switcher'));
+  assert.equal(await as(pluginManager, () => plugin.plugins.setEnabled('@timon/updates', true)), true);
   await assert.rejects(as(admin, () => plugin.plugins.setEnabled('', true)), code('invalid'));
   await dispose();
 });

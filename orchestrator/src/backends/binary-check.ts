@@ -19,7 +19,7 @@ import {
 } from '../host/binary-path.js';
 import { installCommandFor, linuxRelease, readOsRelease } from '../host/machine.js';
 import { clearHostCaches } from '../host/host-cache.js';
-import { activeProfiles } from './registry.js';
+import { activeProfiles, invalidateProfileBinaries } from './registry.js';
 import { isRemoteDialect } from './types.js';
 import { baseBackendId } from './instance-id.js';
 
@@ -103,6 +103,7 @@ export function backendBinaryAvailable(backend: string): boolean {
 export function invalidateBackendBinaryAvailability(): void {
   availability.clear();
   clearHostCaches();
+  invalidateProfileBinaries();
 }
 
 /** Test seam: fixes the verdict of `backendBinaryAvailable`; `null` restores

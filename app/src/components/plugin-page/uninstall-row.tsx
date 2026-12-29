@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Uninstall, at the bottom of the settings: the daemon first says what would
+ * Uninstall, from the header's menu or the bottom of the settings: the daemon first says what would
  * go, the person confirms on its words, then the same list is sent back.
  */
 import { useState, type ReactElement } from 'react';
@@ -19,11 +19,14 @@ import {
   type PluginUninstallPreview,
 } from '@/lib/plugin-uninstall';
 
-export function UninstallRow({ pluginId, name, onRemoved }: {
-  pluginId: string;
-  name: string;
-  onRemoved: () => void;
-}): ReactElement {
+type UninstallTarget = { pluginId: string; name: string; onRemoved: () => void };
+
+/** `ask` reads what would go, then `dialog` asks for the person's word. */
+export function useUninstall({ pluginId, name, onRemoved }: UninstallTarget): {
+  ask: () => Promise<void>;
+  busy: boolean;
+  dialog: ReactElement | null;
+} {
   const [preview, setPreview] = useState<PluginUninstallPreview | null>(null);
   const [losses, setLosses] = useState<PluginLosses | null>(null);
   const [busy, setBusy] = useState(false);
@@ -67,10 +70,33 @@ export function UninstallRow({ pluginId, name, onRemoved }: {
     }
   };
 
+  const dialog = words && (
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) setPreview(null); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader className="text-left">
+          <DialogTitle>{words.title}</DialogTitle>
+          <DialogDescription asChild>
+            <div className="flex flex-col gap-2 text-sm text-muted-foreground">
+              {[...named, ...words.lines].map((line) => <p key={line} className="m-0">{line}</p>)}
+            </div>
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setPreview(null)}>{t('pluginsPage.install.cancel')}</Button>
+          <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirm()}>{words.confirm}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+  return { ask, busy, dialog };
+}
+
+export function UninstallRow(props: UninstallTarget): ReactElement {
+  const { ask, busy, dialog } = useUninstall(props);
   return (
     <div className="rounded-xl bg-panel p-1" data-testid="page-uninstall">
       <ProviderSettingRow
-        title={t('pluginsPlugin.uninstall.title', { name })}
+        title={t('pluginsPlugin.uninstall.title', { name: props.name })}
         status={t('pluginsPlugin.uninstall.hint')}
         action={(
           <Button type="button" size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={busy} onClick={() => void ask()}>
@@ -78,24 +104,7 @@ export function UninstallRow({ pluginId, name, onRemoved }: {
           </Button>
         )}
       />
-      {words && (
-        <Dialog open onOpenChange={(open) => { if (!open && !busy) setPreview(null); }}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader className="text-left">
-              <DialogTitle>{words.title}</DialogTitle>
-              <DialogDescription asChild>
-                <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-                  {[...named, ...words.lines].map((line) => <p key={line} className="m-0">{line}</p>)}
-                </div>
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button type="button" variant="outline" disabled={busy} onClick={() => setPreview(null)}>{t('pluginsPage.install.cancel')}</Button>
-              <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirm()}>{words.confirm}</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
+      {dialog}
     </div>
   );
 }

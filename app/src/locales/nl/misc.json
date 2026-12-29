@@ -78,10 +78,6 @@
     "save": "Opslaan"
   },
   "notifications": {
-    "bell": {
-      "open": "Meldingen",
-      "unread": "Meldingen — {count} ongelezen"
-    },
     "dismiss": "Sluiten",
     "center": "Meldingencentrum",
     "sure": "Zeker?",
@@ -96,35 +92,7 @@
     "reports": "Rapporten",
     "ago": "geleden",
     "showMore": "Meer tonen",
-    "showLess": "Minder tonen",
-    "feed": {
-      "markRead": "Als gelezen markeren",
-      "markAllRead": "Alles als gelezen markeren",
-      "seeAll": "Alle meldingen bekijken",
-      "actionOnly": "Alleen wat jou nodig heeft",
-      "actionOnlyHint": "Alleen de meldingen tonen die op een actie van jou wachten",
-      "emptyActionOnly": "Er wacht niets op jou."
-    }
-  },
-  "vault": {
-    "filter": "notities filteren…",
-    "closeSearch": "Zoeken sluiten",
-    "graph3d": "3D-graaf",
-    "filterNotes": "Notities filteren",
-    "enterFullscreen": "Op volledig scherm openen",
-    "exitFullscreen": "Volledig scherm afsluiten",
-    "openFullscreen": "graaf geopend op volledig scherm",
-    "loadingGraph": "de graaf laden…",
-    "graphUnavailable": "graaf niet beschikbaar ({error})",
-    "noNodes": "geen node in de vault",
-    "unknownError": "Onbekende fout",
-    "loadingDisc": "de schijf laden…",
-    "discError": "schijf: {error}",
-    "loadFailed": "laden mislukt",
-    "invalidMarkup": "ongeldige vault-graph-markup",
-    "closeNote": "Sluiten",
-    "noteNotFound": "notitie niet gevonden",
-    "loadingNote": "laden…"
+    "showLess": "Minder tonen"
   },
   "multichat": {
     "desktopOnly": "Multichat — alleen desktop",

@@ -2,9 +2,11 @@
  * Navigation, as an agent reaches it: list the pages (`ui_routes`) and ask the
  * owner to go to one (`ui_navigate`).
  *
- * The screen is never changed from here: a navigation is a proposal the owner
- * follows from a card in the mission's conversation (`layout-proposals.ts`,
- * kind `navigate`), the same card and the same decision as a layout.
+ * By default the screen is not changed from here: a navigation is a proposal the
+ * owner follows from a card in the mission's conversation (`layout-proposals.ts`,
+ * kind `navigate`), the same card and the same decision as a layout. Two
+ * exceptions, both the owner's doing: a guided tour they started, and a voice
+ * call they hold with this mission (`pageInCall`).
  */
 import type { Request, Response, Router } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -15,12 +17,14 @@ import { dbApi, type MissionRow } from '../../db.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { auditRequest } from '../../users/audit-actor.js';
 import { forbidden, viewerFromRequest, isPersonAuth } from '../../users/identity.js';
+import { pageInCall } from '../../plugins/voice-facade.js';
 import { galleryPlugins, loaderFromApp } from '../../plugins/runtime.js';
 import type { PluginPublic } from '../../plugins/public.js';
 import {
   createLayoutProposal,
   layoutProposalView,
   PROPOSAL_PENDING_REPLY,
+  recordAppliedProposal,
   registerProposalKind,
   type AuditFn,
   type ProposalOrigin,
@@ -32,6 +36,7 @@ import {
   movedRoute,
   NAVIGATE_PROPOSAL_MAX_BYTES,
   NavigateProposal,
+  pagesOff,
   pluginPages,
   validateNavigateProposal,
   type CorePageAllowed,
@@ -49,6 +54,10 @@ export const NAVIGATE_KIND = 'navigate';
  */
 export const NAVIGATE_GRANT_SCOPE = 'navigate.grant';
 export const NAVIGATE_GRANT_MAX_MINUTES = 60;
+
+const ASKED_ALOUD_REPLY =
+  'The user is in a voice call with you: the voice asks them aloud whether to go there once your turn is over, and a spoken yes opens the page. '
+  + 'Do not ask them yourself and do not propose it again: their decision comes back to you as a message.';
 
 type StoredGrant = { missionId: string; until: number };
 
@@ -83,8 +92,9 @@ export function ownerCorePages(caller: Caller, plugins: readonly PluginPublic[])
 
 /**
  * `POST /api/navigate/proposals`: validates the destination and raises its card
- * in the caller's mission. `direct` lets a live guided tour of THIS mission skip
- * the card: only the agent's own route passes it.
+ * in the caller's mission. `direct` lets a live guided tour of THIS mission, or
+ * the owner's voice call with it, open the page: only the agent's own route
+ * passes it.
  */
 export function proposeNavigate(
   caller: Caller & { mission: MissionRow },
@@ -97,21 +107,22 @@ export function proposeNavigate(
   const card = splitCardMessage(raw);
   if (!card.ok) return { status: 400, body: { error: 'invalid_request', message: card.defect } };
   if (Buffer.byteLength(JSON.stringify(card.rest)) > NAVIGATE_PROPOSAL_MAX_BYTES) return { status: 413, body: { error: 'too_large' } };
-  const { note: rawNote, ...rest } = card.rest;
+  const { note: rawNote, suggest: rawSuggest, ...rest } = card.rest;
   const note = z.string().max(300).optional().safeParse(rawNote);
+  const suggest = z.boolean().optional().safeParse(rawSuggest);
   const parsed = NavigateProposal.safeParse(rest);
-  if (!parsed.success || !note.success) {
+  if (!parsed.success || !note.success || !suggest.success) {
     return {
       status: 400,
       body: {
         error: 'invalid_request',
-        message: 'expected { path: "/kanban", params?: { key: value }, note? }',
+        message: 'expected { path: "/kanban", params?: { key: value }, note?, suggest? }',
         issues: !parsed.success ? parsed.error.issues.slice(0, 10).map((i) => `${i.path.join('.')}: ${i.message}`) : [],
       },
     };
   }
   const { payload, warning } = movedRoute(parsed.data);
-  const { problems, warnings } = validateNavigateProposal(payload, ownerPluginPages(caller, plugins), ownerCorePages(caller, plugins));
+  const { problems, warnings } = validateNavigateProposal(payload, ownerPluginPages(caller, plugins), ownerCorePages(caller, plugins), pagesOff(plugins));
   if (problems.length) return { status: 400, body: { error: 'invalid_proposal', problems } };
   if (warning) warnings.unshift(warning);
   // Under a live tour of THIS mission the page opens at once; the grant is the owner's
@@ -128,8 +139,28 @@ export function proposeNavigate(
       },
     };
   }
+  const id = randomUUID();
+  // The person cannot click while they talk: the page they asked for opens in the tab
+  // that holds the call, and one the agent thought of is asked aloud. The agent only
+  // says whose idea it is; whether there is such a call is read from the call itself.
+  const inCall = direct
+    ? pageInCall(caller.owner.id, caller.mission.id, { id, path: payload.path, params: payload.params ?? {} }, suggest.data ?? false)
+    : null;
+  if (inCall === 'opened') {
+    recordAppliedProposal({ id, kind: NAVIGATE_KIND, mission: caller.mission, owner: caller.owner, payload, note: note.data ?? null });
+    audit('navigate.call', caller.mission.id);
+    return {
+      status: 200,
+      body: {
+        id,
+        status: 'navigated',
+        message: 'The page was opened on the user\'s screen, during their voice call. One short sentence is enough.',
+        ...(warnings.length ? { warnings } : {}),
+      },
+    };
+  }
   const row = createLayoutProposal({
-    id: randomUUID(),
+    id,
     kind: NAVIGATE_KIND,
     mission: caller.mission,
     owner: caller.owner,
@@ -144,7 +175,7 @@ export function proposeNavigate(
     body: {
       id: row.id,
       status: 'pending',
-      message: PROPOSAL_PENDING_REPLY,
+      message: inCall === 'asked' ? ASKED_ALOUD_REPLY : PROPOSAL_PENDING_REPLY,
       ...(warnings.length ? { warnings } : {}),
       proposal: layoutProposalView(row).payload,
     },
@@ -178,7 +209,7 @@ export function registerNavigateRoutes(app: Router, opts: NavigateRouteOptions =
     if (!caller) return;
     const plugins = pluginsOf(req);
     res.json({
-      routes: describeRoutes(ownerPluginPages(caller, plugins), ownerCorePages(caller, plugins)),
+      routes: describeRoutes(ownerPluginPages(caller, plugins), ownerCorePages(caller, plugins), pagesOff(plugins)),
       note: 'origin "core" pages are the product\'s pages the user can open; "bundled" and "third-party" pages come from a plugin the user can open, '
         + 'and take no declared parameters.',
     });

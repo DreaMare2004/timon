@@ -1,0 +1,67 @@
+{
+  "slug": "statsig",
+  "name": "Statsig",
+  "publisher": "Statsig",
+  "category": "code",
+  "tagline": {
+    "en": "Feature gates, experiments and metrics",
+    "fr": "Feature gates, expérimentations et métriques"
+  },
+  "description": {
+    "en": "Lets your agents read your Statsig gates, experiments, dynamic configs, metrics and audit logs. With write access they can create and update them, which changes what your users see.",
+    "fr": "Vos agents lisent vos gates, expérimentations, configurations dynamiques, métriques et journaux d’audit Statsig. Avec l’écriture, ils les créent et les modifient, ce qui change ce que voient vos utilisateurs."
+  },
+  "examples": {
+    "en": [
+      "Which experiments are running now?",
+      "Who changed this gate last week?",
+      "Create a gate for the new onboarding, closed to all"
+    ],
+    "fr": [
+      "Quelles expérimentations tournent en ce moment ?",
+      "Qui a modifié cette gate la semaine dernière ?",
+      "Crée une gate pour le nouvel onboarding, fermée à tous"
+    ]
+  },
+  "mcp": {
+    "url": "https://api.statsig.com/v3/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.statsig.com",
+    "privacy": "https://www.statsig.com/privacy",
+    "terms": "https://www.statsig.com/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.statsig.com/integrations/mcp/codex"
+  },
+  "icon": {
+    "monogram": "St",
+    "color": "#202020",
+    "logo": {
+      "viewBox": "7.352 7.351 45.296 45.296",
+      "paths": [
+        {
+          "d": "M45.713 19.094L33.166 37.853L27.130 28.857L13.149 49.698L13.211 49.791H38.367C39.234 49.791 40.042 49.361 40.523 48.645L52.070 31.422C52.648 30.559 52.648 29.438 52.070 28.574L45.710 19.090L45.713 19.094Z"
+        },
+        {
+          "d": "M27.130 21.444L33.158 30.433L46.688 10.208H21.633C20.766 10.208 19.958 10.638 19.477 11.355L7.930 28.574C7.352 29.437 7.352 30.559 7.930 31.422L14.182 40.745L27.130 21.444Z"
+        }
+      ],
+      "source": "https://www.statsig.com/images/favicons/favicon.svg"
+    }
+  },
+  "palette": [
+    "#1B63D2",
+    "#367EED",
+    "#ACCFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; one dynamic client registration as TIMON accepted (201)"
+  }
+}

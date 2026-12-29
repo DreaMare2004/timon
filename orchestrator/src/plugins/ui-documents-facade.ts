@@ -14,8 +14,8 @@ import { dbApi, type DbViewer, type UiDocumentRow, type UiDocumentStatus } from 
 import { moduleActive } from '../kernel/module-state.js';
 import {
   createUiDocument, PluginCreateInput, projectUiDocument,
-} from '../plugins-bundled/ui-documents/model.js';
-import { resolveUiDocument } from '../plugins-bundled/ui-documents/requests.js';
+} from '../ui-documents/model.js';
+import { resolveUiDocument } from '../ui-documents/requests.js';
 import { scopedDb } from '../users/scoped-db.js';
 
 import type {

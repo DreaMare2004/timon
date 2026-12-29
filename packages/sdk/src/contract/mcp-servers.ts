@@ -60,7 +60,7 @@ export type McpServer = {
    *  boot. */
   public_only?: boolean;
   /** Set when the server was connected from the Apps catalogue
-   *  (`@timon/mcp-apps`): the slug of its entry. Disconnecting from Apps only
+   *  (the `mcp-apps` package): the slug of its entry. Disconnecting from Apps only
    *  ever removes a server that carries it, never one a user added by hand. */
   app_slug?: string;
   /** API 38 — who gets the server. `all`: every agent at its next launch, one

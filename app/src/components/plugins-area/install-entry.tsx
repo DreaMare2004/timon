@@ -22,10 +22,9 @@ export function useInstallFile(): { gesture: SpaceGesture | null; dialog: ReactE
     gesture: {
       id: 'install-file',
       run: () => setOpen(true),
-      current: false,
       icon: Upload,
       label: t('pluginsArea.sidebar.installFile'),
-      sheet: { icon: Upload, title: t('pluginsArea.mobile.file.title'), text: t('pluginsArea.mobile.file.text'), rank: 4 },
+      sheet: { title: t('pluginsArea.mobile.file.title'), text: t('pluginsArea.mobile.file.text') },
     },
     dialog: (
       <Dialog open={open} onOpenChange={setOpen}>

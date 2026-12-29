@@ -132,6 +132,7 @@ export type CustomBackend = {
 export type TestOutcome =
   | { outcome: 'ok'; status: number; models: string[]; reasoningLevels?: Record<string, string[]> }
   | { outcome: 'key-refused'; status: number }
+  | { outcome: 'management-key'; status: number }
   | { outcome: 'unreachable' }
   | { outcome: 'unexpected-status'; status: number };
 
@@ -307,6 +308,8 @@ export function outcomeMessage(result: TestOutcome): { tone: 'ok' | 'warn' | 'er
         : { tone: 'ok', key: 'backendsSettings.test.ok' };
     case 'key-refused':
       return { tone: 'error', key: 'backendsSettings.test.keyRefused', vars: { status: result.status } };
+    case 'management-key':
+      return { tone: 'error', key: 'backendsSettings.test.managementKey' };
     case 'unreachable':
       return { tone: 'error', key: 'backendsSettings.test.unreachable' };
     default:

@@ -6,10 +6,12 @@
  * shared configurator: a plugin that takes `agent.lookstyler` paints here too.
  */
 import assert from 'node:assert/strict';
+import type { ComponentType } from 'react';
 import test from 'node:test';
 import { answerConfirmsForTests } from '@/components/confirm-dialog/confirm-dialog-context';
 import { waitUntil } from './test-wait';
 import type { BackendCatalog } from './backends';
+import { packagePart } from '@/lib/package-client-test-dom';
 
 const CATALOG: BackendCatalog = {
   defaultBackend: 'claude',
@@ -226,14 +228,14 @@ test('the Avatar tab\'s mascot is the `agent.lookstyler` slot: a plugin that tak
 
 test('"Change avatar" in the right-click menu opens the editor on the Avatar tab', async () => {
   const { openAgentEditor } = await import('../components/agent-editor/agent-editor-modal');
-  const { AgentContextMenu } = await import('../plugins-client/agent-chat/agent-context-menu');
+  const { AgentContextMenu } = await packagePart<{ AgentContextMenu: ComponentType<Record<string, unknown>> }>('agent-chat', ['agent-context-menu.tsx']);
   await withEditor(async ({ React, click, q }) => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const { createRoot } = await import('react-dom/client');
     const menuRoot = createRoot(host);
     const noop = () => {};
-    // The wiring of the chat card's menu (`agent-chat-card.tsx`).
+    // The wiring of the chat card's menu (`plugins/agent-chat/src/agent-chat-card.tsx`).
     await React.act(async () => {
       menuRoot.render(React.createElement(AgentContextMenu, {
         target: { agent: 'Hera', x: 10, y: 10 },

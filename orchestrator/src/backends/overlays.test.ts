@@ -1,6 +1,7 @@
-import { catalogBackend, catalogClaimsModel, backendIdForModel } from './catalog.js';
-import { mergeModelPreferences, NEW_MODEL_MS } from './model-preferences.js';
 import '../test-home.js';
+import { catalogBackend, catalogClaimsModel, backendIdForModel } from './catalog.js';
+import { mergeModelPreferences, modelPreferences, NEW_MODEL_MS } from './model-preferences.js';
+import { discoveredModels, refreshModels } from './model-discovery.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -154,6 +155,60 @@ test('a discovered context window ranks last: the window the user typed, then th
   assert.deepEqual(window('reset'), [200_000, undefined]);
   const untouched = mergeModelPreferences([{ slug: 'profiled', label: 'Profiled', contextWindow: 50_000 }], [{ slug: 'profiled', label: 'Profiled', contextWindow: 262_100 }]);
   assert.equal(untouched[0]?.contextWindow, 50_000);
+});
+
+/** A provider whose discovery answered `slugs`. The discovery state is a module cache keyed by
+ *  profile id with no reset, so each test takes an id of its own. */
+async function withDiscovered(id: string, slugs: string[], run: () => void): Promise<void> {
+  const profile = { id, dialect: 'claude', label: id, models: [{ slug: 'built-in', label: 'Built-in' }], defaultModel: 'built-in' };
+  const remove = registerProfile('discovery-witness', profile);
+  try {
+    await refreshModels(profile, true, async () => slugs);
+    assert.deepEqual(discoveredModels(id)?.map((model) => model.slug), slugs);
+    run();
+  } finally { remove(); db.prepare('DELETE FROM backend_overlays').run(); }
+}
+
+const addedAtOf = (id: string, slug: string) => {
+  const model = modelPreferences(id)?.models.find((entry) => entry.slug === slug);
+  assert.ok(model, `${slug} is saved`);
+  return model.addedAt;
+};
+
+test('hiding, renaming or reordering a discovered model does not mark it as added by hand', async () => {
+  const id = 'overlay-discovered';
+  await withDiscovered(id, ['built-in', 'found-a', 'found-b', 'found-c'], () => {
+    saveBackendOverlay(id, { models: [
+      { slug: 'built-in' }, { slug: 'found-c' }, { slug: 'found-a', hidden: true }, { slug: 'found-b', label: 'Renamed' },
+    ] });
+    for (const slug of ['found-a', 'found-b', 'found-c']) assert.equal(addedAtOf(id, slug), undefined);
+    // Not "new", so the saved order holds: none of them jumps above the built-in model.
+    const merged = mergeModelPreferences([{ slug: 'built-in', label: 'Built-in' }], discoveredModels(id), modelPreferences(id)!.models);
+    assert.deepEqual(merged.map((model) => model.slug), ['built-in', 'found-c', 'found-a', 'found-b']);
+  });
+});
+
+test('a model neither the profile, the account nor discovery lists is still stamped as added by hand', async () => {
+  const id = 'overlay-typed';
+  await withDiscovered(id, ['built-in', 'found-a'], () => {
+    const before = Date.now();
+    saveBackendOverlay(id, { models: [{ slug: 'built-in' }, { slug: 'found-a' }, { slug: 'typed' }] });
+    const addedAt = addedAtOf(id, 'typed');
+    assert.ok(typeof addedAt === 'number' && addedAt >= before);
+    assert.equal(addedAtOf(id, 'built-in'), undefined);
+  });
+});
+
+test('a model added by hand keeps its stamp once discovery lists it', async () => {
+  const id = 'overlay-typed-then-found';
+  await withDiscovered(id, ['built-in', 'typed'], () => {
+    dbApi.saveBackendOverlay({
+      id, label: null, icon: null, brand: null, rank: null, disabled: 0, updated_at: 1,
+      models: JSON.stringify({ models: [{ slug: 'typed', addedAt: 1234 }] }),
+    });
+    saveBackendOverlay(id, { models: [{ slug: 'built-in' }, { slug: 'typed', label: 'Mine' }] });
+    assert.equal(addedAtOf(id, 'typed'), 1234);
+  });
 });
 
 test('a disabled backend still exposes session metadata so existing missions can be stopped', () => {

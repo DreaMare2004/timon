@@ -72,11 +72,17 @@
       "connectNamed": "Conectar {name}",
       "reconnectNamed": "Reconectar {name}"
     },
+    "tabs": {
+      "label": "Visões dos conectores",
+      "discover": "Descobrir",
+      "mine": "Meus conectores",
+      "toFix": "{count, plural, one {# para configurar} other {# para configurar}}"
+    },
     "home": {
       "title": "Seus agentes trabalham nas suas ferramentas",
       "manage": "Gerenciar",
-      "nothing": "Nada conectado ainda. Escolha um serviço abaixo ou adicione seu próprio servidor MCP.",
-      "nothingReadOnly": "Nada conectado ainda. Peça a um administrador que conecte um serviço."
+      "known": "Serviços conhecidos",
+      "nothingLeft": "Todos os conectores oficiais já foram adicionados. Você ainda pode adicionar seu próprio servidor MCP."
     },
     "bento": {
       "label": "Para que servem os conectores",
@@ -86,6 +92,19 @@
     },
     "connected": {
       "empty": "Nada conectado ainda"
+    },
+    "mine": {
+      "toFix": "Para configurar",
+      "timon": "No {brand}",
+      "claude": "Do Claude",
+      "claudeHint": "O que o Claude já tem neste computador e na sua conta do claude.ai.",
+      "discover": "Descobrir conectores"
+    },
+    "about": {
+      "claude": "Para seus agentes que rodam no Claude.",
+      "gmail": "Seus agentes trabalham com o e-mail desta conta.",
+      "calendar": "Seus agentes trabalham com a agenda desta conta.",
+      "drive": "Seus agentes trabalham com os arquivos desta conta."
     },
     "outcome": {
       "done": "{name} está conectado.",

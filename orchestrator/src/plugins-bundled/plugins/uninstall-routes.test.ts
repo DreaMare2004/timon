@@ -1,7 +1,7 @@
 /**
  * Uninstall from the app (`/api/plugins/-/uninstall…`), through the real routes,
  * a real loader and the real `removePlugin` (npm doubled): only a superadmin
- * signed in to the app; modules, built-ins and needed plugins stay; a bundle
+ * signed in to the app; modules and needed plugins stay; a shipped plugin comes back; a bundle
  * lists what it takes before taking it; grants go, data stays.
  */
 import { createTestAccount } from '../../../tests/helpers/accounts.js';
@@ -25,8 +25,9 @@ const { createBodyParser } = await import('../../kernel/body-parser.js');
 const { createHttpPlugin } = await import('../../kernel/http-service.js');
 const { registerRoutes } = await import('./routes.js');
 const { attachPluginUninstallOptions } = await import('./uninstall-routes.js');
-const { PluginLoader } = await import('../../plugins/loader.js');
+const { configuredPlugins, PluginLoader } = await import('../../plugins/loader.js');
 const { daemonHost } = await import('../../plugins/context.js');
+const { presentBuiltins } = await import('../../plugins/removed-builtins.js');
 const { attachPluginLoader } = await import('../../plugins/runtime.js');
 const { CONFIG_FILE } = await import('../../config/load.js');
 const { setLicenseState } = await import('../../license/runtime.js');
@@ -97,8 +98,10 @@ writeFileSync(CONFIG_FILE, JSON.stringify({
 
 const BUILTIN = join(WORK, 'builtin');
 mkdirSync(BUILTIN, { recursive: true });
-writeFileSync(join(BUILTIN, 'package.json'), JSON.stringify({ name: '@timon-ai/shipped', version: '1.0.0', timon: { id: 'shipped', apiVersion: 1, kind: ['behavior'] } }));
-attachPluginUninstallOptions(app, { root: ROOT, npm, builtins: [{ pkg: '@timon-ai/shipped', dir: BUILTIN, trust: { ok: true } }] });
+writeFileSync(join(BUILTIN, 'package.json'), JSON.stringify({ name: '@timon-ai/shipped', version: '1.0.0', type: 'module', main: 'index.js', timon: { id: 'shipped', apiVersion: 1, kind: ['behavior'], label: 'Shipped' } }));
+writeFileSync(join(BUILTIN, 'index.js'), 'export function apply() {}\n');
+const SHIPPED = [{ pkg: '@timon-ai/shipped', dir: BUILTIN, trust: { ok: true } as const }];
+attachPluginUninstallOptions(app, { root: ROOT, npm, builtins: SHIPPED });
 
 const changes: string[][] = [];
 /** What the daemon holds or stops, as on a disable. */
@@ -106,7 +109,8 @@ const stopped: Array<{ id: string; cause: string }> = [];
 const loader = new PluginLoader(ctx, {
   dir: ROOT,
   host: daemonHost(ctx),
-  plugins: () => ({}),
+  plugins: () => configuredPlugins(CONFIG_FILE),
+  builtins: () => presentBuiltins({ builtins: SHIPPED }),
   allowUnsigned: () => true,
   onChange: (records) => { changes.push(records.map((r) => r.id).sort()); },
   onActivity: ({ deactivated }) => { stopped.push(...deactivated); },
@@ -152,11 +156,9 @@ test('the body is checked: no id, no confirmation, an unknown key', async () => 
   }
 });
 
-test('a module, a built-in, an unknown id and a needed plugin are refused, each with its code', async () => {
+test('a module, an unknown id and a needed plugin are refused, each with its code', async () => {
   const cases: Array<[string, number, string]> = [
     ['@timon/plugins', 409, 'plugin_uninstall_module'],
-    ['shipped', 409, 'plugin_uninstall_builtin'],
-    ['@timon-ai/shipped', 409, 'plugin_uninstall_builtin'],
     ['nothing-here', 404, 'plugin_unknown'],
     ['kit-child', 409, 'plugin_uninstall_required'],
     ['library', 409, 'plugin_uninstall_required'],
@@ -168,7 +170,7 @@ test('a module, a built-in, an unknown id and a needed plugin are refused, each 
   }
   assert.deepEqual((await call('/preview', { id: 'kit-child' })).json.params, { plugins: 'kit' });
   assert.deepEqual((await call('/preview', { id: 'library' })).json.params, { plugins: 'consumer' });
-  assert.equal(listed().length, 5);
+  assert.equal(listed().length, 6);
 });
 
 test('a fixed composition refuses both steps', async () => {
@@ -233,7 +235,7 @@ test('a bundle lists its children, and is confirmed with that list', async () =>
   assert.equal(res.status, 200);
   assert.deepEqual(res.json.children, ['kit-child']);
   assert.deepEqual(approved(), []);
-  assert.deepEqual(listed(), ['consumer', 'library']);
+  assert.deepEqual(listed(), ['consumer', 'library', 'shipped']);
 });
 
 test('a package listed under its scoped npm name is uninstalled by that name', async () => {
@@ -249,4 +251,78 @@ test('a package listed under its scoped npm name is uninstalled by that name', a
 
   assert.equal(res.status, 200);
   assert.ok(!listed().includes('@acme/broken'));
+});
+
+const reinstall = async (body: unknown, as: Caller = 'admin') => {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (as === 'daemon') headers.authorization = `Bearer ${DAEMON}`;
+  else if (as) headers['x-test-as'] = as;
+  const res = await fetch(`${base}/api/plugins/-/reinstall`, { method: 'POST', headers, body: JSON.stringify(body) });
+  return { status: res.status, json: await res.json() as Record<string, unknown> };
+};
+const removedFor = async (as: Caller) => {
+  const res = await fetch(`${base}/api/plugins`, { headers: as ? { 'x-test-as': as } : {} });
+  return ((await res.json()) as { removed?: Array<{ id: string }> }).removed?.map((p) => p.id);
+};
+
+test('a reinstall is for a superadmin signed in to the app, and its body is checked', async () => {
+  assert.equal((await reinstall({ id: 'shipped' }, null)).status, 401);
+  for (const as of ['bob', 'daemon', 'mission'] as const) assert.equal((await reinstall({ id: 'shipped' }, as)).status, 403, as);
+  assert.equal((await reinstall({})).status, 400);
+  assert.equal((await reinstall({ id: 'shipped' })).status, 404, 'nothing to put back: it was not removed');
+});
+
+test('a plugin shipped with Timon leaves the app, survives a restart as absent, and comes back with its data', async () => {
+  const setting = (value: unknown) => {
+    const cfg = JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as { plugins: Record<string, unknown> };
+    cfg.plugins.shipped = value;
+    writeFileSync(CONFIG_FILE, JSON.stringify(cfg));
+  };
+  setting({ colour: 'blue' });
+  dbApi.pluginKvSet('shipped', 'note', 'kept');
+  const preview = await call('/preview', { id: 'shipped' });
+  assert.deepEqual([preview.status, preview.json.shipped, preview.json.label], [200, true, 'Shipped']);
+  npmFails = true;
+  try {
+    assert.equal((await call('', { id: 'shipped', confirm: true, children: [] })).status, 200, 'npm has no part in it');
+  } finally {
+    npmFails = false;
+  }
+  assert.ok(!listed().includes('shipped'), 'absent, not switched off');
+  assert.deepEqual(await removedFor('admin'), ['shipped']);
+  assert.deepEqual(await removedFor('bob'), [], 'offered only to who may put it back');
+  assert.ok(existsSync(join(BUILTIN, 'index.js')), 'the installer owns the files');
+
+  const restarted = new PluginLoader(ctx, {
+    dir: ROOT, host: daemonHost(ctx), allowUnsigned: () => true,
+    plugins: () => configuredPlugins(CONFIG_FILE), builtins: () => presentBuiltins({ builtins: SHIPPED }),
+  });
+  assert.ok(!(await restarted.update()).some((p) => p.id === 'shipped'));
+  await restarted.dispose();
+
+  assert.deepEqual((await reinstall({ id: 'shipped' })).json, { ok: true, id: 'shipped' });
+  assert.equal(loader.list().find((p) => p.id === 'shipped')?.state, 'active');
+  assert.equal(dbApi.pluginKvGet('shipped', 'note'), 'kept');
+  const cfg = JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as { plugins: Record<string, unknown> };
+  assert.deepEqual(cfg.plugins.shipped, { colour: 'blue' }, 'its options too, and no forced switch');
+  assert.deepEqual(await removedFor('admin'), []);
+});
+
+test('once removed, its id is free for an installed copy, which then refuses the shipped one', async () => {
+  assert.equal((await call('', { id: 'shipped', confirm: true, children: [] })).status, 200);
+  install('@timon-ai/shipped', 'shipped');
+  await loader.update();
+  const copy = loader.list().find((p) => p.id === 'shipped');
+  assert.deepEqual([copy?.state, copy?.builtin], ['active', undefined]);
+  const refused = await reinstall({ id: 'shipped' });
+  assert.deepEqual([refused.status, refused.json.code], [409, 'plugin_reinstall_copy']);
+  assert.equal((await call('', { id: 'shipped', confirm: true, children: [] })).status, 200);
+  assert.ok(!listed().includes('shipped'), 'the mark still holds once the copy is gone');
+  assert.equal((await reinstall({ id: 'shipped' })).status, 200);
+});
+
+test('a shipped plugin another one requires stays', async () => {
+  install('@acme/needs', 'needs-shipped', { apiVersion: 38, requires: { shipped: '1.0.0' } });
+  const res = await call('/preview', { id: 'shipped' });
+  assert.deepEqual([res.status, res.json.code, res.json.params], [409, 'plugin_uninstall_required', { plugins: 'needs-shipped' }]);
 });

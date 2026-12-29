@@ -72,11 +72,17 @@
       "connectNamed": "Połącz {name}",
       "reconnectNamed": "Połącz ponownie {name}"
     },
+    "tabs": {
+      "label": "Widoki konektorów",
+      "discover": "Odkrywaj",
+      "mine": "Moje konektory",
+      "toFix": "{count, plural, one {# do ustawienia} few {# do ustawienia} many {# do ustawienia} other {# do ustawienia}}"
+    },
     "home": {
       "title": "Twoi agenci pracują w Twoich narzędziach",
       "manage": "Zarządzaj",
-      "nothing": "Nic jeszcze nie jest połączone. Wybierz usługę poniżej albo dodaj własny serwer MCP.",
-      "nothingReadOnly": "Nic jeszcze nie jest połączone. Poproś administratora o połączenie usługi."
+      "known": "Znane usługi",
+      "nothingLeft": "Wszystkie oficjalne konektory są już dodane. Nadal możesz dodać własny serwer MCP."
     },
     "bento": {
       "label": "Do czego służą złącza",
@@ -86,6 +92,19 @@
     },
     "connected": {
       "empty": "Nic jeszcze nie jest połączone"
+    },
+    "mine": {
+      "toFix": "Do ustawienia",
+      "timon": "W {brand}",
+      "claude": "Z Claude",
+      "claudeHint": "To, co Claude ma już na tym komputerze i na Twoim koncie claude.ai.",
+      "discover": "Odkryj konektory"
+    },
+    "about": {
+      "claude": "Dla Twoich agentów działających na Claude.",
+      "gmail": "Twoi agenci pracują z pocztą tego konta.",
+      "calendar": "Twoi agenci pracują z kalendarzem tego konta.",
+      "drive": "Twoi agenci pracują z plikami tego konta."
     },
     "outcome": {
       "done": "{name} jest połączony.",

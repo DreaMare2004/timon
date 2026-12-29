@@ -10,12 +10,13 @@ import { BRAND } from '../brand.js';
 import { BUNDLED_IDENTITY } from './bundled-identity.js';
 import { PLUGIN_API_VERSION, readManifest } from './manifest.js';
 import { reservedRouteSegment } from './reserved-routes.js';
+import { systemRefusal } from '../system-api/index.js';
 
-function page(route: string): Record<string, unknown> {
+function page(route: string, system?: string[]): Record<string, unknown> {
   return {
     name: 'acme-page',
     version: '1.0.0',
-    [BRAND.manifestKey]: { id: 'acme-page', apiVersion: PLUGIN_API_VERSION, kind: 'page', route, client: { slots: ['page'] } },
+    [BRAND.manifestKey]: { id: 'acme-page', apiVersion: PLUGIN_API_VERSION, kind: 'page', route, client: { slots: ['page'] }, ...(system ? { system } : {}) },
   };
 }
 
@@ -28,6 +29,15 @@ test('a page manifest declaring a product route is refused', () => {
     assert.equal(res.code, 'manifest');
     assert.match(res.message, /a route of the product/);
   }
+});
+
+test('a package that asks for the system API may take back a route of the product', () => {
+  // Reading the manifest is not admission: the loader refuses `system` to any
+  // package Timon does not vouch for, whatever route it names.
+  const res = readManifest(page('/kanban', ['http']));
+  assert.ok(res.ok, res.ok ? '' : res.message);
+  assert.match(systemRefusal('acme-page', res.manifest.system, false) ?? '', /reserved for packages signed by Timon/);
+  assert.ok(!readManifest(page('/kanban', [])).ok, 'an empty list asks for nothing, and opens nothing');
 });
 
 test('a page of its own passes, including one that only starts like a product word', () => {

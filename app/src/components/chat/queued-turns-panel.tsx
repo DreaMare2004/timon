@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Check, CornerDownRight, Pencil, Send, Trash2, X } f
 import { cn } from '@/lib/utils';
 import { t as i18n } from '@/lib/i18n';
 import { excerpt, type QueuedTurn } from '@/lib/queued-turns';
-import { composerTrayClass } from './composer-trays';
+import { composerTrayClass } from './composer-stack';
 
 export type QueuedTurnsActions = {
   onEdit: (id: string, txt: string) => void;
@@ -27,9 +27,8 @@ const iconButton =
  */
 export function QueuedTurnsPanel({
   turns,
-  compact,
   ...actions
-}: { turns: readonly QueuedTurn[]; compact: boolean } & QueuedTurnsActions) {
+}: { turns: readonly QueuedTurn[] } & QueuedTurnsActions) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
@@ -59,7 +58,7 @@ export function QueuedTurnsPanel({
     <section
       aria-label={i18n('queuedTurns.title', { count: turns.length })}
       data-queued-turns=""
-      className={cn(composerTrayClass(compact), 'bg-muted/30 px-2 py-1.5')}
+      className={cn(composerTrayClass(), 'px-2 py-1.5')}
     >
       <div className="flex items-center justify-between gap-2 px-1 pb-1">
         <h3 className="text-xs font-medium text-muted-foreground">

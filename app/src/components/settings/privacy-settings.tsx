@@ -7,7 +7,7 @@
  * and "Back to the default" in the "…" menu. The rows come from the dialog's
  * settings load, and save through its door, like every other row.
  *
- * Also the stand-in for the usage statistics row when `@timon/telemetry` is
+ * Also the stand-in for the usage statistics row when the `telemetry` package is
  * not running: the plugin's own half is not mounted then, so the row would
  * vanish and leave the user hunting for a switch that is already off.
  */

@@ -1,0 +1,16 @@
+{
+  "denied": "Notifications are blocked for this site. Allow them again in the browser settings, then reload the page.",
+  "disabled": "Push is not configured on the server: the VAPID keys are missing (TIMON_VAPID_PUBLIC_KEY, and TIMON_VAPID_PRIVATE_KEY in the vault). Restart the service once they are set.",
+  "disabledHere": "Notifications turned off for this device.",
+  "enabled": "Notifications turned on for this device.",
+  "failed": "failed",
+  "loading": "Push…",
+  "off": "Notifications are off for this device",
+  "on": "Notifications are on for this device",
+  "sent": "Sent to {count, plural, one {# device} other {# devices}}.",
+  "serverRefused": "The server refused the subscription.",
+  "test": "Test",
+  "turnOff": "Turn off",
+  "turnOn": "Turn on notifications for this device",
+  "unsupported": "Push is unavailable here: it needs an HTTPS origin (for example a Tailscale address) or localhost."
+}

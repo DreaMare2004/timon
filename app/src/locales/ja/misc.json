@@ -78,10 +78,6 @@
     "save": "保存"
   },
   "notifications": {
-    "bell": {
-      "open": "通知",
-      "unread": "通知 — 未読 {count} 件"
-    },
     "dismiss": "閉じる",
     "center": "通知センター",
     "sure": "よろしいですか？",
@@ -96,35 +92,7 @@
     "reports": "レポート",
     "ago": "前",
     "showMore": "さらに表示",
-    "showLess": "表示を減らす",
-    "feed": {
-      "markRead": "既読にする",
-      "markAllRead": "すべて既読にする",
-      "seeAll": "すべての通知を見る",
-      "actionOnly": "要対応のみ",
-      "actionOnlyHint": "あなたの対応を待っている通知だけを表示",
-      "emptyActionOnly": "あなたの対応を待っているものはありません。"
-    }
-  },
-  "vault": {
-    "filter": "ノートを絞り込む…",
-    "closeSearch": "検索を閉じる",
-    "graph3d": "3D グラフ",
-    "filterNotes": "ノートを絞り込む",
-    "enterFullscreen": "全画面で開く",
-    "exitFullscreen": "全画面を終了",
-    "openFullscreen": "グラフを全画面で表示中",
-    "loadingGraph": "グラフを読み込み中…",
-    "graphUnavailable": "グラフを利用できません ({error})",
-    "noNodes": "ボールトにノードがありません",
-    "unknownError": "不明なエラー",
-    "loadingDisc": "ディスクを読み込み中…",
-    "discError": "ディスク: {error}",
-    "loadFailed": "読み込みに失敗しました",
-    "invalidMarkup": "vault-graph のマークアップが無効です",
-    "closeNote": "閉じる",
-    "noteNotFound": "ノートが見つかりません",
-    "loadingNote": "読み込み中…"
+    "showLess": "表示を減らす"
   },
   "multichat": {
     "desktopOnly": "マルチチャット — デスクトップ専用",

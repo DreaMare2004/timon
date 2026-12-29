@@ -27,6 +27,7 @@ import {
 import { toggleFailureMessage, type PluginPublic } from '@/lib/plugin-gallery';
 import { syncClientPlugins } from '@/lib/plugin-host/loader';
 import { awaitingLocalApproval } from '@/lib/plugin-host/remote-plugins';
+import type { RemovedPlugin } from '@/lib/plugin-uninstall';
 import { pluginViews, type PluginView } from '@/lib/plugin-view';
 import { sseOn } from '@/lib/sse-stream';
 import { openTeamAssistantOnFirstEnable } from '@/lib/team-packs';
@@ -45,6 +46,8 @@ export type PluginsArea = {
   installed: PluginPublic[] | null;
   /** The last read of the list failed: the search says so instead of "none". */
   installedFailed?: boolean;
+  /** The plugins shipped with Timon that were uninstalled, for who may put them back. */
+  removed?: RemovedPlugin[];
   views: PluginView[];
   /** The cards of every installed plugin, as the detail sheet reads them. */
   cards: PluginCardData[];
@@ -94,6 +97,7 @@ export function PluginsAreaData({ children }: { children: ReactNode }): ReactEle
   // The daemon only lets a superadmin session install; others never see the button.
   const canInstall = actingUser(useMe())?.is_superadmin === true && !fixed;
   const [installed, setInstalled] = useState<PluginPublic[] | null>(null);
+  const [removed, setRemoved] = useState<RemovedPlugin[]>([]);
   const [installedFailed, setInstalledFailed] = useState(false);
   // On a remote machine: the third-party plugins whose browser half waits for
   // the same version and signature on this computer.
@@ -119,9 +123,10 @@ export function PluginsAreaData({ children }: { children: ReactNode }): ReactEle
       if (opts?.strict) throw new Error(`GET /api/ui/plugins → ${response.status}`);
       return;
     }
-    const data = await response.json() as { plugins?: PluginPublic[] };
+    const data = await response.json() as { plugins?: PluginPublic[]; removed?: RemovedPlugin[] };
     const list = data.plugins ?? [];
     setInstalled(list);
+    setRemoved(data.removed ?? []);
     setInstalledFailed(false);
     if (activeMachineId() === LOCAL_MACHINE_ID) return;
     const local = await fetch('/api/ui/plugins/local', { cache: 'no-store' })
@@ -253,6 +258,7 @@ export function PluginsAreaData({ children }: { children: ReactNode }): ReactEle
   const value: PluginsArea = {
     installed,
     installedFailed,
+    removed,
     views,
     cards,
     catalogOn,

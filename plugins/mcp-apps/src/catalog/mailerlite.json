@@ -1,0 +1,64 @@
+{
+  "slug": "mailerlite",
+  "name": "MailerLite",
+  "publisher": "MailerLite",
+  "category": "marketing",
+  "tagline": {
+    "en": "Email subscribers, groups and campaigns",
+    "fr": "Abonnés, groupes et campagnes e-mail"
+  },
+  "description": {
+    "en": "Lets your agents manage MailerLite subscribers, groups, segments, forms, automations and campaigns. They can schedule campaigns for sending, and delete subscribers, groups, campaigns and other items.",
+    "fr": "Vos agents gèrent abonnés, groupes, segments, formulaires, automatisations et campagnes MailerLite. Ils peuvent programmer l’envoi de campagnes, et supprimer abonnés, groupes, campagnes et autres éléments."
+  },
+  "examples": {
+    "en": [
+      "How many active subscribers do I have?",
+      "Create a campaign for the newsletter group",
+      "Add this person to the customers group"
+    ],
+    "fr": [
+      "Combien ai-je d’abonnés actifs ?",
+      "Crée une campagne pour le groupe newsletter",
+      "Ajoute cette personne au groupe clients"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.mailerlite.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.mailerlite.com",
+    "privacy": "https://www.mailerlite.com/legal/privacy-policy",
+    "terms": "https://www.mailerlite.com/legal/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developers.mailerlite.com/mcp"
+  },
+  "icon": {
+    "monogram": "Ml",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "3.57 1.67 510.87 510.87",
+      "paths": [
+        {
+          "d": "M67 67.7C56.8 69.3 44.7 76.2 37.2 84.6C31 91.6 27.7 98 25.1 108.5C24.4 111.1 24 170 24 279.9L24 447.2L59.1 412.4C78.4 393.2 94.4 377.3 94.6 377C94.9 376.7 174.7 376.5 271.8 376.4C435.3 376.4 449 376.2 455 374.6C471.6 370.2 485 358 491.3 341.5L493.5 335.5L493.7 223.5C494 116.7 493.9 111.2 492.1 105.4C486.5 86.8 472.6 73.3 454.3 68.6C448.9 67.2 428 67 258.9 67.1C154.7 67.2 68.4 67.5 67 67.7ZM127.6 140.6C128.8 141.5 130.7 143.3 131.7 144.8C133.4 147.3 133.5 151.9 133.7 224.1C133.8 294.1 133.7 301.1 132.2 304.1C129.8 308.7 125.8 311.3 120.6 311.6C115.3 311.9 109.9 308.7 108 304C107 301.5 106.7 285 106.7 224.6C106.7 151.9 106.8 148.2 108.6 145.2C112.4 138.7 121.4 136.6 127.6 140.6ZM191.6 143.6C201.6 148.4 202 164.6 192.2 170.3C185.4 174.3 174.9 171.9 171 165.5C168.7 161.8 168.2 155.1 169.8 150.8C171 147.8 174.5 144.2 177.5 143C180.8 141.6 188 141.9 191.6 143.6ZM264.9 169.1C266.7 170.8 267 172.2 267 180L267 189L279.5 189C293.2 189 296.4 189.9 299.4 194.5C303.6 200.8 300 211.1 293 212.9C291.1 213.4 284.9 213.8 279.3 213.8C273.8 213.8 268.8 214 268.2 214.4C267.7 214.7 267.3 228.9 267.4 249.5C267.5 283 267.6 284 269.6 286C272.1 288.6 279.2 289.2 286.6 287.4C293 285.9 296 286.5 299.9 289.8C302.3 291.8 303.2 293.5 303.5 296.6C304.4 306.9 293.3 313.3 275.3 313.1C259.1 312.9 247.9 306.9 242.9 295.8C240.5 290.6 240.5 290.1 240.2 252.5C240 231.6 239.7 214.4 239.5 214.2C239.3 213.9 235.8 213.8 231.9 213.7C225.5 213.7 224.3 213.4 222.2 211.3C220.2 209.3 219.9 208.2 220.3 205.2C220.8 202.2 223.6 199 237.7 185.1C246.9 176 255.5 168.1 256.8 167.4C259.6 166 262.1 166.5 264.9 169.1ZM388.9 188.4C398.5 190.7 408.2 196.3 415.3 203.6C429.4 218.2 436.4 249.3 427.3 257.1C423.7 260.3 419.3 260.6 382.7 260.6L345.9 260.5L346.5 264C348.1 272.6 356.1 281.4 365.6 285C376.5 289.1 394.1 288 407 282.3C413.6 279.4 415.7 279 419.1 280.2C426.5 282.7 429.9 291.9 425.7 298.1C421.8 304 405.8 311.2 393.5 312.7C373.8 315.1 356.4 312.2 343.5 304.5C331.3 297.1 321.9 283.1 318.6 267C316.7 257.7 317.1 238.2 319.4 229.5C323.3 214.8 333.5 200.8 345.1 194.5C354.8 189.2 364.1 187.1 376 187.4C381.8 187.6 387.6 188 388.9 188.4ZM191.1 190.3C198.1 195 198 193.7 198 249.7C198 307.3 198.1 306.3 190.4 310C185.4 312.5 180.9 312.3 176.6 309.5C170.6 305.6 170.7 306.4 170.7 249.9C170.7 200.6 170.8 198 172.6 194.8C176.4 188.3 185 186.2 191.1 190.3ZM365.3 213C356.4 215.9 350.5 221.6 347.5 230.1C344.6 238.1 342.5 237.6 375.1 237.5L404.2 237.5L403.7 234.3C401 217.8 382.3 207.5 365.3 213Z",
+          "fill": "#08C269"
+        }
+      ],
+      "source": "https://www.mailerlite.com/site/themes/new/img/favicons/safari-pinned-tab.svg"
+    }
+  },
+  "palette": [
+    "#08C269",
+    "#FFFFFF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

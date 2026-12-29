@@ -328,7 +328,7 @@ test('devtools MCP tools keep chrome-devtools-mcp names and forward only their o
 
 test('the Google refusal rule of the browser MCP is the one the browser panel applies', async () => {
   const shim = await readFile(fileURLToPath(new URL('../bin/browser-mcp.mjs', import.meta.url)), 'utf8');
-  const app = await readFile(fileURLToPath(new URL('../../app/src/lib/google-signin.ts', import.meta.url)), 'utf8');
+  const app = await readFile(fileURLToPath(new URL('../../plugins/browser-embedded/src/google-signin.ts', import.meta.url)), 'utf8');
   const literal = (source: string, name: string) => new RegExp(`const ${name} = ([^;\\n]+);`).exec(source)?.[1];
   assert.ok(literal(app, 'REJECTED_PATH'), 'the app still names its rule REJECTED_PATH');
   assert.equal(literal(shim, 'GOOGLE_SIGNIN_REJECTED_PATH'), literal(app, 'REJECTED_PATH'));

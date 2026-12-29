@@ -5,6 +5,8 @@ sidebar_position: 4.9
 
 The Timon side panel for Chrome lets you talk to your agents from any page, and lets your agents work in your browser when you allow it. Connecting takes about a minute, with nothing to type.
 
+Timon's half of it is a plugin that ships with Timon (**Chrome extension**): you can [uninstall it](find-and-install-plugins.md#uninstall-a-plugin) and reinstall it. Without it the panel no longer reaches Timon, its settings and the home card are gone, page watches stop and agents have no Chrome tools. Your connected profiles, kept pages and watches are kept. Creating a task or an idea from a page needs the Kanban plugin, and giving a taught journey a schedule needs the Triggers plugin: without them the panel says so.
+
 ## Connect Chrome
 
 ### For everyone

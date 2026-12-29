@@ -10,6 +10,7 @@ import './test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PluginPublic } from './plugins/public.js';
+import { packagedPlugin } from '../tests/helpers/packaged-plugin.js';
 
 const { permissionCatalog, PERMISSION_ACTIONS } = await import('./users/permission-catalog.js');
 const { isPermissionString } = await import('./users/permissions.js');
@@ -94,12 +95,12 @@ test('a disabled plugin offers nothing — no switch, no surface', () => {
 });
 
 test('a switchable module is tagged with its plugin id; a core one is not', () => {
-  const kanban = plugin({ id: '@timon/kanban', tier: 'std' } as never);
+  const kanban = packagedPlugin('kanban');
   const catalog = permissionCatalog([kanban]);
   const byPerm = new Map(catalog.actions.map((a) => [a.permission, a]));
-  assert.equal(byPerm.get('kanban:read')?.pluginId, '@timon/kanban');
-  assert.equal(byPerm.get('kanban:write')?.pluginId, '@timon/kanban');
-  assert.equal(byPerm.get('kanban-pipelines:manage')?.pluginId, '@timon/kanban');
+  assert.equal(byPerm.get('kanban:read')?.pluginId, 'kanban');
+  assert.equal(byPerm.get('kanban:write')?.pluginId, 'kanban');
+  assert.equal(byPerm.get('kanban-pipelines:manage')?.pluginId, 'kanban');
   assert.equal(byPerm.get('missions:read')?.pluginId, undefined);
   assert.equal(byPerm.get('settings')?.pluginId, undefined);
 });
@@ -114,29 +115,19 @@ test('a core-tier plugin surface stays untagged (family view, not a plugin card)
   assert.equal(page!.pluginId, undefined);
 });
 
-test('kanban:read/write vanish along with the disabled @timon/kanban module', () => {
-  const disabled = plugin({ id: '@timon/kanban', tier: 'std', state: 'disabled' } as never);
+test('kanban:read/write vanish along with the disabled board', () => {
+  const disabled: PluginPublic = { ...packagedPlugin('kanban'), state: 'disabled' };
   const catalog = permissionCatalog([disabled]);
   const permissions = catalog.actions.map((a) => a.permission);
   assert.equal(permissions.includes('kanban:read'), false);
   assert.equal(permissions.includes('kanban:write'), false);
 });
 
-test('the Files card has its own checkbox, owned by @timon/files-widget (TODO #356)', async () => {
-  const { toPublicBundled } = await import('./plugins/public.js');
-  const files = toPublicBundled({ id: '@timon/files-widget', tier: 'std', active: true, reason: null, missing: [], wanted: 'auto' });
-  const byPerm = new Map(permissionCatalog([files]).actions.map((a) => [a.permission, a]));
-  assert.equal(byPerm.get('widget:files-widget')?.pluginId, '@timon/files-widget');
-  const off = permissionCatalog([{ ...files, state: 'disabled' }]).actions.map((a) => a.permission);
-  assert.equal(off.includes('widget:files-widget'), false, 'switched off, the module offers no grant');
-});
-
-test('the Skills and MCP cards have their own checkboxes, owned by their -widget plugins (TODO #357)', async () => {
-  const { toPublicBundled } = await import('./plugins/public.js');
-  for (const short of ['skills-widget', 'mcp-widget']) {
-    const card = toPublicBundled({ id: `@timon/${short}`, tier: 'std', active: true, reason: null, missing: [], wanted: 'auto' });
+test('the Files, Skills and MCP cards have their own checkboxes, owned by their -widget plugins (TODO #356, #357)', async () => {
+  for (const short of ['files-widget', 'skills-widget', 'mcp-widget']) {
+    const card = packagedPlugin(short);
     const byPerm = new Map(permissionCatalog([card]).actions.map((a) => [a.permission, a]));
-    assert.equal(byPerm.get(`widget:${short}`)?.pluginId, `@timon/${short}`);
+    assert.equal(byPerm.get(`widget:${short}`)?.pluginId, card.id);
     const off = permissionCatalog([{ ...card, state: 'disabled' }]).actions.map((a) => a.permission);
     assert.equal(off.includes(`widget:${short}`), false, 'switched off, the module offers no grant');
   }

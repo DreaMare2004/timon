@@ -43,6 +43,7 @@ import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { canonicalAgentName } from './agent-config.js';
 import { killAgent, listAgents } from './agent.js';
+import { bus } from './bus.js';
 import { daemonMessage, encodeDaemonMessage } from './daemon-message.js';
 import { db, dbApi, type TaskStatus } from './db.js';
 import { agentDir } from './paths.js';
@@ -152,7 +153,10 @@ function scopeWorkflows(agents: Set<string>, project: string | null, owner: stri
 }
 
 function pickMessages(messages: StopReport['messages'], now: number): void {
-  const pick = db.prepare(`UPDATE agent_messages SET status = 'picked', picked_at = ? WHERE id = ? AND status = 'pending'`);
+  // A picked request still awaits an answer. Cancelled before delivery,
+  // it will never get a receipt or a reply.
+  const pick = db.prepare(`UPDATE agent_messages SET status = CASE WHEN kind = 'request' THEN 'expired' ELSE 'picked' END,
+    picked_at = ? WHERE id = ? AND status = 'pending'`);
   for (const m of messages) pick.run(now, m.id);
   if (messages.length) {
     dbApi.upsertSpans(messages.map((m) => ({
@@ -210,7 +214,12 @@ export function stopScope(scope: StopScope, opts: { owner: string | undefined; b
       dbApi.publishTaskChange(prev);
     }
 
-    for (const m of missions) dbApi.markMissionReturnNotified(m.id);
+    for (const m of missions) dbApi.setMissionReturnOwed(m.id, 0);
+    // Reaped missions are absent from the kill list. Cancel the returns they
+    // still owe too, including a return addressed to a stopped pilot.
+    db.prepare(`UPDATE missions SET return_owed = 0, return_notified = 1, outcome = NULL, outcome_summary = NULL
+      WHERE (return_owed > 0 OR outcome IS NOT NULL) AND ${own.sql} AND (${inAgents('agent_name')} OR ${inAgents('parent_agent')})`)
+      .run(...own.params, agentsJson, agentsJson);
 
     // Both directions: a request the scope is answering, and a request the
     // scope sent elsewhere — its answer would come back and wake the scope.
@@ -277,6 +286,7 @@ export function stopScope(scope: StopScope, opts: { owner: string | undefined; b
     return { id: m.id, agent: m.agent_name, outcome: outcomes.get(m.id)! };
   });
   const messages = [...done.messages, ...reports];
+  bus.emit('mission_wait_changed');
   console.warn(
     `[stop] ${resolved.kind} ${resolved.name} by ${opts.by}: ${missions.length} mission(s), ` +
     `${messages.length} message(s), ${done.deliveries.length} request(s), ` +

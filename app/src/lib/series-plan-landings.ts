@@ -17,8 +17,8 @@
 import type {
   SeriesPlanBranch, SeriesPlanFinish, SeriesPlanLanding, SeriesPlanPipelineLanding,
 } from '@/components/series-plan-form';
-import { landingView } from '@/plugins-client/kanban/pipeline-landing';
-import type { PipelineLanding, PipelineStepView } from '@/plugins-client/kanban/pipeline-types';
+import { landingView } from '@/lib/kanban/pipeline-landing';
+import type { PipelineLanding, PipelineStepView } from '@/lib/kanban/pipeline-types';
 
 /** A pipeline as the card knows it: its steps (none while the list is not
  *  read, for a built-in) and its own landing. */

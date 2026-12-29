@@ -26,7 +26,10 @@ const { AGENTS_DIR } = await import('../paths.js');
 const { putSkillAttachment } = await import('../skill-attachments.js');
 const { createTeamGate } = await import('./team-access.js');
 const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
-const { registerRoutes: registerMemoryRoutes } = await import('../plugins-bundled/memory/routes.js');
+const { registerRoutes: registerMemoryRoutes } = await import('../../../plugins/memory/src/routes.js');
+const { useTimon } = await import('../../../plugins/memory/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('memory'));
 
 const alice = createTestAccount(dbApi, { email: 'team-alice@test.local', name: 'Alice', passwordHash: 'unused' });
 grantTestPermissions(dbApi, alice.id, ['agents:read', 'agents:manage']);
@@ -137,6 +140,18 @@ test('writes on a blue agent are refused the same way', async () => {
   await withServer(async (call) => {
     for (const [method, path] of [['PUT', '/api/agents/bot.blue/docs/SOUL.md'], ['DELETE', '/api/agents/bot.blue/docs/SOUL.md'], ['PATCH', '/api/agents/bot.blue/config']] as const) {
       assert.equal((await call(method, path, 'red-mission')).status, 404, `${method} ${path}`);
+    }
+  });
+});
+
+test('an agent that does not exist answers a teamed mission a 404 on every route, reads and writes', async () => {
+  await withServer(async (call) => {
+    const id = randomUUID();
+    for (const name of ['bot.nobody', id]) {
+      for (const path of agentReads(name)) assert.equal((await call('GET', path, 'red-mission')).status, 404, path);
+      for (const [method, path] of [['PUT', `/api/agents/${name}/docs/SOUL.md`], ['PATCH', `/api/agents/${name}/config`], ['DELETE', `/api/agents/${name}`]] as const) {
+        assert.equal((await call(method, path, 'red-mission')).status, 404, `${method} ${path}`);
+      }
     }
   });
 });

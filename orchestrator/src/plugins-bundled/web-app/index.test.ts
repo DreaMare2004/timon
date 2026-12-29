@@ -27,7 +27,7 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const { loadConfig, setConfig } = await import('../../config/load.js');
 const { createHostPlugin } = await import('../../kernel/host-service.js');
-const webApp = await import('./index.js');
+const webApp = { ...await import('../../web-app/control.js'), ...await import('../../web-app/launch.js'), ...await import('../../host/node-runtime.js'), ...await import('./index.js') };
 const { TimonConfigSchema } = await import('../../config/schema.js');
 
 type FakeChild = EventEmitter & { pid?: number; kill: () => boolean; killed: boolean };
@@ -210,8 +210,8 @@ test('direct: the compiled server starts without tsx, the workers and the source
   const tsx = join(appDir, 'node_modules', 'tsx', 'dist', 'cli.mjs');
   assert.deepEqual(webApp.appEntryArgs(appDir, 'server', true), [join(appDir, '.next', 'timon', 'server.cjs')]);
   mkdirSync(join(appDir, '.next', 'timon', 'workers'), { recursive: true });
-  writeFileSync(join(appDir, '.next', 'timon', 'workers', 'telegram-poll.cjs'), '');
-  assert.deepEqual(webApp.appEntryArgs(appDir, 'telegram-poll'), [tsx, join(appDir, '.next', 'timon', 'workers', 'telegram-poll.cjs')]);
+  writeFileSync(join(appDir, '.next', 'timon', 'workers', 'mission-watcher.cjs'), '');
+  assert.deepEqual(webApp.appEntryArgs(appDir, 'mission-watcher'), [tsx, join(appDir, '.next', 'timon', 'workers', 'mission-watcher.cjs')]);
   const checkout = builtApp(true);
   assert.deepEqual(webApp.appEntryArgs(checkout, 'server', true), [join(checkout, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/server.ts']);
 });

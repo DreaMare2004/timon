@@ -19,7 +19,7 @@ import { baseExpression } from './eyes';
 import type { Mascot3DEngine } from './engine';
 import { createSim, fpsFor, settle } from './sim';
 import { watchOnScreen } from '../use-on-screen';
-import { createTile, drawFlat, mascot3DEngine, mascot3DEngineNow, tilePixels, type Tile } from './tile';
+import { createTile, drawFlat, mascot3DEngine, mascot3DEngineNow, sizeBitmap, tilePixels, type Tile } from './tile';
 
 /** The whole head only; `fit` is ignored too: the camera always frames the head with its accessory. */
 export type AgentMascot3DProps = Omit<AgentMascotProps, 'part'> & {
@@ -70,7 +70,7 @@ export function AgentMascot3D({
   function paintFlat(t: Tile): void {
     if (fallback) return;
     const px = tilePixels(cssSize, typeof window === 'undefined' ? 1 : window.devicePixelRatio);
-    if (t.canvas.width !== px) { t.canvas.width = px; t.canvas.height = px; }
+    sizeBitmap(t.canvas, px);
     drawFlat(t.ctx, px, hex, current === 'sleeping');
   }
   const flat = useRef(paintFlat);

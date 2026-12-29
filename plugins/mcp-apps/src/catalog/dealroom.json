@@ -1,0 +1,63 @@
+{
+  "slug": "dealroom",
+  "name": "Dealroom",
+  "publisher": "Dealroom",
+  "category": "research",
+  "tagline": {
+    "en": "Startups, investors and funding rounds",
+    "fr": "Startups, investisseurs et levées de fonds"
+  },
+  "description": {
+    "en": "Lets your agents search Dealroom for companies, investors, founders, universities, funding rounds and exits, and compare them. Every tool only reads; nothing is written to your account. Requires a Dealroom Premium+ seat.",
+    "fr": "Vos agents cherchent dans Dealroom les entreprises, investisseurs, fondateurs, universités, levées de fonds et sorties, et les comparent. Tous les outils sont en lecture seule, rien n’est écrit dans votre compte. Un siège Dealroom Premium+ est nécessaire."
+  },
+  "examples": {
+    "en": [
+      "Which climate tech startups in Germany raised a Series A this year?",
+      "Profile this investor: focus, portfolio and frequent co-investors",
+      "Compare these three companies on funding and team growth"
+    ],
+    "fr": [
+      "Quelles startups climat allemandes ont levé une série A cette année ?",
+      "Dresse le profil de cet investisseur : thèse, portefeuille et co-investisseurs",
+      "Compare ces trois entreprises sur les levées et la croissance de l’équipe"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.dealroom.co/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://dealroom.co",
+    "privacy": "https://dealroom.co/privacy-policy",
+    "terms": "https://dealroom.co/terms-and-conditions"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://dealroom.co/mcp/dealroom-mcp-reference.md"
+  },
+  "icon": {
+    "monogram": "Dr",
+    "color": "#001234",
+    "logo": {
+      "viewBox": "6 6 41.3 41.3",
+      "paths": [
+        {
+          "d": "M17,38.2v-17h6.21v17Zm14,0H24.82V15.07h7.87q5.56,0,8.6,2.85t3,8.23c0,3.85-1.06,6.83-3.19,8.91s-5.11,3.13-9,3.14ZM31,33.07h1.3a5.05,5.05,0,0,0,4.17-1.65,8,8,0,0,0,1.33-5.05,7.34,7.34,0,0,0-1.26-4.72,4.66,4.66,0,0,0-3.82-1.53H31ZM9.15,38.2V27.55h6.21V38.2Z"
+        }
+      ],
+      "source": "https://dealroom.co/dealroom-logo-darkblue.svg"
+    }
+  },
+  "palette": [
+    "#001234",
+    "#3E64E0"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic client registration accepted (201) for the local redirect address"
+  }
+}

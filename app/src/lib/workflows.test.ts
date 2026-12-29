@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { resolveArchitectAgent } from '../plugins-client/workflows/architect-agent';
-import { diffWorkflow, newNodeId, outPortsFor, placeUnpositioned, removeNodes, tidyDefinition, type WorkflowDefinition } from '../plugins-client/workflows/types';
-import { defaultConfig, presentationFor } from '../plugins-client/workflows/node-catalog';
+import { resolveArchitectAgent } from '../../../plugins/workflows/src/architect-agent';
+import { diffWorkflow, newNodeId, outPortsFor, placeUnpositioned, removeNodes, tidyDefinition, type WorkflowDefinition } from '../../../plugins/workflows/src/types';
+import { packagePart } from './package-client-test-dom';
+
+type Presentation = { category: string; fields: { key: string; kind: string }[]; summary(config: Record<string, unknown>): string[] };
+const nodeCatalog = () => packagePart<{ defaultConfig(type: string): Record<string, unknown>; presentationFor(type: string): Presentation }>('workflows', ['node-catalog.ts']);
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -45,7 +48,8 @@ test('nodes without a position are laid out instead of piling up at the origin',
   for (const node of result.nodes.slice(1)) assert.ok(node.position!.y > 600, `${node.id} below the placed node`);
 });
 
-test('the http node has a face, a form and a default config the daemon accepts as a draft', () => {
+test('the http node has a face, a form and a default config the daemon accepts as a draft', async () => {
+  const { defaultConfig, presentationFor } = await nodeCatalog();
   const http = presentationFor('http');
   assert.equal(http.category, 'action');
   assert.deepEqual(http.fields.map((field) => field.key), ['url', 'method', 'headers', 'body', 'timeoutMs', 'allowPrivateNetwork']);
@@ -66,20 +70,20 @@ test('workflow editing helpers keep the graph consistent', () => {
 });
 
 test('workflow builder has no hard-coded model slugs and reads the live catalogues', () => {
-  for (const file of ['../plugins-client/workflows/builder.tsx', '../plugins-client/workflows/node-settings.tsx', '../plugins-client/workflows/node-catalog.ts', '../plugins-client/workflows/agent-facets.tsx']) {
+  for (const file of ['../../../plugins/workflows/src/builder.tsx', '../../../plugins/workflows/src/node-settings.tsx', '../../../plugins/workflows/src/node-catalog.ts', '../../../plugins/workflows/src/agent-facets.tsx']) {
     assert.doesNotMatch(read(file), /gpt-|claude-|sonnet|opus|haiku/i, file);
   }
-  const settings = read('../plugins-client/workflows/node-settings.tsx');
+  const settings = read('../../../plugins/workflows/src/node-settings.tsx');
   assert.match(settings, /useBackendCatalog/);
   assert.match(settings, /\/api\/ui\/agents/);
   assert.match(settings, /\/api\/ui\/skills/);
   assert.match(settings, /\/api\/ui\/mcp/);
   // The right rail is the ordinary chat: it owns no model list, no second
   // thread, and no agent name of its own — the user's orchestrator answers.
-  const panel = read('../plugins-client/workflows/architect-chat.tsx');
+  const panel = read('../../../plugins/workflows/src/architect-chat.tsx');
   assert.doesNotMatch(panel, /gpt-|claude-|sonnet|opus|haiku/i);
   assert.doesNotMatch(panel, /timon\.workflow-architect/);
-  assert.match(panel, /ChatClient/);
+  assert.match(panel, /ConversationView/);
   assert.match(panel, /resolveArchitectAgent/);
   assert.match(panel, /workflow_propose/);
   assert.match(panel, /workflow_proposal/);
@@ -88,20 +92,20 @@ test('workflow builder has no hard-coded model slugs and reads the live catalogu
 });
 
 test('workflow routes read the Next pathname and the ui proxy, never window.location', () => {
-  const entry = read('../plugins-client/workflows.tsx');
+  const entry = read('../../../plugins/workflows/src/client.tsx');
   assert.match(entry, /usePathname/);
   assert.doesNotMatch(entry, /window\.location/);
   assert.match(entry, /route: '\/trace\/\*'/);
   assert.match(entry, /key: 'workflow-runs'/);
-  const builder = read('../plugins-client/workflows/builder.tsx');
+  const builder = read('../../../plugins/workflows/src/builder.tsx');
   assert.match(builder, /\/api\/ui\/workflows\/\$\{encodeURIComponent\(slug\)\}/);
   assert.match(builder, /workflows\.notFound/);
   assert.doesNotMatch(builder, /fetch\(['`]\/api\/workflows/);
-  const page = read('../plugins-client/workflows/page.tsx');
+  const page = read('../../../plugins/workflows/src/page.tsx');
   assert.doesNotMatch(page, /window\.prompt/);
   assert.match(page, /DialogContent/);
   assert.match(page, /\/api\/ui\/workflows/);
-  const runs = read('../plugins-client/workflows/run-page.tsx');
+  const runs = read('../../../plugins/workflows/src/run-page.tsx');
   assert.doesNotMatch(runs, /fetch\(['`]\/api\/workflows/);
   assert.match(runs, /sseOn\('workflow_run'/);
   assert.match(runs, /\/api\/ui\/human\//);
@@ -109,15 +113,15 @@ test('workflow routes read the Next pathname and the ui proxy, never window.loca
   assert.match(listProxy, /proxyJson\('POST', '\/api\/workflows'/);
   const typesProxy = read('../app/api/ui/workflows/node-types/route.ts');
   assert.match(typesProxy, /\/api\/workflows\/node-types/);
-  const daemon = read('../../../orchestrator/src/plugins-bundled/workflows/routes.ts');
-  assert.match(daemon, /owner_user_id:viewerFromRequest\(req\)\?\.id/);
+  const daemon = read('../../../plugins/workflows/src/routes.ts');
+  assert.match(daemon, /owner_user_id:timon\.identity\.viewerFromRequest\(req\)\?\.id/);
   // The run view draws the frozen version the daemon ships with the run.
-  assert.match(daemon, /definition,nodes:dbApi\.listWorkflowRunNodes/);
+  assert.match(daemon, /definition,nodes:timon\.workflows\.store\.listWorkflowRunNodes/);
   assert.match(runs, /detail\.definition/);
 });
 
 test('workflow canvas keeps stable interaction callbacks and equality guards', () => {
-  const source = read('../plugins-client/workflows/workflow-canvas.tsx');
+  const source = read('../../../plugins/workflows/src/workflow-canvas.tsx');
   assert.match(source, /useCallback/g);
   assert.match(source, /sameJson/);
   assert.match(source, /ReactFlowProvider/);
@@ -137,17 +141,16 @@ test('legacy screens expose Trace and Convert to workflow, the pipelines one Ope
   const pipelines = read('../app/(main)/pipelines/pipelines-client.tsx');
   assert.match(pipelines, /workflows\.openInCanvas/);
   assert.match(pipelines, /\/trace\/\$\{run\.run\.run_id\}/);
-  assert.match(read('../plugins-client/triggers/automation-sheet.tsx'), /workflows\.convertToWorkflow/);
-  assert.match(read('../plugins-client/triggers/triggers-page.tsx'), /workflows\.convertConfirm/);
+  assert.match(read('../../../plugins/triggers/src/automation-sheet.tsx'), /workflows\.convertToWorkflow/);
+  assert.match(read('../../../plugins/triggers/src/triggers-page.tsx'), /workflows\.convertConfirm/);
   const missions = read('../app/(main)/missions/missions-client.tsx');
   assert.match(missions, /MissionTrace missionId/);
 });
 
-test('every workflows i18n key exists in both locales', () => {
-  const en = JSON.parse(read('../locales/en/core.json')) as { workflows: Record<string, unknown> };
-  const fr = JSON.parse(read('../locales/fr/core.json')) as { workflows: Record<string, unknown> };
+test('every string of the package exists in every language it ships', () => {
   const flat = (value: Record<string, unknown>, prefix = ''): string[] => Object.entries(value).flatMap(([key, item]) => (item && typeof item === 'object' ? flat(item as Record<string, unknown>, `${prefix}${key}.`) : [`${prefix}${key}`]));
-  assert.deepEqual(flat(fr.workflows).sort(), flat(en.workflows).sort());
+  const keysOf = (tag: string) => flat(JSON.parse(read(`../../../plugins/workflows/locales/${tag}.json`)) as Record<string, unknown>).sort();
+  for (const tag of ['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt-BR', 'zh-CN']) assert.deepEqual(keysOf(tag), keysOf('en'), tag);
 });
 
 test('the builder resolves the assigned pilot and refuses a foreign identity, a failed request or an unassigned workflow', async () => {

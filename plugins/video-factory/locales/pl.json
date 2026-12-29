@@ -1,0 +1,10 @@
+{
+  "panel": {
+    "remaining": "pozostało ~{duration}",
+    "stalledFor": "bez postępu od {duration}"
+  },
+  "widget": {
+    "title": "Fabryka wideo",
+    "description": "Postęp każdego zadania wideo w jego bieżącym kroku."
+  }
+}

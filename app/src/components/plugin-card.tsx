@@ -215,7 +215,7 @@ export function PluginCard({ plugin, onOpen, action }: PluginCardProps): React.R
               )}
               {plugin.awaitingApproval && (
                 <span
-                  className="rounded-md bg-amber-500/[0.14] px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-400"
+                  className="rounded-md bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning"
                   title={t(plugin.builtin ? 'pluginsPage.awaitingApprovalBuiltinHint' : 'pluginsPage.awaitingApprovalHint')}
                 >
                   {t('pluginsPage.awaitingApproval')}

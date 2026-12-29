@@ -51,6 +51,10 @@ function record(key: string, verdict: Verdict): void {
   const before = verdicts.get(key);
   verdicts.set(key, verdict);
   if (before?.signedIn === verdict.signedIn) return;
+  announce();
+}
+
+function announce(): void {
   for (const listener of listeners) {
     try { listener(); } catch { /* a listener's failure must not change a verdict */ }
   }
@@ -69,6 +73,17 @@ export function setSignInEnv(fn: () => Readonly<Record<string, string | undefine
 
 function definedEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
   return Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+}
+
+/**
+ * A sign-out past its time that no check can confirm is unknown again. Work planned on a
+ * signed-out provider goes elsewhere, so no turn would ever come back to disprove it.
+ */
+function forgetStaleSignOut(key: string): void {
+  const known = verdicts.get(key);
+  if (!known || known.signedIn || Date.now() - known.at < lifetime(known)) return;
+  verdicts.delete(key);
+  announce();
 }
 
 /** Accounts carry their own status (`reauth`): only the host's sign-in is tracked here. */
@@ -99,7 +114,10 @@ export function refreshProviderSignIn(backend: string, explicit = false): Promis
     try {
       await undefined;
       const status = await providerAuthStatus(key, definedEnv(env()));
-      if (!status) return null;
+      if (!status) {
+        forgetStaleSignOut(key);
+        return null;
+      }
       // A sign-in settled while this check ran: what it read predates it.
       if ((epochs.get(key) ?? 0) !== epoch) return verdicts.get(key)?.signedIn ?? status.ok;
       const current = verdicts.get(key);
@@ -107,6 +125,7 @@ export function refreshProviderSignIn(backend: string, explicit = false): Promis
       if (!turnStillRules) record(key, { signedIn: status.ok, at: Date.now(), from: 'check' });
       return status.ok;
     } catch {
+      forgetStaleSignOut(key);
       return null;
     } finally {
       // After a sign-in the map may hold the refresh that followed it, not this one.
@@ -154,7 +173,7 @@ export function noteProviderSignedInByPerson(backend: string | null | undefined)
   record(key, { signedIn: true, at: Date.now(), from: 'turn' });
 }
 
-/** The CLI of `backend` refused to authenticate a turn. */
+/** The CLI of `backend` refused to authenticate a turn, or its provider refused to launch one. */
 export function noteProviderSignedOut(backend: string | null | undefined): void {
   const key = keyOf(backend);
   if (key) record(key, { signedIn: false, at: Date.now(), from: 'turn' });

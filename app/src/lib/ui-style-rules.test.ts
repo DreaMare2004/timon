@@ -80,9 +80,20 @@ import { MENU_DIMMED, MENU_FOLLOWS } from './menu-colours';
  * under-counting would let a separator through.
  */
 
+/*
+ * Added on 27/12/2026: **one colour for warnings.** The text, icon, tint and
+ * border of a warning all come from the theme's `--warning` (`text-warning`,
+ * `bg-warning/10`, `border-warning/40`, `hsl(var(--warning) / …)`), whose dark
+ * and light values are set once, in `plugins-client/ui-theme-tokens.ts`.
+ * A Tailwind yellow or one of its values written by hand is refused, except in
+ * the files of `YELLOWS_THAT_DO_NOT_WARN`, held to their number.
+ */
+
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const EXAMPLES = join(SRC, '..', '..', 'examples');
 const PLUGINS = join(SRC, '..', '..', 'plugins');
+/** Screens several plugins compile into themselves. */
+const KIT = join(SRC, '..', '..', 'packages', 'messaging-kit', 'src');
 
 type Kind = 'mono' | 'separator' | 'vseparator';
 const KINDS = ['mono', 'separator', 'vseparator'] as const;
@@ -282,20 +293,25 @@ function menuPictoOffences(text: string, fileName = 'file.tsx'): string[] {
   return offences;
 }
 
-function scanMenuPictos(): string[] {
-  const files = [
+/** Every source that paints an interface: the app, its plugins, the templates. */
+function interfaceFiles(): string[] {
+  return [
     ...sourceFiles(SRC, /\.tsx?$/),
     ...sourceFiles(EXAMPLES, /\.(?:m?js|tsx?)$/),
+    ...sourceFiles(KIT, /\.tsx?$/),
     ...(existsSync(PLUGINS) ? readdirSync(PLUGINS).flatMap((name) => {
       const src = join(PLUGINS, name, 'src');
       return existsSync(src) ? sourceFiles(src, /\.tsx?$/) : [];
     }) : []),
   ];
-  return files.flatMap((file) => menuPictoOffences(readFileSync(file, 'utf8'), file).map((offence) => `${key(file)}: picto, ${offence}`));
+}
+
+function scanMenuPictos(): string[] {
+  return interfaceFiles().flatMap((file) => menuPictoOffences(readFileSync(file, 'utf8'), file).map((offence) => `${key(file)}: picto, ${offence}`));
 }
 
 function scan(): Offences {
-  const files = [...sourceFiles(SRC, /\.tsx?$/), ...sourceFiles(EXAMPLES, /\.(?:m?js|tsx?)$/)];
+  const files = [...sourceFiles(SRC, /\.tsx?$/), ...sourceFiles(EXAMPLES, /\.(?:m?js|tsx?)$/), ...sourceFiles(KIT, /\.tsx?$/)];
   const out: Offences = { mono: {}, separator: {}, vseparator: {} };
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
@@ -332,6 +348,69 @@ function unreadableDestructiveItems(text: string): number {
   }
   return total;
 }
+
+const YELLOW = [
+  /(?<![\w-])(?:text|bg|border(?:-[trblxyse])?|ring|outline|fill|stroke|from|via|to|shadow|accent|decoration)-(?:amber|yellow|orange)-\d+/g,
+  // Tailwind's own ambers and yellows, 400 to 700, as hex or rgb().
+  /#(?:fbbf24|f59e0b|d97706|b45309|facc15|eab308|ca8a04|a16207)\b/gi,
+  /rgba?\(\s*(?:251[\s,]+191[\s,]+36|245[\s,]+158[\s,]+11|217[\s,]+119[\s,]+6|234[\s,]+179[\s,]+8)\b/g,
+  // A hue between orange and yellow, not a warm grey, written by hand, or as the fallback of the token.
+  /hsla?\(\s*(?:2[5-9]|[34]\d|5\d)(?:deg)?[\s,]+(?:[4-9]\d|100)(?:\.\d+)?%/g,
+  /var\(--warning\s*,/g,
+];
+
+/** Yellows that name a category or a brand, one file at a time: how many, and what they say. */
+const YELLOWS_THAT_DO_NOT_WARN: Record<string, readonly [count: number, reason: string]> = {
+  'app/src/components/chat/composer.tsx': [2, 'where a skill comes from: a plugin'],
+  'app/src/components/instance-provider.tsx': [2, 'the DEV pill, the same in every theme'],
+  'app/src/components/plugin-kind-badge.tsx': [6, 'the kind of a plugin'],
+  'app/src/lib/attachments.ts': [15, 'the type of a file'],
+  'app/src/lib/instance.ts': [1, 'the logo of a development build'],
+  'app/src/lib/project-todo-tags.ts': [6, 'the urgency of an idea, one hue per level'],
+  'app/src/lib/skill-sources.ts': [3, 'where a skill comes from: a plugin'],
+  'app/src/plugins-client/agent-injections/injection-detail.tsx': [5, 'an origin of the context: memory'],
+  'examples/plugin-quota-monitor/lib/client.js': [1, 'a line of a chart'],
+  'plugins/dreams/src/page.tsx': [1, 'the kind of a dream'],
+  'plugins/git/src/git-branches.tsx': [2, 'the M of a modified file, as Git colours it'],
+  'plugins/git/src/git-graph-view.tsx': [1, 'a lane of the graph'],
+  'plugins/github-issues/src/client.tsx': [3, 'the chip of a pull request'],
+  'plugins/memory/src/audit-labels.ts': [2, 'the kind of a curation action'],
+  'plugins/triggers/src/automation-list.tsx': [3, 'the source of an automation'],
+};
+
+function yellows(text: string): number {
+  return YELLOW.reduce((total, pattern) => total + (text.match(pattern)?.length ?? 0), 0);
+}
+
+test('a warning takes the theme\'s warning colour, never a yellow of its own', () => {
+  const found = Object.fromEntries(interfaceFiles()
+    .map((file) => [key(file), yellows(readFileSync(file, 'utf8'))] as const)
+    .filter(([, n]) => n > 0));
+  const allowed = Object.fromEntries(Object.entries(YELLOWS_THAT_DO_NOT_WARN).map(([file, [n]]) => [file, n]));
+  assert.deepEqual(
+    found,
+    allowed,
+    'A warning uses `text-warning`, `bg-warning/10`, `border-warning/40` or `hsl(var(--warning))`. A yellow that is not a warning is counted in YELLOWS_THAT_DO_NOT_WARN, with its reason.',
+  );
+});
+
+test('the warning colour is set in one place, once in dark and once in light', () => {
+  const declared = [...sourceFiles(SRC, /\.(?:tsx?|css)$/), ...(existsSync(PLUGINS) ? sourceFiles(PLUGINS, /\.(?:tsx?|js|css)$/) : [])]
+    .map((file) => [key(file), readFileSync(file, 'utf8').match(/(?<![\w-])--warning\s*:/g)?.length ?? 0] as const)
+    .filter(([, n]) => n > 0);
+  assert.deepEqual(declared, [['app/src/plugins-client/ui-theme-tokens.ts', 2]]);
+});
+
+test('the warning colour rule catches what it is meant to catch', () => {
+  assert.equal(yellows('<p className="bg-amber-500/10 text-amber-900 dark:text-amber-200">'), 3);
+  assert.equal(yellows('<span className="hover:bg-yellow-500/[0.14] border-l-orange-500">'), 2);
+  assert.equal(yellows("const WARN = '#F59E0B';"), 1);
+  assert.equal(yellows('box-shadow: 0 0 6px rgba(245,158,11,.7);'), 1);
+  assert.equal(yellows("pending: 'hsl(38 92% 50%)'"), 1);
+  assert.equal(yellows("color: 'hsl(var(--warning, 38 92% 50%))'"), 1);
+  assert.equal(yellows('<p className="border-warning/40 bg-warning/10 text-warning">'), 0);
+  assert.equal(yellows("pending: 'hsl(var(--warning) / 0.4)', ok: 'hsl(142 71% 40%)'"), 0);
+});
 
 test('a destructive menu entry is highlighted in red, not with the accent', () => {
   const offenders = [...sourceFiles(SRC, /\.tsx$/), ...sourceFiles(EXAMPLES, /\.(?:m?js|tsx)$/)]

@@ -13,8 +13,8 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { InstallAction, InstallConsents, InstallMeta, useInstallConsents, type InstallClick } from '@/components/plugin-install-consents';
 import { PluginInstallTeam } from '@/components/plugin-install-team';
 import { PluginSettingsFold } from '@/components/plugin-settings-fold';
-import { AreaBackButton } from '@/components/plugins-area/area-nav';
-import { READING_COLUMN } from '@/components/plugins-area/column';
+import { AreaBackLine } from '@/components/plugins-area/area-nav';
+import { AREA_COLUMN, SCREEN_TOP } from '@/components/plugins-area/column';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { t } from '@/lib/i18n';
 import { authorMarkdownHtml } from '@/lib/markdown';
@@ -81,8 +81,8 @@ export function PluginInstallView({ preview, busy, notice, onInstall }: {
   const shown = tabs.includes(tab) ? tab : tabs[0] ?? 'overview';
 
   return (
-    <div className={cn(READING_COLUMN, 'pt-5 min-[681px]:pb-16')} data-testid="plugin-install-page" data-origin={preview.origin}>
-      <AreaBackButton />
+    <div className={cn(AREA_COLUMN, SCREEN_TOP, 'min-[681px]:pb-16')} data-testid="plugin-install-page" data-origin={preview.origin}>
+      <AreaBackLine />
       <div className="mt-4 flex flex-col gap-5 max-[680px]:pb-6">
         <PageHeader
           model={model}

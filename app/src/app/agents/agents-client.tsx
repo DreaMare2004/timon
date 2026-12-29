@@ -2357,10 +2357,10 @@ export function AgentsClient() {
               <stop offset="60%" stopColor="hsl(var(--primary) / 0.10)" />
               <stop offset="100%" stopColor="hsl(var(--primary) / 0)" />
             </radialGradient>
-            <radialGradient id="g-halo-amber" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(245,158,11,.70)" />
-              <stop offset="60%" stopColor="rgba(245,158,11,.14)" />
-              <stop offset="100%" stopColor="rgba(245,158,11,0)" />
+            <radialGradient id="g-halo-warning" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="hsl(var(--warning) / 0.70)" />
+              <stop offset="60%" stopColor="hsl(var(--warning) / 0.14)" />
+              <stop offset="100%" stopColor="hsl(var(--warning) / 0)" />
             </radialGradient>
             {/* Light and shade of an empty workspace's globe, over its flat colour. */}
             <radialGradient id="g-sphere-light" cx="34%" cy="28%" r="62%">
@@ -2608,12 +2608,12 @@ export function AgentsClient() {
         g.node[data-state='thinking'] .pulse-ring { stroke: hsl(var(--warning)); }
         g.node[data-state='thinking'] .pulse-ring.on { animation: ring-pulse 1.4s ease-out infinite; }
 
-        g.node[data-state='needs_action'] .pulse-ring { stroke: #f59e0b; }
+        g.node[data-state='needs_action'] .pulse-ring { stroke: hsl(var(--warning)); }
         g.node[data-state='needs_action'] .pulse-ring.on { animation: ring-pulse 1.1s ease-out infinite; }
         g.node[data-state='needs_action'] .halo { opacity: 0 !important; }
         g.node[data-state='needs_action'] .needs-action-halo { opacity: 0.95 !important; }
 
-        .needs-action-badge { fill: #f59e0b; visibility: hidden; filter: drop-shadow(0 0 5px rgba(245,158,11,.75)); }
+        .needs-action-badge { fill: hsl(var(--warning)); visibility: hidden; filter: drop-shadow(0 0 5px hsl(var(--warning) / 0.75)); }
         g.node[data-state='needs_action'] .needs-action-badge {
           visibility: visible;
           animation: na-badge-blink 1.5s ease-in-out infinite;

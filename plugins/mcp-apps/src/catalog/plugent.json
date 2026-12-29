@@ -1,0 +1,76 @@
+{
+  "slug": "plugent",
+  "name": "Plugent",
+  "publisher": "Plugent",
+  "category": "automation",
+  "tagline": {
+    "en": "Your shop, ads and analytics accounts behind one address",
+    "fr": "Boutique, publicités et statistiques derrière une seule adresse"
+  },
+  "description": {
+    "en": "Lets your agents query the accounts you link to Plugent: Google Analytics and Ads, WooCommerce, WordPress, GitHub, Notion and others. They start read-only. Once you allow a change, they can act, such as pausing a campaign; risky ones ask your approval.",
+    "fr": "Vos agents interrogent les comptes reliés à Plugent : Google Analytics et Ads, WooCommerce, WordPress, GitHub, Notion et d’autres. Ils commencent en lecture seule. Une modification autorisée, comme mettre une campagne en pause, devient possible ; les risquées demandent votre accord."
+  },
+  "examples": {
+    "en": [
+      "Where did our traffic come from this week?",
+      "List yesterday’s orders",
+      "Which Google Ads campaigns cost the most this month?"
+    ],
+    "fr": [
+      "D’où venait notre trafic cette semaine ?",
+      "Liste les commandes d’hier",
+      "Quelles campagnes Google Ads ont le plus coûté ce mois-ci ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://app.plugent.eu/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://plugent.eu",
+    "privacy": "https://plugent.eu/en/privacy",
+    "terms": "https://plugent.eu/en/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://plugent.eu/en"
+  },
+  "icon": {
+    "monogram": "Pl",
+    "color": "#0B1F3A",
+    "logo": {
+      "viewBox": "12.25 10.4 42.5 42.5",
+      "paths": [
+        {
+          "d": "M15.5 24A13.5 13.5 0 0 1 29 10.5H36A15.5 15.5 0 0 1 51.5 26V27A15.5 15.5 0 0 1 36 42.5H34A3.5 3.5 0 0 1 34 35.5H36A8.5 8.5 0 0 0 44.5 27V26A8.5 8.5 0 0 0 36 17.5H29A6.5 6.5 0 0 0 22.5 24V39A3.5 3.5 0 0 1 15.5 39Z",
+          "fill": "#FFFFFF"
+        },
+        {
+          "d": "M25.75 27.5A5.75 5.75 0 1 1 37.25 27.5A5.75 5.75 0 1 1 25.75 27.5ZM29.25 27.5A2.25 2.25 0 1 0 33.75 27.5A2.25 2.25 0 1 0 29.25 27.5Z",
+          "fill": "#22C55E"
+        },
+        {
+          "d": "M19.25 45.5A5.75 5.75 0 1 1 30.75 45.5A5.75 5.75 0 1 1 19.25 45.5ZM22.75 45.5A2.25 2.25 0 1 0 27.25 45.5A2.25 2.25 0 1 0 22.75 45.5Z",
+          "fill": "#22C55E"
+        },
+        {
+          "d": "M29.367 28.371L24.367 41.371A1.75 1.75 0 0 0 27.633 42.629L32.633 29.629A1.75 1.75 0 0 0 29.367 28.371Z",
+          "fill": "#22C55E"
+        }
+      ],
+      "source": "https://app.plugent.eu/favicon.svg"
+    }
+  },
+  "palette": [
+    "#0B1F3A",
+    "#22C55E"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic registration of client TIMON accepted (201)"
+  }
+}

@@ -22,7 +22,8 @@ const { dbApi } = await import('./db.js');
 const accounts = await import('./backends/accounts.js');
 const { setSetting } = await import('./settings.js');
 const { POOL_SETTING } = await import('./backend-pool-config.js');
-const { llmPool, notePoolMiss, refreshPoolQuota, setPoolUsageForTest } = await import('./backend-pool.js');
+const { llmPool, notePoolMiss, quotaLeft, refreshPoolQuota, setPoolUsageForTest } = await import('./backend-pool.js');
+const { forgetQuotaGroups, rememberQuotaGroups } = await import('./backends/quota-groups.js');
 const {
   backendResumeRoute, clearBackendCooldown, fallbackFor, redirectIfStillDry, redirectTaskSpawn, switchSeriesToFallback,
 } = await import('./backend-fallback.js');
@@ -108,6 +109,29 @@ test('a usage reading that fails is an unknown quota, not a failure', async () =
   setPoolUsageForTest(async () => { throw new Error('503'); });
   await refreshPoolQuota('code');
   assert.equal(fallbackFor('claude', code())?.backend, 'codex');
+});
+
+test('a window with no reset time counts for what it states, a group nobody used has everything left', async () => {
+  pool({ default: THREE });
+  const usage = {
+    windows: {
+      'Gemini Models': { utilization: 70, resets_at: new Date(Date.now() + 3_600_000).toISOString(), group: 'Gemini Models' },
+      'Claude and GPT models': { utilization: 0, resets_at: null, group: 'Claude and GPT models' },
+      Spent: { utilization: 100, resets_at: null, group: 'Spent' },
+    },
+    extra: null,
+    modelGroups: { 'claude-opus': 'Claude and GPT models', 'gemini-flash': 'Gemini Models', 'spent-model': 'Spent' },
+  };
+  rememberQuotaGroups('codex', usage);
+  try {
+    setPoolUsageForTest(async (b) => (b === 'codex' ? usage : null));
+    await refreshPoolQuota('code');
+    assert.equal(quotaLeft('codex', 'claude-opus'), 100);
+    assert.equal(quotaLeft('codex', 'gemini-flash'), 30);
+    assert.equal(quotaLeft('codex', 'spent-model'), 0, 'no reset time is not a reset already past');
+  } finally {
+    forgetQuotaGroups();
+  }
 });
 
 test('one level down at most, and never for critical work', () => {

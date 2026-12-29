@@ -5,6 +5,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { ReactElement } from 'react';
+import { packagePart } from './package-client-test-dom';
 
 test('the workflow action is offered with Workflows on only, and posts its entry node', async (suite) => {
   const { JSDOM } = await import('jsdom');
@@ -22,7 +24,7 @@ test('the workflow action is offered with Workflows on only, and posts its entry
   const React = await import('react');
   install('React', React);
   const { createRoot } = await import('react-dom/client');
-  const { TriggerEditor } = await import('../plugins-client/triggers/trigger-editor');
+  const { TriggerEditor } = await packagePart<{ TriggerEditor: (props: Record<string, unknown>) => ReactElement }>('triggers', ['trigger-editor.tsx']);
 
   const originalFetch = globalThis.fetch;
   const posts: Record<string, unknown>[] = [];

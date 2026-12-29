@@ -7,6 +7,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { forgetAllChatMissions } from './chat-mission-cache';
+import { packageSurfaces } from './package-client-test-dom';
 import type { ChatInfoValue, ChatRailValue } from '../components/chat/chat-rails';
 
 afterEach(() => forgetAllChatMissions());
@@ -36,6 +37,13 @@ type ChatOptions = {
   /** Shows this card beside the chat, fed by the rail state the chat hands up. */
   card?: 'skills' | 'mcp';
 };
+
+/** The card, from the package that ships it. */
+async function cardOf(key?: 'skills' | 'mcp'): Promise<{ Component?: React.ComponentType; dispose: () => void }> {
+  if (!key) return { dispose: () => {} };
+  const { surfaces, dispose } = await packageSurfaces(`${key}-widget`);
+  return { Component: surfaces.find((s) => s.key === key)!.Component, dispose };
+}
 
 async function chatDom(skills: () => Reply = () => Response.json({ skills: SKILLS }), options: ChatOptions = {}) {
   const { JSDOM } = await import('jsdom');
@@ -88,9 +96,7 @@ async function chatDom(skills: () => Reply = () => Response.json({ skills: SKILL
   const { ChatClient } = await import('../app/chat/chat-client');
   const Chat = ChatClient as React.FunctionComponent<{ forcedAgent?: string; forcedMission?: string; compact?: boolean }>;
   const { ChatChrome } = await import('../app/chat/chat-chrome');
-  const { visibleRegistrations } = await import('../components/chat/chat-rails');
-  const Card = options.card ? visibleRegistrations(null).find((i) => i.key === options.card)?.Component : undefined;
-  if (options.card) assert.ok(Card, `the ${options.card} card registers`);
+  const { Component: Card, dispose: disposeCard } = await cardOf(options.card);
   /** The chat alone (compact), or in the page chrome with the card beside it. */
   const { ThemeProvider } = await import('../components/theme-provider');
   const body = (agent: AgentName) => Card
@@ -161,6 +167,7 @@ async function chatDom(skills: () => Reply = () => Response.json({ skills: SKILL
     },
     async close() {
       await React.act(async () => { root.unmount(); });
+      disposeCard();
       setLocale(locale);
       dom.window.close();
       for (const [key, descriptor] of saved) {
@@ -247,7 +254,7 @@ test('"/" reads the skills at once and lists them, even typed while they load', 
   }
 });
 
-/** Renders one chat card (`visibleRegistrations`) in a chat's rail contexts. */
+/** Renders one chat card in a chat's rail contexts. */
 async function shownCard(key: 'skills' | 'mcp') {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/chat', pretendToBeVisual: true });
@@ -266,9 +273,8 @@ async function shownCard(key: 'skills' | 'mcp') {
   try {
     const React = await import('react');
     const { createRoot } = await import('react-dom/client');
-    const { ChatRailProvider, visibleRegistrations } = await import('../components/chat/chat-rails');
-    const entry = visibleRegistrations(null).find((i) => i.key === key);
-    assert.ok(entry, `the ${key} card registers`);
+    const { ChatRailProvider } = await import('../components/chat/chat-rails');
+    const { Component, dispose } = await cardOf(key);
     const shown: string[] = [];
     const value = { agentId: 'sable', agent: { name: 'sable', skills: [], mcp_servers: [] } } as unknown as ChatRailValue;
     const info: ChatInfoValue = {
@@ -279,9 +285,10 @@ async function shownCard(key: 'skills' | 'mcp') {
     };
     const root = createRoot(dom.window.document.getElementById('root')!);
     await React.act(async () => {
-      root.render(React.createElement(ChatRailProvider, { value, info, children: React.createElement(entry.Component as React.FunctionComponent) }));
+      root.render(React.createElement(ChatRailProvider, { value, info, children: React.createElement(Component!) }));
     });
     await React.act(async () => { root.unmount(); });
+    dispose();
     return shown;
   } finally {
     dom.window.close();

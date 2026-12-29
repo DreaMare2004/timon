@@ -86,6 +86,7 @@ import { deleteAgentAfterConfirm } from '@/components/agent-editor/delete-agent'
 import { apiErrorMessage, responseErrorMessage } from '@/lib/api-error';
 import { RoleSvg } from '@/components/role-svg';
 import { useCapabilities } from '@/lib/capabilities';
+import { useBuiltInBrowser } from '@/lib/native-browser';
 import { builtinMcpServers } from './builtin-mcp';
 import { sharedGet } from '@/lib/shared-read';
 import { installedHref } from '@/lib/plugins-routes';
@@ -422,6 +423,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const catalog = useBackendCatalog();
   // The built-in MCP servers a module brings only show while it runs.
   const caps = useCapabilities();
+  const builtInBrowser = useBuiltInBrowser();
   // The cwd is read by the active machine's daemon (TIM-0136).
   const directoryPicker = useDirectoryPicker();
   const [agents, setAgents] = useState<AgentSummary[]>([]);
@@ -472,8 +474,10 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const draftBackend = asBackend(draft?.backend);
   const subscription = catalog.backends.find((b) => b.id === draftBackend)?.subscription;
   const modelPick = agentModelPick(catalog, draftBackend, draft?.model);
-  const ownPermissions = managesOwnPermissions(catalog, draftBackend);
-  const permissionHintId = permissionHintKey(catalog, draftBackend);
+  const ownPermissions = managesOwnPermissions(catalog, draftBackend, draft?.model ?? '');
+  const permissionHintId = !ownPermissions && managesOwnPermissions(catalog, draftBackend)
+    ? 'editPage.permissionHintFree'
+    : permissionHintKey(catalog, draftBackend);
   const readsOnDemand = canReadSkillOnDemand(capabilitiesFor(catalog, draftBackend));
   const shownWeights = skillWeights ? weightsOnBackend(skillWeights, readsOnDemand, skillsPreview) : null;
   const permissionHint = permissionHintId ? t(permissionHintId) : null;
@@ -1480,9 +1484,9 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   )}
                 </div>
               </FormRow>
-              <FormRow label={t('browserPanel.native.profile')} hint={t('browserPanel.native.profileHint')}>
+              {builtInBrowser && <FormRow label={t('browserPanel.native.profile')} hint={t('browserPanel.native.profileHint')}>
                 <BrowserProfileSelect value={draft.browserProfileId} onChange={(value) => updateDraft('browserProfileId', value)} />
-              </FormRow>
+              </FormRow>}
               {/* Saved on their own, not with the draft: the daemon keeps them
                   behind a door of their own, which a person opens. */}
               {!wantsNew && selected?.name ? <AgentFoldersSection agents={[selected.name]} /> : null}
@@ -1608,7 +1612,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   {saveWarnings.map((warning) => (
                     <p
                       key={warning}
-                      className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+                      className="flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning"
                     >
                       <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                       <span>{warning}</span>
@@ -1675,7 +1679,7 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
                   <p
                     role="note"
                     data-computer-use-warning
-                    className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200"
+                    className="mt-2 flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning"
                   >
                     <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                     <span>{t('editPage.computerUseWarning')}</span>
@@ -2091,7 +2095,7 @@ function SkillModeList({ checked, modes, weights, readsOnDemand, excluded, onCha
                 </div>
               </div>
               {leftOut.length > 0 && (
-                <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400" data-testid={`skill-left-out-${id}`}>
+                <p className="mt-1 text-[11px] text-warning" data-testid={`skill-left-out-${id}`}>
                   {t('editPage.skillFilesLeftOut', { n: leftOut.length, files: leftOut.join(', ') })}
                 </p>
               )}
@@ -2155,7 +2159,7 @@ function InheritedSkills({ skills, weights, readsOnDemand, saved, busy, excludin
                 {t(excluding === s.id ? 'editPage.skillExcluding' : 'editPage.skillExclude')}
               </Button>
               {leftOut.length > 0 && (
-                <p className="w-full text-[11px] text-amber-600 dark:text-amber-400" data-testid={`skill-left-out-${s.id}`}>
+                <p className="w-full text-[11px] text-warning" data-testid={`skill-left-out-${s.id}`}>
                   {t('editPage.skillFilesLeftOut', { n: leftOut.length, files: leftOut.join(', ') })}
                 </p>
               )}

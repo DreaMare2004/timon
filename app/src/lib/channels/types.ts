@@ -1,4 +1,4 @@
-export type ChannelType = 'telegram' | 'webhook' | 'discord';
+export type ChannelType = 'telegram' | 'webhook';
 
 /** Which notification-centre cards go to the authorised chats: none (default), urgent alerts and action required, or all. */
 export type ForwardNotifications = 'none' | 'urgent' | 'all';
@@ -30,19 +30,9 @@ export type WebhookChannelConfig = {
   reply_token_env?: string; // optional bearer for reply callback
 };
 
-export type DiscordChannelConfig = {
-  type: 'discord';
-  bot_token_env: string;
-  default_agent: string;
-  /** Optional scoped daemon API token for this channel (service identity). */
-  api_token_env?: string;
-  agent_routing?: Record<string, string>;
-};
-
 export type ChannelConfig =
   | TelegramChannelConfig
-  | WebhookChannelConfig
-  | DiscordChannelConfig;
+  | WebhookChannelConfig;
 
 /** Normalized inbound message handed to the router. */
 export type InboundMessage = {

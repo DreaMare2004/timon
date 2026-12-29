@@ -59,11 +59,10 @@ import {
 } from './chat-columns';
 import { MissionRail } from './mission-rail';
 import { MissionCard } from './mission-card';
-import { SkillsCard } from './skills-card';
-import { McpCard } from './mcp-card';
 import { AgentTodosCard } from './agent-todos-card';
 import type { Agent, AgentTodo, McpItem, MissionSummary, SkillItem } from './chat-types';
-import type { AccountConnectorsState } from '@/lib/account-connectors';
+import { accountConnectorsBlocked, type AccountConnectorsPolicy, type AccountConnectorsState } from '@/lib/account-connectors';
+import { mcpGiven } from '@/lib/mcp-grant';
 import type { Delegation } from '@/hooks/use-delegations';
 import type { BackendName } from '@/lib/backends';
 import type { NewMissionOptions } from './new-mission-menu';
@@ -73,14 +72,6 @@ import { columnMenuItems, useMenuPress, type ColumnCommands } from './chat-colum
 
 // The rail cards come after the conversation (`useAfterConversation`): their
 // code too, fetched when a card first paints (docs/BUNDLE-SIZE.md).
-const VideoFactoryPanel = dynamic(() => import('@/components/video-factory-panel').then((m) => m.VideoFactoryPanel), { ssr: false });
-const DockerMissionPanel = dynamic(() => import('@/components/docker-mission-panel').then((m) => m.DockerMissionPanel), { ssr: false });
-const OrchestratorSelfPanel = dynamic(() => import('@/components/orchestrator-self-panel').then((m) => m.OrchestratorSelfPanel), { ssr: false });
-const FileBrowser = dynamic(() => import('./file-browser').then((m) => m.FileBrowser), { ssr: false });
-const GitBranchesPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitBranchesPanel), { ssr: false });
-const GitGraphPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitGraphPanel), { ssr: false });
-const GitPublishPanel = dynamic(() => import('@/plugins-client/git/git-panel').then((m) => m.GitPublishPanel), { ssr: false });
-const ChatTraceWidget = dynamic(() => import('@/plugins-client/workflows/chat-trace-widget').then((m) => m.ChatTraceWidget), { ssr: false });
 
 /**
  * The two chat columns, as widget zones (§10.12).
@@ -195,6 +186,65 @@ export function useChatRail(): ChatRailValue | null {
   return useContext(ChatRailContext);
 }
 
+export type ChatSkills = {
+  /** The skills the agent can see; `attached`: a skill of Timon it was given. */
+  skills: (SkillItem & { attached: boolean })[];
+  /** Read at least once: before, an empty list says nothing about the skills. */
+  read: boolean;
+  toggle: (id: string) => void;
+};
+
+/**
+ * The skills of the agent open in the chat, for a card that attaches them;
+ * `null` outside a chat. Using it is what makes the chat read them.
+ */
+export function useChatSkills(): ChatSkills | null {
+  const chat = useContext(ChatRailContext);
+  const info = useContext(ChatInfoContext);
+  const shown = info?.onSkillsShown;
+  useEffect(() => { shown?.(); }, [shown]);
+  if (!chat || !info) return null;
+  const attached = new Set(chat.agent.skills ?? []);
+  return {
+    skills: info.allSkills.map((skill) => ({ ...skill, attached: skill.source === 'timon' && attached.has(skill.id) })),
+    read: info.skillsRead,
+    toggle: info.onToggleSkill,
+  };
+}
+
+export type ChatMcp = {
+  /** The servers the agent may be given; `given`: the ones it is. */
+  servers: (McpItem & { given: boolean })[];
+  /** Read at least once: before, an empty list says nothing about the servers. */
+  read: boolean;
+  toggle: (id: string) => void;
+  /** Where the global switch over the account connectors stands. */
+  accountPolicy: AccountConnectorsPolicy;
+  /** The account connectors are kept from this agent, by the global switch or by its own. */
+  sealed: boolean;
+  setSealed: (next: boolean) => void;
+};
+
+/**
+ * The MCP servers of the agent open in the chat, for a card that switches them;
+ * `null` outside a chat. Using it is what makes the chat read them.
+ */
+export function useChatMcp(): ChatMcp | null {
+  const chat = useContext(ChatRailContext);
+  const info = useContext(ChatInfoContext);
+  const shown = info?.onMcpShown;
+  useEffect(() => { shown?.(); }, [shown]);
+  if (!chat || !info) return null;
+  return {
+    servers: info.allMcp.map((server) => ({ ...server, given: mcpGiven(server, chat.agent) })),
+    read: info.mcpRead,
+    toggle: info.onToggleMcp,
+    accountPolicy: info.accountConnectors?.policy ?? 'allowed',
+    sealed: accountConnectorsBlocked(info.accountConnectors) || chat.agent.no_account_connectors === true,
+    setSealed: info.onToggleNoAccountConnectors,
+  };
+}
+
 export function ChatRailProvider({
   value,
   info,
@@ -236,40 +286,6 @@ function MissionsWidget() {
   );
 }
 
-// The panels below read the daemon on mount (git, docker, files…): they
-// wait for the conversation, which would otherwise queue behind them
-// (`lib/load-priority.ts`). The ones fed by the chat's own state don't.
-function FilesWidget() {
-  const chat = useContext(ChatRailContext);
-  const later = useAfterConversation();
-  if (!chat || !later) return null;
-  return <FileBrowser agentId={chat.agentId} />;
-}
-
-/** Video production in progress: the client half of `video-factory`. */
-function VideoFactoryWidget() {
-  const chat = useContext(ChatRailContext);
-  const later = useAfterConversation();
-  if (!chat || !later) return null;
-  return <VideoFactoryPanel slug={chat.slug} />;
-}
-
-/** Project containers: the client half of `docker-supervision`. */
-function DockerWidget() {
-  const chat = useContext(ChatRailContext);
-  const later = useAfterConversation();
-  if (!chat || !later) return null;
-  return <DockerMissionPanel slug={chat.slug} />;
-}
-
-/** Daemon self-supervision: the client half of `orchestrator-self`. */
-function OrchestratorSelfWidget() {
-  const chat = useContext(ChatRailContext);
-  const later = useAfterConversation();
-  if (!chat || !later) return null;
-  return <OrchestratorSelfPanel slug={chat.slug} />;
-}
-
 /** The current mission's sheet: the client half of `@timon/missions`. */
 function MissionCardWidget() {
   const chat = useContext(ChatRailContext);
@@ -291,28 +307,6 @@ function MissionCardWidget() {
   );
 }
 
-/** The agent's skills: the client half of `@timon/agents`. */
-function SkillsWidget() {
-  const chat = useContext(ChatRailContext);
-  const info = useContext(ChatInfoContext);
-  const shown = info?.onSkillsShown;
-  useEffect(() => { shown?.(); }, [shown]);
-  if (!chat || !info) return null;
-  return (
-    <SkillsCard agent={chat.agent} allSkills={info.allSkills} read={info.skillsRead} onToggleSkill={info.onToggleSkill} />
-  );
-}
-
-/** The agent's MCP servers: the client half of `@timon/agents`. */
-function McpWidget() {
-  const chat = useContext(ChatRailContext);
-  const info = useContext(ChatInfoContext);
-  const shown = info?.onMcpShown;
-  useEffect(() => { shown?.(); }, [shown]);
-  if (!chat || !info) return null;
-  return <McpCard agent={chat.agent} allMcp={info.allMcp} account={info.accountConnectors} read={info.mcpRead} onToggleMcp={info.onToggleMcp} onToggleNoAccountConnectors={info.onToggleNoAccountConnectors} />;
-}
-
 /** The agent's todo list: the client half of `@timon/missions` (it is
  *  rebuilt from the event stream of the current mission). */
 function AgentTodosWidget() {
@@ -320,35 +314,6 @@ function AgentTodosWidget() {
   if (!info) return null;
   return <AgentTodosCard agentTodos={info.agentTodos} />;
 }
-
-/** The client half of `@timon/git`: one widget per view of the project's
- *  repository, each read only once the conversation is on screen. */
-function gitWidget(Panel: typeof GitBranchesPanel) {
-  return function GitWidget() {
-    const chat = useContext(ChatRailContext);
-    const later = useAfterConversation();
-    if (!chat || !later) return null;
-    return <Panel agentId={chat.agentId} slug={chat.slug} />;
-  };
-}
-
-const GitBranchesWidget = gitWidget(GitBranchesPanel);
-const GitGraphWidget = gitWidget(GitGraphPanel);
-const GitPublishWidget = gitWidget(GitPublishPanel);
-
-/**
- * Ids the single Git card was stored under, newest first. Each of the three
- * widgets split out of it claims them all: together they take over its place
- * as one stack (`widget-defaults.ts`), and a link to the card leads to
- * Branches, the first claimant.
- */
-const FORMER_GIT_CARD = [
-  'plugin:@timon/git:repository',
-  'plugin:@timon/git:git-remote',
-  'plugin:@timon/git:Git',
-  'plugin:@timon/kanban-code:git-remote',
-  'plugin:@timon/kanban-code:Git',
-];
 
 /**
  * The chat panels, registered in the slot registry while the chat is on
@@ -403,14 +368,6 @@ const REGISTRATIONS: Registration[] = [
   // `formerIds` keeps the place a user gave the card under `kanban-code`
   // (TODO #311) then `agents`.
   {
-    zone: CHAT_LEFT_ZONE,
-    pluginId: '@timon/files-widget',
-    key: 'Files',
-    widget: card('files', { formerIds: ['plugin:@timon/kanban-code:Files', 'plugin:@timon/agents:Files'] }),
-    Component: FilesWidget,
-    uiZone: 'chat.panel.files',
-  },
-  {
     zone: CHAT_RIGHT_ZONE,
     pluginId: '@timon/missions',
     key: 'agent-todos',
@@ -419,86 +376,10 @@ const REGISTRATIONS: Registration[] = [
   },
   {
     zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/video-factory',
-    key: 'video',
-    widget: card('videoFactory', { height: 240, minHeight: 130 }),
-    Component: VideoFactoryWidget,
-    uiZone: 'chat.panel.video-factory',
-  },
-  // Three widgets since the "Git" stack, split out of the single card of
-  // TODO #278 and stacked with the pull requests and jobs by default
-  // (`widget-defaults.ts`). Publish alone follows `chat.panel.git-remote`: the
-  // `lite` preset hides it and keeps the branches and the graph.
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/git',
-    key: 'branches',
-    widget: card('gitBranches', { height: 320, minHeight: 180, formerIds: FORMER_GIT_CARD }),
-    Component: GitBranchesWidget,
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/git',
-    key: 'graph',
-    widget: card('gitGraph', { height: 320, minHeight: 180, formerIds: FORMER_GIT_CARD }),
-    Component: GitGraphWidget,
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/git',
-    key: 'publish',
-    widget: card('gitPublish', { height: 320, minHeight: 180, formerIds: FORMER_GIT_CARD }),
-    Component: GitPublishWidget,
-    uiZone: 'chat.panel.git-remote',
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/docker-supervision',
-    key: 'docker',
-    widget: card('docker', { height: 260, minHeight: 140 }),
-    Component: DockerWidget,
-    uiZone: 'chat.panel.docker',
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/orchestrator-self',
-    key: 'orchestrator',
-    widget: card('timonDaemon', { height: 240, minHeight: 130 }),
-    Component: OrchestratorSelfWidget,
-    uiZone: 'chat.panel.orchestrator-self',
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
     pluginId: '@timon/missions',
     key: 'mission',
     widget: card('missionDetails', { height: 260, minHeight: 150 }),
     Component: MissionCardWidget,
-  },
-  // Their own plugins (TODO #357), like Files: the skills and MCP routes stay
-  // in the core `@timon/agents`, which both depend on. `formerIds` keeps the
-  // place a user gave each card under `agents`.
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/skills-widget',
-    key: 'skills',
-    widget: card('agentSkills', { height: 260, minHeight: 140, formerIds: ['plugin:@timon/agents:skills'] }),
-    Component: SkillsWidget,
-    uiZone: 'chat.panel.skills',
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/mcp-widget',
-    key: 'mcp',
-    widget: card('mcpServers', { height: 220, minHeight: 120, formerIds: ['plugin:@timon/agents:mcp'] }),
-    Component: McpWidget,
-    uiZone: 'chat.panel.mcp',
-  },
-  {
-    zone: CHAT_RIGHT_ZONE,
-    pluginId: '@timon/workflows',
-    key: 'trace',
-    widget: card('trace', { height: 300, minHeight: 160 }),
-    Component: () => <ChatTraceWidget />,
   },
 ];
 

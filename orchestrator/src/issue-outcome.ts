@@ -3,7 +3,7 @@
  * (`docs/FORGE-FLOW-PLAN.md` §2 (a), the case outside "fixed"): the person who
  * opened the issue hears what became of it.
  *
- * On `todo_resolved` (`@timon/todo-outcomes`) with `declined`, `duplicate` or
+ * On `todo_resolved` (package `todo-outcomes`) with `declined`, `duplicate` or
  * `needs_info`, the daemon PROPOSES, for each issue of the project's own
  * repository the idea links to:
  * - a comment answering the issue: a template per outcome, then the idea's

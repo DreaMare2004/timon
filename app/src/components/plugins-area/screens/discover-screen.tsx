@@ -4,7 +4,7 @@
  * Discover, the area's home while `@timon/marketplace` is on: the bento, what
  * the catalog ranks, then a few skills. The bento never depends on the catalog
  * answering; the sections under it show only with data. The search is the
- * sidebar's one.
+ * area's one, in its head.
  */
 import type { ReactElement } from 'react';
 import { t } from '@/lib/i18n';

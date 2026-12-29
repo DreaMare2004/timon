@@ -5,6 +5,8 @@ sidebar_position: 4.6
 
 A workflow is a graph you draw in **Workflows**: triggers start it, agents, conditions and actions run in turn, and every run shows what each node did. You build it on a draft, **Publish** it to freeze a version, and runs always execute a published version (or the draft, when you run the draft explicitly).
 
+Workflows is a plugin that ships with Timon: you can disable it or uninstall it from **Plugins**, and reinstall it later. Your workflows and their runs are kept: a run in progress waits, and goes on when the plugin is back.
+
 ## Nodes
 
 The **Add** palette lists every node type the daemon knows, grouped by family: triggers, agents, logic, actions, human, memory and output. A node has one input and one or more output ports; an edge leaves a port and enters the next node.
@@ -68,7 +70,7 @@ The **HTTP request** node calls a web service once and puts the response in its 
 
 The output is `{ status, headers, body }`: `body` is parsed when the service answers JSON, and is the text otherwise. Read it further down with `{{nodes.<id>.output.body}}`. A status outside 200–299, a timeout, or a response over 1 MB fails the node (and takes its `failed` port if one is wired).
 
-**Secrets.** To send an API key, store it in the vault (**Settings → Secrets**) and write `{{secrets.NAME}}` in a header value, for example `Authorization: Bearer {{secrets.API_TOKEN}}`. The secret must be granted to everyone, to the workflow's project, or to the node's own agent name `wf.<workflow>.<node>`, as for a script node. A secret can only be used in a header: it is refused in the URL and in the body, which end up in logs. A secret the node cannot read fails the node.
+**Secrets.** To send an API key, store it in the vault (**Settings → Secrets**) and write `{{secrets.NAME}}` in a header value, for example `Authorization: Bearer {{secrets.API_TOKEN}}`. The secret must be granted to everyone, to the workflow's project, or to the node's own agent name `wf.<workflow>.<node>`, as for a script node. A secret can only be used in a header: it is refused in the URL and in the body, which end up in logs. If the service sends the value back, the output and the error show `[secret NAME]` in its place. A secret the node cannot read fails the node.
 
 **Who can use it.** The request is made on behalf of the workflow's owner, checked when you publish and again at every run:
 

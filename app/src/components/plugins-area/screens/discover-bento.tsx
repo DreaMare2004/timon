@@ -16,7 +16,7 @@ import { directoryViews } from '@/lib/plugin-view';
 import { categoryHref, CONNECTORS_HOME, listHref, pluginHref, SKILLS_HOME } from '@/lib/plugins-routes';
 import { usePluginsArea } from '../area-data';
 import { PluginBento } from '../bento';
-import { CategoryMark, FeatureShot, LogoMosaic, MailPreview, ProviderTiles, SkillSheets, VoiceWave } from '../bento-art';
+import { CategoryMark, FeatureShot, LogoMosaic, ProviderTiles, SkillSheets, VoiceWave } from '../bento-art';
 import type { PluginBentoCard } from '../bento-context';
 import { useAreaSources } from '../sources';
 import { standing } from '../view-row';
@@ -35,7 +35,7 @@ function featureCard(feature: Feature, index: number, unanswered: boolean): Draf
   const { view, shipped, status, id } = feature;
   const title = shipped?.name ?? view?.name ?? id;
   const shot = shipped?.image ?? null;
-  const screenshot = !shot && !shipped?.preview && view ? screenshotOf(view) : null;
+  const screenshot = !shot && view ? screenshotOf(view) : null;
   const stands = view && status !== 'soon' && !view.update ? standing(view) : null;
   const href = status === 'installed' || status === 'available' ? pluginHref(id) : null;
   return {
@@ -51,11 +51,9 @@ function featureCard(feature: Feature, index: number, unanswered: boolean): Draf
     href,
     linkLabel: href ? t('pluginsDiscover.view') : null,
     note: stands ? t(stands.key) : status === null && unanswered ? t('pluginsDiscover.catalogUnavailable') : null,
-    art: shipped?.preview === 'mailbox'
-      ? <MailPreview />
-      : shot
-        ? <FeatureShot light={shot.light} dark={shot.dark} />
-        : screenshot ? <FeatureShot light={screenshot} /> : null,
+    art: shot
+      ? <FeatureShot light={shot.light} dark={shot.dark} />
+      : screenshot ? <FeatureShot light={screenshot} /> : null,
   };
 }
 

@@ -5,16 +5,20 @@
  * and the whole proposal applies to a fresh workspace without dropping a tab.
  */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { HOST_ROUTE, collectLeaves, defaultIslandTree, type IslandParams } from './island-tree';
 import { applyIslandsProposal, parseIslandsProposal, type KnownType } from './island-proposals';
-import { parseTerminalIslandParams } from './terminal-island-params';
+import { parseTerminalIslandParams } from '../../../plugins/terminal-web/src/island-params';
 import { parseChatIslandParams } from './chat-island-params';
-import { parseBrowserIslandParams } from '../components/browser-island';
+import { packagePart } from './package-client-test-dom';
 import { parseWidgetCardParams } from '../components/islands/widget-card-island';
 import { parseWidgetZoneParams } from '../components/islands/widget-zone-island';
+
+type Part = typeof import('../../../plugins/browser-embedded/src/island-params.js');
+let part: Part;
+before(async () => { part = await packagePart<Part>('browser-embedded', ['island-params.ts']); });
 
 type Recipe = { id: string; tool: string; payload: Record<string, unknown> };
 type RecipesModule = {
@@ -31,7 +35,7 @@ const VALUES = { '<project>': 'timon-demo', '<chat-agent>': 'timon-demo.coder', 
 const parsers: Record<string, (raw: unknown) => IslandParams | null> = {
   '@timon/terminal-web:session': parseTerminalIslandParams,
   '@timon/missions:chat': parseChatIslandParams,
-  '@timon/browser-embedded:view': parseBrowserIslandParams,
+  '@timon/browser-embedded:view': (raw) => part.parseBrowserIslandParams(raw),
   '@timon/ui-layout:widget-card': parseWidgetCardParams,
   '@timon/ui-layout:widget-zone': parseWidgetZoneParams,
 };
@@ -82,10 +86,16 @@ test('the daemon\'s menu mirror (`NAV_PAGES`) lists every entry the product regi
       assert.ok(href, `${f}: the path of ${m[2]} was read`);
       return href;
     });
-    // Registered only for a role that may see the grid and not the Agents page.
-  }).filter((href) => href !== '/projects');
-  // The entry registered by hand (`triggers.tsx`).
-  registered.push('/triggers');
+  });
+  // The entries that come with an official package.
+  const { officialPackages } = await import('../../../scripts/official-packages.mjs');
+  for (const name of officialPackages()) {
+    const { timon } = JSON.parse(readFileSync(join(process.cwd(), '..', 'plugins', name, 'package.json'), 'utf8')) as {
+      timon: { route?: string; client?: { slots: string[] } };
+    };
+    // `/projects` is registered only for a role that may see the grid and not the Agents page.
+    if (timon.route && timon.route !== '/projects' && timon.client?.slots.includes('nav.item')) registered.push(timon.route);
+  }
   assert.ok(registered.length > 10);
   for (const href of registered) assert.ok(mirrored.has(href), `${href} is missing from NAV_PAGES`);
 });

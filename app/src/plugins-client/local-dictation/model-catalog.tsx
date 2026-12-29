@@ -43,7 +43,7 @@ function ModelDescription({ entry, usedFor }: { entry: ModelListing; usedFor: st
   return (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] font-medium leading-snug">
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] font-medium leading-snug">
           {entry.label}
           {entry.tier ? (
             <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground/80">
@@ -68,7 +68,7 @@ function ModelDescription({ entry, usedFor }: { entry: ModelListing; usedFor: st
         <p className="text-[12px] text-muted-foreground">{t('dictation.catalog.fromPlugin', { plugin: entry.origin.pluginId })}</p>
       ) : null}
       {entry.origin.kind === 'local' ? (
-        <p className="text-[12px] text-amber-700 dark:text-amber-400">{t('dictation.catalog.unverified')}</p>
+        <p className="text-[12px] text-warning">{t('dictation.catalog.unverified')}</p>
       ) : null}
       {entry.license ? (
         <p className="text-[11px] leading-snug text-muted-foreground">
@@ -95,7 +95,7 @@ function ModelCard({ entry, engine, usedFor }: { entry: ModelListing; engine: En
   // A large model asks once more before its first byte; a resume or a retry does not.
   const asksFirst = view.phase === 'consent' && confirmsDownload(entry);
   return (
-    <li className="space-y-2 rounded-md bg-background/70 p-3">
+    <li className="space-y-2 rounded-xl bg-panel p-4">
       <ModelDescription entry={entry} usedFor={usedFor} />
       {view.phase !== 'consent' && view.phase !== 'ready' ? <ModelStatusLine view={view} /> : null}
       {view.phase === 'ready' && store ? (
@@ -150,7 +150,7 @@ function PackOfferCard({ entry }: { entry: ModelListing }): ReactElement {
   const [error, setError] = useState<PackErrorCode | null>(null);
   const errorKey = error ? PACK_ERROR_KEYS[error] : undefined;
   return (
-    <li className="space-y-2 rounded-md bg-background/70 p-3">
+    <li className="space-y-2 rounded-xl bg-panel p-4">
       <ModelDescription entry={entry} usedFor={[]} />
       {errorKey ? <p className="text-[12px] text-destructive">{t(`dictation.catalog.packErrors.${errorKey}`)}</p> : null}
       {store && entry.origin.kind === 'pack' ? (
@@ -199,17 +199,17 @@ export function ModelCatalog({
   usedFor: ReadonlyMap<string, string[]>;
 }): ReactElement {
   return (
-    <div className="space-y-3">
+    <div className="space-y-6">
       {catalogGroups(models, offers).map((group) => (
-        <div key={group.key} className="space-y-2 rounded-lg bg-panel/40 p-3">
-          <h4 className="px-1 text-[12px] font-semibold text-muted-foreground">{t(`dictation.catalog.groups.${group.key}`)}</h4>
-          <ul className="space-y-2">
+        <section key={group.key} className="space-y-2">
+          <h4 className="text-[13px] font-semibold tracking-[-0.01em]">{t(`dictation.catalog.groups.${group.key}`)}</h4>
+          <ul className="space-y-3">
             {group.entries.map((entry) => (
               <ModelCard key={entry.id} entry={entry} engine={engine} usedFor={usedFor.get(entry.id) ?? []} />
             ))}
             {group.offers.map((entry) => <PackOfferCard key={entry.id} entry={entry} />)}
           </ul>
-        </div>
+        </section>
       ))}
     </div>
   );

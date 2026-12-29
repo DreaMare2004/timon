@@ -1,0 +1,79 @@
+{
+  "en": {
+    "path": "Your messages go through WhatsApp, then through Timon's relay, which does not store them.",
+    "countries": "For phone numbers of the European Economic Area and Türkiye.",
+    "scan": "Scan with your phone",
+    "silent": "No reply in WhatsApp? Your country may not be supported yet.",
+    "posts": "Up to 24 hours after your last message"
+  },
+  "fr": {
+    "path": "Vos messages passent par WhatsApp, puis par le relais de Timon, qui ne les enregistre pas.",
+    "countries": "Pour les numéros de l'Espace économique européen et de Turquie.",
+    "scan": "Scannez avec votre téléphone",
+    "silent": "Pas de réponse dans WhatsApp ? Votre pays n'est peut-être pas encore pris en charge.",
+    "posts": "Jusqu'à 24 heures après votre dernier message"
+  },
+  "de": {
+    "path": "Deine Nachrichten laufen über WhatsApp und dann über das Relay von Timon, das sie nicht speichert.",
+    "countries": "Für Telefonnummern aus dem Europäischen Wirtschaftsraum und der Türkei.",
+    "scan": "Mit dem Handy scannen",
+    "silent": "Keine Antwort in WhatsApp? Dein Land wird vielleicht noch nicht unterstützt.",
+    "posts": "Bis 24 Stunden nach deiner letzten Nachricht"
+  },
+  "es": {
+    "path": "Tus mensajes pasan por WhatsApp y luego por el relé de Timon, que no los guarda.",
+    "countries": "Para números del Espacio Económico Europeo y Turquía.",
+    "scan": "Escanéalo con el teléfono",
+    "silent": "¿WhatsApp no responde? Puede que tu país aún no esté admitido.",
+    "posts": "Hasta 24 horas después de tu último mensaje"
+  },
+  "it": {
+    "path": "I tuoi messaggi passano da WhatsApp e poi dal relay di Timon, che non li salva.",
+    "countries": "Per i numeri dello Spazio economico europeo e della Turchia.",
+    "scan": "Scansiona con il telefono",
+    "silent": "Nessuna risposta in WhatsApp? Il tuo Paese potrebbe non essere ancora supportato.",
+    "posts": "Fino a 24 ore dopo il tuo ultimo messaggio"
+  },
+  "ja": {
+    "path": "メッセージは WhatsApp と Timon のリレーを経由します。リレーはメッセージを保存しません。",
+    "countries": "欧州経済領域とトルコの電話番号で利用できます。",
+    "scan": "スマートフォンで読み取ってください",
+    "silent": "WhatsApp で返信がありませんか？お住まいの国はまだ対応していない可能性があります。",
+    "posts": "最後のメッセージから 24 時間以内"
+  },
+  "ko": {
+    "path": "메시지는 WhatsApp을 거쳐 Timon 릴레이를 지나며, 릴레이는 메시지를 저장하지 않습니다.",
+    "countries": "유럽 경제 지역과 튀르키예 전화번호에서 사용할 수 있습니다.",
+    "scan": "휴대폰으로 스캔하세요",
+    "silent": "WhatsApp에서 답이 없나요? 아직 지원되지 않는 국가일 수 있습니다.",
+    "posts": "마지막 메시지 후 24시간까지"
+  },
+  "nl": {
+    "path": "Je berichten gaan via WhatsApp en daarna via de relay van Timon, die ze niet opslaat.",
+    "countries": "Voor telefoonnummers uit de Europese Economische Ruimte en Turkije.",
+    "scan": "Scan met je telefoon",
+    "silent": "Geen antwoord in WhatsApp? Je land wordt misschien nog niet ondersteund.",
+    "posts": "Tot 24 uur na je laatste bericht"
+  },
+  "pl": {
+    "path": "Twoje wiadomości przechodzą przez WhatsApp, a potem przez przekaźnik Timon, który ich nie zapisuje.",
+    "countries": "Dla numerów z Europejskiego Obszaru Gospodarczego i Turcji.",
+    "scan": "Zeskanuj telefonem",
+    "silent": "Brak odpowiedzi w WhatsApp? Twój kraj może nie być jeszcze obsługiwany.",
+    "posts": "Do 24 godzin po Twojej ostatniej wiadomości"
+  },
+  "pt-BR": {
+    "path": "Suas mensagens passam pelo WhatsApp e depois pelo relay do Timon, que não as armazena.",
+    "countries": "Para números do Espaço Econômico Europeu e da Turquia.",
+    "scan": "Escaneie com o celular",
+    "silent": "Sem resposta no WhatsApp? Seu país talvez ainda não seja atendido.",
+    "posts": "Até 24 horas após sua última mensagem"
+  },
+  "zh-CN": {
+    "path": "你的消息会经过 WhatsApp，再经过 Timon 的中继服务，中继服务不会存储消息。",
+    "countries": "适用于欧洲经济区和土耳其的电话号码。",
+    "scan": "用手机扫描",
+    "silent": "WhatsApp 没有回复？你所在的国家或地区可能尚未支持。",
+    "posts": "在你最后一条消息后的 24 小时内"
+  }
+}

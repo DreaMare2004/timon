@@ -1,0 +1,18 @@
+{
+  "panel": {
+    "noAccountConnectors": "アカウントのコネクターをすべてブロック",
+    "accountConnectorsBlocked": "アカウントのコネクターはすべてのエージェントでブロックされています。Marketplace → MCPコネクターの一番下で変更できます。",
+    "empty": "MCPサーバーはありません。追加はこちら:",
+    "externalToggle": "オフにすると--disallowedToolsで拒否します",
+    "fromAccount": "claude.ai",
+    "fromMachine": "claude (ローカル設定)",
+    "toolCount": "{count, plural, other {ツール #個}}",
+    "everyAgent": "Timon 全体",
+    "manage": "管理",
+    "loading": "読み込み中…"
+  },
+  "widget": {
+    "title": "MCP サーバー",
+    "description": "チャットで開いているエージェントの MCP サーバー。オン・オフを切り替えられます。"
+  }
+}

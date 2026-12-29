@@ -1,6 +1,6 @@
 /**
  * Same-origin proxy to the closing of a person's step with its form
- * (`plugins-bundled/kanban/human-step-routes.ts`). Authentication: the session
+ * (`plugins/kanban/src/human-step-routes.ts`). Authentication: the session
  * cookie only; the daemon accepts the step's assignee's session (or a
  * superadmin's) and refuses every token. The proxy never adds the daemon
  * token. A body that is not JSON is refused here and never forwarded.

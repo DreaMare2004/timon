@@ -231,7 +231,9 @@ export function isSkillOrigin(value: string): value is SkillOrigin {
   return (SKILL_ORIGINS as readonly string[]).includes(value);
 }
 
-export const CONNECTOR_CATEGORIES: readonly AppCardCategory[] = ['code', 'data', 'design', 'productivity', 'business'];
+export const CONNECTOR_CATEGORIES: readonly AppCardCategory[] = [
+  'code', 'data', 'design', 'productivity', 'business', 'marketing', 'research', 'automation',
+];
 
 export function isConnectorCategory(value: string): value is AppCardCategory {
   return (CONNECTOR_CATEGORIES as readonly string[]).includes(value);

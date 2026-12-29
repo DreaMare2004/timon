@@ -110,11 +110,11 @@ export function PluginWebhooksPane({ pluginId }: { pluginId: string }): ReactEle
                   · {row.configured && !row.needsRegeneration ? t('pluginWebhooks.configured') : t('pluginWebhooks.notConfigured')}
                 </span>
               </div>
-              <p className={`text-[11px] ${row.level === 'weak' ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'}`}>
+              <p className={`text-[11px] ${row.level === 'weak' ? 'text-warning' : 'text-muted-foreground'}`}>
                 {t(`pluginWebhooks.level.${row.level}`)}
               </p>
               {row.needsRegeneration && (
-                <p role="alert" className="text-[11px] text-amber-600 dark:text-amber-400">{row.regenerationReason === 'publisher'
+                <p role="alert" className="text-[11px] text-warning">{row.regenerationReason === 'publisher'
                   ? t('pluginWebhooks.needsRegenerationPublisher')
                   : t('pluginWebhooks.needsRegeneration', { format: row.label })}</p>
               )}

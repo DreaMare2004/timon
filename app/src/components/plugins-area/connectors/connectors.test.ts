@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ReactElement } from 'react';
 import { displayCommand, displayUrl, healthOf, holdersOf, originOf, repairOf, type ServerSummary } from './model';
-import type { AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import type { AppView } from './catalogue';
 
 const app = (slug: string, name: string, state: Partial<AppView['state']> = {}, auth: AppView['auth'] = { type: 'oauth' }): AppView => ({
   slug,
@@ -64,6 +64,84 @@ test('a page shows a command and an address without the values that look secret'
   assert.equal(displayCommand('run', ['https://u:p@host/x']), 'run https://host/x');
 });
 
+const blocksOf = async (servers: ServerSummary[], apps: AppView[] = [], sameEndpoint: Record<string, string> = {}) => {
+  const { connectorEntries, ownConnectors, toDiscover } = await import('./source');
+  const entries = connectorEntries(apps, servers, 'en', [], true, sameEndpoint);
+  const ids = (list: readonly { item: { id: string } }[]) => list.map((entry) => entry.item.id);
+  const own = ownConnectors(entries);
+  return { entries, discover: ids(toDiscover(entries)), toFix: ids(own.toFix), inTimon: ids(own.inTimon), fromClaude: ids(own.fromClaude) };
+};
+
+const local = (key: string, last_status = 'connected'): ServerSummary => ({
+  id: `ext-${key}`, name: key, transport_type: 'external', source: 'claude_cli', last_status,
+  description: 'Auto-discovered from claude (local claude configuration).',
+});
+
+test('Discover holds what is left to add; what is declared goes by who holds it, a Claude failure never to fix', async () => {
+  const own = await blocksOf(
+    [
+      { id: 'app-notion', app_slug: 'notion', transport_type: 'http', oauth_status: 'pending' },
+      { id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'connected' },
+      { id: 'app-canva', name: 'Canva by hand', transport_type: 'http' },
+      local('broken', 'failed'), local('mine'),
+    ],
+    [app('linear', 'Linear'), app('notion', 'Notion', { connected: true, oauth_status: 'pending' }), app('canva', 'Canva', { blocked: true })],
+  );
+  assert.deepEqual(own.discover, ['app-linear']);
+  assert.deepEqual(own.toFix, ['app-notion']);
+  assert.deepEqual(own.inTimon, ['app-canva', 'mine']);
+  assert.deepEqual(own.fromClaude, ['ext-broken', 'ext-mine'], 'a service on both sides keeps its two entries');
+});
+
+test('a server takes the mark of the service it surely is: its endpoint or its exact id, never a name like it', async () => {
+  const { entries } = await blocksOf(
+    [
+      { id: 'my-notes', name: 'My notes', transport_type: 'http' },
+      { id: 'linear', name: 'Tickets', transport_type: 'stdio' },
+      local('linear'),
+      { id: 'work', name: 'Linear', transport_type: 'http' },
+    ],
+    [app('linear', 'Linear'), app('notion', 'Notion')],
+    { 'my-notes': 'notion' },
+  );
+  const monogram = (id: string) => entries.find((entry) => entry.item.id === id)!.logo?.monogram ?? null;
+  assert.equal(monogram('my-notes'), 'N');
+  assert.equal(monogram('linear'), 'L');
+  assert.equal(monogram('ext-linear'), 'L');
+  assert.equal(monogram('work'), null);
+});
+
+test('a Google server reads as its service and its account, and no automatic text is shown', async () => {
+  const { setLocale } = await import('@/lib/i18n');
+  setLocale('en');
+  const { entries } = await blocksOf([
+    {
+      id: 'google-gmail-01234567', name: 'Gmail (a@example.com)', transport_type: 'http',
+      description: "Gmail of a@example.com, through Google's MCP server. Managed by the Google connector.",
+    },
+    local('notes'),
+    { id: 'mine', name: 'Mine', description: 'Written by hand', transport_type: 'stdio' },
+  ]);
+  const [gmail, notes, mine] = entries.map((entry) => entry.item);
+  assert.deepEqual([gmail!.name, gmail!.author], ['Gmail', 'a@example.com']);
+  assert.ok(entries[0]!.logo?.mark, 'its own mark');
+  assert.equal(gmail!.description, 'Your agents work with the mail of this account.');
+  assert.equal(notes!.description, 'For your agents that run on Claude.');
+  assert.equal(mine!.description, 'Written by hand');
+});
+
+test('the form of a server added by hand knows the vault without the official connectors', async () => {
+  const known = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL) => (String(input) === '/api/ui/mcp'
+      ? Response.json({ servers: [], vault: true })
+      : Response.json({ error: 'not found' }, { status: 404 }))) as typeof fetch;
+    assert.equal(await (await import('./api')).readVault(), true);
+  } finally {
+    if (known) Object.defineProperty(globalThis, 'fetch', known);
+  }
+});
+
 type Call = { method: string; url: string; body: unknown };
 
 type World = {
@@ -77,6 +155,8 @@ type World = {
   detail?: unknown;
   /** Where the daemon says the claude.ai switch stands; absent, it says nothing of it. */
   account?: { policy: 'blocked' | 'allowed' | 'removed'; locked: boolean; notes_connector: string | null };
+  /** The outside-app access turned on, and the address it answers; absent, the daemon says nothing of it. */
+  remoteAccess?: { url: string; source: string; localUrl: string; canPublish: boolean };
 };
 
 const world = (extra: Partial<World> = {}): World => ({
@@ -111,15 +191,18 @@ async function mount(path: string, state: World) {
       return Response.json({ user: { id: 'u', email: 'a@example.com', name: 'A' }, needsSetup: false, can: state.can });
     }
     if (call.method === 'GET' && call.url === '/api/ui/agents') return Response.json({ agents: state.agents });
+    if (state.remoteAccess && call.url === '/api/ui/capabilities') return Response.json({ remoteMcp: true, modules: [], ui: { hidden: [], home: '/' } });
+    if (state.remoteAccess && call.url === '/api/ui/remote-access') return Response.json(state.remoteAccess);
+    if (state.remoteAccess && call.url === '/api/ui/remote-access/clients') return Response.json({ clients: [] });
     if (state.account && call.method === 'GET' && call.url === '/api/ui/mcp') {
-      return Response.json({ servers: state.servers, account_connectors: { ...state.account } });
+      return Response.json({ servers: state.servers, vault: true, account_connectors: { ...state.account } });
     }
     if (state.account && call.method === 'PUT' && call.url === '/api/ui/settings') {
       state.account.policy = (call.body as { value: 'blocked' | 'allowed' | 'removed' }).value;
       return Response.json({ ok: true });
     }
     if (call.url === '/api/ui/mcp-apps/linear/connect') return Response.json({ next: 'oauth' });
-    if (call.method === 'GET' && call.url === '/api/ui/mcp') return Response.json({ servers: state.servers });
+    if (call.method === 'GET' && call.url === '/api/ui/mcp') return Response.json({ servers: state.servers, vault: true });
     if (call.method === 'GET' && call.url === '/api/ui/mcp-apps') return Response.json({ apps: state.apps, vault: true });
     if (call.method === 'GET' && call.url === '/api/ui/projects') return Response.json({ projects: [{ slug: 'shop', name: 'Shop' }] });
     if (call.url === '/api/ui/mcp/check' && state.check) return Response.json(state.check);
@@ -285,19 +368,43 @@ test('an account without mcp:manage sees the connectors and no gesture that chan
     servers: [{ id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'failed' }],
     can: { 'mcp:manage': false, 'agents:manage': false },
   });
-  const m = await mount('/plugins/connectors', state);
+  const m = await mount('/plugins/connectors/connected', state);
   try {
-    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
+    const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
     const { PluginsNav } = await import('../plugins-nav');
     const { PluginsAreaProvider } = await import('../area-data');
     const React = await import('react');
     const area = { installed: [], views: [], catalogOn: true } as never;
     await m.render(() => React.createElement(PluginsAreaProvider, { value: area },
-      React.createElement(PluginsNav), React.createElement(ConnectorsHomeScreen)));
+      React.createElement(PluginsNav), React.createElement(ConnectorsConnectedScreen)));
     await m.until(() => /Mine/.test(m.text()), 'the list');
     assert.doesNotMatch(m.text(), /Add an MCP server/);
     for (const label of ['Reconnect', 'Check settings', 'Connect', 'Edit', 'Delete']) assert.equal(m.button(label), undefined, label);
     assert.ok(!document.querySelector('[aria-label="Delete Mine"]'));
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('the count beside Installed leaves out what fails in Claude, as the tab does', async () => {
+  const m = await mount('/plugins/connectors/connected', world({
+    servers: [{ id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'failed' }, local('broken', 'failed')],
+  }));
+  try {
+    const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
+    const { usePluginsNav } = await import('../plugins-nav');
+    const { PluginsAreaProvider } = await import('../area-data');
+    const React = await import('react');
+    const area = { installed: [], views: [], catalogOn: true } as never;
+    const Count = () => {
+      const entry = usePluginsNav(null).views.find((view) => view.id === 'installed');
+      return React.createElement('p', { 'data-installed-count': String(entry?.count ?? '') });
+    };
+    await m.render(() => React.createElement(PluginsAreaProvider, { value: area },
+      React.createElement(Count), React.createElement(ConnectorsConnectedScreen)));
+    await m.until(() => /Mine/.test(m.text()), 'the list');
+    assert.equal(document.querySelector('[data-installed-count]')?.getAttribute('data-installed-count'), '1');
+    assert.equal(document.querySelector('[data-connectors-to-fix]')?.getAttribute('data-connectors-to-fix'), '1');
   } finally {
     await m.unmount();
   }
@@ -322,6 +429,74 @@ test('a section a plugin adds to mcp.featured is still painted', async () => {
     assert.match(m.text(), /third party in the space/);
   } finally {
     dispose();
+    await m.unmount();
+    resetSlotsForTests();
+  }
+});
+
+test('the address for other tools stands above the catalogue, compact while off, on Discover only', async () => {
+  const { declareSlot, register, resetSlotsForTests } = await import('@/lib/plugin-host/slots');
+  const { MCP_LEAD_SLOT } = await import('@/lib/mcp-tab-context');
+  const { RemoteAccessSection } = await import('@/plugins-client/mcp-remote-access/remote-access-section');
+  resetSlotsForTests();
+  declareSlot(MCP_LEAD_SLOT, 'list');
+  const dispose = register({ slot: MCP_LEAD_SLOT, pluginId: '@timon/http' }, RemoteAccessSection);
+  const card = () => document.querySelector('[aria-labelledby="mcp-remote-access"]');
+  const m = await mount('/plugins/connectors', world());
+  try {
+    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
+    await m.render(ConnectorsHomeScreen);
+    await m.until(() => card() !== null, 'the card');
+    const bento = document.querySelector('[data-connectors-bento]')!;
+    assert.ok(card()!.compareDocumentPosition(bento) & Node.DOCUMENT_POSITION_FOLLOWING, 'above the catalogue');
+    assert.match(card()!.textContent!, /Timon in your other toolsOff/, 'the title and its state');
+    assert.equal(card()!.querySelectorAll('h2, p').length, 2, 'one title, one line');
+    assert.ok(!card()!.querySelector('input, ol'));
+    const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
+    await m.render(ConnectorsConnectedScreen);
+    assert.ok(!card());
+  } finally {
+    dispose();
+    await m.unmount();
+    resetSlotsForTests();
+  }
+});
+
+test('turned on, the card shows one action and keeps the rest in its menu', async () => {
+  const { declareSlot, register, resetSlotsForTests } = await import('@/lib/plugin-host/slots');
+  const { MCP_LEAD_SLOT } = await import('@/lib/mcp-tab-context');
+  const { RemoteAccessSection } = await import('@/plugins-client/mcp-remote-access/remote-access-section');
+  const { fetchCapabilities } = await import('@/lib/capabilities');
+  resetSlotsForTests();
+  declareSlot(MCP_LEAD_SLOT, 'list');
+  const dispose = register({ slot: MCP_LEAD_SLOT, pluginId: '@timon/http' }, RemoteAccessSection);
+  const card = () => document.querySelector('[aria-labelledby="mcp-remote-access"]');
+  const state = world({ remoteAccess: { url: 'https://box.example.ts.net/mcp', source: 'tailnet', localUrl: 'http://127.0.0.1:3001/mcp', canPublish: true } });
+  const m = await mount('/plugins/connectors', state);
+  try {
+    await fetchCapabilities(true);
+    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
+    await m.render(ConnectorsHomeScreen);
+    await m.until(() => card()?.querySelector('input') != null, 'the address');
+    assert.equal(card()!.querySelector('input')!.value, 'https://box.example.ts.net/mcp');
+    assert.match(card()!.textContent!, /Open to the internet/, 'the main action');
+    for (const name of ['Guide', 'Turn off', 'How to connect']) {
+      assert.doesNotMatch(card()!.textContent!, new RegExp(name), name);
+    }
+    assert.ok(card()!.classList.contains('timon-glow-border'), 'lit');
+    const steps = card()!.querySelector('ol')!;
+    assert.equal(steps.hidden, true, 'folded until asked');
+    const more = () => card()!.querySelector('button[aria-label="More actions"]');
+    const entry = (name: string) => Array.from(document.querySelectorAll('[role^="menuitem"]')).find((el) => el.textContent?.trim() === name);
+    await m.key(more(), 'Enter');
+    for (const name of ['How to connect', 'Guide', 'Turn off']) assert.ok(entry(name), name);
+    assert.equal(entry('Guide')!.getAttribute('target'), '_blank');
+    await m.press(entry('How to connect'), 'How to connect');
+    assert.equal(steps.hidden, false);
+  } finally {
+    dispose();
+    state.remoteAccess = undefined;
+    await fetchCapabilities(true);
     await m.unmount();
     resetSlotsForTests();
   }
@@ -367,11 +542,19 @@ const accountWorld = (policy: 'blocked' | 'allowed' | 'removed', extra: Partial<
 const writes = (calls: readonly Call[]): unknown[] => calls.filter((c) => c.method === 'PUT').map((c) => c.body);
 const allowSwitch = (): HTMLButtonElement | null => document.querySelector('[data-account-connectors] [role="switch"]');
 
-test('an account connector has no card: one row at the bottom says them all, allows and removes them', async () => {
-  const m = await mount('/plugins/connectors', accountWorld('blocked'));
+const claudeFold = (): HTMLButtonElement | null => document.querySelector('[data-connectors-block="elsewhere"] h2 button');
+const unfoldClaude = async (m: Awaited<ReturnType<typeof mount>>): Promise<void> => {
+  await m.until(() => claudeFold() !== null, 'the Claude block');
+  assert.equal(claudeFold()!.getAttribute('aria-expanded'), 'false', 'folded at first');
+  await m.press(claudeFold(), 'the Claude block');
+};
+
+test('an account connector has no card: one line of the Claude block says them all, allows and removes them', async () => {
+  const m = await mount('/plugins/connectors/connected', accountWorld('blocked'));
   try {
-    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
-    await m.render(ConnectorsHomeScreen);
+    const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
+    await m.render(ConnectorsConnectedScreen);
+    await unfoldClaude(m);
     await m.until(() => document.querySelector('[data-account-connectors="blocked"]') !== null, 'the row');
     assert.match(m.text(), /1 connector found/);
     assert.match(m.text(), /Blocked: no agent can use them/);
@@ -393,13 +576,45 @@ test('an account connector has no card: one row at the bottom says them all, all
 });
 
 test('an account without mcp:manage reads the row and cannot move it', async () => {
-  const m = await mount('/plugins/connectors', accountWorld('blocked', { can: { 'mcp:manage': false } }));
+  const m = await mount('/plugins/connectors/connected', accountWorld('blocked', { can: { 'mcp:manage': false } }));
   try {
-    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
-    await m.render(ConnectorsHomeScreen);
+    const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
+    await m.render(ConnectorsConnectedScreen);
+    await unfoldClaude(m);
     await m.until(() => allowSwitch() !== null, 'the row');
     assert.equal(allowSwitch()!.disabled, true);
     assert.equal(m.button('Remove from Timon'), undefined);
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('a search opens the Claude block on what it found, a local server or an account connector', async () => {
+  for (const [q, found] of [['jet', /jetbrains/], ['gmail', /Gmail/]] as const) {
+    const m = await mount(`/plugins/connectors/connected?q=${q}`, accountWorld('blocked', { servers: [gmail, local('jetbrains', 'failed')] }));
+    try {
+      const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
+      await m.render(ConnectorsConnectedScreen);
+      await m.until(() => found.test(m.text()), `the result of ${q}`);
+      assert.equal(claudeFold()!.getAttribute('aria-expanded'), 'true');
+    } finally {
+      await m.unmount();
+    }
+  }
+});
+
+test('the two tabs lead to each other, with how many are declared and a mark when one is to fix', async () => {
+  const m = await mount('/plugins/connectors', world({
+    servers: [{ id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'failed' }, local('broken', 'failed')],
+  }));
+  try {
+    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
+    await m.render(ConnectorsHomeScreen);
+    assert.equal(document.querySelector('[data-connectors-tabs] [aria-current="page"]')?.getAttribute('href'), '/plugins/connectors');
+    const other = document.querySelector('[data-connectors-tabs] a[href="/plugins/connectors/connected"]')!;
+    assert.equal(other.querySelector('[data-connectors-count]')?.textContent, '2');
+    assert.equal(other.querySelector('[data-connectors-to-fix]')?.getAttribute('data-connectors-to-fix'), '1', 'Claude’s failure is not counted');
+    assert.doesNotMatch(m.text(), /Mine|broken/, 'nothing declared on Discover');
   } finally {
     await m.unmount();
   }

@@ -12,6 +12,7 @@
 import type {
   StandaloneInstallOutcome, StandaloneLauncherState, StandaloneUninstallOutcome,
 } from './desktop';
+import { bytesToBase64 } from './base64';
 import { STANDALONE_APPS_API, isStandaloneAppId } from './standalone-app';
 
 /** A plugin the person may install as an app, as the daemon lists it. */
@@ -124,12 +125,6 @@ export type LogoFileProblem = 'empty' | 'too_large' | 'not_image' | 'png_size' |
 export type LogoFileResult =
   | { ok: true; dataUrl: string; type: 'png' | 'svg' }
   | { ok: false; problem: LogoFileProblem };
-
-export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
 
 /**
  * An imported file as a logo, its type read from its content and never from

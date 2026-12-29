@@ -78,10 +78,6 @@
     "save": "저장"
   },
   "notifications": {
-    "bell": {
-      "open": "알림",
-      "unread": "알림 — 읽지 않음 {count}"
-    },
     "dismiss": "닫기",
     "center": "알림 센터",
     "sure": "확실한가요?",
@@ -96,35 +92,7 @@
     "reports": "보고",
     "ago": "전",
     "showMore": "더 보기",
-    "showLess": "간단히 보기",
-    "feed": {
-      "markRead": "읽음으로 표시",
-      "markAllRead": "모두 읽음으로 표시",
-      "seeAll": "모든 알림 보기",
-      "actionOnly": "응답 필요만",
-      "actionOnlyHint": "내 조치를 기다리는 알림만 나열",
-      "emptyActionOnly": "기다리는 항목이 없습니다."
-    }
-  },
-  "vault": {
-    "filter": "노트 필터…",
-    "closeSearch": "검색 닫기",
-    "graph3d": "3D 그래프",
-    "filterNotes": "노트 필터",
-    "enterFullscreen": "전체 화면으로 열기",
-    "exitFullscreen": "전체 화면 종료",
-    "openFullscreen": "그래프가 전체 화면으로 열려 있음",
-    "loadingGraph": "그래프 불러오는 중…",
-    "graphUnavailable": "그래프를 사용할 수 없음 ({error})",
-    "noNodes": "볼트에 노드가 없음",
-    "unknownError": "알 수 없는 오류",
-    "loadingDisc": "디스크 불러오는 중…",
-    "discError": "디스크: {error}",
-    "loadFailed": "불러오기 실패",
-    "invalidMarkup": "잘못된 vault-graph 마크업",
-    "closeNote": "닫기",
-    "noteNotFound": "노트를 찾을 수 없음",
-    "loadingNote": "불러오는 중…"
+    "showLess": "간단히 보기"
   },
   "multichat": {
     "desktopOnly": "멀티채팅 — 데스크톱 전용",

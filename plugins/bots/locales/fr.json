@@ -1,0 +1,46 @@
+{
+  "bots": {
+    "back": "Retour",
+    "botMenu": "Menu de {name}",
+    "teamMenu": "Menu de la team {team}",
+    "noTeamYet": "Aucune team pour l'instant : crées-en une depuis la barre du bas.",
+    "teamEmpty": "Aucun TIM pour l'instant : déplaces-en un ici depuis son menu.",
+    "noMatch": "Aucun TIM ne correspond.",
+    "search": "Rechercher",
+    "clearSearch": "Effacer la recherche",
+    "noTeam": "Sans team",
+    "newTeam": "Nouvelle team",
+    "renameTeam": "Renommer la team",
+    "deleteTeam": "Supprimer la team",
+    "teamName": "Nom",
+    "create": "Créer",
+    "save": "Enregistrer",
+    "teamCreated": "Team créée",
+    "teamRenamed": "Team enregistrée",
+    "teamDeleted": "Team « {team} » supprimée — ses TIMs sont conservés, désormais sans team",
+    "teamsExplain": "Les TIMs d'une même team peuvent se parler ; ceux de teams différentes, non.",
+    "moveToTeam": "Déplacer vers une team",
+    "leaveTeam": "Retirer de sa team",
+    "forbidden": "Ton compte n'a pas le droit de modifier les teams.",
+    "daemonUnreachable": "Timon est injoignable.",
+    "writeFailed": "La modification a été refusée.",
+    "newBot": "Nouveau TIM",
+    "emptyNoBots": "Aucun TIM pour l'instant. Crées-en un, puis parle-lui ici.",
+    "talksWithTeam": "{bot} est dans la team {team} : il ne parle qu'aux TIMs de cette team.",
+    "talksWithAll": "{bot} n'est dans aucune team : il peut parler à tous les TIMs.",
+    "crossTeamRefused": "Refusé : {from} et {to} ne sont pas dans la même team.",
+    "emptyTitle": "Choisis un TIM à gauche pour lui parler.",
+    "showRail": "Afficher la liste des TIMs",
+    "expandProject": "Afficher les agents de {project}",
+    "collapseProject": "Replier les agents de {project}"
+  },
+  "nav": {
+    "bots": "TIMs"
+  },
+  "widgetCatalog": {
+    "botsRail": {
+      "title": "TIMs",
+      "description": "Vos TIMs et agents de projet, regroupés par équipe et par projet : choisissez-en un pour ouvrir son chat."
+    }
+  }
+}

@@ -158,12 +158,5 @@
       "later": "Move {title} right",
       "moved": "{title} moved"
     }
-  },
-  "terminal": {
-    "island": {
-      "marker": "Open in the workspace",
-      "openedThere": "This session is open in the workspace.",
-      "show": "Show it"
-    }
   }
 }

@@ -490,17 +490,15 @@ test('GET /api/plugins unites the bundled modules and the third-party packages',
     const { plugins } = await (await fetch(d.url('/api/plugins'))).json() as { plugins: PluginPublic[] };
     const byId = new Map(plugins.map((p) => [p.id, p]));
 
-    for (const id of ['@timon/agent-chat', '@timon/dreams', '@timon/vault', '@timon/kanban']) {
+    for (const id of ['@timon/settings', '@timon/updates', '@timon/agents']) {
       const row = byId.get(id);
       assert.equal(row?.source, 'bundled', `${id} must be listed as a product module`);
     }
-    assert.deepEqual(byId.get('@timon/agent-chat')?.kind, ['widget']);
-    assert.deepEqual(byId.get('@timon/kanban')?.kind, ['page', 'widget']);
     assert.deepEqual(byId.get('@timon/db')?.kind, ['behavior']);
-    assert.equal(byId.get('@timon/agent-chat')?.author, 'Timon');
-    assert.equal(byId.get('@timon/agent-chat')?.signed, null);
+    assert.equal(byId.get('@timon/updates')?.author, 'Timon');
+    assert.equal(byId.get('@timon/updates')?.signed, null);
     assert.equal(byId.get('fixture-ok')?.signed, false, 'unsigned even if developer mode loads it');
-    assert.equal(byId.get('@timon/agent-chat')?.signature, null);
+    assert.equal(byId.get('@timon/updates')?.signature, null);
     assert.equal(byId.get('fixture-ok')?.signature, null);
     // No catalogue module disappears, including those the licence or the
     // host capabilities refuse: a greyed card says why, a missing card
@@ -513,7 +511,7 @@ test('GET /api/plugins unites the bundled modules and the third-party packages',
 
     // The id carries a `/`: it only crosses the URL encoded, otherwise Express sees
     // two segments and the route no longer matches.
-    const one = await fetch(d.url(`/api/plugins/${encodeURIComponent('@timon/vault')}`));
+    const one = await fetch(d.url(`/api/plugins/${encodeURIComponent('@timon/updates')}`));
     assert.equal(one.status, 200);
     assert.equal(((await one.json()) as PluginPublic).source, 'bundled');
   });
@@ -532,26 +530,26 @@ test('a third-party package cannot hide a bundled module by claiming its id', ()
 });
 
 /**
- * The original bug: toggling `vault` answered 404, because the loader only
+ * The original bug: toggling a module answered 404, because the loader only
  * knows `~/.timon/plugins`. A bundled module is set in
  * `modules[<id>]`, as the lite preset does.
  */
 test('POST /api/plugins/:id/enabled writes modules[] for a bundled module, and refuses the kernel', async () => {
   await withDaemon([], () => ({}), async ({ d }) => {
-    const off = await fetch(d.url(`/api/plugins/${encodeURIComponent('@timon/vault')}/enabled`), {
+    const off = await fetch(d.url(`/api/plugins/${encodeURIComponent('@timon/updates')}/enabled`), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ enabled: false }),
     });
     assert.equal(off.status, 200);
     const written = JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as { modules: Record<string, unknown>; plugins?: Record<string, unknown> };
-    assert.equal(written.modules['@timon/vault'], false, 'a bundled module is disabled in modules[], not in plugins[]');
-    assert.equal(written.plugins?.['@timon/vault'], undefined);
+    assert.equal(written.modules['@timon/updates'], false, 'a bundled module is disabled in modules[], not in plugins[]');
+    assert.equal(written.plugins?.['@timon/updates'], undefined);
 
     // `wanted` follows the write at once; `state` does not, on purpose:
     // a bundled module is mounted at boot, it only switches sides at the next one.
     const { plugins } = await (await fetch(d.url('/api/plugins'))).json() as { plugins: PluginPublic[] };
-    assert.equal(plugins.find((p) => p.id === '@timon/vault')?.wanted, false);
+    assert.equal(plugins.find((p) => p.id === '@timon/updates')?.wanted, false);
 
     const core = await fetch(d.url(`/api/plugins/${encodeURIComponent('@timon/db')}/enabled`), {
       method: 'POST',
@@ -571,9 +569,9 @@ test('POST /api/plugins/:id/enabled writes modules[] for a bundled module, and r
  * side, decoding on the route side, writing under the exact id) and the
  * expected consequence: the module is no longer part of the kernel, so it turns off.
  */
-test('a module with a namespaced name (`@timon/projects`) toggles and really turns off', async () => {
+test('a module with a namespaced name (`@timon/updates`) toggles and really turns off', async () => {
   await withDaemon([], () => ({}), async ({ d }) => {
-    const id = '@timon/projects';
+    const id = '@timon/updates';
     const off = await fetch(d.url(`/api/plugins/${encodeURIComponent(id)}/enabled`), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

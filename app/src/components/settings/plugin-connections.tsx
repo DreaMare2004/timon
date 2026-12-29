@@ -21,7 +21,7 @@ const input = 'h-7 w-full rounded-md border border-border bg-field-page px-2 tex
 function StatusChip({ connection }: { connection: UserConnection }): ReactElement {
   const tone = !connection.enabled ? 'bg-muted text-muted-foreground'
     : connection.approval === 'approved' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-      : connection.approval === 'rejected' ? 'bg-destructive/15 text-destructive' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+      : connection.approval === 'rejected' ? 'bg-destructive/15 text-destructive' : 'bg-warning/10 text-warning';
   return (
     <span className={cn('rounded-full px-2 py-0.5 text-[11px]', tone)}>
       {connection.enabled ? t(`pluginConnections.status.${connection.approval}`) : t('pluginConnections.status.disabled')}
@@ -104,7 +104,7 @@ function GenericForm({ type, initial, approvalRequired, onSubmit, onCancel }: {
         </span>
       </label>
       {editing && approvalRequired && (
-        <p role="note" className={cn('text-[11px] leading-snug', reapproval ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground')}>
+        <p role="note" className={cn('text-[11px] leading-snug', reapproval ? 'text-warning' : 'text-muted-foreground')}>
           {t(reapproval ? 'pluginConnections.reapprovalNow' : 'pluginConnections.reapprovalHint')}
         </p>
       )}

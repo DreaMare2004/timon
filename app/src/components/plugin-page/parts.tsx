@@ -5,9 +5,9 @@ import type { ReactElement, ReactNode } from 'react';
 import { CloudOff, ExternalLink, TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export function Note({ children, tone = 'amber', testId, ...data }: {
+export function Note({ children, tone = 'warning', testId, ...data }: {
   children: ReactNode;
-  tone?: 'amber' | 'red' | 'plain';
+  tone?: 'warning' | 'red' | 'plain';
   testId?: string;
   title?: string;
   role?: 'status' | 'alert';
@@ -18,7 +18,7 @@ export function Note({ children, tone = 'amber', testId, ...data }: {
     <p
       className={cn(
         'm-0 flex gap-2.5 rounded-2xl px-3.5 py-3 text-[13.5px]',
-        tone === 'red' ? 'bg-destructive/10 text-destructive' : tone === 'amber' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-card text-muted-foreground',
+        tone === 'red' ? 'bg-destructive/10 text-destructive' : tone === 'warning' ? 'bg-warning/10 text-warning' : 'bg-card text-muted-foreground',
       )}
       role="status"
       data-testid={testId}

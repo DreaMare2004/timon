@@ -1,0 +1,7 @@
+{
+  "card": {
+    "dismissed": "This document was closed.",
+    "answered": "answered",
+    "pending": "answer expected"
+  }
+}

@@ -48,7 +48,7 @@ export type PushFanoutResult = {
 };
 
 /**
- * What the `web-push` module plugs behind the notification centre.
+ * What the `web-push` package plugs behind the notification centre.
  *
  * The centre does NOT know push: it knows this contract. Without a registered
  * module, everything goes into the void and the outcome is that of a fan-out that
@@ -68,7 +68,7 @@ const NO_PUSH: PushFanoutResult = {
 
 let sink: PushSink | null = null;
 
-/** Armed by the `web-push` module when mounted, disarmed when unloaded. */
+/** Armed by the `web-push` package when mounted, disarmed when unloaded. */
 export function registerPushSink(next: PushSink): () => void {
   sink = next;
   return () => { if (sink === next) sink = null; };

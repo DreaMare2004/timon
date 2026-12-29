@@ -9,7 +9,7 @@
  * with the answers it was sent with (the caller rebuilds them from the stored
  * resolution, cf. `askFormStateFromAnswers`).
  */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,7 +24,8 @@ import {
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
-export type AskFormState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted';
+/** `set_aside`: the person wrote to the agent instead of answering. */
+export type AskFormState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted' | 'set_aside';
 
 type Picks = Record<string, string | string[]>;
 
@@ -50,6 +51,8 @@ export function AskUserForm({
   setPicks,
   custom,
   setCustom,
+  tab: heldTab,
+  setTab: holdTab,
   state,
   busy,
   onSubmit,
@@ -61,15 +64,24 @@ export function AskUserForm({
   setPicks: (fn: (prev: Picks) => Picks) => void;
   custom: Record<string, string>;
   setCustom: (fn: (prev: Record<string, string>) => Record<string, string>) => void;
+  /** The question shown, when something else moves it too (a call reading the form). */
+  tab?: number;
+  setTab?: (tab: number) => void;
   state: AskFormState;
   busy: boolean;
   onSubmit: () => void;
-  onCancel: () => void;
+  /** Absent: a question with nothing to cancel, no agent waits on it. */
+  onCancel?: () => void;
   /** "The agent has a question:" above the form. */
   preamble?: boolean;
 }) {
   const pending = state === 'pending';
-  const [tab, setTab] = useState(0);
+  const [ownTab, setOwnTab] = useState(0);
+  const tab = heldTab ?? ownTab;
+  const setTab = holdTab ?? setOwnTab;
+  // The field of an open question takes the focus only behind the person's own
+  // "Next": a form that opens by itself must not take it from what they type.
+  const movedByHand = useRef(false);
   // One radio group per form: the same conversation shown twice (the page and
   // an island) would otherwise share its groups, each form unchecking the other.
   const formId = useId();
@@ -86,7 +98,10 @@ export function AskUserForm({
   const advance = () => {
     if (busy || !pending || !canAdvance) return;
     if (isLast) onSubmit();
-    else setTab(current + 1);
+    else {
+      movedByHand.current = true;
+      setTab(current + 1);
+    }
   };
   const toggle = (label: string) =>
     setPicks((prev) => {
@@ -149,8 +164,9 @@ export function AskUserForm({
         <div className="max-h-[50vh] overflow-y-auto whitespace-pre-line text-[13.5px] font-medium leading-snug">{q.question}</div>
         {isFreeTextQuestion(q) ? (
           <input
+            key={q.question}
             type="text"
-            autoFocus={pending}
+            autoFocus={pending && movedByHand.current}
             value={custom[q.question] ?? ''}
             disabled={!pending || busy}
             onChange={(e) => setText(e.target.value)}
@@ -217,21 +233,21 @@ export function AskUserForm({
           </div>
         )}
       </div>
-      <div className="flex items-center gap-2 pt-1">
+      <div className="flex items-center gap-2 pt-1" data-card-actions>
         {pending ? (
           <>
             <Button size="sm" disabled={busy || !canAdvance} onClick={advance} className="h-7 gap-1.5" data-ask-action={isLast ? 'submit' : 'next'}>
               {isLast ? t('chatPage.askSubmit') : t('chatPage.askNext')}
             </Button>
-            <Button
+            {onCancel && <Button
               size="sm"
-              variant="outline"
+              variant="flat"
               disabled={busy}
               onClick={onCancel}
-              className="h-7 gap-1.5 border-transparent bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
+              className="h-7 gap-1.5 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
             >
               {t('common.cancel')}
-            </Button>
+            </Button>}
           </>
         ) : (
           <span
@@ -239,12 +255,13 @@ export function AskUserForm({
               'rounded px-2 py-0.5 text-[10.5px]',
               state === 'allowed'
                 ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'
-                : state === 'expired'
+                : state === 'expired' || state === 'set_aside'
                   ? 'bg-muted/50 text-muted-foreground'
                   : 'bg-destructive/10 text-destructive',
             )}
           >
-            {t(state === 'allowed' ? 'chatPage.askAnswered' : state === 'expired' ? 'chatPage.askExpired' : 'chatPage.askCancelled')}
+            {t(state === 'allowed' ? 'chatPage.askAnswered' : state === 'expired' ? 'chatPage.askExpired'
+              : state === 'set_aside' ? 'chatSurface.waitingCard.setAside' : 'chatPage.askCancelled')}
           </span>
         )}
       </div>

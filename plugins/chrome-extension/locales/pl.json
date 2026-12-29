@@ -1,0 +1,139 @@
+{
+  "description": "Rozmawiaj ze swoimi agentami w panelu bocznym Chrome. Autoryzuj rozszerzenie raz: ta strona nada mu własny token, który możesz w każdej chwili unieważnić.",
+  "authorize": {
+    "title": "Autoryzuj rozszerzenie Chrome",
+    "notChrome": "Ta przeglądarka nie może połączyć się z rozszerzeniem. Otwórz tę stronę w Chrome lub użyj poniżej jednorazowego kodu.",
+    "idLabel": "Identyfikator rozszerzenia (32 litery, od a do p)",
+    "nameLabel": "Nazwa (opcjonalnie)",
+    "namePlaceholder": "Chrome na moim laptopie",
+    "submit": "Autoryzuj",
+    "working": "Autoryzowanie…",
+    "success": "Rozszerzenie jest autoryzowane.",
+    "errors": {
+      "invalid_id": "Identyfikator rozszerzenia to 32 litery od a do p.",
+      "unavailable": "Ta przeglądarka nie może wysyłać wiadomości do rozszerzeń. Otwórz tę stronę w Chrome lub użyj jednorazowego kodu.",
+      "no_extension": "Rozszerzenie nie odpowiedziało. Sprawdź jego identyfikator oraz to, czy jest zainstalowane i włączone, a potem spróbuj ponownie.",
+      "rejected": "Rozszerzenie odrzuciło parowanie. Sprawdź, czy pochodzi z tego Timona.",
+      "rejected_origin": "Rozszerzenie odrzuciło parowanie: ta strona nie jest lokalną stroną Timona.",
+      "rejected_verify": "Rozszerzenie nie mogło potwierdzić tokenu w demonie Timona. Spróbuj ponownie lub użyj jednorazowego kodu.",
+      "rejected_unreachable": "Rozszerzenie nie mogło połączyć się z demonem Timona. Sprawdź, czy działa, a potem spróbuj ponownie.",
+      "rejected_existing": "Rozszerzenie jest już połączone z innym Timonem. Najpierw rozłącz je w rozszerzeniu, a potem autoryzuj ponownie.",
+      "request": "Timon nie mógł autoryzować rozszerzenia. Spróbuj ponownie."
+    }
+  },
+  "code": {
+    "title": "Jednorazowy kod",
+    "hint": "Jeśli przycisk powyżej nie działa, wygeneruj kod i wpisz go w rozszerzeniu. Jest ważny 5 minut i działa tylko raz.",
+    "generate": "Wygeneruj kod",
+    "error": "Nie udało się wygenerować kodu. Jednocześnie może oczekiwać najwyżej 5.",
+    "address": "Adres do wpisania w rozszerzeniu:",
+    "expires": "Wygasa: {date}",
+    "remoteAddress": "Chrome na innym komputerze używa zamiast tego tego adresu:",
+    "remoteHint": "W tamtym Chrome otwórz rozszerzenie Timon, wybierz „Timon na innym komputerze”, wpisz ten adres HTTPS i kod. Timon na tym komputerze będzie mógł wtedy czytać i działać w tamtym Chrome, zgodnie z twoimi ustawieniami: włączaj autonomię tylko dla Chrome, któremu ufasz."
+  },
+  "list": {
+    "title": "Sparowane rozszerzenia",
+    "empty": "Brak sparowanych rozszerzeń.",
+    "loadError": "Nie udało się wczytać sparowanych rozszerzeń.",
+    "extensionId": "ID {id}",
+    "lastSeen": "Ostatnia aktywność {date}",
+    "neverSeen": "Brak aktywności",
+    "revoke": "Unieważnij",
+    "revoked": "Rozszerzenie unieważnione.",
+    "revokeError": "Nie udało się unieważnić rozszerzenia.",
+    "remote": "Chrome na innym komputerze · {origin}"
+  },
+  "all": {
+    "requestsTitle": "Profil Chrome prosi o połączenie",
+    "requestText": "Profil Chrome „{label}” prosi o połączenie z Timonem na tym komputerze.",
+    "allow": "Zezwól",
+    "deny": "Odmów",
+    "requestGone": "Ta prośba została już rozpatrzona lub wygasła."
+  },
+  "connect": {
+    "title": "Połącz Chrome",
+    "intro": "Timon pracuje w twoim Chrome dzięki małemu rozszerzeniu. Dodaj je do każdego używanego profilu: jedno kliknięcie na profil, nic do wpisywania.",
+    "none": "Na tym komputerze nie znaleziono żadnego profilu Chrome. Zainstaluj Chrome, otwórz go raz, a potem wróć tutaj.",
+    "loadError": "Timon nie mógł odczytać twoich profili Chrome.",
+    "refresh": "Odśwież",
+    "state": {
+      "connected": "Połączony",
+      "paired": "Połączony (okno zamknięte)",
+      "installed": "Rozszerzenie zainstalowane, niepołączone",
+      "not_installed": "Rozszerzenie niedodane",
+      "removed": "Rozszerzenie usunięte z tego profilu"
+    },
+    "action": {
+      "add": "Dodaj do tego profilu",
+      "pair": "Połącz ten profil",
+      "waiting": "Oczekiwanie na rozszerzenie…",
+      "retry": "Spróbuj ponownie"
+    },
+    "waitingHint": "Dodaj rozszerzenie w tamtym profilu (Chrome poprosi o jego włączenie): ten wiersz sam zmieni się na „Połączony”.",
+    "failedHint": "Rozszerzenie nie pojawiło się na czas.",
+    "browserProfile": "{name} ({browser})",
+    "store": {
+      "title": "Z Chrome Web Store",
+      "body": "„Dodaj do tego profilu” otwiera stronę rozszerzenia Timon w tamtym profilu."
+    },
+    "provisional": {
+      "title": "Tymczasowo: jeszcze nie ma w Chrome Web Store",
+      "body": "Do czasu opublikowania rozszerzenia „Dodaj do tego profilu” otwiera stronę pomocy dla współtwórców (tryb programisty, ładowanie rozpakowanego rozszerzenia). Nie jest ona jeszcze przeznaczona dla wszystkich."
+    },
+    "autonomy": {
+      "title": "Pozwól moim agentom samodzielnie przeglądać sieć",
+      "intro": "Jeden przełącznik dla wszystkich połączonych profili. Domyślnie włączony; możesz go wyłączyć w każdej chwili.",
+      "on": "Agenci mogą samodzielnie przeglądać sieć w każdym połączonym profilu.",
+      "off": "Agenci nie mogą samodzielnie przeglądać sieci.",
+      "applied": "Stosuje to {count} z {total} połączonych profili.",
+      "enable": "Włącz…",
+      "disable": "Wyłącz",
+      "consentTitle": "Co będą mogli robić agenci",
+      "consentBody": "Agenci uruchamiani przez Timona (rutyny, zadania, inni agenci) będą otwierać strony we własnym oknie w twoich połączonych profilach Chrome, z zalogowanymi tam kontami, oraz klikać i pisać, gdy nie ma cię przy ekranie. Nigdy nie piszą w polu hasła i nigdy nie widzą twoich innych kart.",
+      "guardrails": "Twoje ograniczenia: blokowanie stron, pytanie przed każdą nową stroną, wyłączenie JavaScriptu, wstrzymanie lub zatrzymanie wszystkiego z poziomu rozszerzenia. Agent nigdy nie może sam tego włączyć: możesz to zrobić tylko ty, tutaj lub w rozszerzeniu.",
+      "agree": "Rozumiem i zgadzam się",
+      "confirm": "Włącz",
+      "cancel": "Anuluj",
+      "error": "Nie udało się zmienić ustawienia."
+    },
+    "advanced": {
+      "title": "Zaawansowane",
+      "hint": "Autoryzacja za pomocą identyfikatora rozszerzenia oraz sparowane rozszerzenia do unieważnienia. Większość osób nigdy tego nie potrzebuje."
+    },
+    "card": {
+      "title": "Połącz Chrome",
+      "body": "Pozwól swoim agentom pracować w twojej przeglądarce. Zajmie to minutę i nie trzeba nic wpisywać.",
+      "action": "Połącz Chrome",
+      "pending": "Profil Chrome prosi o połączenie. Zezwól na nie poniżej."
+    },
+    "everywhere": {
+      "title": "Wszystkie moje profile naraz",
+      "intro": "Jedno kliknięcie proponuje rozszerzenie każdemu profilowi przeglądarek opartych na Chrome na tym komputerze. Chrome poprosi o włączenie rozszerzenia w każdym profilu; każdy wiersz poniżej zmieni się wtedy na „Połączony”.",
+      "unavailable": "Dostępne, gdy tylko rozszerzenie zostanie opublikowane w Chrome Web Store.",
+      "add": "Dodaj do wszystkich moich profili",
+      "placed": "Gotowe: twoje przeglądarki proponują teraz rozszerzenie w każdym profilu.",
+      "waiting": "Oczekiwanie, aż je włączysz. Profile: {count}.",
+      "remove": "Usuń ze wszystkich moich profili",
+      "removeHint": "Rozszerzenie przestanie być proponowane. Już zainstalowane pozostanie, dopóki nie usuniesz go z Chrome (chrome://extensions).",
+      "error": "Nie udało się zaktualizować przeglądarek."
+    },
+    "remote": {
+      "label": "{name} · na innym komputerze ({origin})",
+      "note": "Ten Chrome jest na innym komputerze: można sterować tylko jego połączonymi profilami. Timon nie może tam otwierać ani dodawać profili."
+    }
+  },
+  "pair": {
+    "title": "Połącz przeglądarkę",
+    "connected": "Przeglądarka jest połączona.",
+    "another": "Połącz inną przeglądarkę",
+    "step1": "1. Wygeneruj kod.",
+    "step2": "2. W rozszerzeniu Timon wpisz ten adres i ten kod.",
+    "step2Wait": "Adres i kod pojawią się tutaj.",
+    "regenerate": "Nowy kod",
+    "addressLabel": "Adres:",
+    "codeLabel": "Kod:",
+    "copy": "Kopiuj",
+    "copied": "Skopiowano.",
+    "copyError": "Nie udało się skopiować."
+  }
+}

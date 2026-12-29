@@ -34,7 +34,7 @@ export function ComputerCard({ tools, missionId, journal }: { tools: readonly Co
       <div className="flex min-w-0 items-center gap-2 text-xs">
         <AppWindow aria-hidden className="size-4 shrink-0 text-primary" />
         <span className="min-w-0 flex-1 truncate font-medium" title={view.title}>{view.title}</span>
-        <span className={cn('inline-flex shrink-0 items-center gap-1 text-[11px]', view.state === 'refused' ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground')}>
+        <span className={cn('inline-flex shrink-0 items-center gap-1 text-[11px]', view.state === 'refused' ? 'text-warning' : 'text-muted-foreground')}>
           <Icon aria-hidden className={cn('size-3', view.state === 'running' && 'animate-spin')} />
           {stateLabel}
         </span>
@@ -66,7 +66,7 @@ export function ComputerCard({ tools, missionId, journal }: { tools: readonly Co
               <li key={index} className="grid grid-cols-[auto_1fr_auto] gap-x-2">
                 <span className="tabular-nums">{row.time}</span>
                 <span className="min-w-0 truncate" title={row.label}>{row.label}</span>
-                <span className={cn('tabular-nums', row.ok ? '' : 'text-amber-700 dark:text-amber-400')}>{row.result}</span>
+                <span className={cn('tabular-nums', row.ok ? '' : 'text-warning')}>{row.result}</span>
               </li>
             ))}
           </ol>

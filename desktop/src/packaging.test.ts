@@ -92,7 +92,7 @@ test('29/11/2026: the package records its Electron runtime, and the shell checks
 
 test('the standalone app is completed and checked before it ships', () => {
   const prepare = readFileSync(join(root, 'scripts', 'prepare-daemon-deps.mjs'), 'utf8');
-  for (const entry of ["'server.cjs'", "'telegram-poll.cjs'", "'mission-watcher.cjs'"]) {
+  for (const entry of ["'server.cjs'", "'mission-watcher.cjs'"]) {
     assert.ok(prepare.includes(entry), `${entry} must be required in the shipped app`);
   }
   assert.match(prepare, /assertEntriesResolve\(into,/);

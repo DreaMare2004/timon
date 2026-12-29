@@ -1,6 +1,6 @@
 /**
- * `@timon/grepai` is an optional module: a project can keep its `.grepai` folder while the
- * module is off, and nothing of grepai may then reach an agent — no MCP server in its spawn,
+ * grepai is an optional package: a project can keep its `.grepai` folder while the
+ * package is off or removed, and nothing of grepai may then reach an agent — no MCP server in its spawn,
  * no "Code index" section in its preamble — and the doctor stops listing the `grepai` program.
  *
  * Throwaway `TIMON_HOME`, no daemon, no bind.
@@ -15,8 +15,7 @@ import { join } from 'node:path';
 
 await import('../tests/helpers/claude-provider.js');
 
-const { setActiveModules, resetActiveModules } = await import('./kernel/module-state.js');
-const { CATALOG } = await import('./kernel/catalog.js');
+const { setPackagedStates, resetActiveModules } = await import('./kernel/module-state.js');
 const { grepaiMcpEntry } = await import('./mcp.js');
 const { buildEffectivePrompt, upsertAgent, loadConfig } = await import('./agent.js');
 const { getBackend } = await import('./backends/index.js');
@@ -24,9 +23,9 @@ const { diagnose } = await import('./doctor.js');
 
 const GREPAI = '@timon/grepai';
 
-/** Plays "the kernel booted with (or without) the grepai module". */
+/** Plays "the plugin loader ran with (or without) the grepai package". */
 function withGrepai<T>(enabled: boolean, fn: () => T): T {
-  setActiveModules(CATALOG.map((m) => m.id).filter((id) => enabled || id !== GREPAI));
+  setPackagedStates(new Map(enabled ? [[GREPAI, { active: true, reason: null, options: {} }]] : []));
   try { return fn(); } finally { resetActiveModules(); }
 }
 

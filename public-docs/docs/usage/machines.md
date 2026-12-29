@@ -9,7 +9,7 @@ Typical use: a server works around the clock on long missions, and you follow it
 
 ## Turn it on
 
-Machines ships with Timon and is **off by default**. Turn it on from its card in **Marketplace**, on the computer whose interface you use. The machines you drive do not need it: they only need to authorize your computer as a [connected device](connected-devices.md).
+Machines ships with Timon and is **off by default**. Turn it on from its card in **Marketplace**, on the computer whose interface you use. The machines you drive do not need it: they only need to authorize your computer as a [connected device](connected-devices.md). You can also uninstall it: the machines you paired are kept, and reinstalling it finds them again.
 
 Once on, it adds **Settings → Plugins → Machines** and a machine selector at the foot of the navigation menu.
 

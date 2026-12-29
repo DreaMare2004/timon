@@ -1,0 +1,447 @@
+{
+  "workflows": {
+    "agent": "Pilot agent",
+    "agentHint": "An existing agent: it answers in the canvas chat and is woken for every run.",
+    "agentRequired": "Choose the agent that pilots this workflow.",
+    "noAgent": "No agent assigned",
+    "agentSaveError": "Could not change the agent.",
+    "runNeedsAgent": "Assign a pilot agent in Settings before running.",
+    "runNeedsPublish": "Publish the workflow to run a version.",
+    "issuesTitle": "The workflow cannot run yet.",
+    "issuesHint": "Fix the nodes below, then publish or run again.",
+    "triggerNativeHint": "This node is a native trigger: its journal, rate limit and filter live on the Triggers page.",
+    "regenerateSecret": "Regenerate the signing secret",
+    "secretShownOnce": "Signing secret, shown once: give it to the sender.",
+    "secretError": "Could not regenerate the secret.",
+    "title": "Workflows",
+    "description": "Build, run and inspect autonomous agent flows.",
+    "new": "New workflow",
+    "createTitle": "New workflow",
+    "create": "Create",
+    "name": "Name",
+    "slug": "Workflow slug",
+    "slugHint": "Lowercase letters, digits, dots, dashes and underscores.",
+    "creating": "Creating…",
+    "createError": "Could not create the workflow.",
+    "notFound": "This workflow does not exist.",
+    "backToList": "Back to workflows",
+    "emptyTitle": "No workflow yet",
+    "emptyHint": "A workflow is a graph of triggers, agents and conditions. Draw one, publish it, and every run shows what each agent did.",
+    "neverRun": "Never run",
+    "runCount": "{n, plural, one {# run} other {# runs}}",
+    "draftOnly": "Draft",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "add": "Add",
+    "nodeCount": "{n, plural, one {# node} other {# nodes}}",
+    "label": "Label",
+    "deleteNode": "Delete node",
+    "identityRef": "Existing agent",
+    "identityInline": "Inline identity",
+    "agentRef": "Agent",
+    "agentRefHint": "Its config.json and system prompt are read at run time; the settings below override them.",
+    "inline": "Inline identity",
+    "instructions": "Instructions",
+    "instructionsHint": "System prompt of the ephemeral agent created at publish time.",
+    "model": "Model",
+    "modelInheritRef": "The referenced agent's model",
+    "modelInheritPilot": "The model of the mission running the workflow",
+    "reasoning": "Reasoning",
+    "permissionMode": "Permission mode",
+    "inherit": "Inherit",
+    "skills": "Skills",
+    "mcpServers": "MCP servers",
+    "allowedTools": "Tools",
+    "allowedToolsHint": "Comma-separated tool names or patterns, merged with the agent's own list.",
+    "noCatalogue": "Nothing in the catalogue yet.",
+    "filter": "Filter…",
+    "execution": "Execution",
+    "inputHint": "Brief sent to the agent. Templates: '{{input.x}}', '{{vars.x}}', '{{nodes.<id>.output}}'.",
+    "routesHint": "Extra output ports the agent may pick with a ```json timon:output block ('{ \"route\": \"…\" }').",
+    "headersHint": "A vault secret goes in a header value as '{{secrets.NAME}}', never in the URL or the body.",
+    "allowPrivateNetworkHint": "Lets the request reach this machine, the local network or Tailscale. Only an administrator's workflow may turn it on.",
+    "completionHint": "turn: the node ends on the first turn result. explicit: the agent calls `timon workflow node done`.",
+    "triggerState": "Trigger",
+    "triggerNotArmed": "Created at publish time. Publish the workflow to get its native trigger.",
+    "webhookHint": "POST a JSON body to this native route, signed with its secret (Standard Webhooks by default).",
+    "copied": "Copied",
+    "nextRun": "Next run",
+    "lastRun": "Last run",
+    "nativeStartedBy": "Started by these native triggers:",
+    "nativeNone": "No native trigger starts this node. Add the action \"Run a workflow\" to a trigger:",
+    "nativeOpen": "open Triggers",
+    "nativeDisabled": "off",
+    "connections": "Connections",
+    "noConnections": "Not connected yet. Drag from a port to another node.",
+    "incoming": "Incoming",
+    "outgoing": "Outgoing",
+    "removeEdge": "Remove connection",
+    "ports": "Ports",
+    "edge": "Connection",
+    "condition": "Condition",
+    "conditionPlaceholder": "nodes.agent-1.output.score > 0.8",
+    "conditionHint": "Optional. Paths, literals, == != < <= > >= contains matches exists, and / or / not.",
+    "loopEdge": "Loop edge",
+    "loopHint": "Each time this edge is taken, its target and the nodes after it run again, up to max iterations (100 at most).",
+    "maxIterations": "Max iterations",
+    "invalidJson": "Invalid JSON.",
+    "tidy": "Tidy",
+    "variables": "Variables",
+    "variablesHint": "Available as '{{vars.name}}' in every template and condition.",
+    "noVariables": "No variable yet.",
+    "addVariable": "Add variable",
+    "settings": "Settings",
+    "settingsHint": "onError: fail stops the run at the first failed node; continue lets the other branches finish. overlap: what a trigger does while a run is still active.",
+    "runs": "Runs",
+    "noRuns": "No run yet.",
+    "runVersion": "Run v{n}",
+    "neverPublished": "Not published",
+    "runDraft": "Run draft",
+    "publish": "Publish",
+    "published": "Published v{n}",
+    "publishError": "Could not publish the workflow.",
+    "runError": "Could not start the run.",
+    "deleteWorkflow": "Delete workflow",
+    "deleteConfirm": "Delete “{name}” and all its versions and runs? This cannot be undone.",
+    "deleteError": "Could not delete the workflow.",
+    "save": {
+      "dirty": "Unsaved",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "error": "Save failed"
+    },
+    "trace": "Trace",
+    "openTrace": "Open trace",
+    "openRun": "Open run",
+    "wholeRun": "Whole run",
+    "spansTruncated": "Showing the latest {shown} of {total} spans. Select a mission to browse all of its spans.",
+    "runSpansTruncated": "Showing {shown} of the {total} spans of this run: its workflow steps and the most recent others.",
+    "tracePruned": "{count, plural, one {# older span} other {# older spans}} of this trace {count, plural, one {was} other {were}} removed by retention. Select a mission to rebuild its timeline.",
+    "noSpans": "No span recorded.",
+    "traceWaiting": "Waiting for the first span…",
+    "run": "Run",
+    "draft": "draft",
+    "runNotFound": "This run does not exist.",
+    "backToBuilder": "Back to the builder",
+    "cancelRun": "Cancel run",
+    "cancelConfirm": "Confirm cancel",
+    "cancelError": "Could not cancel the run.",
+    "openInBuilder": "Open in builder",
+    "noAgentNode": "This workflow has no agent node.",
+    "traceNotFound": "This trace does not exist.",
+    "backToMissions": "Missions",
+    "allMissions": "All missions",
+    "tasks": "Tasks",
+    "messages": "Messages",
+    "mode": {
+      "graph": "Graph",
+      "agent": "Agent"
+    },
+    "status": {
+      "ok": "Completed",
+      "running": "Running",
+      "waiting": "Waiting",
+      "error": "Failed",
+      "cancelled": "Cancelled",
+      "skipped": "Skipped",
+      "idle": "Idle"
+    },
+    "human": {
+      "title": "Waiting for you",
+      "stale": "This question is no longer waiting."
+    },
+    "kpi": {
+      "missions": "Missions",
+      "tools": "Tools",
+      "errors": "Errors",
+      "duration": "Duration",
+      "tokens": "Tokens",
+      "cost": "Cost"
+    },
+    "facets": {
+      "agent": "Agent",
+      "instructions": "Instructions",
+      "noInstructions": "No instructions yet.",
+      "refInstructions": "System prompt of @{agent} (system-prompt.md).",
+      "schedule": "Schedule",
+      "noSchedule": "No schedule trigger.",
+      "triggers": "Triggers",
+      "noTriggers": "No trigger connected.",
+      "channels": "Channels",
+      "channelWorkflow": "Started by the workflow engine",
+      "channelChat": "Resumable in the chat after the run",
+      "setIdentity": "Set identity",
+      "memory": "Memory",
+      "noMemory": "No memory node nearby.",
+      "memoryScope": "Memory scope",
+      "tools": "Tools",
+      "inherited": "Inherited from the agent config.",
+      "subagents": "Sub-agents",
+      "noSubagents": "No sub-agent.",
+      "observed": "observed in the run",
+      "skills": "Skills",
+      "noSkills": "No skill."
+    },
+    "buildWithAi": "Build with AI",
+    "resizeChat": "Resize workflow chat",
+    "chatAgentError": "The workflow agent could not be loaded.",
+    "retryChatAgent": "Retry",
+    "architectError": "Could not reach the architect.",
+    "proposal": "Proposal",
+    "accept": "Accept",
+    "reject": "Reject",
+    "noDiff": "No change proposed.",
+    "nodesAdded": "Added",
+    "nodesRemoved": "Removed",
+    "nodesModified": "Modified",
+    "widget": {
+      "title": "Workflow runs",
+      "all": "All workflows",
+      "empty": "No run yet."
+    },
+    "palette": {
+      "search": "Search nodes…",
+      "hint": "Drag onto the canvas, or click to add next to the selection.",
+      "noMatch": "No node matches."
+    },
+    "cat": {
+      "trigger": "Triggers",
+      "agent": "Agents",
+      "logic": "Logic",
+      "action": "Actions",
+      "human": "Human",
+      "memory": "Memory",
+      "end": "Output"
+    },
+    "cron": {
+      "hourly": "Hourly",
+      "daily": "Daily 9am",
+      "night": "Nightly 2am",
+      "weekly": "Monday 9am",
+      "monthly": "1st of month"
+    },
+    "summary": {
+      "manual": "Run button, CLI or API",
+      "noCron": "No schedule set",
+      "webhook": "POST /api/triggers/hooks/…",
+      "noEvent": "No event kind",
+      "explicit": "explicit completion",
+      "noSkill": "No skill set",
+      "noExpr": "No expression",
+      "cases": "{n, plural, one {# case} other {# cases}}",
+      "noBin": "No command",
+      "noUrl": "No URL",
+      "parallel": "Fan-out to every outgoing edge",
+      "noQuestion": "No question",
+      "noDelay": "No delay",
+      "noTemplate": "No template"
+    },
+    "fields": {
+      "slug": "Route",
+      "auth": "Signature",
+      "cron": "Cron",
+      "tz": "Time zone",
+      "kind": "Kind",
+      "filter": "Filter",
+      "input": "Brief",
+      "completion": "Completion",
+      "routes": "Output routes",
+      "timeoutMs": "Timeout (ms)",
+      "retries": "Retries",
+      "skillId": "Skill",
+      "expr": "Expression",
+      "on": "Value path",
+      "cases": "Cases",
+      "bin": "Command",
+      "url": "URL",
+      "method": "Method",
+      "headers": "Headers",
+      "allowPrivateNetwork": "Private network (administrators)",
+      "args": "Arguments",
+      "cwd": "Working directory",
+      "env": "Secrets (names)",
+      "mode": "Mode",
+      "n": "N",
+      "question": "Question",
+      "options": "Options",
+      "type": "Type",
+      "title": "Title",
+      "body": "Body",
+      "scope": "Scope",
+      "query": "Query",
+      "text": "Text",
+      "agent": "Agent",
+      "project": "Project",
+      "role": "Role",
+      "ms": "Delay (ms)",
+      "template": "Template",
+      "name": "Name",
+      "default": "Default",
+      "description": "Description"
+    },
+    "settingsKeys": {
+      "maxParallel": "Max parallel nodes",
+      "onError": "On error",
+      "overlap": "Overlap",
+      "timeoutMs": "Run timeout (ms)",
+      "maxCostUsd": "Max cost (USD)"
+    },
+    "node": {
+      "trigger_manual": {
+        "label": "Manual start",
+        "desc": "Run button, CLI or API."
+      },
+      "trigger_schedule": {
+        "label": "Schedule",
+        "desc": "A native schedule: cron expression, with time zone."
+      },
+      "trigger_webhook": {
+        "label": "Webhook",
+        "desc": "A native webhook route, signed, with a JSON body as input."
+      },
+      "trigger_event": {
+        "label": "Event",
+        "desc": "A native event trigger: mission complete, task done, TO DO…"
+      },
+      "agent": {
+        "label": "Agent",
+        "desc": "A mission on an existing or inline agent."
+      },
+      "skill": {
+        "label": "Skill",
+        "desc": "An agent applying one skill to the input."
+      },
+      "condition": {
+        "label": "Condition",
+        "desc": "true / false on an expression."
+      },
+      "switch": {
+        "label": "Switch",
+        "desc": "One port per matched case."
+      },
+      "script": {
+        "label": "Script",
+        "desc": "A bounded command; stdout becomes output."
+      },
+      "http": {
+        "label": "HTTP request",
+        "desc": "One bounded call to a web service; the response becomes output."
+      },
+      "parallel": {
+        "label": "Parallel",
+        "desc": "Fan-out to every outgoing edge."
+      },
+      "join": {
+        "label": "Join",
+        "desc": "Fan-in: all, any or n branches."
+      },
+      "human": {
+        "label": "Human",
+        "desc": "Ask a question and wait for the answer."
+      },
+      "notify": {
+        "label": "Notify",
+        "desc": "A report or an alert in the notification center."
+      },
+      "memory_read": {
+        "label": "Read memory",
+        "desc": "Search the memory rules."
+      },
+      "memory_write": {
+        "label": "Write memory",
+        "desc": "Record a learning or a rule."
+      },
+      "wait": {
+        "label": "Wait",
+        "desc": "Pause for a delay, restart-safe."
+      },
+      "output": {
+        "label": "Output",
+        "desc": "End the run with a templated output."
+      },
+      "kanban_pipeline": {
+        "label": "Pipeline",
+        "desc": "Runs a Kanban pipeline and waits for its result."
+      }
+    },
+    "noMission": "No mission open.",
+    "pipelineBlock": {
+      "pipeline": "Kanban pipeline",
+      "pickProject": "Pick the project first: the list then shows which pipelines can run there.",
+      "optionUnavailable": "{name} — {reason}",
+      "missing": "{id} (not found)",
+      "missingHint": "This pipeline no longer exists, or you cannot use it: pick another one.",
+      "noPipeline": "No pipeline",
+      "open": "Open this pipeline",
+      "new": "New pipeline…",
+      "titleHint": "The title of the root task on the board. Reads the run like an agent's input.",
+      "base": "Base branch",
+      "baseHint": "Optional: the branch the chain starts from, as with timon task create --base.",
+      "explain": "The block starts the pipeline on the board and waits for its end. Its steps, their agents and their settings come from the pipeline and the project."
+    },
+    "pipelineRun": {
+      "state": {
+        "running": "The pipeline is running on the board.",
+        "done": "The pipeline reached its end.",
+        "failed": "The pipeline stopped.",
+        "cancelled": "Run cancelled."
+      },
+      "reason": {
+        "pipeline_unknown": "The pipeline does not exist, or the workflow owner cannot use it.",
+        "project_unknown": "The project does not exist.",
+        "pipeline_unavailable": "The pipeline cannot run in this project.",
+        "not_permitted": "The workflow owner may not start this pipeline.",
+        "no_agent": "No agent of the project can run the first step.",
+        "task_refused": "The board refused the root task.",
+        "root_deleted": "The root task was deleted.",
+        "root_blocked": "The root task is blocked.",
+        "step_blocked": "A task of the chain is blocked.",
+        "chain_stopped": "The chain ended before its last step."
+      },
+      "cancelledHint": "Cancelling the run did not stop the pipeline: it keeps running on the board, stop it there.",
+      "cancelKeepsChain": "The pipelines this run started keep running on the board.",
+      "merged": "Merged as {sha}",
+      "openTask": "Open the root task on the board"
+    },
+    "builder": {
+      "variableName": "name",
+      "onError": {
+        "fail": "fail",
+        "continue": "continue"
+      },
+      "overlap": {
+        "skip": "skip",
+        "queue": "queue",
+        "parallel": "parallel"
+      },
+      "tokens": "{n} tok",
+      "undo": "Undo (⌘Z)",
+      "redo": "Redo (⇧⌘Z)"
+    }
+  },
+  "agentChat": {
+    "newConversation": "New conversation"
+  },
+  "browserPanel": {
+    "native": {
+      "profile": "Browser profile"
+    }
+  },
+  "common": {
+    "cancel": "Cancel",
+    "close": "Close",
+    "loading": "Loading…",
+    "save": "Save"
+  },
+  "nav": {
+    "workflows": "Workflows"
+  },
+  "traceCard": {
+    "title": "Mission trace",
+    "description": "The step-by-step trace of the mission open in the chat: its turns and tool calls."
+  },
+  "runsCard": {
+    "title": "Workflow runs",
+    "description": "The latest runs of your workflows and how each one ended."
+  }
+}

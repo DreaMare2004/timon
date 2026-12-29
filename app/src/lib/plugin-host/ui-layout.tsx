@@ -95,9 +95,12 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // lines, Kanban TO DO column, detail). Declared at boot for the same reason.
   'kanban.todo.badge': 'list',
   // Sections a plugin adds at the head of the Connectors space of Plugins, above
-  // the user's own servers (the official connectors of `@timon/mcp-apps`).
+  // the user's own servers (the official connectors of the `mcp-apps` package).
   // Declared at boot for the same reason: the space opens much later.
   'mcp.featured': 'list',
+  // Sections at the very top of the Discover page of the same space, above the
+  // catalogue (client API 42).
+  'mcp.lead': 'list',
   // The built-in browser's chrome (`components/browser-chrome.tsx`): controls
   // in its address bar, drawers it opens over the page, and layers over the
   // page's picture. Declared at boot for the same reason: a client half
@@ -116,6 +119,11 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // declaring any widget slot is admitted into all of them.
   'sidebar.left.widget': 'list',
   'sidebar.right.widget': 'list',
+  // The chat's two columns. Declared at boot and not by the chat: a package
+  // registers its card wherever the app was opened, and leaving the chat
+  // would otherwise take every card with the zone, for good.
+  'chat.left.widget': 'list',
+  'chat.right.widget': 'list',
   // The top bar's own widget zone. A line, not a column: only a widget that
   // registers a flat form (`bar: true`) is let in — see `widget-dnd.ts`.
   // `topbar.item` above keeps its contract for plain controls.
@@ -137,6 +145,11 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // admission, and `register` also wants `dictation:engine`. Declared at boot:
   // an engine registers long before anyone dictates.
   'dictation.engine': 'keyed',
+  'voice.engine': 'keyed',
+  'speech.engine': 'keyed',
+  'call.bubble': 'single',
+  // Looks of the call sphere (client API 43), keyed `<pluginId>:<key>` by the registry.
+  'call.sphere.style': 'keyed',
 };
 
 /**
@@ -172,7 +185,7 @@ export function isOverlayGatedPath(pathname: string): boolean {
 
 /**
  * The overlay layer, mounted once on the root layout (not on `AppFrame`):
- * `/agents`, `/multichat`, `/chat`, `/notifications`, `/events` and
+ * `/agents`, `/multichat`, `/chat`, `/events` and
  * `/projects` render their own chrome without going through `AppFrame`, and
  * an overlay plugin (a mascot with no route filtering of its own) never
  * painted there. Gated by `isOverlayGatedPath` so it stays empty on the

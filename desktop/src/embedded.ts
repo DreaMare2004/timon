@@ -122,7 +122,7 @@ export function embeddedExecutablePath(
  *
  * Inheriting also inherits mistakes, hence `STRIPPED`: a packaged client is the
  * product and must never present itself as anything else. The daemon passes its
- * own environment on to the web app it spawns (`plugins-bundled/web-app`), so a
+ * own environment on to the web app it spawns (`web-app/launch.ts`), so a
  * variable left in the shell that launched the client would reach the window
  * title, the manifest and the installed PWA's icon.
  */

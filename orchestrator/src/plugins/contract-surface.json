@@ -1,5 +1,5 @@
 {
-  "apiVersion": 38,
+  "apiVersion": 43,
   "members": {
     "accountLinks": {
       "type": "object",
@@ -175,6 +175,15 @@
       "type": "function",
       "arity": 2,
       "since": 7
+    },
+    "approvals": {
+      "type": "object",
+      "since": 37
+    },
+    "approvals.list": {
+      "type": "function",
+      "arity": 0,
+      "since": 37
     },
     "assert": {
       "type": "function",
@@ -390,6 +399,11 @@
       "type": "object",
       "since": 3
     },
+    "connections.access": {
+      "type": "function",
+      "arity": 1,
+      "since": 41
+    },
     "connections.create": {
       "type": "function",
       "arity": 1,
@@ -430,10 +444,20 @@
       "arity": 1,
       "since": 7
     },
+    "connections.remove": {
+      "type": "function",
+      "arity": 1,
+      "since": 41
+    },
     "connections.removeOwn": {
       "type": "function",
       "arity": 1,
       "since": 33
+    },
+    "connections.status": {
+      "type": "function",
+      "arity": 1,
+      "since": 41
     },
     "connections.update": {
       "type": "function",
@@ -449,6 +473,35 @@
       "type": "function",
       "arity": 3,
       "since": 7
+    },
+    "contracts": {
+      "type": "object",
+      "since": 39
+    },
+    "contracts.call": {
+      "type": "function",
+      "arity": 5,
+      "since": 39
+    },
+    "contracts.define": {
+      "type": "function",
+      "arity": 1,
+      "since": 39
+    },
+    "contracts.implement": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
+    "contracts.implementers": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
+    "contracts.onImplementersChange": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
     },
     "docs": {
       "type": "object",
@@ -625,10 +678,59 @@
       "arity": 1,
       "since": 10
     },
+    "kanban.lineage": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
+    },
     "kanban.list": {
       "type": "function",
       "arity": 0,
       "since": 1
+    },
+    "kanban.pipelines": {
+      "type": "object",
+      "since": 37
+    },
+    "kanban.pipelines.create": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.delete": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.duplicate": {
+      "type": "function",
+      "arity": 2,
+      "since": 37
+    },
+    "kanban.pipelines.get": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.list": {
+      "type": "function",
+      "arity": 0,
+      "since": 37
+    },
+    "kanban.pipelines.registerProof": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.registerStepKind": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.update": {
+      "type": "function",
+      "arity": 2,
+      "since": 37
     },
     "kanban.refs": {
       "type": "object",
@@ -967,6 +1069,11 @@
       "type": "function",
       "arity": 1,
       "since": 10
+    },
+    "missions.lineage": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
     },
     "missions.list": {
       "type": "function",
@@ -2225,6 +2332,25 @@
       "type": "string",
       "since": 1
     },
+    "voice": {
+      "type": "object",
+      "since": 40
+    },
+    "voice.onAnswer": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
+    },
+    "voice.onCallEnded": {
+      "type": "function",
+      "arity": 1,
+      "since": 40
+    },
+    "voice.ownsCall": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
+    },
     "webhooks": {
       "type": "object",
       "since": 6
@@ -2296,59 +2422,6 @@
       "type": "function",
       "arity": 1,
       "since": 10
-    },
-    "approvals": {
-      "type": "object",
-      "since": 37
-    },
-    "approvals.list": {
-      "type": "function",
-      "arity": 0,
-      "since": 37
-    },
-    "kanban.pipelines": {
-      "type": "object",
-      "since": 37
-    },
-    "kanban.pipelines.create": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.delete": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.duplicate": {
-      "type": "function",
-      "arity": 2,
-      "since": 37
-    },
-    "kanban.pipelines.get": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.list": {
-      "type": "function",
-      "arity": 0,
-      "since": 37
-    },
-    "kanban.pipelines.registerProof": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.registerStepKind": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.update": {
-      "type": "function",
-      "arity": 2,
-      "since": 37
     }
   },
   "providerTypes": {
@@ -3668,7 +3741,7 @@
       "signature": "UsageWindow",
       "members": {
         "utilization": "number",
-        "resets_at": "string",
+        "resets_at": "string | null",
         "group?": "string | undefined"
       }
     },
@@ -4221,6 +4294,7 @@
       "members": {
         "id": "string",
         "label": "string",
+        "settingsPageTitle?": "string | undefined",
         "languages": "DictationLanguages",
         "interim": "DictationInterim",
         "availability": "() => Promise<DictationAvailability>",
@@ -4453,6 +4527,7 @@
       "members": {
         "id": "string",
         "label": "string",
+        "settingsPageTitle?": "string | undefined",
         "languages": "DictationLanguages",
         "interim": "DictationInterim",
         "availability": "() => Promise<DictationAvailability>",
@@ -4595,11 +4670,16 @@
         "route?": "string | undefined",
         "modifies": "string[]",
         "contains": "string[]",
+        "requires?": "Record<string, string> | undefined",
+        "hostCapabilities?": "(\"systemd\" | \"containers\" | \"gui\" | \"git\" | \"grepai\" | \"uvx\" | \"keyring\")[] | undefined",
+        "system?": "string[] | undefined",
         "settings": "PluginSetting[]",
         "webhooks?": "PluginWebhookDecl[] | undefined",
         "backends?": "unknown[] | undefined",
         "provider?": "PluginProviderDecl | undefined",
         "dictation?": "{ engines: { id: string; runtime: \"page\" | \"daemon\"; egress: \"daemon\" | \"none\" | string[]; }[]; models?: string | undefined; } | undefined",
+        "voice?": "PluginVoiceDecl | undefined",
+        "speech?": "PluginSpeechDecl | undefined",
         "mascot?": "PluginMascotDecl | undefined",
         "team?": "{ manifest: string; } | undefined",
         "standalone?": "PluginStandaloneDecl | undefined",
@@ -4608,6 +4688,7 @@
         "mcpServers?": "PluginMcpServerDecl[] | undefined",
         "migrations?": "string | undefined",
         "listens?": "string[] | undefined",
+        "implements?": "string[] | undefined",
         "google?": "PluginGoogleDecl | undefined",
         "routes?": "PluginRoutesDecl | undefined",
         "license": "{ required: boolean; features?: string[] | undefined; }"
@@ -4638,16 +4719,304 @@
       "signature": "PluginSkipReason",
       "members": {
         "|0": "\"skipped:api-version\"",
-        "|1": "\"skipped:duplicate-id\"",
-        "|2": "\"skipped:forbidden-inject\"",
-        "|3": "\"skipped:import\"",
-        "|4": "\"skipped:manifest\"",
-        "|5": "\"skipped:migration\"",
-        "|6": "\"skipped:node-engine\"",
-        "|7": "\"skipped:revoked\"",
-        "|8": "\"skipped:tampered\"",
-        "|9": "\"skipped:unlicensed\"",
-        "|10": "\"skipped:unsigned\""
+        "|1": "\"skipped:dependency\"",
+        "|2": "\"skipped:duplicate-id\"",
+        "|3": "\"skipped:forbidden-inject\"",
+        "|4": "\"skipped:import\"",
+        "|5": "\"skipped:manifest\"",
+        "|6": "\"skipped:migration\"",
+        "|7": "\"skipped:node-engine\"",
+        "|8": "\"skipped:revoked\"",
+        "|9": "\"skipped:tampered\"",
+        "|10": "\"skipped:unlicensed\"",
+        "|11": "\"skipped:unsigned\""
+      }
+    },
+    "PluginVoiceDecl": {
+      "since": 40,
+      "signature": "PluginVoiceDecl",
+      "members": {
+        "engines": "PluginVoiceEngineDecl[]"
+      }
+    },
+    "PluginSpeechDecl": {
+      "since": 40,
+      "signature": "PluginSpeechDecl",
+      "members": {
+        "engines": "PluginSpeechEngineDecl[]"
+      }
+    },
+    "PluginVoiceEngineDecl": {
+      "since": 40,
+      "signature": "PluginVoiceEngineDecl",
+      "members": {
+        "id": "string",
+        "runtime": "\"page\" | \"daemon\"",
+        "egress": "string[] | \"daemon\" | \"none\"",
+        "webrtc?": "string | undefined",
+        "context?": "\"history\" | undefined"
+      }
+    },
+    "PluginSpeechEngineDecl": {
+      "since": 40,
+      "signature": "PluginSpeechEngineDecl",
+      "members": {
+        "id": "string",
+        "runtime": "\"page\" | \"daemon\"",
+        "egress": "string[] | \"daemon\" | \"none\"",
+        "webrtc?": "string | undefined"
+      }
+    },
+    "VoiceHostApi": {
+      "since": 40,
+      "signature": "VoiceHostApi",
+      "members": {
+        "ownsCall": "(request: unknown, callId: string) => boolean",
+        "onAnswer": "(engineId: string, say: (callId: string, utterance: VoiceUtterance) => Promise<boolean>) => () => void",
+        "onCallEnded": "(listener: (callId: string) => void) => () => void"
+      }
+    },
+    "VoiceAvailability": {
+      "since": 40,
+      "signature": "VoiceAvailability",
+      "members": {
+        "state": "\"ready\" | \"needs-setup\" | \"unavailable\"",
+        "reason?": "string | undefined"
+      }
+    },
+    "VoiceErrorCode": {
+      "since": 40,
+      "signature": "VoiceErrorCode",
+      "members": {
+        "|0": "\"account\"",
+        "|1": "\"busy\"",
+        "|2": "\"crashed\"",
+        "|3": "\"denied\"",
+        "|4": "\"needs-setup\"",
+        "|5": "\"network\"",
+        "|6": "\"quota\"",
+        "|7": "\"unavailable\"",
+        "|8": "\"unsupported\""
+      }
+    },
+    "VoiceLanguages": {
+      "since": 40,
+      "signature": "VoiceLanguages",
+      "members": {
+        "codes": "readonly string[]",
+        "mode": "\"auto\" | \"forced\" | \"required\""
+      }
+    },
+    "VoiceMicrophone": {
+      "since": 40,
+      "signature": "VoiceMicrophone",
+      "members": {
+        "stream": "MediaStream",
+        "onPcm": "(listener: (pcm: Float32Array) => void) => () => void"
+      }
+    },
+    "VoiceOutput": {
+      "since": 40,
+      "signature": "VoiceOutput",
+      "members": {
+        "attach": "(stream: MediaStream, stats?: () => Promise<RTCStatsReport>) => () => void",
+        "play": "(pcm: Float32Array, sampleRate: number) => void",
+        "flush": "() => void",
+        "drained": "() => Promise<void>"
+      }
+    },
+    "VoiceUtterance": {
+      "since": 40,
+      "signature": "VoiceUtterance",
+      "members": {
+        "id": "string",
+        "text": "string",
+        "kind": "\"answer\" | \"note\" | \"notice\""
+      }
+    },
+    "VoiceEngineEvent": {
+      "since": 40,
+      "signature": "VoiceEngineEvent",
+      "members": {
+        "|0": "{ type: \"connected\"; }",
+        "|1": "{ type: \"ended\"; reason: \"service\" | \"limit\" | \"idle\" | \"error\"; }",
+        "|2": "{ type: \"error\"; code: VoiceErrorCode; message: string; fatal: boolean; }",
+        "|3": "{ type: \"heard\"; turnId: string; text: string; final: boolean; startMs?: number; endMs?: number; }",
+        "|4": "{ type: \"interrupted\"; }",
+        "|5": "{ type: \"person-speaking\"; active: boolean; }",
+        "|6": "{ type: \"reconnecting\"; }",
+        "|7": "{ type: \"request\"; requestId: string; text: string | null; }",
+        "|8": "{ type: \"spoken\"; turnId: string; text: string; final: boolean; startMs?: number; endMs?: number; }",
+        "|9": "{ type: \"voice-speaking\"; active: boolean; }"
+      }
+    },
+    "VoiceStartOptions": {
+      "since": 40,
+      "signature": "VoiceStartOptions",
+      "members": {
+        "callId": "string",
+        "account": "string | null",
+        "language": "string | null",
+        "microphone": "VoiceMicrophone",
+        "output": "VoiceOutput",
+        "brief": "string",
+        "context": "{ readonly history: readonly { role: \"user\" | \"assistant\"; text: string; }[]; readonly facts: { readonly agent: string; readonly backend?: string; readonly model?: string; }; } | null",
+        "signal": "AbortSignal",
+        "onEvent": "(event: VoiceEngineEvent) => void"
+      }
+    },
+    "VoiceEngineSession": {
+      "since": 40,
+      "signature": "VoiceEngineSession",
+      "members": {
+        "say": "(utterance: VoiceUtterance) => Promise<\"said\" | \"interrupted\" | \"dropped\">",
+        "interrupt": "() => void",
+        "stop": "() => void",
+        "setHidden?": "((hidden: boolean) => void) | undefined"
+      }
+    },
+    "VoiceEngine": {
+      "since": 40,
+      "signature": "VoiceEngine",
+      "members": {
+        "id": "string",
+        "label": "string",
+        "accountProvider?": "string | undefined",
+        "languages": "VoiceLanguages",
+        "capabilities": "{ readonly bargeIn: boolean; readonly verbatim: boolean; }",
+        "availability": "() => Promise<VoiceAvailability>",
+        "accounts?": "((options?: { forSettings: boolean; }) => Promise<readonly VoiceAccount[]>) | undefined",
+        "start": "(options: VoiceStartOptions) => Promise<VoiceEngineSession>"
+      }
+    },
+    "SpeechVoice": {
+      "since": 40,
+      "signature": "SpeechVoice",
+      "members": {
+        "id": "string",
+        "label": "string",
+        "language": "string | null"
+      }
+    },
+    "SpeechStartOptions": {
+      "since": 40,
+      "signature": "SpeechStartOptions",
+      "members": {
+        "callId": "string",
+        "voice": "string | null",
+        "language": "string | null",
+        "output": "VoiceOutput",
+        "signal": "AbortSignal",
+        "onError": "(error: { code: VoiceErrorCode; message: string; fatal: boolean; }) => void"
+      }
+    },
+    "SpeechSession": {
+      "since": 40,
+      "signature": "SpeechSession",
+      "members": {
+        "speak": "(text: string) => Promise<\"done\" | \"interrupted\">",
+        "interrupt": "() => void",
+        "stop": "() => void"
+      }
+    },
+    "SpeechEngine": {
+      "since": 40,
+      "signature": "SpeechEngine",
+      "members": {
+        "id": "string",
+        "label": "string",
+        "languages": "VoiceLanguages",
+        "availability": "() => Promise<VoiceAvailability>",
+        "voices": "() => Promise<readonly SpeechVoice[]>",
+        "start": "(options: SpeechStartOptions) => Promise<SpeechSession>"
+      }
+    },
+    "CallPhase": {
+      "since": 40,
+      "signature": "CallPhase",
+      "members": {
+        "|0": "\"connecting\"",
+        "|1": "\"ended\"",
+        "|2": "\"live\"",
+        "|3": "\"reconnecting\""
+      }
+    },
+    "CallActivity": {
+      "since": 40,
+      "signature": "CallActivity",
+      "members": {
+        "|0": "\"hearing\"",
+        "|1": "\"listening\"",
+        "|2": "\"speaking\"",
+        "|3": "\"working\""
+      }
+    },
+    "CallBubbleOptions": {
+      "since": 40,
+      "signature": "CallBubbleOptions",
+      "members": {
+        "frame?": "\"none\" | \"window\" | undefined"
+      }
+    },
+    "CallView": {
+      "since": 40,
+      "signature": "CallView",
+      "members": {
+        "phase": "CallPhase",
+        "activity": "CallActivity",
+        "muted": "boolean",
+        "startedAt": "number | null",
+        "interlocutor": "{ readonly agent: string; readonly label: string; readonly missionId: string | null; }",
+        "engine": "{ readonly id: string; readonly label: string; readonly account: string | null; }",
+        "turns": "readonly { id: string; speaker: \"person\" | \"voice\"; text: string; open: boolean; }[]",
+        "pendingRequests": "number",
+        "problem": "{ readonly code: VoiceErrorCode; readonly message: string; } | null"
+      }
+    },
+    "CallCommands": {
+      "since": 40,
+      "signature": "CallCommands",
+      "members": {
+        "hangUp": "() => void",
+        "setMuted": "(muted: boolean) => void",
+        "interrupt": "() => void",
+        "restart": "() => void",
+        "openConversation": "() => void"
+      }
+    },
+    "CallBubbleContext": {
+      "since": 40,
+      "signature": "CallBubbleContext",
+      "members": {
+        "call": "CallView",
+        "commands": "CallCommands",
+        "levels": "() => { readonly person: number; readonly voice: number; }"
+      }
+    },
+    "VoiceAccount": {
+      "since": 40,
+      "signature": "VoiceAccount",
+      "members": {
+        "id": "string",
+        "label": "string",
+        "detail?": "string | undefined",
+        "usable": "boolean",
+        "reopensAt?": "number | undefined"
+      }
+    },
+    "CallSphereOptions": {
+      "since": 43,
+      "signature": "CallSphereOptions",
+      "members": {
+        "label": "string"
+      }
+    },
+    "CallSphereContext": {
+      "since": 43,
+      "signature": "CallSphereContext",
+      "members": {
+        "activity": "CallActivity",
+        "levels": "() => { readonly person: number; readonly voice: number; }"
       }
     }
   }

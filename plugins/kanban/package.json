@@ -1,0 +1,41 @@
+{
+  "name": "@timon-ai/plugin-kanban",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "kanban",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["page", "widget"],
+    "route": "/kanban",
+    "label": "Kanban",
+    "description": "Your agents' task board, with a TO DO column for your ideas.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "system": ["forge", "http", "identity", "kanban", "kit"],
+    "client": {
+      "slots": [
+        "page", "nav.item", "kanban.column", "cockpit.widget", "task.form", "kanban.card", "todo.form", "kanban.todo.landing", "kanban.job.dialog",
+        "forge.publish.dialog", "forge.conflict.dialog", "kanban.pull.dialog", "kanban.pipeline.editor", "project.settings", "overlay"
+      ],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

@@ -27,6 +27,8 @@ import { findAgentFolder } from './agent-config.js';
 import { toAgentName } from './agent-name.js';
 import { dbApi } from './db.js';
 import { MAIN_AGENT_KEY, mainAgentName, setMainAgentName } from './main-agent.js';
+import { forgetMainAgentAiChoice, forgetWelcome, recordMainAgentAiChoice } from './onboarding-ai-choice.js';
+import { forgetFirstAnswer } from './onboarding-first-answer.js';
 import { readTeamState, teamOnboardingPending, writeTeamState } from './onboarding-team-state.js';
 import { ONBOARDING_WORKSPACE_DIR, agentDir } from './paths.js';
 import { isServedIconUrl } from './uploads.js';
@@ -111,7 +113,7 @@ export function mainAgentStatus() {
  * is the template every account reads until it writes its own
  * (`dbApi.uiLayoutGet`). That is what lets a build ship an arranged cockpit:
  * the placement itself lives in the client's starters, keyed by
- * `plugin:@timon/agent-chat:main`, but only the daemon knows WHICH agent that
+ * `plugin:agent-chat:main`, but only the daemon knows WHICH agent that
  * card shows — the name is chosen here, one screen earlier.
  *
  * Written at the end of step 3, and only there: an account that has since
@@ -228,14 +230,26 @@ function closeTeamStep(): void {
   if (readTeamState()?.status === 'pending') writeTeamState({ status: 'complete', preset: 'scratch', agents: [] });
 }
 
+function completeStep(): void {
+  dbApi.setSetting(MAIN_AGENT_STEP_KEY, 'complete');
+  forgetMainAgentAiChoice();
+  forgetWelcome();
+  forgetFirstAnswer();
+  closeTeamStep();
+}
+
+/** A person set the AI of `agent`: before the welcome is over, that is the main agent's AI chosen. */
+export function noteMainAgentAiChoice(agent: string): void {
+  if (mainAgentOnboardingPending() && agent === mainAgentName()) recordMainAgentAiChoice();
+}
+
 export function finishMainAgent(opts: { tour?: boolean } = {}) {
   const name = mainAgentName();
   if (!name) throw new MainAgentSetupError('main_agent_unavailable');
   const agent = getAgent(name);
   seedMainAgentCard(name, name, agent?.icon_url ?? null);
   dbApi.setSetting(MAIN_AGENT_TOUR_KEY, opts.tour === false ? '0' : '1');
-  dbApi.setSetting(MAIN_AGENT_STEP_KEY, 'complete');
-  closeTeamStep();
+  completeStep();
   return mainAgentStatus();
 }
 
@@ -247,8 +261,7 @@ export function applyMainAgent(input: MainAgentInput) {
   if (input.avatarUrl) patchAgentConfig(target, { icon_url: input.avatarUrl });
   writeFileSync(join(agentDir(target), 'SOUL.md'), composeSoul(input, display));
   seedMainAgentCard(target, display, input.avatarUrl ?? null);
-  dbApi.setSetting(MAIN_AGENT_STEP_KEY, 'complete');
-  closeTeamStep();
+  completeStep();
   return mainAgentStatus();
 }
 
@@ -260,7 +273,6 @@ export function skipMainAgent() {
   // centre, and renaming the agent later is a rename the card follows.
   const current = mainAgentName();
   if (current) seedMainAgentCard(current, '', getAgent(current)?.icon_url ?? null);
-  dbApi.setSetting(MAIN_AGENT_STEP_KEY, 'complete');
-  closeTeamStep();
+  completeStep();
   return mainAgentStatus();
 }

@@ -1,0 +1,60 @@
+{
+  "slug": "trello",
+  "name": "Trello",
+  "publisher": "Atlassian",
+  "category": "productivity",
+  "tagline": {
+    "en": "Boards, lists, cards and checklists",
+    "fr": "Tableaux, listes, cartes et checklists"
+  },
+  "description": {
+    "en": "Lets your agents read and search the Trello workspaces you authorise, create and update boards, cards and checklists, move cards and assign members. They can archive boards, lists and cards, and nothing is permanently deleted.",
+    "fr": "Vos agents consultent et fouillent les espaces Trello que vous autorisez, créent et modifient tableaux, cartes et checklists, déplacent des cartes et affectent des membres. Ils peuvent archiver tableaux, listes et cartes, sans rien supprimer définitivement."
+  },
+  "examples": {
+    "en": [
+      "Which of my cards are due this week?",
+      "Create a board for the plan we just discussed",
+      "Recap the cards I completed this month"
+    ],
+    "fr": [
+      "Lesquelles de mes cartes arrivent à échéance cette semaine ?",
+      "Crée un tableau pour le plan dont on vient de parler",
+      "Fais le bilan des cartes que j’ai terminées ce mois-ci"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.trello.com/v1",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.atlassian.com/software/trello",
+    "privacy": "https://www.atlassian.com/legal/privacy-policy",
+    "terms": "https://www.atlassian.com/legal/atlassian-customer-agreement"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://support.atlassian.com/trello/docs/connect-trello-to-ai-assistants-with-trello-mcp/"
+  },
+  "icon": {
+    "monogram": "Tr",
+    "color": "#1558BC",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M10.34 17.287a.953.953 0 01-.953.953h-4a.954.954 0 01-.954-.953V5.38a.953.953 0 01.954-.953h4a.954.954 0 01.953.953zM19.573 11.82a.944.944 0 01-.953.947h-4a.947.947 0 01-.953-.947V5.38a.953.953 0 01.953-.953h4a.954.954 0 01.953.953z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=trello"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

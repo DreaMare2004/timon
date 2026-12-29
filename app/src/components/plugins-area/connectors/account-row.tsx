@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * The claude.ai account connectors, apart at the bottom of the Connectors page:
- * how many, whether agents get them, their names on demand, and the way to take
- * them out of Timon. Once removed, only the Claude provider's page brings them
+ * The claude.ai account connectors, at the end of what comes from Claude in "My
+ * connectors": how many, whether agents get them, their names on demand, and
+ * the way to take them out of Timon. Once removed, only the Claude provider's page brings them
  * back.
  */
 import { useState, type ReactElement } from 'react';
@@ -12,14 +12,19 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { t } from '@/lib/i18n';
 import { useConnectorActions } from './actions-context';
-import { useAccountConnectors } from './use-account-connectors';
+import type { AccountConnectorsGate } from './use-account-connectors';
 
-export function AccountConnectorsRow(): ReactElement | null {
+export function AccountConnectorsRow({ gate, found }: {
+  gate: AccountConnectorsGate;
+  /** The names a search found, shown without a click; `null` outside a search. */
+  found: readonly string[] | null;
+}): ReactElement | null {
   const { canManage } = useConnectorActions();
-  const { account, busy, change } = useAccountConnectors();
-  const [open, setOpen] = useState(false);
+  const { account, busy, change } = gate;
+  const [unfolded, setUnfolded] = useState(false);
   if (!account || account.policy === 'removed' || account.names.length === 0) return null;
   const allowed = account.policy === 'allowed';
+  const open = found !== null || unfolded;
   const disabled = busy || account.locked || !canManage;
 
   const remove = async (): Promise<void> => {
@@ -27,19 +32,22 @@ export function AccountConnectorsRow(): ReactElement | null {
   };
 
   return (
-    <section aria-labelledby="connectors-account" className="mt-10">
-      <h2 id="connectors-account" data-toc={t('connectorsSpace.account.title')} className="m-0 mb-3 text-[18px] font-semibold -tracking-[0.01em]">
-        {t('connectorsSpace.account.title')}
-      </h2>
-      <div className="rounded-2xl bg-panel px-4 py-3.5" data-account-connectors={account.policy}>
+    <section aria-labelledby="connectors-account">
+      <div className="rounded-[20px] bg-card px-5 py-4" data-account-connectors={account.policy}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="min-w-0 flex-[1_1_260px]">
-            <p className="m-0 text-[14px] font-medium">{t('connectorsSpace.account.found', { count: account.names.length })}</p>
-            <p className="m-0 text-[13px] text-muted-foreground">{t(allowed ? 'connectorsSpace.account.allowed' : 'connectorsSpace.account.blocked')}</p>
+            <h3 id="connectors-account" className="m-0 text-[14.5px] font-semibold">{t('connectorsSpace.account.title')}</h3>
+            <p className="m-0 text-[13.5px] text-muted-foreground">
+              {t('connectorsSpace.account.found', { count: account.names.length })}
+              {' · '}
+              {t(allowed ? 'connectorsSpace.account.allowed' : 'connectorsSpace.account.blocked')}
+            </p>
           </div>
-          <Button type="button" variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-            {t(open ? 'connectorsSpace.account.hideList' : 'connectorsSpace.account.showList')}
-          </Button>
+          {found === null && (
+            <Button type="button" variant="ghost" size="sm" aria-expanded={open} onClick={() => setUnfolded((value) => !value)}>
+              {t(open ? 'connectorsSpace.account.hideList' : 'connectorsSpace.account.showList')}
+            </Button>
+          )}
           {canManage && (
             <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => { void remove(); }}>
               {t('connectorsSpace.account.remove')}
@@ -61,7 +69,7 @@ export function AccountConnectorsRow(): ReactElement | null {
         {account.locked && <p className="m-0 mt-2 text-[13px] text-muted-foreground">{t('connectorsSpace.account.locked')}</p>}
         {open && (
           <ul className="m-0 mt-3 flex list-none flex-wrap gap-1.5 p-0">
-            {account.names.map((name) => (
+            {(found ?? account.names).map((name) => (
               <li key={name} className="rounded-lg bg-foreground/[0.06] px-2.5 py-1 text-[12.5px] text-muted-foreground">{name}</li>
             ))}
           </ul>

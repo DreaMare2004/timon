@@ -6,7 +6,7 @@
  * bundles served by the daemon.
  *
  * Lives on the ROOT layout, not on `(main)`. `/agents`, `/multichat`,
- * `/chat`, `/notifications` and `/events` render their own `TopBar` (a
+ * `/chat` and `/events` render their own `TopBar` (a
  * full-screen canvas has no room for the app frame), so they never go
  * through `SlotRoot`. Until this host existed, nobody declared `nav.item`
  * on those routes and nobody mounted the halves that fill it: the rail was

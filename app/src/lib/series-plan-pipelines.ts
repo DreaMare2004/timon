@@ -15,7 +15,7 @@ import type {
 } from '@/components/series-plan-form';
 import type {
   KanbanPipelineView, PipelineLanding, PipelineStepKind, PipelineStepView, PipelineUnavailable,
-} from '@/plugins-client/kanban/pipeline-types';
+} from '@/lib/kanban/pipeline-types';
 
 /** Where the work runs: the three choices at the top of the card. */
 export type PlanWhere = 'here' | 'new' | 'kanban';

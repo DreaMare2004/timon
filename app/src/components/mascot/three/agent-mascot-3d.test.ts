@@ -69,6 +69,44 @@ async function setup() {
   };
 }
 
+test('the flat preview fills a square bitmap at double pixel density', async () => {
+  const env = await setup();
+  const { AgentMascot3D } = await import('./agent-mascot-3d');
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2 });
+    await env.render(env.React.createElement(AgentMascot3D, { size: 150 }));
+    const canvas = env.q('canvas')[0]!;
+    assert.deepEqual([canvas.width, canvas.height], [300, 300]);
+  } finally {
+    await env.done();
+  }
+});
+
+test('only a square bitmap already drawn by the engine can absorb small size changes', async () => {
+  const env = await setup();
+  const { measureTile } = await import('./engine');
+  const { createTile, sizeBitmap } = await import('./tile');
+  const { createSim } = await import('./sim');
+  try {
+    const canvas = document.createElement('canvas');
+    const tile = createTile(canvas, canvas.getContext('2d')!, createSim());
+    tile.cssSize = 124;
+    const measure = () => measureTile(tile, 124, 2);
+    assert.deepEqual([canvas.width, canvas.height], [300, 150]);
+    assert.deepEqual(measure(), { css: 124, px: 248 });
+    sizeBitmap(canvas, measureTile(tile, 150, 2).px);
+    assert.deepEqual([canvas.width, canvas.height], [300, 300]);
+    assert.equal(measure().px, 248, 'a square flat preview has no 3D frame yet');
+    tile.drawnAt = 1;
+    assert.equal(measure().px, 300, 'small changes keep the previous frame size');
+    assert.equal(measureTile(tile, 200, 2).px, 400, 'zooming still resizes');
+    canvas.height = 150;
+    assert.equal(measure().px, 248, 'a non-square bitmap is never reused');
+  } finally {
+    await env.done();
+  }
+});
+
 test('a head is drawn only while on screen, and again when it comes back', async () => {
   const env = await setup();
   const { setMascot3DEngineForTests } = await import('./tile');

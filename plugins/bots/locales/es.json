@@ -1,0 +1,46 @@
+{
+  "bots": {
+    "back": "Atrás",
+    "botMenu": "Menú de {name}",
+    "teamMenu": "Menú del equipo {team}",
+    "noTeamYet": "Aún no hay equipos: crea uno desde la barra de abajo.",
+    "teamEmpty": "Aún no hay TIMs: mueve uno aquí desde su menú.",
+    "noMatch": "Ningún TIM coincide.",
+    "search": "Buscar",
+    "clearSearch": "Borrar la búsqueda",
+    "noTeam": "Sin equipo",
+    "newTeam": "Nuevo equipo",
+    "renameTeam": "Renombrar equipo",
+    "deleteTeam": "Eliminar equipo",
+    "teamName": "Nombre",
+    "create": "Crear",
+    "save": "Guardar",
+    "teamCreated": "Equipo creado",
+    "teamRenamed": "Equipo guardado",
+    "teamDeleted": "Equipo “{team}” eliminado: sus TIMs se conservan, ahora sin equipo",
+    "teamsExplain": "Los TIMs del mismo equipo pueden hablar entre sí; los de equipos distintos, no.",
+    "moveToTeam": "Mover a un equipo",
+    "leaveTeam": "Salir de su equipo",
+    "forbidden": "Tu cuenta no puede cambiar los equipos.",
+    "daemonUnreachable": "No se puede acceder a Timon.",
+    "writeFailed": "Se rechazó el cambio.",
+    "newBot": "Nuevo TIM",
+    "emptyNoBots": "Aún no hay TIMs. Crea uno y habla con él aquí.",
+    "talksWithTeam": "{bot} está en el equipo {team}: solo habla con los TIMs de ese equipo.",
+    "talksWithAll": "{bot} no está en ningún equipo: puede hablar con todos los TIMs.",
+    "crossTeamRefused": "Rechazado: {from} y {to} no están en el mismo equipo.",
+    "emptyTitle": "Elige un TIM a la izquierda para hablar con él.",
+    "showRail": "Mostrar la lista de TIMs",
+    "expandProject": "Mostrar los agentes de {project}",
+    "collapseProject": "Contraer los agentes de {project}"
+  },
+  "nav": {
+    "bots": "TIMs"
+  },
+  "widgetCatalog": {
+    "botsRail": {
+      "title": "TIMs",
+      "description": "Tus TIMs y agentes de proyecto, agrupados por equipo y por proyecto: elige uno para abrir su chat."
+    }
+  }
+}

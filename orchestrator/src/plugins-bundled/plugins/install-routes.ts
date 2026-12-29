@@ -21,12 +21,10 @@
  */
 import express, { type Request, type Response, type Router } from 'express';
 import { z } from 'zod';
-import { LicenseCapabilityError } from '../../license/capabilities.js';
+import { entitledTo, LicenseCapabilityError, licenseState, whiteLabelAllowed } from '../../license/index.js';
 import { PLUGIN_INSTALL_PREFIX, PLUGIN_UPLOAD_MAX_BYTES } from '../../plugins/install-path.js';
 import { MAX_BUNDLE_CHILDREN, PluginInstallSources, PluginSourceError } from '../../plugins/install-sources.js';
 import { PluginAlreadyInstalledError, PluginEngineError, heldForWhiteLabel } from '../../plugins/install.js';
-import { entitledTo, whiteLabelAllowed } from '../../license/capabilities.js';
-import { licenseState } from '../../license/runtime.js';
 import { missingLicenseFeatures } from '../../plugins/loader.js';
 import { forbidden, isPersonAuth } from '../../users/identity.js';
 import { buildErrorContext, errorContextInput, errorContextPrompt } from '../../error-context.js';

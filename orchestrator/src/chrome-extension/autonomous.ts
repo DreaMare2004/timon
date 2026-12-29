@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../db.js';
 import { ensureExtensionSchema } from './store.js';
 import { listChromeProfiles, findProfileOfKey, openChromeProfile, profileHasExtension, type ChromeProfile } from '../host/chrome-profiles.js';
+import { moduleActive } from '../kernel/module-state.js';
 import { autopairIsAbsent, issueAutopairCode } from './autopair.js';
 import { daemonReachableUrl } from './daemon-url.js';
 import { knownExtensionIds, webStoreUrl } from './extension-id.js';
@@ -168,8 +169,12 @@ export function liveConnections(userId: string, now = Date.now()): Connection[] 
   return [...connections.values()].filter((c) => c.userId === userId && liveOf(c.tokenId, now)).sort((a, b) => b.connectedAt - a.connectedAt);
 }
 
-/** Whether any Chrome profile is paired for anyone: the daemon only offers the `chrome` tools where one is. */
+/**
+ * Whether any Chrome profile is paired for anyone: the daemon only offers the `chrome` tools where one is, and only
+ * while the package that carries their commands to Chrome runs.
+ */
 export function anyProfilePaired(): boolean {
+  if (!moduleActive('@timon/chrome-extension')) return false;
   ensureSchema();
   return db.prepare(`SELECT 1 FROM chrome_autonomous_profiles p JOIN chrome_extension_tokens t ON t.id = p.token_id WHERE t.revoked_at IS NULL LIMIT 1`).get() !== undefined;
 }

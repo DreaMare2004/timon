@@ -1,8 +1,10 @@
 /**
  * The demo project of the developer tour: a tiny git repository the agents can
  * work on when the user has no repository of their own to attach. It lives in
- * the onboarding working folder (`workspacesRoot`, else the workspace folder of
- * the Timon home), never in a place the user did not hand to Timon.
+ * the main agent's onboarding folder (`workspacesRoot`, else
+ * `ONBOARDING_WORKSPACE_DIR`), never in a place the user did not hand to Timon.
+ * INSIDE that folder and not beside it: the mission fence closes the siblings,
+ * and the main agent reads the demo in its welcome, right after creating it.
  *
  * Idempotent: a second call returns the project already there. Files already
  * present are never overwritten — the user may have started working in it.
@@ -19,7 +21,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { config, expandTilde } from './config/load.js';
 import { dbApi } from './db.js';
 import { getHost } from './host/index.js';
-import { WORKSPACE_DIR, agentDir } from './paths.js';
+import { ONBOARDING_WORKSPACE_DIR, agentDir } from './paths.js';
 import { createProject, readMeta, type ProjectMeta } from './projects.js';
 import { ensureProjectOrchestrator, resolveRoleAgent, type InheritedLlm } from './agent-seed.js';
 
@@ -67,7 +69,7 @@ export type DemoProjectResult = {
 
 function demoRoot(): string {
   const raw = config().workspacesRoot;
-  const root = raw ? expandTilde(raw) : WORKSPACE_DIR;
+  const root = raw ? expandTilde(raw) : ONBOARDING_WORKSPACE_DIR;
   if (!isAbsolute(root)) throw new Error(`the working folder is not an absolute path: "${root}"`);
   return root;
 }

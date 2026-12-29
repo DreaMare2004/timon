@@ -3,6 +3,7 @@
  *
  *   POST /api/plugins/-/uninstall/preview   { id } → what would be removed
  *   POST /api/plugins/-/uninstall           { id, confirm: true, children } → removed
+ *   POST /api/plugins/-/reinstall           { id } → a removed plugin of Timon is back, from its shipped copy
  *
  * The id travels in the body: a refused package is listed under its npm name,
  * `@scope/name`, which is not a path segment. `children` is the list the
@@ -14,15 +15,18 @@
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { apiError } from '../../api-error.js';
-import { assertCompositionMutable, LicenseCapabilityError } from '../../license/capabilities.js';
-import { mutationLicenseState } from '../../license/runtime.js';
+import { assertCompositionMutable, LicenseCapabilityError, mutationLicenseState } from '../../license/index.js';
 import { removePlugin, type InstallOptions, type RemoveResult } from '../../plugins/install.js';
 import { loaderFromApp } from '../../plugins/runtime.js';
+import { removedBuiltins, type RemovedBuiltin } from '../../plugins/removed-builtins.js';
+import { restoreBuiltin, RestoreRefusal } from '../../plugins/restore-builtin.js';
 import { planUninstall, UninstallRefusal, type UninstallPlan, type UninstallPlanOptions } from '../../plugins/uninstall-plan.js';
 import { auditRequest } from '../../users/audit-actor.js';
+import { isPersonAuth } from '../../users/identity.js';
 import { requireAppSuperadmin } from './install-routes.js';
 
 export const UNINSTALL_PATH = '/api/plugins/-/uninstall';
+export const REINSTALL_PATH = '/api/plugins/-/reinstall';
 
 const KEY = 'timon.pluginUninstallOptions';
 
@@ -43,6 +47,11 @@ const uninstallSchema = z.object({ id, confirm: z.literal(true), children: z.arr
 const GATE = {
   reason: 'only a superadmin signed in to the app may uninstall a plugin',
   hint: 'from a terminal, use `timon plugin remove <id>`',
+};
+
+const REINSTALL_GATE = {
+  reason: 'only a superadmin signed in to the app may reinstall a plugin',
+  hint: 'from a terminal, use `timon plugin restore <id>`',
 };
 
 /** `<id>: <reason>` entries of a `RemoveResult`: the reason can name paths of this machine, so it stays in the log. */
@@ -86,7 +95,6 @@ function sendError(res: Response, err: unknown): void {
     const message = err.message;
     if (err.code === 'unknown') return void res.status(404).json(apiError('plugin_unknown', message));
     if (err.code === 'module') return void res.status(409).json(apiError('plugin_uninstall_module', message));
-    if (err.code === 'builtin') return void res.status(409).json(apiError('plugin_uninstall_builtin', message));
     return void res.status(409).json(apiError('plugin_uninstall_required', message, { plugins: err.requiredBy.join(', ') }));
   }
   if (err instanceof LicenseCapabilityError) return void res.status(403).json(apiError('plugin_composition_fixed', err.message));
@@ -137,7 +145,7 @@ export function registerUninstallRoutes(router: Router): void {
       }
       const { root, ...options } = optionsOf(req.app);
       try {
-        const removed = await removePlugin(plan.pkg, root, options);
+        const removed = await removePlugin(plan.pkg, root, { ...options, shipped: plan.shipped === true });
         auditRequest(req, 'plugins.uninstall', plan.id);
         await recompose(req);
         res.setHeader('Cache-Control', 'no-store');
@@ -151,6 +159,33 @@ export function registerUninstallRoutes(router: Router): void {
     queue = run.catch(() => {});
     await run;
   });
+
+  // Allowed under a fixed composition, as switching it on is: it only puts back what the release ships.
+  router.post(REINSTALL_PATH, async (req, res) => {
+    if (!requireAppSuperadmin(req, res, REINSTALL_GATE)) return;
+    const body = previewSchema.safeParse(req.body ?? {});
+    if (!body.success) return void res.status(400).json(apiError('invalid_body', 'expected `{ id }`'));
+    const run = queue.then(async () => {
+      try {
+        const restored = restoreBuiltin(body.data.id, optionsOf(req.app));
+        auditRequest(req, 'plugins.reinstall', restored);
+        await recompose(req);
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ ok: true, id: restored });
+      } catch (err) {
+        if (!(err instanceof RestoreRefusal)) return sendError(res, err);
+        if (err.code === 'unknown') return void res.status(404).json(apiError('plugin_unknown', err.message));
+        res.status(409).json(apiError('plugin_reinstall_copy', err.message));
+      }
+    });
+    queue = run.catch(() => {});
+    await run;
+  });
+}
+
+/** What `GET /api/plugins` offers to put back, to the only person who may. */
+export function reinstallable(req: Request): RemovedBuiltin[] {
+  return req.auth && isPersonAuth(req.auth) && req.auth.isSuperadmin ? removedBuiltins(optionsOf(req.app)) : [];
 }
 
 /**

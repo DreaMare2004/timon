@@ -154,7 +154,7 @@ export function ComputerUseApps({
         />
       </div>
       {values.length === 0 && !allApps && (
-        <p role="note" data-computer-use-apps-empty className="mt-2 flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-2 text-[12px] text-amber-900 dark:text-amber-200">
+        <p role="note" data-computer-use-apps-empty className="mt-2 flex items-start gap-1.5 rounded-md bg-warning/10 px-2.5 py-2 text-[12px] text-warning">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>{t('editPage.computerAppsEmptyWarning')}</span>
         </p>

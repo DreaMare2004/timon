@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "이 통화 구체 스타일은 올바르지 않습니다.",
     "account_link_not_found": "이 플러그인 연결이 없거나 내 것이 아닙니다.",
     "account_link_already_accepted": "이 요청은 이미 수락되었습니다.",
     "account_link_ended": "이 요청은 철회되었거나 이미 답변되었습니다.",
@@ -30,6 +31,7 @@
     "agent_name_taken": "{name} 이름의 에이전트가 이미 있습니다. 대소문자나 악센트 인코딩만 다른 이름은 같은 에이전트입니다.",
     "mission_not_found": "이 미션은 더 이상 존재하지 않습니다.",
     "mission_not_running": "이 미션을 실행 중인 에이전트가 없습니다.",
+    "mission_report_refused": "이 미션에는 보고할 결과가 없습니다.",
     "todo_not_found": "이 아이디어는 더 이상 존재하지 않습니다.",
     "pipeline_not_found": "파이프라인을 찾을 수 없습니다.",
     "pipeline_read_only": "공유 시스템 파이프라인입니다. 슈퍼 관리자만 수정하거나 삭제할 수 있습니다.",

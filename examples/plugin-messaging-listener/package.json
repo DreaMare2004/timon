@@ -1,0 +1,28 @@
+{
+  "name": "@timon-ai/plugin-messaging-listener",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "files": ["lib", "README.md", "SIGNATURE"],
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.43.0"
+  },
+  "timon": {
+    "id": "messaging-listener",
+    "apiVersion": 41,
+    "kind": "behavior",
+    "label": "Listening messaging transport",
+    "description": "SDK example: an agent in a chat service, with no public address.",
+    "permissions": [
+      "transports:register", "connections:read", "connections:write",
+      "missions:spawn", "missions:read", "questions:answer", "secrets:read", "http:outbound"
+    ],
+    "http": {
+      "hosts": [
+        { "host": "chat.example.com", "why": "The chat service the agent answers in; replace it with your service's host." }
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "panel": {
+    "state": "state",
+    "rebuilding": "rebuild…",
+    "since": "since",
+    "mem": "mem",
+    "build": "build",
+    "restartTitle": "Restarts the orchestrator process — kills all in-flight missions. Confirmation required.",
+    "rebuildTitle": "npm run build then restart if the build passes — kills all in-flight missions. Confirmation required.",
+    "confirm": "Confirm?",
+    "restarting": "Restarting…",
+    "restart": "Restart",
+    "building": "Build…",
+    "rebuild": "Rebuild"
+  },
+  "widget": {
+    "title": "Timon daemon",
+    "description": "The state of Timon itself, for the timon project."
+  }
+}

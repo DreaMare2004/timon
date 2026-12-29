@@ -49,7 +49,8 @@ export type SettingDef = {
   /** Rare or dangerous setting: collapsed by default in the UI. */
   advanced?: boolean;
   /**
-   * Bundled plugin (catalog id) the setting belongs to. Storage and
+   * Bundled plugin the setting belongs to: catalog id, or plugin id of a
+   * package shipped with Timon. Storage and
    * resolution stay here; the UI files the setting under that plugin and
    * hides it while the plugin is disabled.
    */
@@ -99,7 +100,7 @@ export type ResolvedSetting = {
 
 export const SETTINGS: SettingDef[] = [
   // ── Backlog ───────────────────────────────────────────────────────────
-  { key: 'TIMON_TODO_OUTCOME_ENABLED', type: 'bool', default: false, group: 'Backlog', owner: '@timon/todo-outcomes',
+  { key: 'TIMON_TODO_OUTCOME_ENABLED', type: 'bool', default: false, group: 'Backlog', owner: 'todo-outcomes',
     label: 'Idea outcomes',
     description: "Shows the Outcome block on backlog ideas and accepts resolution, public note and duplicate reference. "
       + "Meant for a community-feedback setup (a bot relaying outcomes to idea authors); off by default." },
@@ -219,9 +220,9 @@ export const SETTINGS: SettingDef[] = [
       + "message of the conversation is sent to it." },
   { key: 'TIMON_MISSION_TITLE_TIMEOUT_MS', type: 'int', default: 60_000, group: 'Missions', unit: 'ms',
     label: 'Title generation timeout',
-    description: "A conversation you open gets a short title from a one-shot model call at the end of "
-      + "its first turn. Past this delay the call is killed and the mission keeps the first "
-      + "message as its label; nothing is retried.",
+    description: "A conversation you open gets a short title from a one-shot model call as its "
+      + "first turn starts. Past this delay the call is killed, then tried once more at most; "
+      + "after that the mission keeps the first message as its label.",
     advanced: true },
   { key: 'TIMON_LOCAL_LLM_PRESET', type: 'string', default: 'compact', group: 'Local LLM',
     label: 'Memory profile', options: ['compact', 'balanced', 'wide'],
@@ -562,66 +563,66 @@ export const SETTINGS: SettingDef[] = [
     description: "Pause between two graded projects. Spreads credit consumption." },
 
   // ── Dreaming ──────────────────────────────────────────────────────────
-  { key: 'TIMON_DREAM_ENABLED', type: 'bool', default: true, group: 'Dreaming', owner: '@timon/dreams', label: 'Dreaming enabled',
+  { key: 'TIMON_DREAM_ENABLED', type: 'bool', default: true, group: 'Dreaming', owner: 'dreams', label: 'Dreaming enabled',
     description: "Overnight pass where the dreaming agent explores improvement leads and opportunities. NEVER creates a task: everything lands in a review queue to be validated." },
-  { key: 'TIMON_DREAM_MODEL', type: 'string', default: 'claude-sonnet-4-6', group: 'Dreaming', owner: '@timon/dreams', label: 'Model',
+  { key: 'TIMON_DREAM_MODEL', type: 'string', default: 'claude-sonnet-4-6', group: 'Dreaming', owner: 'dreams', label: 'Model',
     description: "Model used to dream." },
-  { key: 'TIMON_DREAM_AGENT', type: 'string', default: '', group: 'Dreaming', owner: '@timon/dreams', label: 'Agent that dreams',
+  { key: 'TIMON_DREAM_AGENT', type: 'string', default: '', group: 'Dreaming', owner: 'dreams', label: 'Agent that dreams',
     description: "Agent under whose identity dreaming runs (cwd, MCP, default model). Empty: the main agent." },
-  { key: 'TIMON_DREAM_HOUR', type: 'int', default: 6, group: 'Dreaming', owner: '@timon/dreams', unit: 'h',
+  { key: 'TIMON_DREAM_HOUR', type: 'int', default: 6, group: 'Dreaming', owner: 'dreams', unit: 'h',
     label: 'Start hour (local)', description: "After synthesis (3 h) and scoring (5 h)." },
-  { key: 'TIMON_DREAM_WINDOW_H', type: 'int', default: 1, group: 'Dreaming', owner: '@timon/dreams', unit: 'h', label: 'Window width',
+  { key: 'TIMON_DREAM_WINDOW_H', type: 'int', default: 1, group: 'Dreaming', owner: 'dreams', unit: 'h', label: 'Window width',
     description: "How long dreaming may fire. Past this window it waits for the next night." },
-  { key: 'TIMON_DREAM_IMPROVE_TOP_N', type: 'int', default: 4, group: 'Dreaming', owner: '@timon/dreams',
+  { key: 'TIMON_DREAM_IMPROVE_TOP_N', type: 'int', default: 4, group: 'Dreaming', owner: 'dreams',
     label: 'Projects explored per night',
     description: "Number of projects explored per night, taken from the highest-graded. We do not dream about cold projects." },
-  { key: 'TIMON_DREAM_IMPROVE_PER_PROJECT', type: 'int', default: 2, group: 'Dreaming', owner: '@timon/dreams',
+  { key: 'TIMON_DREAM_IMPROVE_PER_PROJECT', type: 'int', default: 2, group: 'Dreaming', owner: 'dreams',
     label: 'Leads per project',
     description: "Number of leads proposed per explored project." },
-  { key: 'TIMON_DREAM_OPP_MAX', type: 'int', default: 3, group: 'Dreaming', owner: '@timon/dreams',
+  { key: 'TIMON_DREAM_OPP_MAX', type: 'int', default: 3, group: 'Dreaming', owner: 'dreams',
     label: 'External opportunities per night',
     description: "Number of external opportunities sought per night (web search). 0 disables this phase." },
-  { key: 'TIMON_DREAM_MIN_PRIORITY', type: 'int', default: 8, group: 'Dreaming', owner: '@timon/dreams',
+  { key: 'TIMON_DREAM_MIN_PRIORITY', type: 'int', default: 8, group: 'Dreaming', owner: 'dreams',
     label: 'Minimum project priority', description: "Below this, the project is skipped." },
-  { key: 'TIMON_DREAM_DEDUP_DAYS', type: 'int', default: 30, group: 'Dreaming', owner: '@timon/dreams', unit: 'days',
+  { key: 'TIMON_DREAM_DEDUP_DAYS', type: 'int', default: 30, group: 'Dreaming', owner: 'dreams', unit: 'days',
     label: 'Deduplication window',
     description: "A lead already proposed inside this window will not be proposed again. Without this, the same ideas would be re-suggested every night." },
-  { key: 'TIMON_DREAM_SPACING_MS', type: 'int', default: 90_000, group: 'Dreaming', owner: '@timon/dreams', unit: 'ms',
+  { key: 'TIMON_DREAM_SPACING_MS', type: 'int', default: 90_000, group: 'Dreaming', owner: 'dreams', unit: 'ms',
     label: 'Spacing between dreams', advanced: true,
     description: "Pause between two dreams. Spreads credit consumption over the overnight window." },
-  { key: 'TIMON_DREAM_IMPROVE_TIMEOUT_MS', type: 'int', default: 200_000, group: 'Dreaming', owner: '@timon/dreams', unit: 'ms',
+  { key: 'TIMON_DREAM_IMPROVE_TIMEOUT_MS', type: 'int', default: 200_000, group: 'Dreaming', owner: 'dreams', unit: 'ms',
     label: 'Timeout of an "improve" dream', advanced: true,
     description: "Anti-hang guard: an improvement dream is not a tracked mission, so the reaper will not catch it." },
-  { key: 'TIMON_DREAM_OPP_TIMEOUT_MS', type: 'int', default: 360_000, group: 'Dreaming', owner: '@timon/dreams', unit: 'ms',
+  { key: 'TIMON_DREAM_OPP_TIMEOUT_MS', type: 'int', default: 360_000, group: 'Dreaming', owner: 'dreams', unit: 'ms',
     label: 'Timeout of an "opportunity" dream', advanced: true,
     description: "Same for opportunity hunting, which is longer because it performs web searches." },
 
   // ── Terminal ──────────────────────────────────────────────────────────
-  { key: 'TIMON_TERMINAL_ENABLED', type: 'bool', default: true, group: 'Terminal', owner: '@timon/terminal-native',
+  { key: 'TIMON_TERMINAL_ENABLED', type: 'bool', default: true, group: 'Terminal', owner: 'terminal-native',
     label: '"Open a terminal" button',
     description: "Shows in the chat a button that opens the native terminal of the machine hosting the orchestrator, positioned on the mission folder. Disabling it hides the button AND refuses the call on the server side." },
-  { key: 'TIMON_TERMINAL_COMMAND', type: 'string', default: 'hyper', group: 'Terminal', owner: '@timon/terminal-native',
+  { key: 'TIMON_TERMINAL_COMMAND', type: 'string', default: 'hyper', group: 'Terminal', owner: 'terminal-native',
     label: 'Terminal command',
     description: "Executable launched with the folder as its only argument (hyper, gnome-terminal, x-terminal-emulator…). No shell is interposed." },
 
-  { key: 'TIMON_TERMINAL_WEB_ENABLED', type: 'bool', default: true, group: 'Terminal', owner: '@timon/terminal-web',
+  { key: 'TIMON_TERMINAL_WEB_ENABLED', type: 'bool', default: true, group: 'Terminal', owner: 'terminal-web',
     label: 'Built-in terminal',
     description: "A terminal emulator inside Timon (desktop, browser, phone) running a shell on this machine as the daemon's user. Only accounts holding the \"terminal:open\" permission can open one (the superadmin always can). Disabling it refuses new sessions and attachments." },
-  { key: 'TIMON_TERMINAL_WEB_IDLE_MIN', type: 'int', default: 30, group: 'Terminal', owner: '@timon/terminal-web', unit: 'min',
+  { key: 'TIMON_TERMINAL_WEB_IDLE_MIN', type: 'int', default: 30, group: 'Terminal', owner: 'terminal-web', unit: 'min',
     label: 'Close a detached terminal after',
     description: "A built-in terminal keeps running when its window closes or the phone locks, so a long command finishes. With no window attached for this long, its shell is killed." },
-  { key: 'TIMON_TERMINAL_WEB_SHELL', type: 'string', default: '', group: 'Terminal', owner: '@timon/terminal-web', advanced: true,
+  { key: 'TIMON_TERMINAL_WEB_SHELL', type: 'string', default: '', group: 'Terminal', owner: 'terminal-web', advanced: true,
     label: 'Built-in terminal shell',
     description: "Executable started in each built-in terminal. Empty: your login shell (PowerShell on Windows)." },
 
   // ── Backup ────────────────────────────────────────────────────────────
   // Read by the nightly backup (routines.ts) right after each archive.
-  { key: 'TIMON_BACKUP_KEEP', type: 'int', default: 7, group: 'Backup', owner: '@timon/routines', unit: 'archives',
+  { key: 'TIMON_BACKUP_KEEP', type: 'int', default: 7, group: 'Backup', owner: 'routines', unit: 'archives',
     min: 1, max: 3650,
     label: 'Backups kept',
     description: "Number of nightly archives kept in the backups folder of the Timon home. "
       + "Right after each backup, the oldest ones beyond this number are deleted." },
-  { key: 'TIMON_BACKUP_MAX_AGE_DAYS', type: 'int', default: 0, group: 'Backup', owner: '@timon/routines', unit: 'days',
+  { key: 'TIMON_BACKUP_MAX_AGE_DAYS', type: 'int', default: 0, group: 'Backup', owner: 'routines', unit: 'days',
     min: 0, max: 3650,
     label: 'Delete backups older than',
     description: "Archives older than this are deleted right after each backup, whatever their number. "
@@ -662,19 +663,19 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_MCP_STDIO_BRIDGE', type: 'bool', default: true, group: 'Misc', advanced: true,
     label: 'Run MCP servers with variables outside the agent',
     description: "On: a local (stdio) MCP server that has environment variables is started by Timon itself and reached by the agent through Timon, so its variables are never written into the agent's configuration; if it cannot start, the agent runs without it. Agents that cannot reach an MCP server through Timon yet, such as opencode and Hermes, start it themselves, with its variables, as when this is off. Off: the agent's tool starts it as before, its variables written in its configuration." },
-  { key: 'TIMON_CHROME_PATH', type: 'string', default: '', group: 'Misc', advanced: true,
+  { key: 'TIMON_CHROME_PATH', type: 'string', default: '', group: 'Misc', owner: 'browser-embedded', advanced: true,
     label: 'Chrome used to sign in from the built-in browser',
     description: "Empty = Google Chrome, then Microsoft Edge, then Chromium, found automatically. Full path of the Chrome, Edge or Chromium to open for Sign in with Chrome (the file must be named like one of them); needed only when yours is installed somewhere unusual or as a snap or flatpak." },
   // Hidden: read from the environment or timon.config.json only, never from the table (env > config > default).
-  { key: 'TIMON_BROWSER_LANES', type: 'string', default: 'per-mission', group: 'Misc', owner: '@timon/browser-embedded', hidden: true,
+  { key: 'TIMON_BROWSER_LANES', type: 'string', default: 'per-mission', group: 'Misc', owner: 'browser-embedded', hidden: true,
     options: ['per-mission', 'shared'],
     label: 'Built-in browser tabs per mission',
     description: "per-mission: each mission browses in its own tabs of the profile, sharing its sign-ins. shared: every mission and the panel share the same tabs, as before." },
-  { key: 'TIMON_BROWSER_POINTER_MODE', type: 'string', default: 'fast', group: 'Misc', owner: '@timon/browser-embedded',
+  { key: 'TIMON_BROWSER_POINTER_MODE', type: 'string', default: 'fast', group: 'Misc', owner: 'browser-embedded',
     options: ['instant', 'fast', 'natural'],
     label: 'Agent pointer speed',
     description: 'Applies to the next click, hover or drag in the built-in browser. Your mouse is unaffected.' },
-  { key: 'TIMON_BROWSER_MAX_LANES', type: 'int', default: 4, group: 'Misc', owner: '@timon/browser-embedded',
+  { key: 'TIMON_BROWSER_MAX_LANES', type: 'int', default: 4, group: 'Misc', owner: 'browser-embedded',
     min: 2, max: 16,
     label: 'Built-in browser: simultaneous tab sets',
     description: "How many tab sets one browser profile can hold at once, your own panel included. Each mission that browses takes one; a mission that finds none free is refused until another finishes. Takes effect for the next mission." },
@@ -691,11 +692,11 @@ export const SETTINGS: SettingDef[] = [
   { key: BROWSER_HOST_SETTING, type: 'bool', default: true, group: 'Infra', advanced: true,
     label: 'Built-in browser service on a server',
     description: "Linux, installed package, no desktop session (a server): installing the background service also installs a second one that runs the built-in browser with no window, so agents can browse with the app closed. Off: it is not installed, and the next service install or update removes it. Never installed on a machine with a desktop, where the Timon app runs the browser." },
-  // Hidden until outside clients can actually connect: a toggle in Settings
-  // would offer a feature that does not work yet (`remote-mcp/switch.ts`).
-  { key: 'TIMON_REMOTE_MCP', type: 'bool', default: false, group: 'Infra', hidden: true,
+  // Off until a person turns it on, updates included (`remote-mcp/switch.ts`).
+  // The settings route lets the administrator alone do so.
+  { key: 'TIMON_REMOTE_MCP', type: 'bool', default: false, group: 'Infra', advanced: true,
     label: 'MCP access for outside AI apps',
-    description: "Experimental, off by default, env or config only. Serves /mcp and its OAuth 2.1 server so an outside AI app connects with one address, and shows that address in Marketplace → MCP connectors. Off: those routes answer 404 and the section is not shown. The remote MCP tokens plugins hand their missions keep working either way." },
+    description: "Off by default. On: Claude, ChatGPT, Cursor and other AI apps can connect to this Timon at the address shown in Marketplace → MCP connectors, once a signed-in person approves each of them. It answers on the addresses Timon already has and opens no new one. Only the administrator turns it on." },
   // Hidden: `db.ts` reads them before the database opens (`sqlite-memory.ts`),
   // so a value saved in the table could never be the one in force.
   { key: SQLITE_CACHE_SETTING, type: 'int', default: SQLITE_CACHE_DEFAULT_MB, group: 'Infra', hidden: true,
@@ -716,24 +717,24 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_PUBLIC_APP_URL', type: 'string', default: 'http://timon.localhost', group: 'Infra', advanced: true,
     label: 'Public app URL',
     description: "Where the user returns after an OAuth dance." },
-  { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: '@timon/browser-recording', unit: 'days',
+  { key: 'TIMON_BROWSER_RECORDING_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: 'browser-recording', unit: 'days',
     label: 'Keep unlearned browser recordings',
     description: 'Recordings not turned into a skill are deleted after this many days. ≤ 0 keeps them until deleted by hand.' },
-  { key: 'TIMON_BROWSER_ANNOTATION_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: '@timon/browser-annotations', unit: 'days',
+  { key: 'TIMON_BROWSER_ANNOTATION_RETENTION_DAYS', type: 'int', default: 7, group: 'Infra', owner: 'browser-annotations', unit: 'days',
     label: 'Keep open browser annotations',
     description: 'Annotations not resolved or dismissed are deleted after this many days. ≤ 0 keeps them until deleted by hand.' },
-  { key: 'TIMON_BROWSER_ANNOTATION_RESOLVED_RETENTION_DAYS', type: 'int', default: 1, group: 'Infra', owner: '@timon/browser-annotations', unit: 'days',
+  { key: 'TIMON_BROWSER_ANNOTATION_RESOLVED_RETENTION_DAYS', type: 'int', default: 1, group: 'Infra', owner: 'browser-annotations', unit: 'days',
     label: 'Keep resolved browser annotations',
     description: 'Resolved or dismissed annotations are deleted this many days after their resolution. ≤ 0 keeps them until deleted by hand.' },
-  { key: 'TIMON_VAPID_SUBJECT', type: 'string', default: 'mailto:timon@localhost', group: 'Infra', owner: '@timon/web-push', advanced: true,
+  { key: 'TIMON_VAPID_SUBJECT', type: 'string', default: 'mailto:timon@localhost', group: 'Infra', owner: 'web-push', advanced: true,
     label: 'VAPID subject (Web Push)' },
-  { key: 'TIMON_VAPID_PUBLIC_KEY', type: 'string', default: '', group: 'Infra', owner: '@timon/web-push', advanced: true,
+  { key: 'TIMON_VAPID_PUBLIC_KEY', type: 'string', default: '', group: 'Infra', owner: 'web-push', advanced: true,
     label: 'VAPID public key',
     description: "The PRIVATE key stays out of the registry (secret, env or secrets.env only)." },
   { key: 'TIMON_ALLOW_HTTP', type: 'bool', default: false, group: 'Infra', advanced: true,
     label: 'Allow remote access over HTTP',
     description: "Local development only: without HTTPS, the remote token travels in the clear. Applied when the app restarts. An app served by Docker Compose ignores this setting: it reads TIMON_ALLOW_HTTP from its .env." },
-  { key: 'VF_DB_PATH', type: 'string', default: '', group: 'Infra', owner: '@timon/video-factory', advanced: true,
+  { key: 'VF_DB_PATH', type: 'string', default: '', group: 'Infra', owner: 'video-factory', advanced: true,
     label: 'video-factory database',
     description: "Empty disables the Video Factory connection." },
   { key: 'DISPATCHER_INTERVAL_MS', type: 'int', default: 60_000, group: 'Infra', unit: 'ms', advanced: true,
@@ -769,13 +770,13 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TIMON_HOOK_OUTPUT_MAX_BYTES', type: 'int', default: 4096, group: 'Infra', unit: 'bytes', advanced: true,
     label: 'Hook output ceiling',
     description: "Maximum size of each text a CLI hook reports (stdout, stderr, output) in a stored mission event. Larger texts are cut and marked as truncated." },
-  { key: 'TIMON_TTS_URL', type: 'string', default: '', group: 'Infra', owner: '@timon/tts', advanced: true,
+  { key: 'TIMON_TTS_URL', type: 'string', default: '', group: 'Infra', owner: 'tts', advanced: true,
     label: 'External TTS service URL',
     description: "Empty = the local TTS service (container) is used." },
-  { key: 'TIMON_GPT_LIVE_ENABLED', type: 'bool', default: false, group: 'Voice', owner: '@timon/gpt-live',
+  { key: 'TIMON_GPT_LIVE_ENABLED', type: 'bool', default: false, group: 'Voice', owner: 'gpt-live',
     label: 'GPT-Live conversation mode',
     description: "Adds a live voice conversation button to the chat composer. Experimental: it runs on the ChatGPT sign-in of the Codex CLI, on your subscription." },
-  { key: 'TIMON_GPT_LIVE_PACE', type: 'string', default: 'normal', group: 'Voice', owner: '@timon/gpt-live',
+  { key: 'TIMON_GPT_LIVE_PACE', type: 'string', default: 'normal', group: 'Voice', owner: 'gpt-live',
     options: ['calm', 'normal', 'fast'],
     label: 'Voice speaking pace',
     description: "How quickly the voice talks in a live conversation. It is asked of the voice model when a call opens, so it applies from the next call." },

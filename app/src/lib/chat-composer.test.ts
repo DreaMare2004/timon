@@ -137,7 +137,7 @@ test('the composer recalls the quoted passage and leaves Escape to an active IME
       pendingImages: [],
       pendingFiles: [],
       audioLevels: [],
-      gptLive: null,
+      call: null,
     } as unknown as ChatComposerPageValue;
     return React.createElement(ChatComposerSlot, { value });
   }
@@ -226,7 +226,7 @@ test('an early draft can be typed while the conversation opens, and nothing leav
       pendingImages: [],
       pendingFiles: [],
       audioLevels: [],
-      gptLive: null,
+      call: null,
     } as unknown as ChatComposerPageValue;
     return React.createElement(ChatComposerSlot, { value });
   }
@@ -344,7 +344,7 @@ test('the model chip shows the provider icon before the model icon, hides it whe
       pendingImages: [],
       pendingFiles: [],
       audioLevels: [],
-      gptLive: null,
+      call: null,
       dense: false,
       narrow: false,
     } as unknown as ChatComposerPageValue;

@@ -35,7 +35,7 @@ export function PermissionRows({ permissions, sensitive, hosts }: {
             key={line.permissions.join(' ')}
             title={line.permissions.join(', ')}
             data-sensitive={line.sensitive ? 'true' : undefined}
-            className={cn('flex gap-3 rounded-xl px-3 py-2.5', line.sensitive ? 'bg-amber-500/10' : 'bg-card')}
+            className={cn('flex gap-3 rounded-xl px-3 py-2.5', line.sensitive ? 'bg-warning/10' : 'bg-card')}
           >
             <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', line.sensitive ? 'text-warning' : 'text-muted-foreground')} aria-hidden />
             <div className="min-w-0 text-[13.5px]">
@@ -60,7 +60,7 @@ export function PermissionsTab({ model, view }: { model: PageModel; view: Plugin
   return (
     <div className="flex flex-col gap-4" data-testid="page-tab-permissions">
       {model.update && model.addedPermissions.length > 0 && (
-        <section className="flex flex-col gap-2 rounded-2xl bg-amber-500/10 p-3" data-testid="page-added-permissions">
+        <section className="flex flex-col gap-2 rounded-2xl bg-warning/10 p-3" data-testid="page-added-permissions">
           <h2 className="m-0 text-[13.5px] font-semibold">{t('pluginsPlugin.permissions.added', { version: model.update.version })}</h2>
           <PermissionRows permissions={model.addedPermissions} sensitive={[]} hosts={[]} />
         </section>

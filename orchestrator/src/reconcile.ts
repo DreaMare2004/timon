@@ -140,8 +140,7 @@ const RULES: ReconcileRule[] = [
 ];
 
 /**
- * Rules set by the optional modules (kanban-code, grepai,
- * browser-embedded). Separate from `RULES` because they only exist if their
+ * Rules set by the optional modules (kanban-code, grepai). Separate from `RULES` because they only exist if their
  * module is loaded: declaring them hard-coded here would force reconciliation to
  * import code the installation may very well not have — and so
  * make the boot depend on modules that can be disabled.

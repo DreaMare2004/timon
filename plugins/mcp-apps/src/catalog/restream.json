@@ -1,0 +1,59 @@
+{
+  "slug": "restream",
+  "name": "Restream",
+  "publisher": "Restream",
+  "category": "marketing",
+  "tagline": {
+    "en": "Live streams, destinations and their audience figures",
+    "fr": "Directs, plateformes de diffusion et audiences"
+  },
+  "description": {
+    "en": "Lets your agents create, schedule, rename and remove Restream events, pick the platforms each one streams to, prepare the studio, upload videos, cut clips and manage webinars, then read viewer counts, chat and transcripts. An event can go live on your public channels.",
+    "fr": "Vos agents créent, programment, renomment et retirent des événements Restream, choisissent les plateformes, préparent le studio, importent des vidéos, taillent des extraits et gèrent des webinaires, puis lisent audiences, chat et transcriptions. Un direct peut partir sur vos chaînes publiques."
+  },
+  "examples": {
+    "en": [
+      "Schedule my usual Friday stream for 6 pm",
+      "How many viewers did my last stream get on each platform?",
+      "What did the chat ask most during yesterday’s stream?"
+    ],
+    "fr": [
+      "Programme mon direct habituel de vendredi à 18 h",
+      "Combien de spectateurs par plateforme pour mon dernier direct ?",
+      "Quelles questions revenaient le plus dans le chat d’hier ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.restream.io/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://restream.io",
+    "privacy": "https://restream.io/privacy-policy",
+    "terms": "https://restream.io/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://support.restream.io/en/articles/15645895-connect-restream-mcp-server-to-your-ai-assistant"
+  },
+  "icon": {
+    "monogram": "Rs",
+    "color": "#FFFFFF",
+    "image": {
+      "type": "webp",
+      "data": "UklGRioDAABXRUJQVlA4TB4DAAAvf8AfAAUlbJsMydYfkXUwPNe2bdu2ba+M5X3uztrZtm3btu17u+fp7oz4Lytn5lSsT0T/J4DTiu6WszWat0d/ZGSkk/mfuedNZfxqgb7+vtHtn3GWmRdYdavDz7n79Z9JmnlDfTkLxn54pX0u/JJkbqjZIaMlIqKaqgoAZtntSbIXTE1JlQDY83nSYgIgooLpTuzQovp3BWz2JS0wSMJiH9ECAxJW/IEWGSZgj5xDQ8IVtNAEC/zOxkvVv1NKMhpQnMte09VNKmUVNui6N5pg9Z223mabbTZbd7kBAFokMvASc6Ml3MuOmXVaP757x+6TISWocGHj3c/M/39qWWhJkv3pDXefd/0/zYxfLA4tUKzRY8Pdzx7/v8NLNBUIZm3R4zD/YQGkesCEXyJh5jqj8FUoPd+xrPowlMw9oUWfh9LjZkglk34JxTrLlwjmarM5x0H2V6aH1FNsYIFYj8cioX6Fo+hBuHXJ24dUChJuYK/h7rOOmRlJjlw4BEH9JPN+QWu4x/mf+dsnz1wfUJTgMBobDZhr0UUWXXTRRRaYYwBQQaHowKveeHU1oTjhRBqbTvS/RVBeYfU/3RtvLBMWeZ/GsLTCwm/SGFYCNv+SxrgwxyltZsY1cMSHpDEqxTIfkz1nDKKiUiQzv+ZdNvAojW7C1vQwhmeeYeZJkAIIbqPFkHDJB29+cH2/SIHK0r+aB/EoSe4DLZCEU5mDuNc62T+ZXqQeVGf+1C2G+9mj82RoARQH0eMw+2kxSQXQCU8zh8HMSyBSkLBR1zwMt7wGtEAU1zCHQePDolIPKgv/Zh6GO/dAKoDgJFoYzHxretUCleneZQ6DxuNRgoS96R6G+49zixSI6iO0MGg8H1oAxWpd8zjsj9WQCkRwHnMYzLw9aQGSzPetWxh0bgMtgOJEehzG14ZUCkQG3qSFwcwjkQqQsC3N4/AP5xAtEK3uZA6DmadBCpCwYss8DPfW0tACKM6lNccsKL+vHjNvUpTP9AW9Kb5aoK+/r/5g30MFnjvb9g311e8fnHwkzRuB9PYoZhZbu7TVbrcYqXPazAE=",
+      "source": "https://restream.io/apple-touch-icon.png"
+    }
+  },
+  "palette": [
+    "#000000",
+    "#5683FF"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

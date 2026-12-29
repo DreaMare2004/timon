@@ -158,12 +158,5 @@
       "later": "{title} nach rechts",
       "moved": "{title} verschoben"
     }
-  },
-  "terminal": {
-    "island": {
-      "marker": "Im Arbeitsbereich öffnen",
-      "openedThere": "Diese Sitzung ist im Arbeitsbereich geöffnet.",
-      "show": "Anzeigen"
-    }
   }
 }

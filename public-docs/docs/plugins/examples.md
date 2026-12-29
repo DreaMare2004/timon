@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-57 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+61 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -1087,7 +1087,7 @@ export function apply(ctx) {
 
 Source: `examples/plugin-app-card`. Manifest ID: `example-app-card`. Minimum API: **15**.
 
-API 15. One registration in the single apps.card slot replaces every card of the official connectors (MCP connectors in Marketplace) with one compact row per connector, drawing the publisher's logo from its path data. The component reads its app from useAppCard(): the texts already in the user's language, the sign-in type, the links, the state (available, connecting, consent, connected, blocked), and two actions, connect and disconnect. Timon creates the MCP server on the reviewed address, opens the publisher's sign-in page and keeps a key in the vault; the card never calls the daemon and never chooses an address. An app that needs a key gets a masked field, whose value goes to connect(key). Remove the plugin and Timon's own cards come back.
+API 15. One registration in the single apps.card slot replaces every card of the official connectors (MCP connectors in Marketplace) with one compact row per connector, drawing the publisher's logo from its path data, or its icon. The component reads its app from useAppCard(): the texts already in the user's language, the sign-in type, the links, the state (available, connecting, consent, connected, blocked), and two actions, connect and disconnect. Timon creates the MCP server on the reviewed address, opens the publisher's sign-in page and keeps a key in the vault; the card never calls the daemon and never chooses an address. An app that needs a key gets a masked field, whose value goes to connect(key). Remove the plugin and Timon's own cards come back.
 
 Permissions: none. Read the [related guide](slots.md).
 
@@ -1123,7 +1123,10 @@ function CompactAppCard() {
         // The publisher's mark is path data: draw it, never inject markup.
         ? React.createElement('svg', { viewBox: app.icon.logo.viewBox, className: 'size-4' },
           ...app.icon.logo.paths.map((p, i) => React.createElement('path', { key: i, d: p.d, fill: p.fill || 'currentColor' })))
-        : app.icon.monogram),
+        // Else their icon, a `data:` address that fills the tile.
+        : app.icon.image
+          ? React.createElement('img', { src: app.icon.image, alt: '', className: 'size-full rounded-md' })
+          : app.icon.monogram),
       React.createElement('div', { className: 'min-w-0 flex-1' },
         React.createElement('div', { className: 'truncate text-sm font-medium' }, app.name),
         React.createElement('div', { className: 'truncate text-xs text-muted-foreground' }, status === 'connected' ? t('connected') : app.tagline)),
@@ -1718,7 +1721,7 @@ export function apply(ctx) {
 
 Source: `examples/plugin-look-styler`. Manifest ID: `example-look-styler`. Minimum API: **15**.
 
-API 15. One registration in the single agent.lookstyler slot replaces the mascot configurator of the onboarding's Customise panel and of the Avatar tab of the agent editor, both at once. This template shows three short lists and a row of colour swatches instead of the preview and its grids. The component reads useLookStyler(): the look being edited, onChange to hand back a whole look, the agent's name and role, the lists in choices (mascot packs' parts included, grouped in packs), and random() for a whole look drawn from them. Offer only what choices holds: a value off the lists keeps the current one. The panel or tab around it, its title and Done stay Timon's. Remove the plugin and Timon's own configurator comes back.
+API 15. One registration in the single agent.lookstyler slot replaces the mascot configurator in the Avatar tab of the agent editor and the mascot welcome for returning users. This template shows three short lists and a row of colour swatches instead of the preview and its grids. The component reads useLookStyler(): the look being edited, onChange to hand back a whole look, the agent's name and role, the lists in choices (mascot packs' parts included, grouped in packs), and random() for a whole look drawn from them. Offer only what choices holds: a value off the lists keeps the current one. Timon owns the surrounding screen and its actions. Remove the plugin and Timon's own configurator comes back.
 
 Permissions: none. Read the [related guide](slots.md).
 
@@ -1833,7 +1836,7 @@ function FoldersByOwner() {
         className: 'h-7 rounded-md bg-muted px-2 text-xs',
       }, host.owners.map((o) => React.createElement('option', { key: ownerKey(o), value: ownerKey(o) }, ownerLabel(o)))) : null,
       host.owners.length > 0 ? React.createElement(Button, { type: 'button', size: 'sm', variant: 'ghost', disabled: host.busy, onClick: () => void add() }, t('add')) : null),
-    refusal ? React.createElement('p', { role: 'alert', lang: 'en', className: 'text-xs text-amber-700 dark:text-amber-400' }, refusal) : null,
+    refusal ? React.createElement('p', { role: 'alert', lang: 'en', className: 'text-xs text-warning' }, refusal) : null,
     groups.length === 0
       ? React.createElement('p', { className: 'rounded-xl bg-card px-3 py-2 text-sm text-muted-foreground' }, host.emptyStatus ?? t('empty'))
       : groups.map((group) => React.createElement('div', { key: group.key, className: 'rounded-xl bg-card p-1' },
@@ -2834,6 +2837,136 @@ export function apply(ctx) {
   })
 ```
 
+## A style for the call sphere {#call-sphere-style}
+
+Source: `examples/plugin-call-sphere-style`. Manifest ID: `example-call-sphere-style`. Minimum API: **43**.
+
+API 43. A plugin that only adds an orb: Ripple, five green rings, in Settings › Interface › Voice › Call sphere, behind **See more**. The agent's voice ripples outwards from the centre, the person's inwards from the edge. The component reads who is heard and how loud from useCallSphere(), and nothing else about the call. It draws in an animation frame, and under reduced motion it keeps still and only its light changes. Its colours are fixed because it brings its own dark background; the comment beside them gives the theme tokens to use instead.
+
+Permissions: `call:sphere`. Read the [related guide](call-sphere-style.md).
+
+`timon plugin add ./examples/plugin-call-sphere-style` installs this package on the target instance.
+
+From `examples/plugin-call-sphere-style/lib/client.js`, line 1:
+
+```js
+import React from 'react'
+import { createTranslator, useCallSphere } from '@timon/ui'
+
+/**
+ * A style for the call sphere: concentric rings, bright green on a dark disc.
+ *
+ * Each ring follows its neighbour with a delay, so a voice travels as a ripple:
+ * the agent's starts at the centre and goes out, the person's starts at the
+ * edge and comes in.
+ *
+ * A style is a drawing and nothing else. `useCallSphere()` gives it who is
+ * heard (`activity`) and how loud each side is (`levels()`), never what is said
+ * nor a command of the call. What it must respect:
+ *   - fill its box, a square of any size, and stay flat inside the disc: Timon
+ *     clips the drawing to the square and keeps the clicks for itself;
+ *   - read `levels()` in an animation frame and write to the DOM, never into
+ *     React state;
+ *   - keep still under `prefers-reduced-motion`: here only the light answers.
+ *
+ * If it throws, Timon draws its default sphere for the rest of the call.
+ */
+
+const t = createTranslator({ en: { ripple: 'Ripple' }, fr: { ripple: 'Ondes' } })
+
+const RINGS = 5
+/** Radius of the disc, in a box of 100: the 80% the contract asks for. */
+const DISC = 40
+const INNER = 7
+const GAP = 6.6
+/** How fast a ring catches up with its neighbour, per second. */
+const SPREAD = 14
+/** The idle pulse, by what is going on: turns per second, and how deep it goes. */
+const PULSE = {
+  listening: { pace: 0.25, depth: 0.12 },
+  hearing: { pace: 0.25, depth: 0.08 },
+  speaking: { pace: 0.4, depth: 0.08 },
+  working: { pace: 1.1, depth: 0.45 },
+}
+
+// Fixed colours, which a style may only choose when it brings its own
+// background: on this dark disc the green reads the same in a light theme as in
+// a dark one. To follow the person's theme instead, use its tokens:
+// 'hsl(var(--muted))' for the disc and 'hsl(var(--primary))' for the rings.
+const BACKGROUND = '#03170c'
+const GREEN = '#1dff7a'
+
+/** Each value moves towards the one before it, the first towards `source`. */
+function follow(values, source, step) {
+  let before = source
+  for (let i = 0; i < values.length; i++) {
+    values[i] += (before - values[i]) * step
+    before = values[i]
+  }
+}
+
+function Ripple() {
+  const { activity, levels } = useCallSphere()
+  const svg = React.useRef(null)
+  const now = React.useRef(activity)
+  now.current = activity
+
+  React.useEffect(() => {
+    const rings = [...svg.current.querySelectorAll('[data-ring]')]
+    const core = svg.current.querySelector('[data-core]')
+    const stillness = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const outwards = new Array(RINGS).fill(0)
+    const inwards = new Array(RINGS).fill(0)
+    let turn = 0
+    let last = null
+    let frame = 0
+
+    const draw = (time) => {
+      frame = requestAnimationFrame(draw)
+      const dt = Math.min(0.1, (time - (last ?? time)) / 1000)
+      last = time
+      const heard = levels()
+      const still = stillness.matches
+      const pulse = PULSE[now.current] ?? PULSE.listening
+      const step = 1 - Math.exp(-SPREAD * dt)
+      follow(outwards, heard.voice, step)
+      follow(inwards, heard.person, step)
+      if (!still) turn += pulse.pace * dt
+
+      rings.forEach((ring, i) => {
+        const base = INNER + i * GAP
+        // Reduced motion: every ring keeps its place and only its light answers.
+        const level = still
+          ? Math.max(heard.voice, heard.person)
+          : Math.max(outwards[i], inwards[RINGS - 1 - i])
+        const idle = still ? 0 : pulse.depth * (0.5 + 0.5 * Math.sin(2 * Math.PI * (turn - i / RINGS)))
+        const force = Math.min(1, level + idle)
+        ring.setAttribute('r', (still ? base : base + 2.2 * force).toFixed(2))
+        ring.setAttribute('stroke-width', (still ? 2 : 1.2 + 3.4 * force).toFixed(2))
+        ring.setAttribute('opacity', (0.5 + 0.5 * force).toFixed(3))
+      })
+      core.setAttribute('r', (still ? 3 : 2.4 + 2.6 * heard.voice).toFixed(2))
+      core.setAttribute('opacity', (0.55 + 0.45 * heard.voice).toFixed(3))
+    }
+    frame = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(frame)
+  }, [levels])
+
+  const e = React.createElement
+  return e('svg', { ref: svg, viewBox: '-50 -50 100 100', width: '100%', height: '100%' },
+    // The disc: the mark of the microphone sits on its edge.
+    e('circle', { r: DISC, fill: BACKGROUND }),
+    Array.from({ length: RINGS }, (_, i) => e('circle', {
+      key: i, 'data-ring': i, r: INNER + i * GAP, fill: 'none', stroke: GREEN, strokeWidth: 2, opacity: 0.5,
+    })),
+    e('circle', { 'data-core': '', r: 3, fill: GREEN, opacity: 0.55 }))
+}
+
+export function apply(ctx) {
+  return ctx.slots.register({ slot: 'call.sphere.style', key: 'ripple', sphere: { label: t('ripple') } }, Ripple)
+}
+```
+
 ## Owner-only live updates {#realtime}
 
 Source: `examples/plugin-realtime`. Manifest ID: `example-realtime`. Minimum API: **4**.
@@ -3200,6 +3333,87 @@ export function apply(ctx) {
 }
 ```
 
+## An agent in a chat service, with no public address {#messaging-listener}
+
+Source: `examples/plugin-messaging-listener`. Manifest ID: `messaging-listener`. Minimum API: **41**.
+
+API 41. The transport opens the connection itself: listen polls the service and hands each message to Timon with its sender, place, conversation and files, and the answer comes back through send, then each file the agent showed. It also shows reactions, /stop, the agent's questions as buttons and the places an agent may write to. The package comes with a small chat server to try it with no account.
+
+Permissions: `transports:register`, `connections:read`, `connections:write`, `missions:spawn`, `missions:read`, `questions:answer`, `secrets:read`, `http:outbound`. Read the [related guide](integrations.md).
+
+`timon plugin add ./examples/plugin-messaging-listener` installs this package on the target instance.
+
+From `examples/plugin-messaging-listener/lib/index.js`, line 44 (excerpt):
+
+```js
+  async function handle(context, sink, event) {
+    const from = object(event.sender);
+    const sender = { id: text(from.id), ...(typeof from.name === 'string' ? { name: from.name } : {}) };
+    const where = place(event.place);
+    if (event.kind === 'button') {
+      const [prompt = '', choice = ''] = text(event.value).split(':');
+      const outcome = await sink.answer(prompt, choice, sender.id);
+      if (outcome !== 'accepted') await service(context, '/messages', { place: where.id, text: outcome === 'forbidden' ? 'This choice is not yours to make.' : 'This question is closed.' });
+      return;
+    }
+    const conversationKey = text(event.conversation);
+    if (event.text === '/stop') { await sink.stop(conversationKey, sender.id); return; }
+    const files = Array.isArray(event.files) ? event.files.map(object) : [];
+    const result = await sink.message({
+      externalId: text(event.id), text: typeof event.text === 'string' ? event.text : '', conversationKey, sender, place: where,
+      replyContext: { place: where.id, message: text(event.id) },
+      attachments: files.map((file) => ({ name: text(file.name), data: Buffer.from(text(file.base64, 25_000_000), 'base64') })),
+    });
+    if (result.status === 'claimed') await service(context, '/messages', { place: where.id, text: 'You are now the owner of this connection.' });
+    // `notify` is true at most once a day for one person.
+    if (result.status === 'refused' && result.notify) await service(context, '/messages', { place: where.id, text: 'Your request was passed on.' });
+  }
+
+  /** One long poll after another, until Timon stops it. @param {Context} context @param {Sink} sink */
+  async function poll(context, sink) {
+    for (let cursor = 0; !context.signal.aborted;) {
+      const { events } = await service(context, `/events?after=${cursor}`);
+      sink.status('online');
+      for (const event of Array.isArray(events) ? events.map(object) : []) {
+        try { await handle(context, sink, event); }
+        catch (error) {
+          // A message Timon refuses for good must not come back for ever. Anything else stops the listener, and the cursor with it.
+          if (!(error instanceof Error && 'code' in error && error.code === 'invalid')) throw error;
+        }
+        cursor = Number(event.cursor);
+      }
+    }
+  }
+
+  const transport = `${ctx.id}:local-chat@1`;
+  ctx.transports.register({
+    name: 'local-chat', version: 1, configSchema,
+
+    listen(context, sink) {
+      sink.status('connecting');
+      const done = poll(context, sink).catch((error) => {
+        // Timon opens the listener again, after a growing delay.
+        if (!context.signal.aborted) sink.status('error', error instanceof Error ? error.message : 'The service cannot be reached');
+      });
+      // Resolved once nothing reads the service any more: a second reader would steal its messages.
+      return () => done;
+    },
+
+    // Each file the agent showed comes in a `send` of its own, after the text.
+    sendsAttachments: true,
+    async send(context, reply) {
+      const target = object(reply.replyContext);
+      const file = reply.attachments?.[0];
+      if (file) {
+        // Timon offers a file once: an error here leaves it in Timon, and the person is told.
+        await service(context, '/messages', { place: text(target.place), text: '', key: reply.idempotencyKey, file: { name: file.name, mime: file.mime, base64: Buffer.from(file.data).toString('base64') } });
+        return { done: true, checkpoint: null };
+      }
+      await service(context, '/messages', { place: text(target.place), text: reply.text, key: reply.idempotencyKey });
+      return { done: true, checkpoint: null };
+    },
+```
+
 ## Business events, workflows and messaging {#webhook-bridge}
 
 Source: `examples/plugin-webhook-bridge`. Manifest ID: `webhook-bridge`. Minimum API: **3**.
@@ -3242,6 +3456,90 @@ From `examples/plugin-webhook-bridge/lib/index.js`, line 56 (excerpt):
       // Inbound URLs, credentials and identity fields never select the callback.
       return { externalId: text(message.id), text: text(message.text, 64_000), replyContext: { room: text(message.room) } };
     },
+```
+
+## A contract other plugins implement {#contract-owner}
+
+Source: `examples/plugin-contract-owner`. Manifest ID: `contract-owner-example`. Minimum API: **39**.
+
+API 39. Defines `contract-owner-example:codec@1`, with two operations and the schemas of a request and of a reply, through `ctx.contracts.define`. `GET /implementers` lists the plugins that implement it for the signed-in account, and `POST /call` runs one operation of the one named. A call never falls back to another implementer: it fails with `not_found` when that one is gone, with `unloaded` when it stops during the call. The implementer below is the other half.
+
+Permissions: `contracts:define`. Read the [related guide](contracts.md).
+
+`timon plugin add ./examples/plugin-contract-owner` installs this package on the target instance.
+
+From `examples/plugin-contract-owner/lib/index.js`, line 32 (excerpt):
+
+```js
+export function apply(ctx) {
+  // The full name implementers list in their manifest: `contract-owner-example:codec@1`.
+  const contract = `${ctx.id}:codec@1`
+  ctx.contracts.define({
+    name: 'codec',
+    version: 1,
+    operations: ['encode', 'decode'],
+    requestSchema: textSchema,
+    replySchema: textSchema,
+    timeoutMs: 10_000,
+  })
+
+  const router = ctx.router()
+
+  /** @param {(request: import('express').Request) => Promise<unknown>} handler */
+  const answer = (handler) => async (
+    /** @type {import('express').Request} */ request,
+    /** @type {import('express').Response} */ response,
+  ) => {
+    try {
+      response.json(await handler(request))
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String(error.code) : ''
+      const status = STATUS.get(code)
+      if (!status) throw error
+      response.status(status).json({ error: code })
+    }
+  }
+
+  // Who can be chosen now. The list changes as plugins come and go.
+  router.get('/implementers', answer(async () => ({ implementers: await ctx.contracts.implementers(contract) })))
+
+  // Calls exactly the implementer named. If it is gone the call fails: choosing another one is up to the caller.
+  router.post('/call', answer(async (request) => {
+    const { implementer, operation, text } = request.body ?? {}
+    return ctx.contracts.call(contract, implementer, operation, { text })
+  }))
+}
+```
+
+## A plugin that implements a contract {#contract-implementer}
+
+Source: `examples/plugin-contract-implementer`. Manifest ID: `contract-implementer-example`. Minimum API: **39**.
+
+API 39. Answers the contract of the example above, in base64. The manifest names the contract in `implements` and its owner in `requires`, so the plugin starts once its owner runs; the owner never names it. Install the owner first. Implementing a contract takes a signed plugin, or developer mode for an unsigned one.
+
+Permissions: `contracts:implement`. Read the [related guide](contracts.md).
+
+`timon plugin add ./examples/plugin-contract-implementer` installs this package on the target instance.
+
+From `examples/plugin-contract-implementer/lib/index.js`, line 10 (excerpt):
+
+```js
+const CONTRACT = 'contract-owner-example:codec@1'
+
+/** @param {import('@timon-ai/sdk').PluginContext} ctx */
+export function apply(ctx) {
+  ctx.contracts.implement(CONTRACT, (context, request) => {
+    // The shape `codec@1` promises: the owner's `requestSchema` already passed.
+    const { text } = /** @type {{ text: string }} */ (request)
+    // Longer work passes `context.signal` on: it aborts on a timeout or an unload.
+    switch (context.operation) {
+      case 'encode': return { text: Buffer.from(text, 'utf8').toString('base64') }
+      case 'decode': return { text: Buffer.from(text, 'base64').toString('utf8') }
+      // The owner only learns that the call failed; this message goes to Timon's log.
+      default: throw new Error(`unknown operation ${context.operation}`)
+    }
+  })
+}
 ```
 
 ## Request approval for a declared permission {#permission-request}

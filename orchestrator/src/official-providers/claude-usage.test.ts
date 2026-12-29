@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, statSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { getClaudeUsage, resetClaudeUsageCache } from '../../tests/helpers/claude-provider.js';
+import { getClaudeAccountUsage, getClaudeUsage, resetClaudeUsageCache } from '../../tests/helpers/claude-provider.js';
 import { isUsageNotSignedInError } from '../backends/usage-error.js';
 
 test('refreshes expired CLI credentials and persists rotated tokens', { concurrency: false }, async () => {
@@ -117,6 +117,71 @@ test('shares one upstream usage request between concurrent callers', { concurren
   } finally {
     if (previous === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
     else process.env.CLAUDE_CODE_OAUTH_TOKEN = previous;
+  }
+});
+
+/** The first request hangs like a dead socket until its own signal aborts it, the next ones answer.
+ *  The guard timer keeps the event loop alive (a timeout signal does not) and fails a probe that
+ *  passes no signal. */
+function hangOnceFetch(): { fetchImpl: typeof fetch; signals: unknown[] } {
+  const signals: unknown[] = [];
+  const fetchImpl = (async (_input: string | URL | Request, init?: RequestInit) => {
+    signals.push(init?.signal);
+    if (signals.length > 1) {
+      return Response.json({ five_hour: { utilization: 42, resets_at: null }, seven_day: null, extra_usage: null });
+    }
+    return new Promise<Response>((_resolve, reject) => {
+      const guard = setTimeout(() => reject(new Error('the probe never aborted')), 5_000);
+      init?.signal?.addEventListener('abort', () => {
+        clearTimeout(guard);
+        reject(init.signal!.reason);
+      }, { once: true });
+    });
+  }) as typeof fetch;
+  return { fetchImpl, signals };
+}
+const isUsageTimeout = (error: Error): boolean => {
+  assert.equal(isUsageNotSignedInError(error), false, 'a timeout is not a sign-out');
+  assert.equal(error.message, 'oauth/usage timed out after 0.04 s');
+  return true;
+};
+
+test('a hung usage request times out, frees the shared slot, and the next probe answers', { concurrency: false }, async () => {
+  const previous = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+  process.env.CLAUDE_CODE_OAUTH_TOKEN = 'hung-access';
+  resetClaudeUsageCache();
+  const { fetchImpl, signals } = hangOnceFetch();
+  try {
+    const first = getClaudeUsage({ force: true, fetchImpl, timeoutMs: 40 });
+    const second = getClaudeUsage({ force: true, fetchImpl, timeoutMs: 40 });
+    await Promise.all([assert.rejects(first, isUsageTimeout), assert.rejects(second, isUsageTimeout)]);
+    assert.equal(signals.length, 1, 'both callers waited on the one request');
+    const usage = await getClaudeUsage({ force: true, fetchImpl });
+    assert.equal(usage.windows.five_hour?.utilization, 42);
+    assert.equal(signals.length, 2, 'a new request, not the hung one');
+    assert.ok(signals.every((signal) => signal instanceof AbortSignal));
+  } finally {
+    resetClaudeUsageCache();
+    if (previous === undefined) delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
+    else process.env.CLAUDE_CODE_OAUTH_TOKEN = previous;
+  }
+});
+
+test('an account whose usage request hangs times out the same way', { concurrency: false }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'timon-usage-hung-account-'));
+  writeFileSync(join(dir, '.credentials.json'), JSON.stringify({
+    claudeAiOauth: { accessToken: 'account-access', expiresAt: Date.now() + 3_600_000 },
+  }));
+  resetClaudeUsageCache();
+  const { fetchImpl, signals } = hangOnceFetch();
+  try {
+    await assert.rejects(getClaudeAccountUsage(dir, { force: true, fetchImpl, timeoutMs: 40, platform: 'linux' }), isUsageTimeout);
+    const usage = await getClaudeAccountUsage(dir, { force: true, fetchImpl, platform: 'linux' });
+    assert.equal(usage.windows.five_hour?.utilization, 42);
+    assert.equal(signals.length, 2);
+    assert.ok(signals.every((signal) => signal instanceof AbortSignal));
+  } finally {
+    resetClaudeUsageCache();
   }
 });
 

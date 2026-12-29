@@ -37,8 +37,8 @@ import type { PluginPublic } from '../plugins/public.js';
 /** The minimal kernel, a free guinea pig, and a sold guinea pig (licence lic-6). */
 const CATALOG: readonly ModuleDescriptor[] = [
   { id: '@timon/db', name: './plugins-bundled/db/index.js', tier: 'core' },
-  { id: '@timon/vault', name: './plugins-bundled/vault/index.js', tier: 'opt' },
-  { id: '@timon/dreams', name: './plugins-bundled/gpt-live/index.js', tier: 'opt', inject: ['http'], licensed: true },
+  { id: '@timon/updates', name: '../tests/fixtures/reload-probe.js', tier: 'opt' },
+  { id: '@timon/machines', name: '../tests/fixtures/sold-probe.js', tier: 'opt', licensed: true },
 ];
 
 type Kernel = {
@@ -122,32 +122,32 @@ function moduleActive(id: string): boolean | undefined {
   return capabilitiesPayload().modules.find((m) => m.id === id)?.active;
 }
 
-/** 400 = the route answers (invalid parameter), 404 = the module is gone. */
-function vaultProbe(k: Kernel): Promise<Response> {
-  return fetch(k.url('/api/vault/note'));
+/** 204 = the route answers, 404 = the module is gone. */
+function probe(k: Kernel): Promise<Response> {
+  return fetch(k.url('/api/reload-probe'));
 }
 
 test('turning a bundled module off removes its routes WITHOUT restarting the daemon', async () => {
   await withKernel(async (k) => {
-    assert.equal((await vaultProbe(k)).status, 400, 'vault answers before the switch');
+    assert.equal((await probe(k)).status, 204, 'the module answers before the switch');
 
-    const off = await toggle(k, '@timon/vault', false);
+    const off = await toggle(k, '@timon/updates', false);
     assert.equal(off.status, 200);
 
     // Same process, no boot reread: the tree was recomposed during
     // the request, so the reread that follows already tells the truth.
-    assert.equal(moduleActive('@timon/vault'), false, '/api/capabilities suit l\'arbre');
-    assert.equal((await vaultProbe(k)).status, 404, 'the router shell has gone inert');
+    assert.equal(moduleActive('@timon/updates'), false, '/api/capabilities suit l\'arbre');
+    assert.equal((await probe(k)).status, 404, 'the router shell has gone inert');
 
     const { plugins } = await (await fetch(k.url('/api/plugins'))).json() as { plugins: PluginPublic[] };
-    const vault = plugins.find((p) => p.id === '@timon/vault');
-    assert.equal(vault?.state, 'disabled');
-    assert.equal(vault?.wanted, false, 'the config and the tree say the same thing');
+    const row = plugins.find((p) => p.id === '@timon/updates');
+    assert.equal(row?.state, 'disabled');
+    assert.equal(row?.wanted, false, 'the config and the tree say the same thing');
 
-    const on = await toggle(k, '@timon/vault', true);
+    const on = await toggle(k, '@timon/updates', true);
     assert.equal(on.status, 200);
-    assert.equal(moduleActive('@timon/vault'), true);
-    assert.equal((await vaultProbe(k)).status, 400, 'turning it back on remounts the routes');
+    assert.equal(moduleActive('@timon/updates'), true);
+    assert.equal((await probe(k)).status, 204, 'turning it back on remounts the routes');
   });
 });
 
@@ -168,22 +168,22 @@ test('a write that does not touch `modules` recomposes nothing', async () => {
     // watches the SAME file and publishes on the same write. So we
     // query the reconciler itself.
     const cfg = JSON.parse(readFileSync(CONFIG_FILE, 'utf8')) as Record<string, unknown>;
-    cfg.ui = { hidden: ['nav.brain'], home: 'chat' };
+    cfg.ui = { hidden: ['nav.git'], home: 'chat' };
     writeFileSync(CONFIG_FILE, `${JSON.stringify(cfg, null, 2)}\n`);
 
     assert.deepEqual(await k.reconcile(), [], 'no module switched sides');
     assert.deepEqual(k.changes, []);
-    assert.equal((await vaultProbe(k)).status, 400);
+    assert.equal((await probe(k)).status, 204);
   });
 });
 
 test('an unreadable configuration leaves the last valid tree in place', async () => {
   await withKernel(async (k) => {
-    writeFileSync(CONFIG_FILE, '{ "modules": { "@timon/vault": ');
+    writeFileSync(CONFIG_FILE, '{ "modules": { "@timon/updates": ');
 
     assert.deepEqual(await k.reconcile(), [], 'a half-written file unmounts nothing');
-    assert.equal((await vaultProbe(k)).status, 400, 'vault still runs');
-    assert.equal(moduleActive('@timon/vault'), true);
+    assert.equal((await probe(k)).status, 204, 'the module still runs');
+    assert.equal(moduleActive('@timon/updates'), true);
   });
 });
 
@@ -198,38 +198,38 @@ test('`timon module disable` is hot too: the watcher is enough, without a reques
     // request is made).
     const deadline = Date.now() + 10_000;
     let rewriteAt = 0;
-    while (Date.now() < deadline && (await vaultProbe(k)).status !== 404) {
+    while (Date.now() < deadline && (await probe(k)).status !== 404) {
       if (Date.now() >= rewriteAt) {
-        setModuleEnabled('@timon/vault', false);
+        setModuleEnabled('@timon/updates', false);
         rewriteAt = Date.now() + 1_000;
       }
       await new Promise((r) => setTimeout(r, 100));
     }
-    assert.equal((await vaultProbe(k)).status, 404, 'the config watcher recomposes without going through HTTP');
-    assert.deepEqual(k.changes.at(-1), ['@timon/vault']);
+    assert.equal((await probe(k)).status, 404, 'the config watcher recomposes without going through HTTP');
+    assert.deepEqual(k.changes.at(-1), ['@timon/updates']);
   });
 });
 
 test('installing a licence that covers a sold module turns it back on without a restart (lic-6)', async () => {
   await withKernel(async (k) => {
-    assert.equal(moduleActive('@timon/dreams'), false, 'not covered at boot: no licence installed');
+    assert.equal(moduleActive('@timon/machines'), false, 'not covered at boot: no licence installed');
 
     setLicenseState({
       status: 'valid', reason: null, edition: 'expert',
-      modules: ['@timon/dreams'], plugins: [],
+      modules: ['@timon/machines'], plugins: [],
       expiresAt: null, subscriptionExpiresAt: null, paymentStatus: 'active',
     });
-    assert.deepEqual(await k.reconcile(), ['@timon/dreams'], 'the reconciler rereads licenseState(), not a value frozen at boot');
-    assert.equal(moduleActive('@timon/dreams'), true, 'the installed licence turns the module back on without a restart');
+    assert.deepEqual(await k.reconcile(), ['@timon/machines'], 'the reconciler rereads licenseState(), not a value frozen at boot');
+    assert.equal(moduleActive('@timon/machines'), true, 'the installed licence turns the module back on without a restart');
 
     setLicenseState(RESTRICTED_PAID);
-    assert.deepEqual(await k.reconcile(), ['@timon/dreams'], 'a licence that no longer covers it removes the module just as fast');
-    assert.equal(moduleActive('@timon/dreams'), false);
+    assert.deepEqual(await k.reconcile(), ['@timon/machines'], 'a licence that no longer covers it removes the module just as fast');
+    assert.equal(moduleActive('@timon/machines'), false);
 
     // An expired licence falls back to Free, which grants every module.
     setLicenseState((await import('../license/license.js')).unlicensed('expired'));
-    assert.deepEqual(await k.reconcile(), ['@timon/dreams']);
-    assert.equal(moduleActive('@timon/dreams'), true);
+    assert.deepEqual(await k.reconcile(), ['@timon/machines']);
+    assert.equal(moduleActive('@timon/machines'), true);
   });
 });
 
@@ -242,7 +242,7 @@ test('disposing a reconciler cancels queued changes before loader effects', asyn
   const ctx = { loader: { update: async () => { updates++; } } } as unknown as Context;
   const decisions = planEntries(CATALOG, { config: (await import('../config/load.js')).config(), capabilities: [], licensed: [] });
   const reconciler = createBundledReconciler(ctx, { catalog: CATALOG, capabilities: [], decisions });
-  setModuleEnabled('@timon/vault', false);
+  setModuleEnabled('@timon/updates', false);
   const queued = reconciler.reconcile();
   reconciler.dispose();
   assert.deepEqual(await queued, []);

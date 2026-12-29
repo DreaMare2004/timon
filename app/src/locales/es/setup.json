@@ -183,7 +183,7 @@
     "unsupervisedHint": "Esta máquina no tiene un gestor de servicios, así que nada puede reiniciar el daemon por ti. Puedes continuar: tu configuración se leerá la próxima vez que arranque.",
     "continueAnyway": "Continuar sin reiniciar",
     "doneTitle": "Timon está listo.",
-    "doneDescription": "El daemon se reinició y ahora funciona con tu configuración.",
+    "doneDescription": "El daemon funciona con tu configuración.",
     "open": "Abrir Timon"
   },
   "setupSteps": {
@@ -238,6 +238,23 @@
       "continue": "Continuar",
       "needOne": "Instala Claude, Codex, Grok o Copilot e inicia sesión para continuar.",
       "anyway": "Continuar de todos modos"
-    }
+    },
+    "rows": {
+      "searching": "Buscando…",
+      "installAndSignIn": "Instalar e iniciar sesión",
+      "installedNotFound": "Instalado, pero Timon no encuentra el programa: reinicia Timon o indica su ruta en la página del proveedor.",
+      "signInOutcome": {
+        "terminal": "Escrito en el terminal de Timon: pulsa Intro allí y termina en tu navegador. Timon lo comprueba de nuevo cuando vuelvas.",
+        "copied": "Comando copiado: pégalo en un terminal de este equipo, pulsa Intro y termina en tu navegador. Timon lo comprueba de nuevo cuando vuelvas.",
+        "failed": "Timon no ha podido copiar el comando: ejecútalo tú en un terminal de este equipo."
+      },
+      "signInCommand": "El comando para iniciar sesión:",
+      "installWait": "Instalando: puede tardar unos minutos. Mantén esta página abierta.",
+      "installedReady": "{name} está instalado. No hace falta iniciar sesión.",
+      "pageOpened": "Instálalo desde la página que se acaba de abrir. Timon lo comprueba de nuevo cuando vuelvas.",
+      "notYet": "Timon acaba de comprobarlo: aún no está listo.",
+      "checking": "Comprobando…"
+    },
+    "interrupted": "Timon ha perdido el seguimiento de esta instalación. Inténtalo de nuevo."
   }
 }

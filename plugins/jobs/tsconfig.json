@@ -1,0 +1,15 @@
+{
+  "extends": "../../orchestrator/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "typeRoots": ["../../orchestrator/node_modules/@types"],
+    "types": ["node"],
+    "paths": {
+      "@timon-ai/sdk": ["../../packages/sdk/src/index.ts"],
+      "express": ["../../orchestrator/node_modules/@types/express/index.d.ts"],
+      "zod/mini": ["../../orchestrator/node_modules/zod/mini/index"]
+    }
+  },
+  "include": ["src/index.ts"]
+}

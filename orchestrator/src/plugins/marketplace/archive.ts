@@ -34,8 +34,7 @@ export type ArchiveErrorCode =
 
 /** The message never quotes the URL: a CDN's carries a signed query string. */
 export class ArchiveError extends Error {
-  /** The `error` code of a catalog refusal (401, 403, 503), when its body named one. */
-  constructor(readonly code: ArchiveErrorCode, message: string, readonly refusal?: { status: number; code: string }) {
+  constructor(readonly code: ArchiveErrorCode, message: string) {
     super(message);
     this.name = 'ArchiveError';
   }
@@ -47,26 +46,12 @@ export type ArchiveFetchOptions = {
   fetch?: FetchLike;
   timeoutMs?: number;
   /**
-   * `Authorization` of the FIRST request only, the one to `entry.url`. A
-   * redirect leads to storage, or anywhere else: it is followed without it.
+   * The headers that open an archive reserved to a licence (`licensed.ts`):
+   * the token and the grant. With them a redirect is refused, so they only
+   * ever reach `entry.url`.
    */
-  authorization?: string;
+  licensed?: Record<string, string>;
 };
-
-const REFUSAL_STATUSES = new Set([401, 403, 503]);
-const REFUSAL_BODY_BYTES = 4096;
-
-/** The `{ error }` a catalog answers a refused download with; nothing else of the body is kept. */
-async function readRefusal(res: Response): Promise<{ status: number; code: string } | undefined> {
-  if (!REFUSAL_STATUSES.has(res.status)) return undefined;
-  try {
-    const body: unknown = JSON.parse((await readBounded(res, REFUSAL_BODY_BYTES)).toString('utf8'));
-    const code = (body as { error?: unknown } | null)?.error;
-    return typeof code === 'string' && /^[a-z_]{1,40}$/.test(code) ? { status: res.status, code } : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 function acceptedTarget(url: URL): boolean {
   if (url.username || url.password || url.hostname === '') return false;
@@ -80,7 +65,10 @@ function isRedirect(status: number): boolean {
 }
 
 async function readBounded(res: Response, max: number): Promise<Buffer> {
-  const declared = Number(res.headers.get('content-length') ?? NaN);
+  // A proxy that compresses on the way declares the length of what it sends, a
+  // little more than an archive already compressed: only the bytes read count.
+  const encoded = (res.headers.get('content-encoding') ?? 'identity').trim().toLowerCase() !== 'identity';
+  const declared = encoded ? NaN : Number(res.headers.get('content-length') ?? NaN);
   if (Number.isFinite(declared) && declared > max) {
     await res.body?.cancel().catch(() => undefined);
     throw new ArchiveError('too_large', 'the archive is larger than announced');
@@ -123,7 +111,8 @@ export async function fetchCatalogArchive(entry: Pick<IndexVersion, 'url' | 'siz
         headers: {
           'user-agent': CATALOG_USER_AGENT,
           accept: 'application/octet-stream',
-          ...(hop === 0 && options.authorization ? { authorization: options.authorization } : {}),
+          'accept-encoding': 'identity',
+          ...options.licensed,
         },
         credentials: 'omit',
         cache: 'no-store',
@@ -132,6 +121,7 @@ export async function fetchCatalogArchive(entry: Pick<IndexVersion, 'url' | 'siz
       });
       if (isRedirect(res.status)) {
         await res.body?.cancel().catch(() => undefined);
+        if (options.licensed) throw new ArchiveError('redirect', 'the archive redirected a request made under licence');
         let next: URL;
         try {
           next = new URL(res.headers.get('location') ?? '', target);
@@ -143,9 +133,8 @@ export async function fetchCatalogArchive(entry: Pick<IndexVersion, 'url' | 'siz
         continue;
       }
       if (!res.ok) {
-        const refusal = await readRefusal(res);
         await res.body?.cancel().catch(() => undefined);
-        throw new ArchiveError('http_status', `the archive request answered HTTP ${res.status}`, refusal);
+        throw new ArchiveError('http_status', `the archive request answered HTTP ${res.status}`);
       }
       bytes = await readBounded(res, entry.size);
     }

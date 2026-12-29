@@ -5,6 +5,7 @@ import React from 'react';
 import { register, resetSlotsForTests, slotEntries } from './plugin-host/slots';
 import { UI_LAYOUT_CHILD_SLOTS } from './plugin-host/ui-layout';
 import { mountBundledClients } from '@/plugins-client/mount';
+import { packageClient } from './package-client-test-dom';
 
 // Sources are compiled with the classic JSX runtime, which reads a global `React`.
 (globalThis as { React?: typeof React }).React = React;
@@ -40,16 +41,19 @@ test('a route below an entry with an entry of its own lights that one only', () 
   assert.equal(isNavItemActive('/kanban/other', '/kanban', [], ['/kanban/pipelines']), true);
 });
 
-test('the Pipelines entry, as mounted, comes right after the Kanban and is the one lit on both tabs of its page', () => {
+test('the Pipelines entry, as mounted, comes right after the Kanban and is the one lit on both tabs of its page', async () => {
   resetSlotsForTests();
+  const { JSDOM } = await import('jsdom');
+  const { window } = new JSDOM('');
+  Object.assign(globalThis, { document: window.document });
   register({ slot: 'root', pluginId: '@timon/ui-layout', children: UI_LAYOUT_CHILD_SLOTS }, () => null);
-  mountBundledClients(null);
-  type Props = { href: string; labelKey: string; activeRoutes?: string[]; exceptRoutes?: string[] };
+  const unmount = mountBundledClients(null, [await packageClient('kanban')]);
+  type Props = { href: string; label: string; activeRoutes?: string[]; exceptRoutes?: string[] };
   const entries = slotEntries('nav.item')
-    .filter((e) => e.pluginId === '@timon/kanban')
+    .filter((e) => e.pluginId === 'kanban')
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .map((e) => (e.Component as unknown as () => React.ReactElement<Props>)().props);
-  assert.deepEqual(entries.map((p) => [p.href, p.labelKey]), [['/kanban', 'nav.kanban'], ['/kanban/pipelines', 'nav.pipelines']]);
+  assert.deepEqual(entries.map((p) => [p.href, p.label]), [['/kanban', 'Kanban'], ['/kanban/pipelines', 'Pipelines']]);
   const kanbanOrder = slotEntries('nav.item').find((e) => e.key === '/kanban')!.order!;
   const next = slotEntries('nav.item').filter((e) => (e.order ?? 0) > kanbanOrder).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))[0];
   assert.equal(next?.key, '/kanban/pipelines', 'right after the Kanban');
@@ -62,4 +66,7 @@ test('the Pipelines entry, as mounted, comes right after the Kanban and is the o
   }
   assert.equal(isNavItemActive('/kanban', kanban.href, kanban.activeRoutes, kanban.exceptRoutes), true);
   assert.equal(isNavItemActive('/kanban', pipelines.href, pipelines.activeRoutes, pipelines.exceptRoutes), false);
+  unmount();
+  Reflect.deleteProperty(globalThis, 'document');
+  window.close();
 });

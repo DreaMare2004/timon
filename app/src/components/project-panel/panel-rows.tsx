@@ -60,12 +60,12 @@ type IconActionProps = Omit<ComponentPropsWithoutRef<typeof Button>, 'children' 
 /**
  * The panel's only two colours, as sober as the card's (the maintainer, 03/12/2026: "a
  * Christmas tree, fluorescent yellow everywhere in dark"): everything is
- * neutral, ONE muted amber marks what waits for someone, red only what is
- * broken. The amber is deep in light and dimmed in dark, never the bright one.
+ * neutral, the theme's warning colour marks what waits for someone, red only
+ * what is broken.
  */
-export const ATTENTION_TEXT = 'text-amber-700 dark:text-amber-500/85';
+export const ATTENTION_TEXT = 'text-warning';
 export const BROKEN_TEXT = 'text-red-600 dark:text-red-400/90';
-export const ATTENTION_DOT = 'bg-amber-600 dark:bg-amber-500/85';
+export const ATTENTION_DOT = 'bg-warning';
 
 
 /**

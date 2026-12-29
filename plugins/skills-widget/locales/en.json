@@ -1,0 +1,16 @@
+{
+  "panel": {
+    "empty": "No skills installed. Create one from",
+    "less": "less",
+    "attached": "Attached — click to detach",
+    "attach": "Click to attach to the agent",
+    "native": "Loaded natively by Claude Code agents only, not by other backends such as Codex (not attachable)",
+    "notAttachable": "Not available in missions: import it into Timon from Marketplace → Skills to attach it",
+    "manage": "Manage",
+    "loading": "Loading…"
+  },
+  "widget": {
+    "title": "Agent skills",
+    "description": "The skills of the agent open in the chat, to switch on or off."
+  }
+}

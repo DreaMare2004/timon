@@ -2638,7 +2638,7 @@ const LINGER_OFF_NOTICE = 'lingering is off for your account: your other user se
 /**
  * Lingering keeps the user manager, and so this daemon, alive after logout.
  * `always`, given or recorded: switched on. `session` given with this very
- * install (the onboarding's answer): switched off when it was on, so the
+ * install (an explicit answer): switched off when it was on, so the
  * daemon really stops at logout, and the line says what else that stops. A
  * `session` only read from the file (a later reinstall or upgrade) leaves a
  * lingering turned on since then as found: someone switched it on, and the

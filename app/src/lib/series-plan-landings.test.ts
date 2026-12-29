@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { answerLandings, defaultOverride, pipelineBranchPlans, type LandingPipeline } from './series-plan-landings';
 import type { SeriesPlanLanding } from '../components/series-plan-form';
-import type { PipelineStepView } from '../plugins-client/kanban/pipeline-types';
+import type { PipelineStepView } from '@/lib/kanban/pipeline-types';
 
 const step = (id: string, kind: PipelineStepView['kind'], extra: Partial<PipelineStepView> = {}): PipelineStepView => ({
   id, kind, instructions: '', output: {}, proof: [], on: {}, maxIterations: 3, terminal: false, scope: 'part', createdBy: 'daemon', ...extra,

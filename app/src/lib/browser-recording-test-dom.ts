@@ -1,5 +1,5 @@
 /**
- * Test harness of `@timon/browser-recording`'s client half (TODO #461): a DOM,
+ * Test harness of the browser half of the `browser-recording` package, from the shipped `lib/client.js` (TODO #461): a DOM,
  * a fake daemon behind `fetch`, and the two browser chrome slots painted with
  * a browser state the test drives. Test-only: imported by `*.test.ts` files.
  */
@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import type { BrowserChrome } from '@/components/browser-chrome';
 import type { NativeBrowserStatus } from '@/lib/native-browser';
 import type { BundledClientPlugin } from '@/plugins-client/types';
+import { packageClient } from '@/lib/package-client-test-dom';
 import { waitUntil } from '@/lib/test-wait';
 
 export type FetchCall = { url: string; method: string; body: unknown };
@@ -39,7 +40,7 @@ export async function browserRecordingDom(options: { owner: boolean; plugin?: (b
   const { resetClientPermissionsForTests } = await import('@/lib/plugin-host/plugin-permissions');
   const { resetBrowserRecordingsForTests } = await import('@/lib/browser-recording');
   const { mountBundledClients } = await import('@/plugins-client/mount');
-  const { browserRecordingClient } = await import('@/plugins-client/browser-recording');
+  const browserRecordingClient = await packageClient('browser-recording');
   slots.resetSlotsForTests();
   resetClientPermissionsForTests();
   resetBrowserRecordingsForTests();

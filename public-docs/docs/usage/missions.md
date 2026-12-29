@@ -25,7 +25,9 @@ timon wait MISSION_ID --timeout=120
 
 `timon send` continues the conversation without stopping a turn; to change course during one, see [Writing while the agent works](#writing-while-the-agent-works).
 
-The top bar has a tab for each agent at work: its avatar, with a ring pulsing around it while it works, its state (thinking, needs you, done) and the elapsed time. The cross at the top right hides the tab until the agent's next mission; the pin at the bottom right keeps the tab in the bar even when the agent is idle. On a phone, the tabs have their own bar under the menu bar, which stays at the top of the screen when the menu bar hides as you scroll.
+Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the tabs have their own bar under the menu bar. It stays at the top of the screen when the menu bar hides as you scroll.
+
+If you group tabs by project, the project tab shows **failed** when a mission has failed and no other agent in the project is still working or waiting for you.
 
 To start a blank conversation, click the pen at the top of the missions list, **New conv** on the mission card, or the pen at the right of the strip above the message box. In a project with several agents, it opens the list of the project's agents — its main agent first, each with its role, the agent open already selected: press Enter to start over with it, or pick another agent to open a new mission with that one. An agent alone in its project, or with no project, starts over in one click.
 
@@ -156,9 +158,9 @@ An anonymous request is refused (401), and a mission you cannot read answers 404
 
 The lists name a mission by its title, in this order of precedence:
 
-1. the one you typed (**Rename** in the chat list's right-click menu), which nothing replaces;
-2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does;
-3. the one Timon generates for a conversation you opened, from your first messages only (up to three), at the end of a reply.
+1. the one you typed (**Rename** in the chat list's right-click menu), or the one an agent gave it with the `mission_rename` tool: the most recent applies, and Timon never replaces it;
+2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does. A mission Timon opens to wake an agent is named the same way when the list places it under another mission;
+3. the one Timon generates for a conversation you opened, from your first messages only (up to three), as soon as the agent starts on your message.
 
 Without any, the first line of the message is shown. In the chat's mission list, a title takes up to two lines and ends with an ellipsis beyond; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
 
@@ -179,13 +181,39 @@ A mission shown as "running" is only an open conversation: the agent's process s
 
 A finished mission shows no badge. Next to the badge, a letter icon counts the messages still waiting in the agent's inbox and an arrow icon the requests it received and has not answered yet.
 
-When an agent delegates a mission without a Kanban task, it receives the outcome of the turn. If the turn ends in an error, the return says `failed` even if the session stays open. A later turn in the same session can still succeed.
+When an agent delegates a mission without a Kanban task, it gets one report when the work is ready. If the mission delegates further, it waits for its tasks and follow-ups, child missions and replies to requests. The agent reports after it has handled the last result. If the only tasks left are blocked, it can report the blockage. If the last task is deleted or a request expires, Timon can deliver the report without starting another turn.
+
+When you start a new turn by typing or dictating a message, the answer stays in that conversation. If the mission still owes a report to the agent that sent it, your turn does not replace that report: it leaves once, when nothing is pending any more. If your turn was the last one, the report gives the status without your private exchange. The same goes for work you asked for: when the mission reads the result of a task or a mission it started for you, its answer stays with you, even if it still owed a report. If one turn handles your work and the delegating agent's together, the report leaves without the text. If you redirect an agent during a delegated turn, the agent still reports the result to the agent that sent it. If that agent writes to the mission while it is answering you, it gets a report as well, also without your private exchange.
+
+If the mission puts a task back in the queue, Timon checks who asked for the original work and who asked for the retry. The automatic report includes the answer only if both requests came from the delegating agent. If either is unknown, the report omits the answer.
+
+Closing an idle process or restarting Timon while the mission waits sends no report, and the mission keeps waiting. A crash, a deliberate stop of the mission or an exhausted quota while work is pending reaches the delegating agent at once and counts as the report: results that come in later do not send a second one, unless Timon moves the job to a fallback provider and it goes on there. A turn that fails while work is pending is reported when that work is over. If you stop a turn without stopping the mission, the report never says `completed` for it. A delegated turn cut by a restart of Timon is reported as `failed`.
+
+The mission can also say how the job stands, with the `mission_report` tool or `timon mission report` and a summary of 1,000 characters at most. The delegating agent then receives the outcome, that summary and the command that opens the full report, at the end of the turn, even if you started that turn:
+
+| Outcome | When it reaches the delegating agent |
+|---|---|
+| `done` | Once nothing the mission started is still running. |
+| `blocked` | At the end of the turn, even if other work is still running. |
+| `needs_decision` | At the end of the turn, even if other work is still running. |
+
+If the mission reports twice in a turn, the last outcome counts. A new instruction from the delegating agent cancels an outcome that has not left yet. When that agent replies to a report, for instance to make the decision the mission asked for, its reply is a new instruction too: the mission reports again once it has acted on it. After `blocked` or `needs_decision`, results that come in later lead to a new report, except those of work you asked for, which stay in your conversation. A mission that says nothing keeps the ordinary report, with its last answer.
+
+A delegated mission can also go quiet without telling anyone how the job ended, for instance when your own message opened its last turn after it reported a blockage, or when a request it read is never answered. After 30 minutes with nothing left to wait for, Timon tells the delegating agent once that the job **stopped without a conclusion**. The delay counts across a restart. In the chat, the card of the report shows the outcome.
 
 On the Agents graph, the ring still pulses for an agent at work; a small dot on the node marks the other cases: green for a finished turn, grey for an open mission, red for an interrupted one. Hover the dot for the detail.
 
 The same fields (`liveness`, `interrupted_reason`, `pending_messages`, `open_deliveries`) come back from `GET /api/missions` and `GET /api/missions/:id`, and `timon status` reads them from the mission.
 
 When the mission waits on a permission or a question, `GET /api/missions/:id` and `timon status` also carry `pending_permission`: the tool, when the request was raised, when it is refused automatically (`null` for a conversation, which waits for you), and how many requests wait. The command stays in the chat, on the request itself.
+
+`GET /api/missions/:id`, `timon status` and the `mission_status` tool also say how full the conversation's context window is, so an agent can hand its work over before it runs out of room:
+
+- `context_tokens`: the tokens the conversation held at its last step, cached prompt included. A subagent's own context does not count. `null` before the first answer.
+- `context_window`: the size of the model's context window in tokens, `null` when neither the agent CLI nor Timon's model list gives it.
+- `context_percent`: the share in use, with one decimal (`40.5`), `null` when either figure is missing.
+
+`tokens_in` and `tokens_out` answer another question: what the last finished turn used, a count that may leave the cached prompt out.
 
 A conversation left idle for a long time (an hour by default) has its process closed to free a slot; it stays in the list and keeps its session. Your next message, even one sent while that process is still shutting down, reopens the same mission with its context: the conversation never splits into a second mission on the same session.
 
@@ -285,6 +313,7 @@ timon stop project PROJECT_SLUG
 or **Stop everything** in the right-click menu of an agent's avatar in the chat card. For that agent, or for every agent of the project, Timon:
 
 - terminates the running missions;
+- cancels deferred reports from or to those agents, even if an idle process has already closed;
 - cancels the messages still waiting in their inboxes, and those they sent that were not delivered yet;
 - closes the requests they were answering, or waiting on, without sending an automatic reply;
 - moves their `PENDING` and `IN_PROGRESS` tasks to `BLOCKED`, with the reason "Stopped by …". A project stop also covers the project's tasks assigned to agents from elsewhere;
@@ -436,6 +465,8 @@ Only programs that use the `HTTP_PROXY` / `HTTPS_PROXY` variables go through the
 
 ## The built-in browser
 
+The browser is a plugin that ships with Timon (**Embedded browser**): you can [uninstall it](find-and-install-plugins.md#uninstall-a-plugin) and reinstall it. Without it, its buttons and its settings are gone and agents have no browser tools of their own; browser recording and browser annotations, built on it, stop too. Your profiles, their sign-ins and the saved passwords are kept.
+
 The browser opens in the same window as the terminal. It floats and moves by its title bar, or docks to the **left** or **right** of the app; docked, one more button chooses whether it sits **beside the content** (the chat makes room) or **over it**. Its place is remembered on each device. On a phone it fills the screen.
 
 The address bar accepts an address without `https://` (`google.fr`), and searches the web when you type words instead of an address.
@@ -551,6 +582,8 @@ Chrome remembers its own sign-in, so running it again later is quick. Run it aga
 
 ## Choosing a model
 
+The button below the message box shows the model’s name when the catalogue provides one. Hover over the button to see the exact model identifier.
+
 Every place that lets you choose a model opens the same picker: the model chip of the chat bar, the agent editor's **LLM** tab, a Kanban task (its form and the chip on its card), a series' roles and fallbacks, a workflow's agent node, the fallback model of Auto switch and the conversation-title setting.
 
 - **Left rail**: ★ **Favorites** first, then one button per provider. Each [subscription account](subscription-accounts.md) is a button of its own (hover it for `Anthropic · Perso`), so two plans of the same provider never read the same. An account to sign in again or out of quota carries an amber dot: you can browse its models, not pick them, and the reason is shown above its list.
@@ -608,6 +641,18 @@ The steps show in the panel (summarising, opening the new conversation, compacti
 **Compact onto another model…** opens the model picker: choose the model the conversation continues on, add an optional first message, and **Compact** starts at once. **Switch** in the same window moves the conversation to that model without compacting.
 
 In the conversation, a compaction is one quiet line: the tokens before and after, **Show the summary** for the summary the agent continues from, or **Open the new conversation** after a summary into a new one.
+
+## When the agent waits for your answer
+
+A question, a job plan, a permission or a terminal command that stops the agent shows right above the message box, wherever you are in the conversation. Its place in the thread says that something was asked; click that line to come back to it. Once you have answered, the question and your answer are read there.
+
+- **Fold** it to one line to keep reading. The line shows the question and how many are left. Folding decides nothing, and it stays folded until the agent's turn is over.
+- A long form scrolls inside its own area, and its buttons stay in view.
+- When several cards wait, they come one at a time, oldest first, with the number of those behind.
+
+You do not have to answer a question to go on. Write a message instead, or say it in a voice conversation: it goes to the agent at once, and the form is set aside. The agent is told that you did not answer and what you wrote. The form stays in the thread, marked as set aside.
+
+Only a message from you does this. The report of a delegated mission, a scheduled wake-up or another agent's message leaves the form open. A permission is never set aside by a message: the agent reads it once you have allowed or denied the request.
 
 ## Answering a card after it expired
 

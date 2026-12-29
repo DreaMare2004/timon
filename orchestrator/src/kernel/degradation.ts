@@ -11,3 +11,13 @@ export function degradation(
   if (lost.length === 0) return null;
   return lost.map(([capability, effect]) => `${capability} not found on this host: ${effect}`).join('; ');
 }
+
+/**
+ * `recommends` of the modules that became packages, by plugin id. Here and not
+ * in their manifest: what is refused without git is a rule of the daemon
+ * (`task-git.ts`), which holds whoever serves the board.
+ */
+export const PACKAGE_RECOMMENDS: Readonly<Record<string, Record<string, string>>> = Object.freeze({
+  // Not a `hostCapabilities` of the package: that would switch the board off.
+  kanban: { git: 'code, review and merge tasks of a git project are refused' },
+});

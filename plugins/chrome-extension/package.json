@@ -1,0 +1,37 @@
+{
+  "name": "@timon-ai/plugin-chrome-extension",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
+  },
+  "files": ["lib", "icon.svg", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
+  },
+  "timon": {
+    "id": "chrome-extension",
+    "apiVersion": 38,
+    "categories": ["development"],
+    "kind": ["widget"],
+    "label": "Chrome extension",
+    "description": "Talk to your agents from Chrome and lend them your tabs.",
+    "author": "Timon",
+    "icon": "icon.svg",
+    "permissions": [],
+    "system": ["agents", "chrome", "events", "http", "identity", "kanban", "kit", "missions", "projects", "triggers"],
+    "client": {
+      "slots": ["settings.section", "cockpit.widget"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

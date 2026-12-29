@@ -85,13 +85,13 @@ export function ProviderPage({ requested, onBack, onCanonical, HeaderAction, sec
   );
 }
 
-/** "Providers › <where you are>": the way back to the list, shared by the pages under it. */
-export function Breadcrumb({ name, onBack }: { name: string | null; onBack: () => void }): ReactElement {
+/** Settings detail pages share the same way back to their parent tab. */
+export function Breadcrumb({ root = t('providerPage.root'), name, onBack }: { root?: string; name: string | null; onBack: () => void }): ReactElement {
   return (
     <nav aria-label={t('providerPage.breadcrumb')} className="flex min-w-0 items-center gap-1 text-[13px]">
       <button type="button" onClick={onBack}
         className="rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-        {t('providerPage.root')}
+        {root}
       </button>
       {name ? <>
         <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />

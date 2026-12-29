@@ -10,7 +10,7 @@ import {
   GALLERY_TYPES,
   blockedTone, containedEntries, countByProvenance, coverProxyUrl, filterGallery, groupBySource, iconProxyUrl, kindLabel,
   mediaSlides, splitSettingLabel, stillProxyUrl,
-  provenanceOf, sortForGallery, toCardData, type PluginPublic,
+  provenanceOf, removedPluginWords, sortForGallery, toCardData, type PluginPublic,
 } from './plugin-gallery';
 import { pictoSrc } from './picto';
 import { getLocale, setLocale } from './i18n';
@@ -79,7 +79,7 @@ test('a revoked plugin says Timon revoked it and that its data is kept', () => {
     assert.match(blockedTone(card), /destructive/, 'a revocation reads in red');
     const unsigned = toCardData(plugin({ state: 'skipped', reason: 'skipped:unsigned', error: 'SIGNATURE absent' }));
     assert.equal(unsigned.revoked, false);
-    assert.match(blockedTone(unsigned), /amber/, 'any other refusal stays amber');
+    assert.match(blockedTone(unsigned), /warning/, 'any other refusal stays a warning');
   } finally {
     setLocale(locale);
   }
@@ -113,7 +113,7 @@ test('the gallery order: plugged in, refused, unplugged', () => {
 
 function bundled(patch: Partial<PluginPublic>): PluginPublic {
   return plugin({
-    id: '@timon/vault', pkg: '@timon/vault', version: '', source: 'bundled', tier: 'opt', wanted: 'auto',
+    id: '@timon/updates', pkg: '@timon/updates', version: '', source: 'bundled', tier: 'opt', wanted: 'auto',
     kind: ['widget'], label: null, slots: ['cockpit.widget'], author: 'Timon', signed: null,
     ...patch,
   });
@@ -125,11 +125,11 @@ function bundled(patch: Partial<PluginPublic>): PluginPublic {
  */
 test('the product modules form their own half of the gallery', () => {
   const { bundled: mine, thirdParty } = groupBySource([bundled({}), plugin({})]);
-  assert.deepEqual(mine.map((p) => p.id), ['@timon/vault']);
+  assert.deepEqual(mine.map((p) => p.id), ['@timon/updates']);
   assert.deepEqual(thirdParty.map((p) => p.id), ['acme']);
   const card = toCardData(bundled({}));
-  assert.equal(card.label, 'Vault');
-  assert.match(card.description ?? '', /Obsidian/);
+  assert.equal(card.label, 'Timon updates');
+  assert.match(card.description ?? '', /new version of Timon/);
   assert.equal(card.author, 'Timon');
   assert.deepEqual(card.kinds, ['widget']);
   assert.equal(card.version, null);
@@ -174,10 +174,10 @@ test('a missing host capability explains without taking the toggle away', () => 
 });
 
 test('a bundled module the licence leaves out reads as refused, not as turned on', () => {
-  // Machines enabled in the config, skipped by the daemon: the switch lit on
+  // Dreams enabled in the config, skipped by the daemon: the switch lit on
   // the wish told the user it ran, and nothing on screen said otherwise.
   for (const reason of ['non couvert par la licence', 'not included in this licence']) {
-    const card = toCardData(bundled({ id: '@timon/machines', tier: 'opt', wanted: true, state: 'skipped', reason }));
+    const card = toCardData(bundled({ id: '@timon/dreams', tier: 'opt', wanted: true, state: 'skipped', reason }));
     assert.equal(card.enabled, false);
     assert.equal(card.blockedReason, 'Not included in your licence');
     assert.equal(card.note, null, 'the raw sentence of the daemon is not repeated under it');
@@ -207,7 +207,7 @@ test('the product theme is locked without being core: it carries the palette', (
   const card = toCardData(bundled({ id: '@timon/ui-theme', tier: 'std', state: 'active' }));
   assert.equal(card.locked, true);
   assert.equal(card.note, 'Carries every colour token — switching it off would leave the app with no palette. Change theme in Appearance.');
-  assert.equal(toCardData(bundled({ id: '@timon/vault', tier: 'std', state: 'active' })).locked, false);
+  assert.equal(toCardData(bundled({ id: '@timon/updates', tier: 'std', state: 'active' })).locked, false);
 });
 
 test('the product layout is locked without being core: it is the whole interface', () => {
@@ -224,7 +224,7 @@ test('two families: @timon (by the id scope) and Marketplace', () => {
   // The tier no longer makes a family: a `core` module is an @timon like
   // the others, it only differs by its switch taken away.
   assert.equal(provenanceOf(bundled({ id: '@timon/db', tier: 'core' })), 'timon');
-  assert.equal(provenanceOf(bundled({ id: '@timon/vault', tier: 'opt' })), 'timon');
+  assert.equal(provenanceOf(bundled({ id: '@timon/updates', tier: 'opt' })), 'timon');
   // The signature no longer sorts: an approved third-party package stays in the Marketplace,
   // with a "Verified" badge on its card.
   assert.equal(provenanceOf(plugin({ signed: true })), 'marketplace');
@@ -241,7 +241,7 @@ test('the card badge follows the signature, and only a third party carries one',
 test('gallery filter: provenance, type and search combine', () => {
   const catalog = [
     bundled({ id: '@timon/db', tier: 'core', kind: ['behavior'], label: null }),
-    bundled({ id: '@timon/vault', tier: 'opt', kind: ['widget'] }),
+    bundled({ id: '@timon/updates', tier: 'opt', kind: ['widget'] }),
     plugin({ id: 'acme', signed: true, kind: ['widget'], label: 'Acme' }),
     plugin({ id: 'example-bundle', signed: false, kind: ['bundle'], label: 'Tableau exemple' }),
   ];
@@ -249,7 +249,7 @@ test('gallery filter: provenance, type and search combine', () => {
   assert.equal(filterGallery(catalog, all).length, 4);
   assert.deepEqual(
     filterGallery(catalog, { ...all, provenance: 'timon' }).map((p) => p.id).sort(),
-    ['@timon/db', '@timon/vault'],
+    ['@timon/db', '@timon/updates'],
   );
   assert.deepEqual(
     filterGallery(catalog, { ...all, provenance: 'marketplace' }).map((p) => p.id).sort(),
@@ -257,7 +257,7 @@ test('gallery filter: provenance, type and search combine', () => {
   );
   assert.deepEqual(
     filterGallery(catalog, { ...all, type: 'widget' }).map((p) => p.id).sort(),
-    ['@timon/vault', 'acme'],
+    ['@timon/updates', 'acme'],
   );
   assert.deepEqual(
     filterGallery(catalog, { ...all, query: 'tableau' }).map((p) => p.id),
@@ -296,7 +296,7 @@ test('a built-in reads as ours: flagged on the card, filed under Timon, toggle k
 
 test('iconProxyUrl: a bundled data URL passes, a package picto goes through the proxy, anything else is dropped', () => {
   const data = 'data:image/svg+xml,%3Csvg%3E%3C%2Fsvg%3E';
-  assert.equal(iconProxyUrl('@timon/vault', data), data);
+  assert.equal(iconProxyUrl('@timon/updates', data), data);
   assert.equal(iconProxyUrl('acme', '/plugins/acme/icon?rev=abc'), '/api/ui/plugin-icons/acme?rev=abc');
   assert.equal(iconProxyUrl('acme', 'https://tracker.test/icon.svg'), null);
   assert.equal(iconProxyUrl('acme', 'data:text/html,<script>'), null);
@@ -320,25 +320,12 @@ test('a running module that lost part of itself to the host says so, switch unto
   assert.equal(toCardData(bundled({ id: '@timon/kanban', tier: 'std', wanted: 'auto', state: 'active' })).note, null);
 });
 
-test('the Files card plugin carries the widget badge in the gallery (TODO #356)', async () => {
+test('a card of the chat shipped as a package carries the widget badge in the gallery (TODO #356, #357)', async () => {
   const { KIND_TONE } = await import('../components/plugin-kind-badge');
-  const card = toCardData(plugin({
-    id: '@timon/files-widget', pkg: '@timon/files-widget', source: 'bundled', tier: 'std', signed: null,
-    kind: ['widget'], slots: ['chat.left.widget'], label: null, author: 'Timon',
-  }));
+  const card = toCardData(plugin({ id: 'files-widget', kind: ['widget'], slots: ['chat.left.widget'], label: 'Files', author: 'Timon' }));
   assert.deepEqual(card.kinds, ['widget']);
   assert.ok(KIND_TONE.widget, 'the widget badge has its tone');
   assert.equal(kindLabel('widget'), kindLabel(card.kinds[0]!));
-});
-
-test('the Skills and MCP card plugins carry the widget badge in the gallery (TODO #357)', () => {
-  for (const id of ['@timon/skills-widget', '@timon/mcp-widget']) {
-    const card = toCardData(plugin({
-      id, pkg: id, source: 'bundled', tier: 'std', signed: null,
-      kind: ['widget'], slots: ['chat.right.widget'], label: null, author: 'Timon',
-    }));
-    assert.deepEqual(card.kinds, ['widget'], id);
-  }
 });
 
 test('a dictation plugin\'s card says where its voice goes, from the manifest the daemon read', () => {
@@ -379,4 +366,17 @@ test('a setting label splits into a title and its fine print, never inside brack
     { title: 'Local MCP server (127.0.0.1, one token per agent)', detail: 'Agents need no token' },
   );
   assert.deepEqual(splitSettingLabel('A key, e.g. the default one'), { title: 'A key, e.g. the default one', detail: null });
+});
+
+test('an uninstalled plugin of Timon keeps its name in the reader\'s language, another its own words', () => {
+  const before = getLocale();
+  try {
+    setLocale('fr');
+    const words = removedPluginWords({ id: 'routines', label: 'Routines', description: 'Starts work at set times.' });
+    assert.equal(words.description, toCardData(plugin({ id: 'routines', builtin: true })).description);
+    assert.notEqual(words.description, 'Starts work at set times.');
+    assert.deepEqual(removedPluginWords({ id: 'acme', label: null, description: null }), { name: 'acme', description: null });
+  } finally {
+    setLocale(before);
+  }
 });

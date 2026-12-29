@@ -29,7 +29,7 @@ export function requireEnv(key: string): string {
 export function validateChannelConfig(value: unknown): ChannelConfig {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid channel configuration');
   const cfg = value as Record<string, unknown>;
-  if (!['telegram', 'webhook', 'discord'].includes(String(cfg.type)) || typeof cfg.default_agent !== 'string' || !cfg.default_agent.trim()) throw new Error('invalid channel type or agent');
+  if ((cfg.type !== 'telegram' && cfg.type !== 'webhook') || typeof cfg.default_agent !== 'string' || !cfg.default_agent.trim()) throw new Error('invalid channel type or agent');
   const secret = cfg.type === 'webhook' ? cfg.hmac_secret_env : cfg.bot_token_env;
   if (typeof secret !== 'string' || !/^[A-Z_a-z][A-Z_a-z0-9]*$/.test(secret)) throw new Error('invalid channel secret environment key');
   if (cfg.agent_routing !== undefined && (!cfg.agent_routing || typeof cfg.agent_routing !== 'object' || Array.isArray(cfg.agent_routing) || Object.values(cfg.agent_routing).some(v => typeof v !== 'string' || !v.trim()))) throw new Error('invalid channel routing');

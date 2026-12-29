@@ -105,7 +105,7 @@ async function call(name, args) {
   }
   let body = null;
   try { body = await response.json(); } catch { /* not JSON: the status says enough */ }
-  if (response.status === 404 && !body?.code) throw new Error('The Chrome extension module is disabled on this Timon: no tool can be reached.');
+  if (response.status === 404 && !body?.code) throw new Error('The Chrome extension plugin is off or uninstalled on this Timon: no tool can be reached.');
   if (!response.ok) throw new Error(body?.error || `Chrome request failed (${response.status}).`);
   return Array.isArray(body?.content) ? body.content : [];
 }

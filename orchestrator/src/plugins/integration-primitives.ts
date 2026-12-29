@@ -1,9 +1,17 @@
-import type { PluginIntegrationSchema, PluginJsonValue } from './integration-types.js';
+import type { PluginContractErrorCode, PluginIntegrationSchema, PluginJsonValue } from './integration-types.js';
 
 export class PluginIntegrationError extends Error {
   constructor(readonly code: 'invalid' | 'conflict' | 'unloaded' | 'timeout' | 'aborted', message: string) {
     super(message);
     this.name = 'PluginIntegrationError';
+  }
+}
+
+/** What a contract call throws. The message is the host's own: it never quotes a payload or what a plugin threw. */
+export class PluginContractError extends Error {
+  constructor(readonly code: PluginContractErrorCode, message: string) {
+    super(message);
+    this.name = 'PluginContractError';
   }
 }
 

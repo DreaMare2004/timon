@@ -21,7 +21,7 @@ import type { BackendName } from '@/lib/backends';
  * (or re-reads when another change has happened since). PUTs leave one after
  * the other: two quick stars must not land in the reverse order.
  *
- * `version` and `epoch` follow `use-notification-prefs.ts`: a read that
+ * `version` and `epoch` follow `plugins/notifications/src/use-notification-prefs.ts`: a read that
  * started before a change describes an older list and is dropped; a write
  * queued under the previous account never leaves with the next one's cookie.
  */

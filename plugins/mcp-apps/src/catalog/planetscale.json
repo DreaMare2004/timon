@@ -1,0 +1,64 @@
+{
+  "slug": "planetscale",
+  "name": "PlanetScale",
+  "publisher": "PlanetScale",
+  "category": "data",
+  "tagline": {
+    "en": "Databases, branches, schemas and insights",
+    "fr": "Bases de données, branches, schémas et analyses"
+  },
+  "description": {
+    "en": "Lets your agents explore your PlanetScale databases, branches, schemas and query insights, and run SQL within the access you grant. With write or billing access they can change data and the payment method.",
+    "fr": "Vos agents explorent vos bases PlanetScale, leurs branches, schémas et analyses de requêtes, et exécutent du SQL dans les droits accordés. Avec l’écriture ou la facturation, ils modifient les données et le moyen de paiement."
+  },
+  "examples": {
+    "en": [
+      "Which queries are the slowest in my database?",
+      "Show the schema of the orders table",
+      "What indexes would you suggest for this branch?"
+    ],
+    "fr": [
+      "Quelles requêtes sont les plus lentes dans ma base ?",
+      "Montre le schéma de la table des commandes",
+      "Quels index proposerais-tu pour cette branche ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.pscale.dev/mcp/planetscale",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://planetscale.com",
+    "privacy": "https://planetscale.com/legal/privacy",
+    "terms": "https://planetscale.com/legal/siteterms"
+  },
+  "registry": {
+    "name": "io.github.planetscale/mcp-server",
+    "proof": "documented",
+    "evidence": "https://planetscale.com/docs/mcp-server.md"
+  },
+  "icon": {
+    "monogram": "Ps",
+    "color": "#000000",
+    "logo": {
+      "viewBox": "0 0 24 24",
+      "paths": [
+        {
+          "d": "M0 12C0 5.373 5.373 0 12 0c4.873 0 9.067 2.904 10.947 7.077l-15.87 15.87a11.981 11.981 0 0 1-1.935-1.099L14.99 12H12l-8.485 8.485A11.962 11.962 0 0 1 0 12Zm12.004 12L24 12.004C23.998 18.628 18.628 23.998 12.004 24Z"
+        }
+      ],
+      "source": "https://simpleicons.org/?q=planetscale"
+    }
+  },
+  "palette": [
+    "#000000",
+    "#0B6EC5"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; one dynamic client registration as TIMON accepted (201)"
+  }
+}

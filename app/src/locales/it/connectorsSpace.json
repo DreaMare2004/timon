@@ -72,11 +72,17 @@
       "connectNamed": "Collega {name}",
       "reconnectNamed": "Ricollega {name}"
     },
+    "tabs": {
+      "label": "Viste dei connettori",
+      "discover": "Scopri",
+      "mine": "I miei connettori",
+      "toFix": "{count, plural, one {# da sistemare} other {# da sistemare}}"
+    },
     "home": {
       "title": "I tuoi agenti lavorano nei tuoi strumenti",
       "manage": "Gestisci",
-      "nothing": "Non c’è ancora nulla di collegato. Scegli un servizio qui sotto o aggiungi un tuo server MCP.",
-      "nothingReadOnly": "Non c’è ancora nulla di collegato. Chiedi a un amministratore di collegare un servizio."
+      "known": "Servizi noti",
+      "nothingLeft": "Tutti i connettori ufficiali sono già aggiunti. Puoi ancora aggiungere un tuo server MCP."
     },
     "bento": {
       "label": "A cosa servono i connettori",
@@ -86,6 +92,19 @@
     },
     "connected": {
       "empty": "Non c’è ancora nulla di collegato"
+    },
+    "mine": {
+      "toFix": "Da sistemare",
+      "timon": "In {brand}",
+      "claude": "Da Claude",
+      "claudeHint": "Quello che Claude ha già su questo computer e nel tuo account claude.ai.",
+      "discover": "Scopri i connettori"
+    },
+    "about": {
+      "claude": "Per i tuoi agenti che girano con Claude.",
+      "gmail": "I tuoi agenti lavorano con la posta di questo account.",
+      "calendar": "I tuoi agenti lavorano con il calendario di questo account.",
+      "drive": "I tuoi agenti lavorano con i file di questo account."
     },
     "outcome": {
       "done": "{name} è connesso.",

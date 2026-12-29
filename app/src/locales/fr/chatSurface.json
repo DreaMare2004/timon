@@ -1,6 +1,7 @@
 {
   "chatSurface": {
     "activeState": {
+      "failed": "échec",
       "thinking": "réfléchit",
       "needs_action": "vous attend",
       "done": "terminé",
@@ -37,7 +38,18 @@
     "lateAnswerHint": "Expiré — vous pouvez encore répondre ; votre réponse parviendra à l'agent sous forme de nouveau message",
     "lateAnswerSent": "Réponse envoyée à l'agent dans un nouveau message.",
     "lateAnswerNotified": "La tâche est close : votre réponse n'a pas été envoyée à l'agent, une notification vous a été adressée.",
+    "waitingCard": {
+      "answer": "{agent} attend votre réponse",
+      "decide": "{agent} attend votre décision",
+      "left": "{count, plural, one {# question restante} other {# questions restantes}}",
+      "fold": "Replier",
+      "unfold": "Déplier",
+      "asked": "{agent} vous a posé une question. Répondez-y au-dessus du champ de message.",
+      "askedDecision": "{agent} attend votre décision. Répondez au-dessus du champ de message.",
+      "setAside": "mis de côté : vous avez envoyé un message à la place"
+    },
     "permissionState": {
+      "set_aside": "mis de côté",
       "pending": "en attente",
       "allowed": "autorisé",
       "denied": "refusé",

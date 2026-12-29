@@ -35,6 +35,7 @@ import {
   type SecretRequestView,
 } from '@/lib/secret-requests';
 import { cn } from '@/lib/utils';
+import { CARD_FIELD, cardFrameClass, useDockedCard } from './docked-card';
 
 export const SECRETS_VAULT_MODULE = '@timon/secrets-vault';
 
@@ -137,6 +138,7 @@ function StatePill({ status }: { status: SecretRequestView['status'] }): ReactEl
 /** The product's occupant of `chat.secret`. Takes no props: everything comes from `useSecretRequest()`. */
 export function SecretRequestCard(): ReactElement | null {
   const ctx = useSecretRequest();
+  const docked = useDockedCard();
   const [value, setValue] = useState('');
   const [visible, setVisible] = useState(false);
   if (!ctx) return null;
@@ -155,8 +157,8 @@ export function SecretRequestCard(): ReactElement | null {
   return (
     <div
       className={cn(
-        'flex flex-col gap-2 rounded-xl rounded-tl-sm border bg-card px-3.5 py-3 text-[13px] shadow-elev-1 transition-[border-color,box-shadow] duration-200 dark:bg-surface-2',
-        open ? 'border-[hsl(var(--warning)/0.5)]' : request.status === 'provided' ? 'border-[hsl(var(--success)/0.5)]' : 'border-border',
+        'flex flex-col gap-2',
+        cardFrameClass(docked, open ? 'border-[hsl(var(--warning)/0.5)]' : request.status === 'provided' ? 'border-[hsl(var(--success)/0.5)]' : 'border-border'),
         highlighted && 'ring-2 ring-[hsl(var(--warning))] shadow-[0_0_28px_hsl(var(--warning)/0.55)]',
       )}
       data-secret-request={request.status}
@@ -191,7 +193,7 @@ export function SecretRequestCard(): ReactElement | null {
               aria-label={t('secretRequest.field', { name: request.name })}
               placeholder={t('secretRequest.placeholder')}
               disabled={busy}
-              className="h-8 min-w-0 flex-1 rounded-md border border-input bg-field-page px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
+              className={cn(CARD_FIELD, 'h-8 min-w-0 flex-1 rounded-md px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]')}
               data-secret-field
             />
             <button
@@ -205,12 +207,12 @@ export function SecretRequestCard(): ReactElement | null {
               {visible ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
             </button>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" data-card-actions>
             <Button type="submit" size="sm" className="h-7 gap-1.5" disabled={busy || value.length === 0} data-decision="provide">
               <Check className="size-3" />
               {t('secretRequest.provide')}
             </Button>
-            <Button type="button" size="sm" variant="outline" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void refuse()} data-decision="refuse">
+            <Button type="button" size="sm" variant="flat" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void refuse()} data-decision="refuse">
               <X className="size-3" />
               {t('secretRequest.refuse')}
             </Button>

@@ -17,9 +17,10 @@ const VoiceSphere = dynamic(() => import('./voice-sphere'), { ssr: false });
  *  and the buttons stay readable through it. Dimming it all further would turn
  *  the white of the heart to grey. It never takes a pointer event: the controls
  *  stay clickable underneath. */
-export function VoiceSphereInline({ state, analyser, className }: {
+export function VoiceSphereInline({ state, analyser, sample, className }: {
   state: VoiceSphereState;
   analyser: AnalyserNode | null;
+  sample?: boolean;
   className?: string;
 }) {
   return (
@@ -30,7 +31,7 @@ export function VoiceSphereInline({ state, analyser, className }: {
       )}
       aria-hidden
     >
-      <VoiceSphere state={state} analyser={analyser} />
+      <VoiceSphere state={state} analyser={analyser} sample={sample} />
     </div>
   );
 }

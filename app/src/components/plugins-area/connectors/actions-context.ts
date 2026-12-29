@@ -4,7 +4,7 @@
  */
 import { createContext, useContext, type ReactNode } from 'react';
 import type { AppCardValue } from '@/components/app-card/app-card-context';
-import type { AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import type { AppView } from './catalogue';
 import type { ConnectorEntry } from './source';
 
 /** What the publisher's consent page answered, as the daemon's callback tells it. */

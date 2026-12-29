@@ -10,11 +10,11 @@
  * return ten minutes after having already handled it, in the middle of another
  * conversation.
  *
- * Rule protected here: ONE return per turn. The death that follows a reported turn
+ * Rule protected here: ONE return per job. The death that follows a reported turn
  * stacks nothing; the death of a turn never finished (crash, SIGTERM, kill)
  * does stack, it is the only case where the pilot has everything to learn.
  *
- * `node --test --import tsx src/mission-return.test.ts`
+ * `npm test -- src/mission-return.test.ts`
  */
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +30,8 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-mission-return-test-'
 const { AGENTS_DIR } = await import('./paths.js');
 const { bus } = await import('./bus.js');
 const { dbApi } = await import('./db.js');
-const { enqueueMissionReturn } = await import('./mission-return.js');
+const { enqueueMissionReturn, reconcileMissionReturns, recordTurnInput } = await import('./mission-return.js');
+const { missionWaitingFor, missionWaitReasons, returnVerdict } = await import('./mission-wait.js');
 const { handleMissionTurnComplete, handleTaskBlocked, handleTaskDone } = await import('./wake.js');
 const { sendAgentMessage } = await import('./agent-messages.js');
 
@@ -70,6 +71,175 @@ function report(missionId: string, text: string): void {
     message: { role: 'assistant', content: [{ type: 'text', text }] },
   });
 }
+
+test('waiting reasons distinguish work from idle sessions, settled requests and blocked tasks', () => {
+  assert.deepEqual(missionWaitReasons({
+    tasks: [{ id: 'todo', status: 'PENDING' }, { id: 'busy', status: 'IN_PROGRESS' },
+      { id: 'blocked', status: 'BLOCKED' }, { id: 'done', status: 'DONE' }],
+    children: [
+      { id: 'idle', reported: false, working: false, asking: false, waiting: false },
+      { id: 'active', reported: false, working: true, asking: false, waiting: false },
+      { id: 'nested', reported: false, working: false, asking: false, waiting: true },
+      { id: 'sent', reported: true, working: false, asking: false, waiting: false },
+      { id: 'crashed with a task', reported: true, working: false, asking: false, waiting: true },
+      { id: 'sent, turn open', reported: true, working: true, asking: false, waiting: false },
+      { id: 'sent, answer due', reported: true, working: false, asking: true, waiting: false },
+    ],
+    requests: [{ id: 'answered', answered: true }, { id: 'question', answered: false }],
+    pendingReturns: ['unread'],
+  }), [
+    { kind: 'task', id: 'todo' }, { kind: 'task', id: 'busy' },
+    { kind: 'mission', id: 'active' }, { kind: 'mission', id: 'nested' },
+    { kind: 'mission', id: 'sent, turn open' }, { kind: 'mission', id: 'sent, answer due' },
+    { kind: 'request', id: 'question' }, { kind: 'return', id: 'unread' },
+  ]);
+});
+
+test('a return leaves when it is owed, nothing is awaited and no turn is open', () => {
+  const due = { owed: true, outcome: null, answered: false, inTurn: false, waiting: false, broken: false };
+  assert.equal(returnVerdict(due), 'send');
+  assert.equal(returnVerdict({ ...due, owed: false }), 'none');
+  assert.equal(returnVerdict({ ...due, owed: false, broken: true }), 'none');
+  assert.equal(returnVerdict({ ...due, inTurn: true }), 'hold');
+  assert.equal(returnVerdict({ ...due, waiting: true }), 'hold');
+  assert.equal(returnVerdict({ ...due, waiting: true, broken: true }), 'send');
+  assert.equal(returnVerdict({ ...due, answered: true }), 'none', 'the agent answered its pilot itself');
+  assert.equal(returnVerdict({ ...due, answered: true, waiting: true }), 'hold', 'it answered before the end of the work');
+  for (const outcome of ['done', 'blocked', 'needs_decision'] as const) {
+    const declared = { ...due, owed: false, answered: true, outcome };
+    assert.equal(returnVerdict(declared), 'send', 'a declared outcome needs no debt');
+    assert.equal(returnVerdict({ ...declared, inTurn: true }), 'hold');
+    assert.equal(returnVerdict({ ...declared, waiting: true }), outcome === 'done' ? 'hold' : 'send');
+    assert.equal(returnVerdict({ ...declared, waiting: true, broken: true }), 'send');
+  }
+});
+
+test('follow-ups count through review, merge and doc, until only a blockage remains', () => {
+  const id = delegated();
+  let task = randomUUID();
+  dbApi.createTask(task, 'Code', WORKER, { creatorMissionId: id });
+  for (const type of ['review', 'merge', 'doc'] as const) {
+    dbApi.updateTaskStatus(task, 'DONE');
+    const next = randomUUID();
+    dbApi.createTask(next, type, WORKER, { type, deps: [task], parentTaskId: type === 'doc' ? undefined : task });
+    task = next;
+    assert.deepEqual(missionWaitingFor(id), [{ kind: 'task', id: task }]);
+    handleMissionTurnComplete(id);
+    assert.equal(dbApi.isMissionReturnNotified(id), false);
+  }
+  dbApi.updateTaskStatus(task, 'BLOCKED');
+  report(id, 'Documentation is blocked.');
+  handleMissionTurnComplete(id);
+  assert.deepEqual(returnsOf(id).map((r) => r.final_text), ['Documentation is blocked.']);
+});
+
+test('an idle child can still be waiting on its own work after a reap', () => {
+  const id = delegated();
+  const child = randomUUID();
+  dbApi.createMission(child, 'p.child', 'Check', { channel: 'agent' });
+  dbApi.setMissionLineage(child, { parentMissionId: id, parentAgent: WORKER });
+  assert.deepEqual(missionWaitingFor(id), [{ kind: 'mission', id: child }]);
+  dbApi.insertEvent(child, 'result', { type: 'result', result: 'Done' });
+  assert.deepEqual(missionWaitingFor(id), [], 'a running CLI with a result is idle');
+  const task = randomUUID();
+  dbApi.createTask(task, 'Subtask', WORKER, { creatorMissionId: child });
+  dbApi.finishMission(child, 'terminated', 0, 'killed');
+  assert.equal(enqueueMissionReturn(child, 'terminated', true), false);
+  assert.deepEqual(missionWaitingFor(id), [{ kind: 'mission', id: child }]);
+  dbApi.updateTaskStatus(task, 'DONE');
+  reconcileMissionReturns();
+  const [delivery] = missionWaitingFor(id);
+  assert.equal(delivery?.kind, 'return');
+  dbApi.pickMessage(delivery!.id);
+  assert.deepEqual(missionWaitingFor(id), []);
+});
+
+test('a picked request waits for its own answer and for the turn that reads it', () => {
+  const id = delegated();
+  const peer = randomUUID();
+  dbApi.createMission(peer, 'p.peer', 'Read', { channel: 'agent' });
+  const question = dbApi.enqueueMessage({ id: randomUUID(), fromMission: id, fromAgent: WORKER,
+    toAgent: 'p.peer', kind: 'request', payload: 'Ready?' });
+  dbApi.pickMessage(question.id);
+  const reply = { fromMission: peer, fromAgent: 'p.peer', toMission: id, toAgent: WORKER,
+    kind: 'response' as const, payload: 'Yes' };
+  dbApi.enqueueMessage({ ...reply, id: randomUUID() });
+  assert.deepEqual(missionWaitingFor(id), [{ kind: 'request', id: question.id }]);
+  handleMissionTurnComplete(id);
+  const answer = dbApi.enqueueMessage({ ...reply, id: randomUUID(), inReplyTo: question.id });
+  assert.deepEqual(missionWaitingFor(id), [{ kind: 'return', id: answer.id }]);
+  handleMissionTurnComplete(id);
+  assert.equal(dbApi.isMissionReturnNotified(id), false);
+  dbApi.pickMessage(answer.id);
+  handleMissionTurnComplete(id);
+  assert.equal(returnsOf(id).length, 1);
+});
+
+test('the origin survives tool results and retries, then changes with the next input', () => {
+  const id = delegated();
+  const input = { type: 'user', message: { content: 'Same text' } };
+  dbApi.insertEvent(id, 'user', { ...input, origin: { presentation: {} } });
+  dbApi.insertEvent(id, 'result', { timon_retry: { attempt: 1 } });
+  dbApi.insertEvent(id, 'user', { ...input, origin: { kind: 'system', from: 'orchestrator', turn_retry: 1 } });
+  dbApi.insertEvent(id, 'user', { type: 'user', message: { content: [{ type: 'tool_result' }] } });
+  dbApi.insertEvent(id, 'result', { subtype: 'success' });
+  handleMissionTurnComplete(id);
+  assert.equal(enqueueMissionReturn(id, 'completed'), false);
+  assert.equal(enqueueMissionReturn(id, 'terminated', true), false);
+  assert.equal(dbApi.isMissionReturnNotified(id), false);
+  dbApi.insertEvent(id, 'user', { ...input, origin: { kind: 'agent', from: PILOT } });
+  dbApi.insertEvent(id, 'user', input);
+  dbApi.insertEvent(id, 'result', { subtype: 'success' });
+  handleMissionTurnComplete(id);
+  assert.equal(returnsOf(id).length, 1);
+});
+
+test('the pilot writing during a person turn is owed a return without the private answer', () => {
+  const id = delegated();
+  const old = delegated();
+  dbApi.insertEvent(old, 'result', { subtype: 'success' });
+  const input = { type: 'user', message: { content: 'Check' } };
+  const write = (from: string) => {
+    const origin = { kind: 'agent' as const, from };
+    dbApi.insertEvent(id, 'user', { ...input, origin });
+    recordTurnInput(id, origin);
+  };
+  const end = () => {
+    report(id, 'Private answer.');
+    dbApi.insertEvent(id, 'result', { subtype: 'success' });
+    handleMissionTurnComplete(id);
+    reconcileMissionReturns();
+    assert.equal(enqueueMissionReturn(id, 'failed'), false);
+  };
+  dbApi.insertEvent(id, 'user', input);
+  write('p.peer');
+  end();
+  assert.deepEqual(returnsOf(id), [], 'another agent redirects the person turn, it asks for nothing');
+  dbApi.openMissionTurn(id);
+  dbApi.insertEvent(id, 'user', input);
+  write(PILOT);
+  end();
+  assert.deepEqual(returnsOf(id).map((r) => [r.status, r.final_text]), [['completed', null]]);
+  assert.deepEqual(returnsOf(old), [], 'the sweep skips unmarked history');
+});
+
+for (const status of ['failed', 'terminated'] as const) {
+  test(`a real ${status} exit reports even while waiting`, () => {
+    const id = delegated();
+    dbApi.createTask(randomUUID(), 'Running', WORKER, { creatorMissionId: id });
+    handleMissionTurnComplete(id);
+    assert.equal(enqueueMissionReturn(id, status), true);
+    assert.deepEqual(returnsOf(id).map((r) => r.status), [status]);
+  });
+}
+
+test('a plugin job keeps its existing return even with an outstanding task', () => {
+  const id = delegated();
+  dbApi.setMissionOwner(id, 'plugin:example');
+  dbApi.createTask(randomUUID(), 'Plugin work', WORKER, { creatorMissionId: id });
+  handleMissionTurnComplete(id);
+  assert.equal(returnsOf(id).length, 1);
+});
 
 test('(a) end of turn: the return leaves at once, marker set', () => {
   const id = delegated();

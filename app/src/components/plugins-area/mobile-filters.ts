@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * What the narrow screen's "Filters" sheet offers: the types, then the
- * categories (the origins when the type is Skills). Each option is an address,
- * the one source of what is chosen: following a chosen one takes it off.
+ * What the narrow screen's "Filters" sheet offers: the types, on the views
+ * without their line, then the categories (the origins when the type is
+ * Skills). Each option is an address, the one source of what is chosen:
+ * following a chosen one takes it off.
  */
 import { usePathname, useSearchParams } from 'next/navigation';
 import { t } from '@/lib/i18n';
@@ -48,7 +49,9 @@ export function useMobileFilters(sections: SpaceEntry[], sectionLabel: string): 
   const ownTypes = useClaimed(PLUGINS_TYPES_SLOT);
   if (isItemPage(pathname)) return null;
 
-  const { type, domain, q } = typesShown(pathname, catalogOn)
+  // The product's stand on their own line under the head on these views.
+  const onScreen = typesShown(pathname, catalogOn);
+  const { type, domain, q } = onScreen
     ? browseState(pathname, params)
     : { type: null, domain: null, q: '' };
   const onSkills = spaceOfPath(pathname) === 'skills';
@@ -57,7 +60,7 @@ export function useMobileFilters(sections: SpaceEntry[], sectionLabel: string): 
     if (options.length > 0) groups.push({ id, label, options });
   };
 
-  add('type', t('pluginsArea.types.label'), ownTypes ? [] : types.map((chip) => ({
+  add('type', t('pluginsArea.types.label'), ownTypes || onScreen ? [] : types.map((chip) => ({
     id: chip.id,
     label: chip.label,
     count: chip.count,

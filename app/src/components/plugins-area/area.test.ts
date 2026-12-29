@@ -166,8 +166,10 @@ test('the sidebar: Discover and the catalog only with the marketplace on', () =>
   assert.match(on, /aria-current="page"[^>]*href="\/plugins"/);
   assert.match(on, />Discover</);
   assert.match(on, /href="\/plugins\/category\/other"/);
-  assert.match(on, /href="\/plugins\/modules"/);
   assert.match(on, />Install a file</);
+  for (const href of ['/plugins/modules', '/plugins/skills/import', '/plugins/skills?new=1', '/plugins/connectors?new=1']) {
+    assert.ok(!on.includes(`href="${href}"`), `${href} is reached from its page`);
+  }
   assert.doesNotMatch(on, /category\/monitoring/, 'an empty category is not listed');
   const off = paint(PluginsSidebar, area(false, { canInstall: false }));
   assert.doesNotMatch(off, />Discover</);
@@ -184,6 +186,12 @@ test('installed: grouped, one action per row, a filter from an old address remov
   assert.match(html, /data-plugin-install="update"/);
   assert.doesNotMatch(html, /role="switch"/, 'the row with an update offers the update alone');
   assert.match(html, /aria-label="Remove the filter/);
+});
+
+test('installed: the modules are one link away, with their number, even with nothing installed', () => {
+  assert.match(paint(InstalledScreen, area(true), '/plugins/installed'), /href="\/plugins\/modules"[^>]*>Timon modules<span[^>]*>1</);
+  const bare = paint(InstalledScreen, area(false, { installed: [], views: [] }), '/plugins/installed');
+  assert.match(bare, /href="\/plugins\/modules"[^>]*>Timon modules</);
 });
 
 test('a category with the marketplace off lists what is installed, without catalog filters', () => {

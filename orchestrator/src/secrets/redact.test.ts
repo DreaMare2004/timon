@@ -138,6 +138,17 @@ test('writing a secret invalidates the cache: the new value is masked at once', 
   assert.ok(dbApi.listEvents(missionId)[3].payload.includes('ROTATING-TOKEN-TWO-111'));
 });
 
+test('what a plugin seals for itself is masked too, from the moment it is written until it is deleted', () => {
+  const sealed = (value: string) => seal(JSON.stringify(value), resolveMasterKey(), { secretId: 'plugin_kv:some-plugin', name: '@secrets/token' });
+  assert.equal(redactText('own-secret-value-1'), 'own-secret-value-1', 'the cache is warm');
+  dbApi.pluginKvSet('some-plugin', '@secrets/token', sealed('own-secret-value-1'));
+  assert.equal(redactText('at /own-secret-value-1/me'), 'at /***/me');
+  dbApi.pluginKvSet('some-plugin', '@secrets/token', sealed('own-secret-value-2'));
+  assert.equal(redactText('own-secret-value-2'), '***');
+  dbApi.pluginKvDelete('some-plugin', '@secrets/token');
+  assert.equal(redactText('own-secret-value-2'), 'own-secret-value-2');
+});
+
 test("a task's done_comment and a notification body are masked before storage", () => {
   const id = putSecret('REPORT_TOKEN', 'ghp-REPORTED-0123456789');
   try {

@@ -94,6 +94,11 @@ test('the agent\'s own Chrome window is injected into every mission once a profi
   assert.equal(chrome?.role, 'chrome');
   assert.equal(chrome?.type === 'stdio' && chrome.args[0]?.endsWith('chrome-mcp.mjs'), true);
   assert.equal(chrome?.type === 'stdio' && chrome.env.TIMON_MISSION_ID, 'mission-486', 'the mission\'s own identity, so the daemon knows the agent');
+  const { resetActiveModules, setPackagedStates } = await import('../kernel/module-state.js');
+  setPackagedStates(new Map());
+  try {
+    assert.ok(!(await names(open)).includes('chrome'), 'the plugin that carries the commands to Chrome is off or uninstalled');
+  } finally { resetActiveModules(); }
   assert.ok(!(await names({ ...open, timonMcp: false })).includes('chrome'), 'a backend without Timon\'s servers gets none');
   assert.ok(!(await names(spawn)).includes('chrome'), 'a mission that must read no file gets no browser');
 });

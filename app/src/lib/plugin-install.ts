@@ -76,6 +76,8 @@ export type PluginPreview = {
   provider: { binaries: ProviderBinary[]; osCredentials?: Array<{ service: string; account?: string }>; credentialDirs?: string[] } | null;
   /** `kind: dictation` only: where each engine sends the voice (read through `readDictationDecl`). Absent from older daemons. */
   dictation?: unknown;
+  voice?: unknown;
+  speech?: unknown;
   /** The secrets and hosts the manifest names, where each stands on this daemon (TODO #599). `null`: it names none; absent from older daemons. */
   vault?: PluginVault | null;
   /** `kind: bundle` only: each entry of `contains`, as the daemon could read it (TODO #660). Absent from older daemons. */
@@ -288,6 +290,8 @@ export type BundleChildPreview = {
   provider: PluginPreview['provider'];
   /** Read through `readDictationDecl`. */
   dictation?: unknown;
+  voice?: unknown;
+  speech?: unknown;
   /** npm name of the package gone from this child's id, as `PluginPreview.replaces`. */
   replaces?: string | null;
   /** As `PluginPreview.engineError`: it lands with the bundle but will not load (TODO #794). Absent from older daemons. */

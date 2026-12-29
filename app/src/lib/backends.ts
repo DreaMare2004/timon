@@ -630,11 +630,21 @@ export function offeredPermissionModes<M extends string>(
   return supported ? all.filter((m) => keep.includes(m) || supported.includes(m)) : [...all];
 }
 
+/** A free model of an agent that settles its own permissions: Timon imposes its rules there. Only
+ * explicit free slugs are conclusive in the browser, the declared default standing for an empty one:
+ * the mission's Zen key is deliberately private to the host. */
+export function guardedFreeModel(entry: CatalogBackend | undefined, model: string): boolean {
+  if (!entry?.selfManagedPermissions) return false;
+  const slug = model.trim() || entry.defaultModel || '';
+  return slug === 'opencode/big-pickle' || (slug.startsWith('opencode/') && slug.endsWith('-free'));
+}
+
 /** Does the agent decide its permissions on its own? False while the
  *  catalogue is not loaded and for an unknown backend: a badge is only shown
  *  on an explicit declaration of the profile. */
-export function managesOwnPermissions(cat: BackendCatalog, backend: BackendName): boolean {
-  return cat.backends.find((b) => b.id === backend)?.selfManagedPermissions === true;
+export function managesOwnPermissions(cat: BackendCatalog, backend: BackendName, model?: string): boolean {
+  const entry = cat.backends.find((b) => b.id === backend);
+  return entry?.selfManagedPermissions === true && (model === undefined || !guardedFreeModel(entry, model));
 }
 
 /**
