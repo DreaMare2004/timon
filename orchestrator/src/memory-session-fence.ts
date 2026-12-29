@@ -14,7 +14,9 @@
  * the agent itself for an agent rule, the agents of the project, of the role
  * (across projects or in the rule's project), every agent for a global rule. An
  * agent without a project is told the rules of the project whose task it runs
- * (`projectForMission`), so it counts among the agents of those projects.
+ * (`projectForMission`), so it counts among the agents of those projects. An
+ * attended-only rule never reached an unattended mission, so an agent whose
+ * missions never had a person in them keeps its conversation.
  *
  * Every change of a stored rule goes through the doors below
  * (`reviseMemoryRule`, `supersedeMemoryRule`, `deleteMemoryRuleAndFence`),
@@ -30,7 +32,7 @@ import { dbApi, type MemoryRuleRow } from './db.js';
 import { AGENTS_DIR } from './paths.js';
 import { projectFromCwd } from './task-project.js';
 
-type RuleTarget = Pick<MemoryRuleRow, 'scope' | 'project' | 'agent' | 'role'>;
+type RuleTarget = Pick<MemoryRuleRow, 'scope' | 'project' | 'agent' | 'role'> & Partial<Pick<MemoryRuleRow, 'attended_only'>>;
 /** `shared`: no project of its own, so its missions take their task's. */
 type AgentTarget = { name: string; project: string | null; shared: boolean; role: string | null };
 
@@ -70,7 +72,7 @@ export function agentsReachedByRule(rule: RuleTarget): string[] {
   const agents = installedAgents().filter((a) => reaches(rule, a, taskAgents)).map((a) => a.name);
   // An agent rule naming an agent with no folder (trashed, renamed by hand) still fences that name.
   if (rule.scope === 'agent' && rule.agent && agents.length === 0) agents.push(rule.agent);
-  return agents.sort();
+  return agents.filter((name) => !rule.attended_only || dbApi.agentMayHaveBeenAttended(name)).sort();
 }
 
 /**
@@ -92,6 +94,7 @@ export function ruleEditRevokes(before: MemoryRuleRow, after: MemoryRuleRow): bo
   if (before.text !== after.text) return true;
   if (before.scope !== after.scope || before.project !== after.project
     || before.agent !== after.agent || before.role !== after.role) return true;
+  if (!before.attended_only && after.attended_only) return true;
   return before.status === 'active' && after.status !== 'active';
 }
 

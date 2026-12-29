@@ -339,6 +339,14 @@ function registerRoutes(app) {
       for (const k of ["scope", "project", "agent", "role", "kind", "text", "tier", "status"]) {
         if (k in b) patch[k] = b[k];
       }
+      if ("attended_only" in b) {
+        const refused = "attended_only must be true or false";
+        if (typeof b.attended_only !== "boolean") {
+          res.status(400).json(apiError("memory_rule_refused", refused, { detail: refused }));
+          return;
+        }
+        patch.attended_only = b.attended_only;
+      }
       if ("supersedes" in b) patch.supersedes = b.supersedes == null ? null : Number(b.supersedes);
       const edited = memory.editMemoryRule(id, patch);
       if (!edited) {

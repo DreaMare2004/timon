@@ -195,6 +195,8 @@ export function applyCuration(
       scope: effScope, project, agent: ruleAgent, role, kind: d.kind ?? 'pitfall', text: d.text!,
       source: 'synthesis', tier, status: 'active', support: d.clusterSize ?? 1,
       supersedes: d.action === 'supersede' ? d.targetId ?? null : null,
+      // The curator does not decide who hears a rule: a replacement keeps the restriction of the one it replaces.
+      attended_only: d.action === 'supersede' && d.targetId != null && byId.get(d.targetId)?.attended_only === 1,
     });
     if (tier === 'core') coreActive++;
     if (d.action === 'supersede' && d.targetId != null && byId.has(d.targetId)) {

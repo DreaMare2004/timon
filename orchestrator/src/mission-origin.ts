@@ -36,6 +36,25 @@ const SYSTEM_CHANNELS = [
   'recovery', 'verification', 'verification-loop', 'pipeline', 'librarian', 'doc', 'system', 'workflow',
 ] as const;
 
+const list = (xs: readonly string[]) => xs.map((x) => `'${x}'`).join(', ');
+
+/** The mission's meta names the agent that started it. CASE, not AND: SQLite does not promise to skip json_extract on bad JSON. */
+const parentAgentSql = (m: string) =>
+  `COALESCE(CASE WHEN json_valid(${m}.source_meta) THEN json_extract(${m}.source_meta, '$.parent_agent') END, '') <> ''`;
+
+/**
+ * Whether the origin of the mission `m` may have read `user` at one of its
+ * launches. Wider than the origin it has now: some launchers file the lineage
+ * once the mission runs, after its first prompt was built. So only what is
+ * known before the first launch rules a mission out.
+ */
+export function mayHaveBeenAttendedSql(m: string): string {
+  return `(${m}.user_engaged = 1 OR NOT (
+      COALESCE(${m}.source_channel, '') IN (${list(['routine', 'dispatcher', 'wake', ...SYSTEM_CHANNELS])})
+      OR (COALESCE(${m}.source_channel, '') = 'agent' AND ${parentAgentSql(m)})
+      OR COALESCE(${m}.owner_user_id, '') LIKE '${PLUGIN_JOB_OWNER_PREFIX}%'))`;
+}
+
 /**
  * The rule, as a SQL expression over the mission alias `m` and the alias `t`
  * of its task (LEFT JOINed on `t.id = m.task_id`). Only one form exists so the
@@ -43,9 +62,6 @@ const SYSTEM_CHANNELS = [
  * constants of this module, never input, so they are inlined.
  */
 export function missionOriginSql(m: string, t: string): string {
-  const list = (xs: readonly string[]) => xs.map((x) => `'${x}'`).join(', ');
-  // CASE, not AND: SQLite does not promise to skip json_extract on bad JSON.
-  const parentAgent = `COALESCE(CASE WHEN json_valid(${m}.source_meta) THEN json_extract(${m}.source_meta, '$.parent_agent') END, '') <> ''`;
   return `CASE
       -- Routines are schedule triggers since TODO #216: one bucket for both.
       WHEN ${m}.routine_id IS NOT NULL OR ${m}.source_channel = 'routine'
@@ -58,7 +74,7 @@ export function missionOriginSql(m: string, t: string): string {
       -- wake: an agent's message or return woke this one, never the human.
       -- source_meta.parent_agent: the only lineage of agent rows older than the column.
       WHEN ${m}.source_channel = 'wake' OR ${m}.parent_mission_id IS NOT NULL
-        OR (${m}.source_channel = 'agent' AND ${parentAgent}) THEN 'agent'
+        OR (${m}.source_channel = 'agent' AND ${parentAgentSql(m)}) THEN 'agent'
       WHEN ${m}.source_channel IN (${list(SYSTEM_CHANNELS)}) THEN 'system'
       -- A plugin job (no request, so no account behind it) owns its missions as
       -- plugin:<id>; a plugin serving a person stamps that person instead.
