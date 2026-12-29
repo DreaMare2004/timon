@@ -4901,7 +4901,7 @@ async function switchModelAndSend(
   try {
     // Refused while nothing has moved, like a backend switch.
     const launch = missionLaunchBackend(missionId) ?? backend;
-    if (await backendStillDry(launch, { claimTrial: false }, model)) throw new BackendExhaustedError(launch);
+    if (await backendStillDry(launch, { claimTrial: false }, model)) throw new BackendExhaustedError(launch, model);
     const first = running.get(missionId);
     if (first && !first.backend.persistentProcess && !first.turnActive) await waitForOneShotExit(first);
     // The CLI may have opened a turn of its own during those waits.

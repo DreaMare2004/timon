@@ -157,6 +157,48 @@ test('the quota group that counts is the one of the model the conversation switc
   }
 });
 
+test('a switch refused by the quota group of its model says when that group reopens', async () => {
+  const { forgetQuotaGroups, rememberQuotaGroups } = await import('./backends/quota-groups.js');
+  const { messageDateTime } = await import('./message-dates.js');
+  const { id } = fixture();
+  dbApi.clearBackendCooldown(accountBackend);
+  const app = express();
+  app.use(express.json());
+  registerRoutes(app);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  const refusal = async (body: Record<string, string>): Promise<{ error: string; resetsAt: number | null }> => {
+    const response = await fetch(`http://127.0.0.1:${port}/api/missions/${id}/backend`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const answer = await response.json() as { error: string; resetsAt: number | null };
+    assert.equal(response.status, 429, JSON.stringify(answer));
+    return answer;
+  };
+  const resetsAt = Date.now() + 5 * 3600_000;
+  try {
+    // To another backend, then to another model of the same one with a message to send.
+    for (const target of [{ backend: 'codex', model: 'gpt-5.6-sol' }, { backend: accountBackend, model: 'opus', message: 'Continue.' }]) {
+      rememberQuotaGroups(target.backend, { windows: {}, extra: null, modelGroups: { [target.model]: 'dry-group' } });
+      dbApi.setBackendGroupCooldown(target.backend, 'dry-group', resetsAt, 'weekly', true);
+      const answer = await refusal(target);
+      assert.equal(answer.resetsAt, resetsAt, target.backend);
+      assert.ok(answer.error.includes(`is out of quota until ${messageDateTime(resetsAt)}`), answer.error);
+    }
+    // The whole backend closed as well: whichever reopens last is when the model runs again.
+    dbApi.setBackendCooldown('codex', resetsAt - 3600_000, 'five_hour', true, 'rate_limit');
+    assert.equal((await refusal({ backend: 'codex', model: 'gpt-5.6-sol' })).resetsAt, resetsAt);
+    dbApi.setBackendCooldown('codex', resetsAt + 3600_000, 'five_hour', true, 'rate_limit');
+    assert.equal((await refusal({ backend: 'codex', model: 'gpt-5.6-sol' })).resetsAt, resetsAt + 3600_000);
+  } finally {
+    server.close();
+    forgetQuotaGroups();
+    dbApi.clearBackendCooldown('codex');
+    for (const backend of ['codex', accountBackend]) dbApi.clearBackendGroupCooldowns(backend);
+  }
+});
+
 test('a failed launch restores the original state and permits another switch', async () => {
   const { id } = fixture();
   dbApi.finishMission(id, 'failed', 1, 'rate_limit');

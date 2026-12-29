@@ -532,6 +532,13 @@ export function holdingCooldowns(backend: string | null | undefined, model?: str
   return holding;
 }
 
+/** When a refused `model` may run again (epoch ms, possibly an estimate): the later
+ *  of the exclusions that hold it, its quota group's included. Null when none does. */
+export function refusedUntil(backend: string | null | undefined, model?: string | null): number | null {
+  const holding = holdingCooldowns(backend, model);
+  return holding.length ? Math.max(...holding.map((cooldown) => cooldown.until)) : null;
+}
+
 /** A backend (or account instance) sidelined right now, as `timon health` and the
  *  backend catalogue show it. */
 export type ActiveBackendCooldown = {
