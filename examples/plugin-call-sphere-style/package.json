@@ -14,8 +14,8 @@
     "apiVersion": 43,
     "categories": ["appearance"],
     "kind": "behavior",
-    "label": "Orbit",
-    "description": "Adds a style to the call sphere: you and the agent as two bodies in orbit, each growing with its own voice.",
+    "label": "Ripple",
+    "description": "Adds a style to the call sphere: bright green rings. The agent's voice ripples outwards, yours ripples inwards.",
     "permissions": ["call:sphere"],
     "client": {
       "slots": ["call.sphere.style"],

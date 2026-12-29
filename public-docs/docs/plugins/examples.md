@@ -2841,9 +2841,9 @@ export function apply(ctx) {
 
 Source: `examples/plugin-call-sphere-style`. Manifest ID: `example-call-sphere-style`. Minimum API: **43**.
 
-API 43. Adds Orbit to the styles of Settings › Interface › Voice › Call sphere: the person and the agent as two bodies in orbit, each growing with its own voice. The component reads who is heard and how loud from useCallSphere(), and nothing else about the call. It draws in an animation frame, and under reduced motion it keeps still and only its light changes.
+API 43. A plugin that only adds an orb: Ripple, five green rings, in Settings › Interface › Voice › Call sphere, behind **See more**. The agent's voice ripples outwards from the centre, the person's inwards from the edge. The component reads who is heard and how loud from useCallSphere(), and nothing else about the call. It draws in an animation frame, and under reduced motion it keeps still and only its light changes. Its colours are fixed because it brings its own dark background; the comment beside them gives the theme tokens to use instead.
 
-Permissions: `call:sphere`. Read the [related guide](voice.md).
+Permissions: `call:sphere`. Read the [related guide](call-sphere-style.md).
 
 `timon plugin add ./examples/plugin-call-sphere-style` installs this package on the target instance.
 
@@ -2854,8 +2854,11 @@ import React from 'react'
 import { createTranslator, useCallSphere } from '@timon/ui'
 
 /**
- * A style for the call sphere: the person and the agent as two bodies in orbit,
- * each growing with its own voice.
+ * A style for the call sphere: concentric rings, bright green on a dark disc.
+ *
+ * Each ring follows its neighbour with a delay, so a voice travels as a ripple:
+ * the agent's starts at the centre and goes out, the person's starts at the
+ * edge and comes in.
  *
  * A style is a drawing and nothing else. `useCallSphere()` gives it who is
  * heard (`activity`) and how loud each side is (`levels()`), never what is said
@@ -2869,41 +2872,81 @@ import { createTranslator, useCallSphere } from '@timon/ui'
  * If it throws, Timon draws its default sphere for the rest of the call.
  */
 
-const t = createTranslator({ en: { orbit: 'Orbit' }, fr: { orbit: 'Orbite' } })
+const t = createTranslator({ en: { ripple: 'Ripple' }, fr: { ripple: 'Ondes' } })
 
-const TRACK = 25
-/** Turns per second, by what is going on. */
-const PACE = { hearing: 0.12, listening: 0.05, working: 0.45, speaking: 0.18 }
+const RINGS = 5
+/** Radius of the disc, in a box of 100: the 80% the contract asks for. */
+const DISC = 40
+const INNER = 7
+const GAP = 6.6
+/** How fast a ring catches up with its neighbour, per second. */
+const SPREAD = 14
+/** The idle pulse, by what is going on: turns per second, and how deep it goes. */
+const PULSE = {
+  listening: { pace: 0.25, depth: 0.12 },
+  hearing: { pace: 0.25, depth: 0.08 },
+  speaking: { pace: 0.4, depth: 0.08 },
+  working: { pace: 1.1, depth: 0.45 },
+}
 
-function Orbit() {
+// Fixed colours, which a style may only choose when it brings its own
+// background: on this dark disc the green reads the same in a light theme as in
+// a dark one. To follow the person's theme instead, use its tokens:
+// 'hsl(var(--muted))' for the disc and 'hsl(var(--primary))' for the rings.
+const BACKGROUND = '#03170c'
+const GREEN = '#1dff7a'
+
+/** Each value moves towards the one before it, the first towards `source`. */
+function follow(values, source, step) {
+  let before = source
+  for (let i = 0; i < values.length; i++) {
+    values[i] += (before - values[i]) * step
+    before = values[i]
+  }
+}
+
+function Ripple() {
   const { activity, levels } = useCallSphere()
   const svg = React.useRef(null)
   const now = React.useRef(activity)
   now.current = activity
 
   React.useEffect(() => {
-    const [person, agent] = svg.current.querySelectorAll('[data-body]')
+    const rings = [...svg.current.querySelectorAll('[data-ring]')]
+    const core = svg.current.querySelector('[data-core]')
     const stillness = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const outwards = new Array(RINGS).fill(0)
+    const inwards = new Array(RINGS).fill(0)
     let turn = 0
     let last = null
     let frame = 0
 
-    const place = (body, angle, level) => {
-      body.setAttribute('cx', (Math.cos(angle) * TRACK).toFixed(2))
-      body.setAttribute('cy', (Math.sin(angle) * TRACK).toFixed(2))
-      body.setAttribute('r', (6 + 8 * level).toFixed(2))
-    }
     const draw = (time) => {
       frame = requestAnimationFrame(draw)
+      const dt = Math.min(0.1, (time - (last ?? time)) / 1000)
+      last = time
       const heard = levels()
       const still = stillness.matches
-      if (!still) turn += (PACE[now.current] ?? PACE.listening) * Math.min(0.1, (time - (last ?? time)) / 1000)
-      last = time
-      const angle = turn * 2 * Math.PI
-      place(person, angle + Math.PI, still ? 0 : heard.person)
-      place(agent, angle, still ? 0 : heard.voice)
-      person.style.opacity = still ? 0.5 + 0.5 * heard.person : ''
-      agent.style.opacity = still ? 0.5 + 0.5 * heard.voice : ''
+      const pulse = PULSE[now.current] ?? PULSE.listening
+      const step = 1 - Math.exp(-SPREAD * dt)
+      follow(outwards, heard.voice, step)
+      follow(inwards, heard.person, step)
+      if (!still) turn += pulse.pace * dt
+
+      rings.forEach((ring, i) => {
+        const base = INNER + i * GAP
+        // Reduced motion: every ring keeps its place and only its light answers.
+        const level = still
+          ? Math.max(heard.voice, heard.person)
+          : Math.max(outwards[i], inwards[RINGS - 1 - i])
+        const idle = still ? 0 : pulse.depth * (0.5 + 0.5 * Math.sin(2 * Math.PI * (turn - i / RINGS)))
+        const force = Math.min(1, level + idle)
+        ring.setAttribute('r', (still ? base : base + 2.2 * force).toFixed(2))
+        ring.setAttribute('stroke-width', (still ? 2 : 1.2 + 3.4 * force).toFixed(2))
+        ring.setAttribute('opacity', (0.5 + 0.5 * force).toFixed(3))
+      })
+      core.setAttribute('r', (still ? 3 : 2.4 + 2.6 * heard.voice).toFixed(2))
+      core.setAttribute('opacity', (0.55 + 0.45 * heard.voice).toFixed(3))
     }
     frame = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frame)
@@ -2912,14 +2955,15 @@ function Orbit() {
   const e = React.createElement
   return e('svg', { ref: svg, viewBox: '-50 -50 100 100', width: '100%', height: '100%' },
     // The disc: the mark of the microphone sits on its edge.
-    e('circle', { r: 41, fill: 'hsl(var(--muted))' }),
-    e('circle', { r: 5, fill: 'hsl(var(--primary))', opacity: 0.35 }),
-    e('circle', { 'data-body': 'person', cx: -TRACK, r: 6, fill: 'hsl(var(--foreground))' }),
-    e('circle', { 'data-body': 'agent', cx: TRACK, r: 6, fill: 'hsl(var(--primary))' }))
+    e('circle', { r: DISC, fill: BACKGROUND }),
+    Array.from({ length: RINGS }, (_, i) => e('circle', {
+      key: i, 'data-ring': i, r: INNER + i * GAP, fill: 'none', stroke: GREEN, strokeWidth: 2, opacity: 0.5,
+    })),
+    e('circle', { 'data-core': '', r: 3, fill: GREEN, opacity: 0.55 }))
 }
 
 export function apply(ctx) {
-  return ctx.slots.register({ slot: 'call.sphere.style', key: 'orbit', sphere: { label: t('orbit') } }, Orbit)
+  return ctx.slots.register({ slot: 'call.sphere.style', key: 'ripple', sphere: { label: t('ripple') } }, Ripple)
 }
 ```
 
