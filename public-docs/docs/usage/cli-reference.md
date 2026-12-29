@@ -293,8 +293,12 @@ Pull requests (projects whose jobs land through one, see set-integration):
 Projects (agent roles per project):
   timon project list                           lists configured projects
   timon project roles <slug>                   shows the role→agent mapping
-  timon project set-role <slug> <role> <agent> [--backend NAME] [--model SLUG] [--permission-mode MODE] [--force]
+  timon project set-role <slug> <role> <agent> [--backend NAME] [--model SLUG] [--permission-mode MODE]
+                       [--mcp-servers a,b] [--force]
                                              sets the agent + model/permission for a role;
+                                             --mcp-servers (repeatable or comma-sep) replaces the role's
+                                             MCP servers, --mcp-servers= clears them, without it they are
+                                             kept;
                                              --force pins an agent whose cwd differs from the project's
   timon project get-integration <slug> [--check]
                                              how the project's Kanban jobs land (local merge or pull request);
@@ -1167,8 +1171,11 @@ usage: timon project roles <slug>
 
 ```text
 usage: timon project set-role <slug> <code|review|merge|research|doc|chore> <agent-name>
-       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions] [--force]
+       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]
+       [--mcp-servers a,b] [--force]
        timon project set-role <slug> <role> ""   (to clear)
+       --mcp-servers (repeatable or comma-separated) replaces the role's MCP servers; --mcp-servers=
+       clears them; without it they are kept
        --force pins an agent whose cwd differs from the project's (a shared agent)
 ```
 
