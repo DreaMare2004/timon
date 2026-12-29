@@ -38,10 +38,7 @@ import { tailscaleCliOpts } from '../host/tailscale-cli.js';
 import { parseTailscaleFunnel, parseTailscaleStatus } from '../web-access.js';
 import { classifyServeOutput, manualCommand } from '../tailnet-publish.js';
 import { MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH } from './auth.js';
-import { FUNNEL_HEADER } from './funnel-filter.js';
-
-/** The only port Claude's servers go out to. */
-export const FUNNEL_PORT = 443;
+import { FUNNEL_HEADER, FUNNEL_PORT } from './funnel-filter.js';
 
 /** First Tailscale release that marks a Funnel request (`Tailscale-Funnel-Request`): before it, the filter sees nothing. */
 const MIN_VERSION = [1, 72] as const;

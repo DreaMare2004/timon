@@ -29,7 +29,7 @@ import { z } from 'zod';
 import { apiError } from '../api-error.js';
 import { isPersonAuth, isSessionAuth } from '../users/identity.js';
 import { consentAppOrigin, mcpAddress } from './address.js';
-import { changePublicMcp } from './funnel.js';
+import type { changePublicMcp } from './funnel.js';
 import { MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, REMOTE_MCP_PATH } from './auth.js';
 import {
   exchangeAuthorizationCode, getOAuthClient, issueAuthorizationCode, listOAuthGrants, normalizeScope,
@@ -289,7 +289,8 @@ function requirePerson(req: Request, res: Response): string | null {
 
 const DecisionBody = AuthorizeParams.extend({ approve: z.boolean() });
 
-export function registerOAuthRoutes(app: Router): void {
+/** `publish` is handed in: importing `funnel.ts` here would tie it into this file's import cycle. */
+export function registerOAuthRoutes(app: Router, publish: typeof changePublicMcp): void {
   for (const path of [PROTECTED_RESOURCE_METADATA_PATH, `${PROTECTED_RESOURCE_METADATA_PATH}${MCP_PATH}`,
     `${PROTECTED_RESOURCE_METADATA_PATH}${REMOTE_MCP_PATH}`]) {
     app.get(path, resourceMetadata);
@@ -352,7 +353,7 @@ export function registerOAuthRoutes(app: Router): void {
         res.status(403).json(apiError('superadmin_required', 'only the administrator can publish this machine'));
         return;
       }
-      const result = await changePublicMcp(open);
+      const result = await publish(open);
       res.status(result.ok ? 200 : 409).json(result);
     });
   }

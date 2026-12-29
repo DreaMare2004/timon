@@ -23,6 +23,9 @@ import type { Request, Response } from 'express';
 
 export const FUNNEL_HEADER = 'tailscale-funnel-request';
 
+/** The only port Claude's servers go out to, hence the one Funnel opens (`funnel.ts`). */
+export const FUNNEL_PORT = 443;
+
 /** Exact spellings only: a path the allow-list does not name is refused, never normalised into one it does. */
 const FUNNEL_ALLOWED_PATHS = new RegExp([
   String.raw`^\/mcp\/?$`,

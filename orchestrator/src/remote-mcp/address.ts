@@ -19,7 +19,7 @@ import { hostnameOfHeader } from '../http-host.js';
 import { resolve as resolveSetting } from '../settings.js';
 import { tailscaleReport, type ServeHandler } from '../web-access.js';
 import { MCP_PATH } from './auth.js';
-import { FUNNEL_PORT } from './funnel.js';
+import { FUNNEL_PORT } from './funnel-filter.js';
 
 const LOOPBACK_TARGETS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const DEFAULT_APP_URL = 'http://timon.localhost';
