@@ -3,9 +3,11 @@
  * the three gestures it offers (install, update, grant). Nothing here runs without the person's say-so:
  * `installCua` and `updateCua` refuse unless the caller passes the consent the person gave on the card.
  *
- * Cua's installer is run with `--no-connect` (Timon never lets it wire Cua's MCP server into Claude
- * Code, Codex or Cursor), `--no-test`, and with telemetry off in the environment; telemetry is then
- * switched off again in the driver's own settings, which is what counts. On Windows it also gets
+ * Cua's installer is run with telemetry off in the environment; telemetry is then switched off again in
+ * the driver's own settings, which is what counts. On macOS and Linux install.sh gets `--no-connect`
+ * (Timon never lets it wire Cua's MCP server into Claude Code, Codex or Cursor) and `--no-test`.
+ * install.ps1 has no such switches: it connects no agent and runs no test, and PowerShell refuses to
+ * start it at all when it is given a parameter it does not declare. On Windows it only gets
  * `-NoAutoStart`: install.ps1 otherwise registers a `cua-driver-serve` scheduled task that runs at
  * every logon with the highest privileges, behind a UAC prompt, and Timon never uses that daemon (it
  * starts its own, on its own pipe, see `cuaSocketPath`).
@@ -80,14 +82,15 @@ export function readUpdate(output: string): { available: boolean; latest: string
 
 /**
  * The official installer as a command to run. macOS and Linux pipe install.sh into bash; Windows runs
- * install.ps1 as a script block so its switches can be passed (a plain `irm | iex` cannot take any).
+ * install.ps1 as a script block so its switch can be passed (a plain `irm | iex` cannot take any). Only
+ * parameters install.ps1 declares may be added: an unknown one fails the whole run.
  * The command is fixed text: no value from outside is interpolated.
  */
 export function cuaInstallerCommand(platform: NodeJS.Platform): { command: string; args: string[] } {
   if (platform === 'win32') {
     return {
       command: 'powershell.exe',
-      args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `& ([scriptblock]::Create((irm ${CUA_INSTALL_PS1_URL}))) -NoConnect -NoTest -NoAutoStart`],
+      args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `& ([scriptblock]::Create((irm ${CUA_INSTALL_PS1_URL}))) -NoAutoStart`],
     };
   }
   return {
