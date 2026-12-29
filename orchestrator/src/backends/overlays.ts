@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { dbApi } from '../db.js';
 import { activeProfiles, installedProfiles } from './registry.js';
 import { accountCacheSlugs } from './catalog.js';
+import { discoveredModels } from './model-discovery.js';
 
 export const overlayPatchSchema = z.strictObject({
   models: z.array(preferredModelSchema).max(500).optional(),
@@ -33,10 +34,13 @@ export function saveBackendOverlay(id: string, raw: unknown): void {
   // A model the account's own cache lists is the account's, not an addition by hand: stamped as
   // one, it would outlive the account dropping it (`currentBackends` keeps what `addedAt` marks).
   const account = inputModels ? accountCacheSlugs(id) : null;
+  // Nor is a model the provider's discovery lists: hiding, renaming or reordering it would mark it as new.
+  const discovered = inputModels ? new Set((discoveredModels(id) ?? []).map((model) => model.slug)) : null;
   const models = inputModels?.map((model) => {
     if (model.icon) iconSchema.parse(model.icon);
-    const addedAt = known.get(model.slug)?.addedAt
-      ?? (profile.models.some((entry) => entry.slug === model.slug) || account?.has(model.slug) ? undefined : Date.now());
+    const offered = profile.models.some((entry) => entry.slug === model.slug)
+      || account?.has(model.slug) || discovered?.has(model.slug);
+    const addedAt = known.get(model.slug)?.addedAt ?? (offered ? undefined : Date.now());
     return { ...model, addedAt };
   }) ?? old?.models ?? [];
   if (new Set(models.map((model) => model.slug)).size !== models.length) throw new Error('Duplicate model slug');
