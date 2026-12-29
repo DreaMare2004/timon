@@ -58,6 +58,14 @@ export function targetUrls(connectionUrl: string, profile: string): { root: URL;
   return { root, base };
 }
 
+/** `URL.hostname` keeps the brackets of an IPv6 address; both spellings are listed. */
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+/** The gateway is reached on this machine's own loopback, so Hermes may share its `timon` CLI. */
+export function isLoopback(url: URL): boolean {
+  return LOOPBACK_HOSTS.has(url.hostname);
+}
+
 export function headers(target: GatewayTarget, extra: Record<string, string> = {}): Record<string, string> {
   return {
     authorization: `Bearer ${target.key}`,
