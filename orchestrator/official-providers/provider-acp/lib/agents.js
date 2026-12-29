@@ -94,6 +94,25 @@ function antigravityEnv(unixSocketsDenied) {
 }
 
 /**
+ * opencode 2.x hands each shell command to a daemon of its own, `opencode-pty`, reached over a Unix socket.
+ * When THIS launch's fence refuses Unix sockets (`spawn.unixSocketsDenied`), that daemon can never answer:
+ * on macOS it starts and listens, every connection is refused, and opencode retries for 20 s and more per
+ * command before it runs the command itself (upstream issue #730; 20 s per `POST /api/shell` on 2.6.1).
+ * opencode has no switch for the daemon, but `OPENCODE_PTY_BIN` names its program, and a program that cannot
+ * be started is the one failure it does not retry: it runs the command itself at once. `/dev/null` is never
+ * executable and no mission can put a program there, unlike a missing path in a shared folder.
+ * `OPENCODE_PTY_SOCKET_DIR` would only move the socket, which the fence refuses wherever it is. opencode 1.x
+ * does not read the variable. Windows has no such fence, and its daemon listens on a named pipe.
+ *
+ * @param {NodeJS.Platform} platform
+ * @param {boolean} unixSocketsDenied
+ * @returns {Record<string, string>}
+ */
+export function opencodePtyEnv(platform, unixSocketsDenied) {
+  return platform !== 'win32' && unixSocketsDenied ? { OPENCODE_PTY_BIN: '/dev/null' } : {}; // portability: never on Windows
+}
+
+/**
  * What opencode may do in a daemon one-shot (summary, title, memory pass): it decides its tool uses
  * alone, so the one-shot's refusal of every permission request never reaches it. Everything is
  * denied, then the read-only trio re-allowed: a list of denials let through every tool it did not
@@ -352,8 +371,10 @@ const agents = [
     permissionsByAgent: true,
     // A one-shot reads no file of the project: its MCP servers were started, its `.opencode/` plugins run (TODO #587).
     oneShotEnv: { OPENCODE_DISABLE_PROJECT_CONFIG: '1' },
-    /** @returns {Record<string, string>} */
-    env: (spawn) => (spawn.oneShot ? { OPENCODE_CONFIG_CONTENT: opencodeOneShotConfig(spawn.cfg.cwd ?? process.cwd()) } : {}),
+    env: (spawn) => ({
+      ...opencodePtyEnv(process.platform, spawn.unixSocketsDenied === true),
+      ...(spawn.oneShot ? { OPENCODE_CONFIG_CONTENT: opencodeOneShotConfig(spawn.cfg.cwd ?? process.cwd()) } : {}),
+    }),
     // No `sessionModes`. opencode 1.19.5 announces a `mode` option, `build` and `plan`, which pick one of its
     // agents: switching would leave the agent a one-shot is confined to (a one-shot runs in `plan`), and
     // `build` may not be the person's `default_agent`. It arbitrates its own tool uses all the same.
