@@ -43,11 +43,24 @@ export type StdioBridgeDeps = {
   maxBridges?: () => number;
   /** Whether a mission is over (or unknown): its bridges are given back when the cap is reached. */
   missionOver?: (missionId: string) => boolean;
+  /**
+   * The running bridges reached `SATURATION_WARN_RATIO` of the cap. Called once
+   * per climb: again only after they fell under `SATURATION_REARM_RATIO`.
+   */
+  onNearCap?: (running: number, cap: number) => void;
 };
 
 export const MAX_BRIDGES_PER_MISSION = 8;
 /** The cap when no `maxBridges` is given. */
 export const MAX_BRIDGES = 48;
+/** The share of the cap from which the daemon warns, before any mission loses a server. */
+export const SATURATION_WARN_RATIO = 0.75;
+/**
+ * The share under which the warning may be given again. Lower than the first:
+ * with a single threshold, missions that end and start around it would warn at
+ * every launch.
+ */
+export const SATURATION_REARM_RATIO = 0.6;
 const MAX_RESPAWNS = 3;
 const RESPAWN_WINDOW_MS = 60_000;
 /** A line of stdout past this is no MCP message: the process is stopped. */
@@ -411,8 +424,22 @@ function bridgeKey(missionId: string, serverId: string): string {
 /** Every bridge of this daemon, by (mission, server). */
 export class StdioBridgeManager {
   private readonly bridges = new Map<string, StdioBridge>();
+  /** The near-cap warning was given and the load has not fallen back since. */
+  private nearCapWarned = false;
 
   constructor(private readonly deps: StdioBridgeDeps) {}
+
+  private cap(): number {
+    return Math.max(1, this.deps.maxBridges?.() ?? MAX_BRIDGES);
+  }
+
+  /** Warns once when the bridges that run come close to the cap. */
+  private warnNearCap(): void {
+    const cap = this.cap();
+    if (this.nearCapWarned || this.bridges.size < cap * SATURATION_WARN_RATIO) return;
+    this.nearCapWarned = true;
+    this.deps.onNearCap?.(this.bridges.size, cap);
+  }
 
   get size(): number {
     return this.bridges.size;
@@ -438,7 +465,9 @@ export class StdioBridgeManager {
     }
     const fresh = !bridge;
     if (!bridge) {
-      const cap = Math.max(1, this.deps.maxBridges?.() ?? MAX_BRIDGES);
+      const cap = this.cap();
+      // Read before this bridge is added: the load only climbs through here, so no fall is missed.
+      if (this.bridges.size < cap * SATURATION_REARM_RATIO) this.nearCapWarned = false;
       // A bridge whose mission ended without telling us still counts: give it back before refusing.
       if (this.bridges.size >= cap) this.releaseEnded();
       if (this.bridges.size >= cap) {
@@ -458,6 +487,7 @@ export class StdioBridgeManager {
       if (fresh) bridge.stop();
       return { reason: started.reason };
     }
+    if (fresh) this.warnNearCap();
     return { bridge };
   }
 
