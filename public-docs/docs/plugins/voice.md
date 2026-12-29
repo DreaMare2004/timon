@@ -7,7 +7,7 @@ API 40 defines three browser slots, and API 43 adds a fourth for the look of the
 | `voice` | `voice.engine` (keyed) | `voice:engine` | `voice` of type [VoiceEngine](api-reference/type-aliases/VoiceEngine.md) |
 | `speech` | `speech.engine` (keyed) | `speech:engine` | `speech` of type [SpeechEngine](api-reference/type-aliases/SpeechEngine.md) |
 | `overlay` | `call.bubble` (single) | `call:bubble` | The component reads [CallBubbleContext](api-reference/type-aliases/CallBubbleContext.md) through `useCallBubble()` from `@timon/ui` |
-| any | `call.sphere.style` (keyed) | `call:sphere` | `sphere` of type [CallSphereOptions](api-reference/type-aliases/CallSphereOptions.md) |
+| `behavior`, or the kind of the plugin's other surfaces | `call.sphere.style` (keyed) | `call:sphere` | `sphere` of type [CallSphereOptions](api-reference/type-aliases/CallSphereOptions.md) |
 
 ## Destinations and consent
 
@@ -78,6 +78,10 @@ export function apply(ctx) {
 
 Declare the slot in `client.slots` with the `call:sphere` permission and `apiVersion: 43`; one is refused without the other. `label` is the name in the list, 1 to 80 characters. The key takes up to 40 lowercase letters, digits and hyphens. Timon stores the person's choice under your plugin ID and this key, so keep both from one version to the next. A plugin can register several styles.
 
+No manifest `kind` stands for a sphere style. Use `"kind": "behavior"` for a plugin that only brings styles, as the template does. If your plugin also has a widget, a page or another surface, keep the kind of that surface and add the slot. A `bundle` cannot bring a style, since it has no browser half.
+
+The list shows four styles at first. Timon's own come first and plugin styles after them, so yours is behind **See more** until the person chooses it: the chosen style is always among the four. The whole **Call sphere** section is hidden while another plugin replaces the bubble through `call.bubble`, because that bubble does not draw the sphere. If you cannot find your style, check both.
+
 The component takes no props. `useCallSphere()` returns a [CallSphereContext](api-reference/type-aliases/CallSphereContext.md) and nothing else about the call:
 
 - `activity` is `hearing` while the person talks, `working` while the agent is on a request, `speaking` while the voice talks, and `listening` otherwise.
@@ -85,12 +89,12 @@ The component takes no props. `useCallSphere()` returns a [CallSphereContext](ap
 
 A style gets no turn, no name, no audio and no command. Keep to these rules:
 
-- Fill the box, a square of any size, from the picker's small preview to a sphere the person enlarged. Timon clips what goes past it.
+- Fill the box, a square of any size, from the picker's preview (80 × 80 CSS pixels at the default text size) to a sphere the person enlarged. Timon clips what goes past it.
 - Draw a round figure of about 80% of the box, without a border: the person drags the sphere by its disc, and the microphone mark sits on its edge.
 - Use the theme's colours, such as `hsl(var(--primary))`, so the style works in light and dark.
 - Under `prefers-reduced-motion`, keep the figure still and let only its light answer. `levels()` already rises and falls slowly then.
 
-Timon keeps the clicks and the focus for itself, and hides the drawing from screen readers. The picker plays each style with made-up levels, without opening the microphone.
+Timon keeps the clicks and the focus for itself, and hides the drawing from screen readers. The picker plays a plugin's style with made-up levels, without opening the microphone. Its preview runs the whole time it is on screen, chosen or not, and several can run at once: keep the drawing light.
 
 If the component throws, while rendering or in an animation frame, the default style takes its place. It also does when the plugin is turned off or removed. The person's choice is kept, and the style comes back with the plugin. Template: [`examples/plugin-call-sphere-style`](examples.md#call-sphere-style).
 
