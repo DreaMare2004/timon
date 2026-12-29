@@ -157,7 +157,8 @@ export const tools = [
       'pushes to the expected URL, every commit has the repository\'s identity, no task id or TODO number in a commit ' +
       'message, the title or the body, no ignored file (docs/) in the diff, the repository\'s public tree check passes, ' +
       'and a branch already pushed only moves forward (never forced). Then it pushes the integration branch and opens ' +
-      'the pull request. A sec/ branch (embargo) is always refused. Title and body in English, without attribution. ' +
+      'the pull request. If it is already open, new commits of the branch are pushed to it instead (its title and body ' +
+      'stay), or the call is refused when there are none. A sec/ branch (embargo) is always refused. Title and body in English, without attribution. ' +
       'Needs projects:manage.',
     inputSchema: {
       type: 'object',

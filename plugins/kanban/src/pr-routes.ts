@@ -4,7 +4,9 @@
  * series (`POST /api/series/:id/pull-request[/reconcile]`). The CLI
  * `timon pr open` / `timon pr reconcile` and the MCP tools `pr_open` /
  * `pr_reconcile` call the task route first, then the series route when no task
- * has the id.
+ * has the id. Opening on a job whose pull request is already open pushes the
+ * commits its branch gained since to it, never forced (`updated: true`), and
+ * refuses when there are none.
  *
  * Authentication is required, and `projects:manage`: opening pushes to the
  * remote of a project and writes on its forge with the account its setting
@@ -99,7 +101,7 @@ export function registerPrRoutes(app: Router, deps: PrOpenDeps & SeriesBranchDep
       });
       return;
     }
-    timon.identity.auditRequest(req, 'integration.pr_opened', `${out.repository}#${out.pr.number}`);
+    timon.identity.auditRequest(req, out.updated ? 'integration.pr_updated' : 'integration.pr_opened', `${out.repository}#${out.pr.number}`);
     res.json(out);
   };
   app.post('/api/tasks/:id/pull-request', handler('task'));
