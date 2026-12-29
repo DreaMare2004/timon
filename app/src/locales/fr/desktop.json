@@ -209,6 +209,7 @@
       },
       "bytes": "{copied, number} / {total, number} octets",
       "failure": "La mise à jour n’a pas abouti.",
+      "notUpdatedDetail": "L’installateur s’est terminé sans erreur, mais la version {version} n’a pas été installée : Timon est toujours sur la précédente. Relancez la mise à jour ; si elle échoue encore, redémarrez d’abord l’ordinateur ou lancez vous-même l’installateur de Timon.",
       "stillStarting": "Timon met plus de temps que prévu à démarrer.",
       "stillStartingDetail": "La mise à jour est terminée et vos données sont migrées, mais le service n’a pas encore répondu. Quittez Timon et rouvrez-le dans une minute ; s’il ne répond toujours pas au bout de quelques minutes, lancez le diagnostic de support.",
       "failureDetail": "Le service a pu être remplacé et l’accord enregistré. Si la migration a commencé, les données ont pu être modifiées. Aucun retour arrière automatique des données n’a été effectué. Consultez le message ci-dessous, puis quittez et relancez Timon.",
