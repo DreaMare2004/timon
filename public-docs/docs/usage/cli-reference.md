@@ -322,6 +322,11 @@ Projects (agent roles per project):
                        [--default-pipeline ID]
                                              edits what you pass; an empty value clears workspace, speech, icon, kind
                                              and the default pipeline (new tasks and series start in it)
+  timon project remove <slug> [--agents detach|delete|move] [--to SLUG]
+                                             removes a project, never its working directory; refused while it
+                                             has agents unless --agents says what becomes of them: detach
+                                             (kept, no project), move (to the --to project) or delete
+                                             (identity and memory erased, cannot be undone)
   timon workspace list [--json]                workspaces with their lead agent and projects
   timon project demo                           creates the demo project (a small sample repository)
 
@@ -1185,6 +1190,13 @@ usage: timon project set-role <slug> <code|review|merge|research|doc|chore> <age
 usage: timon project get-integration <slug> [--check]
 ```
 
+### timon project remove slug [--agents detach|delete|move] [--to SLUG]
+
+```text
+usage: timon project remove <slug> [--agents detach|delete|move] [--to SLUG]
+       --to names the project the agents move to: required with --agents move, refused without it
+```
+
 ### timon workspace list [--json]
 
 ```text
@@ -1194,7 +1206,7 @@ usage: timon workspace list [--json]
 ### timon project …
 
 ```text
-usage: timon project <list|roles|set-role|get-integration|set-integration|card-timeout|usage|create|update|demo> …
+usage: timon project <list|roles|set-role|get-integration|set-integration|card-timeout|usage|create|update|remove|demo> …
 ```
 
 ### timon msg send to_agent payload...

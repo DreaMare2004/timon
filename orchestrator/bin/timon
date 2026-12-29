@@ -1133,6 +1133,11 @@ Projects (agent roles per project):
                        [--default-pipeline ID]
                                              edits what you pass; an empty value clears workspace, speech, icon, kind
                                              and the default pipeline (new tasks and series start in it)
+  timon project remove <slug> [--agents detach|delete|move] [--to SLUG]
+                                             removes a project, never its working directory; refused while it
+                                             has agents unless --agents says what becomes of them: detach
+                                             (kept, no project), move (to the --to project) or delete
+                                             (identity and memory erased, cannot be undone)
   timon workspace list [--json]                workspaces with their lead agent and projects
   timon project demo                           creates the demo project (a small sample repository)
 
@@ -4016,6 +4021,32 @@ async function cmdProjectWrite(verb, argv) {
   process.stdout.write(JSON.stringify({ slug, ...j.meta, ...(j.warnings?.length ? { warnings: j.warnings } : {}) }, null, 2) + '\n');
 }
 
+const AGENT_FATES = ['detach', 'delete', 'move'];
+
+/** `project remove`: without --agents, the daemon refuses a project that still has agents and lists them. */
+async function cmdProjectRemove(argv) {
+  const rest = [...argv];
+  // takeFlag reads a flag without a value as absent: a cut-off --agents must not remove the project.
+  const cutOff = ['--agents', '--to'].includes(rest.at(-1));
+  const agents = takeFlag(rest, 'agents');
+  const to = takeFlag(rest, 'to');
+  const slug = rest[0];
+  const badFate = agents !== undefined && !AGENT_FATES.includes(agents);
+  const badTarget = agents === 'move' ? !to : to !== undefined;
+  if (!slug || slug.startsWith('-') || rest.length > 1 || cutOff || badFate || badTarget) {
+    process.stderr.write('usage: timon project remove <slug> [--agents detach|delete|move] [--to SLUG]\n' +
+      '       --to names the project the agents move to: required with --agents move, refused without it\n');
+    process.exit(64);
+  }
+  const qs = new URLSearchParams();
+  if (agents) qs.set('agents', agents);
+  if (to) qs.set('to', to);
+  const j = await http('DELETE', `/api/projects/${encodeURIComponent(slug)}${qs.size ? `?${qs}` : ''}`);
+  process.stdout.write(`project ${slug} removed\n`);
+  const outcome = { detach: 'detached', delete: 'deleted', move: `moved to ${to}` };
+  for (const a of j.agents ?? []) process.stdout.write(`  ${a.name}: ${outcome[a.fate] ?? a.fate}\n`);
+}
+
 async function cmdWorkspace(argv) {
   const [sub, ...rest] = argv;
   if (sub !== 'list') {
@@ -4044,13 +4075,16 @@ async function cmdProject(argv) {
     case 'usage':     return cmdProjectUsage(rest);
     case 'create':
     case 'update':    return cmdProjectWrite(sub, rest);
+    case 'remove':
+    case 'rm':
+    case 'delete':    return cmdProjectRemove(rest);
     case 'demo': {
       const j = await http('POST', '/api/projects/demo', {});
       process.stdout.write(JSON.stringify(j) + '\n');
       return;
     }
     default:
-      process.stderr.write('usage: timon project <list|roles|set-role|get-integration|set-integration|card-timeout|usage|create|update|demo> …\n');
+      process.stderr.write('usage: timon project <list|roles|set-role|get-integration|set-integration|card-timeout|usage|create|update|remove|demo> …\n');
       process.exit(64);
   }
 }
