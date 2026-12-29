@@ -1216,8 +1216,11 @@ Notifications (human center — sidebar canvas):
 
 PROJECT TO DO (a project's idea notebook — nothing here is ever dispatched):
   timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--limit N] [--json]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo add <text...> [--project SLUG] [--notes TEXT]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo update <id> [<text...>] [--project SLUG] [--notes TEXT] [--status open|done]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo done <id> [--undo]        checks / unchecks the idea
   timon project-todo promote <id> --agent NAME [--type TYPE] [--priority N] [--base REF] [--pipeline P]
                                                the idea becomes a PENDING task, and keeps the link to it
@@ -4582,9 +4585,14 @@ async function cmdProjectTodoList(argv) {
   const status = takeFlag(argv, 'status');
   const project = takeFlag(argv, 'project');
   const limit = takeFlag(argv, 'limit');
+  const urgency = takeFlag(argv, 'urgency');
+  const progress = takeFlag(argv, 'progress');
   const qs = [];
   if (status) qs.push(`status=${encodeURIComponent(status)}`);
   if (project) qs.push(`project=${encodeURIComponent(project)}`);
+  // An empty tag is sent too: the daemon refuses it, instead of an unfiltered list.
+  if (urgency !== undefined) qs.push(`urgency=${encodeURIComponent(urgency)}`);
+  if (progress !== undefined) qs.push(`progress=${encodeURIComponent(progress)}`);
   if (limit) qs.push(`limit=${encodeURIComponent(limit)}`);
   const j = await http('GET', `/api/project-todo${qs.length ? '?' + qs.join('&') : ''}`);
   // On stderr: `--json` keeps printing the bare array a script expects.
@@ -4592,7 +4600,7 @@ async function cmdProjectTodoList(argv) {
     if (!j.truncated) return;
     const by = (j.counts && j.counts.byStatus) || {};
     const total = status && status !== 'all' ? by[status] || 0 : (by.open || 0) + (by.done || 0) + (by.promoted || 0);
-    process.stderr.write(`showing ${(j.items || []).length} of ${total} idea(s): narrow with --status / --project, or raise --limit (at most 1000)\n`);
+    process.stderr.write(`showing ${(j.items || []).length} of ${total} idea(s): narrow with --status / --project / --urgency / --progress, or raise --limit (at most 1000)\n`);
   };
   if (argv.includes('--json')) {
     process.stdout.write(JSON.stringify(j.items, null, 2) + '\n');
@@ -4613,14 +4621,21 @@ async function cmdProjectTodoList(argv) {
 async function cmdProjectTodoAdd(argv) {
   const project = takeFlag(argv, 'project');
   const notes = takeFlag(argv, 'notes');
+  const urgency = takeFlag(argv, 'urgency');
+  const progress = takeFlag(argv, 'progress');
   const text = joinRest(argv, 0).trim();
   if (!text) {
-    process.stderr.write('usage: timon project-todo add <text...> [--project SLUG] [--notes TEXT]\n');
+    process.stderr.write(
+      'usage: timon project-todo add <text...> [--project SLUG] [--notes TEXT]\n' +
+      '       [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]\n',
+    );
     process.exit(64);
   }
   const body = { text };
   if (project) body.project = project;
   if (notes) body.notes = notes;
+  if (urgency !== undefined) body.urgency = urgency;
+  if (progress !== undefined) body.progress = progress;
   const j = await http('POST', '/api/project-todo', body);
   process.stdout.write(JSON.stringify(j.item, null, 2) + '\n');
 }
@@ -4630,9 +4645,14 @@ async function cmdProjectTodoUpdate(argv) {
   const project = takeFlag(argv, 'project');
   const notes = takeFlag(argv, 'notes');
   const status = takeFlag(argv, 'status');
+  const urgency = takeFlag(argv, 'urgency');
+  const progress = takeFlag(argv, 'progress');
   const text = takeFlag(argv, 'text') ?? (joinRest(argv, 0).trim() || undefined);
   if (!id) {
-    process.stderr.write('usage: timon project-todo update <id> [<text...>] [--text TEXT] [--project SLUG] [--notes TEXT] [--status open|done]\n');
+    process.stderr.write(
+      'usage: timon project-todo update <id> [<text...>] [--text TEXT] [--project SLUG] [--notes TEXT] [--status open|done]\n' +
+      '       [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]\n',
+    );
     process.exit(64);
   }
   const fields = {};
@@ -4640,6 +4660,8 @@ async function cmdProjectTodoUpdate(argv) {
   if (project !== undefined) fields.project = project;
   if (notes !== undefined) fields.notes = notes;
   if (status !== undefined) fields.status = status;
+  if (urgency !== undefined) fields.urgency = urgency;
+  if (progress !== undefined) fields.progress = progress;
   const j = await http('PATCH', `/api/project-todo/${encodeURIComponent(id)}`, fields);
   process.stdout.write(JSON.stringify(j.item, null, 2) + '\n');
 }

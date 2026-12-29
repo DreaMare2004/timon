@@ -405,8 +405,11 @@ Notifications (human center — sidebar canvas):
 
 PROJECT TO DO (a project's idea notebook — nothing here is ever dispatched):
   timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--limit N] [--json]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo add <text...> [--project SLUG] [--notes TEXT]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo update <id> [<text...>] [--project SLUG] [--notes TEXT] [--status open|done]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo done <id> [--undo]        checks / unchecks the idea
   timon project-todo promote <id> --agent NAME [--type TYPE] [--priority N] [--base REF] [--pipeline P]
                                                the idea becomes a PENDING task, and keeps the link to it
@@ -1325,12 +1328,14 @@ usage: timon trigger <list|create|test|remove|proposals|approve|reject|approve-s
 
 ```text
 usage: timon project-todo add <text...> [--project SLUG] [--notes TEXT]
+       [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
 ```
 
 ### timon project-todo update id [text...] [--text TEXT] [--project SLUG] [--notes TEXT] …
 
 ```text
 usage: timon project-todo update <id> [<text...>] [--text TEXT] [--project SLUG] [--notes TEXT] [--status open|done]
+       [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
 ```
 
 ### timon project-todo done id [--undo]
