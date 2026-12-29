@@ -68,6 +68,7 @@ async function assertRefused(r: Response, status: 401 | 403): Promise<void> {
 const TASK_ROUTES = [
   { name: 'close by id', method: 'POST', path: () => '/api/tasks/close', body: (id: string) => ({ id, outcome: 'done', comment: 'closed' }) },
   { name: 'mark-merged', method: 'POST', path: (id: string) => `/api/tasks/${id}/mark-merged`, body: () => ({ sha: 'abcdef1234567' }) },
+  { name: 'continue', method: 'POST', path: (id: string) => `/api/tasks/${id}/continue`, body: () => ({}) },
   { name: 'merged-sha', method: 'POST', path: (id: string) => `/api/tasks/${id}/merged-sha`, body: () => ({ sha: 'abcdef1234567' }) },
   { name: 'worktree create', method: 'POST', path: (id: string) => `/api/tasks/${id}/worktree`, body: () => ({}) },
   { name: 'worktree dispose', method: 'DELETE', path: (id: string) => `/api/tasks/${id}/worktree`, body: () => undefined },

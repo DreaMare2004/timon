@@ -46,7 +46,7 @@ import { parseTaskCreateBody } from '../kanban/task-create-body.js';
 import { backendRefusal } from '../kanban/task-field-guards.js';
 import { listLinkRows, listQueuedTasks, listScopedTaskHeads, listScopedTasks, listTaskWindow, listTasksCut } from '../kanban/task-list-query.js';
 import { isClosingOnly, parseStrictBody, parseTaskUpdateBody } from '../kanban/task-update-body.js';
-import { parseAttachSeriesBody, parseMarkMergedBody, parseTaskCloseBody, parseTaskRetryBody } from '../kanban/task-write-bodies.js';
+import { parseAttachSeriesBody, parseMarkMergedBody, parseTaskCloseBody, parseTaskContinueBody, parseTaskRetryBody } from '../kanban/task-write-bodies.js';
 import { CORE_FIELDS, patchTodo, publishTodoChanged, todoApi, withLinks, withLinksOne } from '../kanban/todo-api.js';
 import { alreadyPromoted, promoteTodoItem } from '../kanban/todo-promote.js';
 import { moduleActive } from '../kernel/module-state.js';
@@ -89,7 +89,7 @@ import { missionProjectOf } from '../users/mission-shares.js';
 import { isPrivilegedCaller, llmChoiceRefusal, overrideAuthority } from '../users/privileged-overrides.js';
 import { scopedDb } from '../users/scoped-db.js';
 import { boundMethods } from './bound.js';
-import { CAP_WAY_OUT, chainCapHold } from '../verification-loop.js';
+import { CAP_WAY_OUT, chainCapHold, continueCappedChain } from '../verification-loop.js';
 import { sweepBlockedTasksAtBoot } from '../wake.js';
 import { writeOriginFromRequest } from '../write-origin.js';
 
@@ -166,7 +166,7 @@ export function open() {
     // kanban/task-update-body
     isClosingOnly, parseStrictBody, parseTaskUpdateBody,
     // kanban/task-write-bodies
-    parseAttachSeriesBody, parseMarkMergedBody, parseTaskCloseBody, parseTaskRetryBody,
+    parseAttachSeriesBody, parseMarkMergedBody, parseTaskCloseBody, parseTaskContinueBody, parseTaskRetryBody,
     // kanban/todo-api
     CORE_FIELDS, patchTodo, publishTodoChanged, todoApi, withLinks, withLinksOne,
     // kanban/todo-promote
@@ -238,7 +238,7 @@ export function open() {
     // users/scoped-db
     scopedDb,
     // verification-loop
-    CAP_WAY_OUT, chainCapHold,
+    CAP_WAY_OUT, chainCapHold, continueCappedChain,
     // wake
     sweepBlockedTasksAtBoot,
     // write-origin

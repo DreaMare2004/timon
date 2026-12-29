@@ -447,6 +447,16 @@ the tasks that depend on it start. Otherwise, create a new coding task with the
 latest review feedback and point dependent tasks at the new task. The original
 chain keeps its reports and reviews.
 
+To have the coder answer the last review instead, run
+`timon task continue TASK_ID` in a terminal, with the id of any task of the
+chain. Timon creates one repair round on the same branch with the latest
+feedback, and merges only if its new review passes. The tasks that depend on the
+chain stay attached and keep waiting. The limit does not move: if that review
+also requests changes, the chain stops again, and you can continue it once more.
+Running the command twice never starts two rounds. Only a person can continue a
+chain, so Timon refuses the command from an agent. In a custom pipeline, a chain
+stopped by a step's visit budget cannot be continued.
+
 A project can also land its jobs through a pull request instead of a local merge: see [Land a job through a pull request](pull-requests.md).
 
 Git coding tasks use dedicated worktrees. This isolates tracked files, not an external database or a running service. A completed code task can still require downstream integration in a full pipeline.
