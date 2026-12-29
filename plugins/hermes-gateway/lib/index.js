@@ -27,6 +27,10 @@ function targetUrls(connectionUrl, profile) {
   const base = profile === "default" ? root : new URL(`p/${encodeURIComponent(profile)}/`, root);
   return { root, base };
 }
+var LOOPBACK_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+function isLoopback(url) {
+  return LOOPBACK_HOSTS.has(url.hostname);
+}
 function headers(target, extra = {}) {
   return {
     authorization: `Bearer ${target.key}`,
@@ -594,6 +598,13 @@ function approvalChoice(allow, scope, choices) {
 function record4(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
+function runInstructions(target, systemPrompt, missionId) {
+  if (!missionId || !isLoopback(target.root)) return systemPrompt;
+  const line = `Timon mission_id: ${missionId} (this conversation's identifier, for the \`timon\` CLI if this machine has it).`;
+  return systemPrompt ? `${systemPrompt}
+
+${line}` : line;
+}
 function readable(err) {
   if (err instanceof UserFacingError || err instanceof GatewayError || err instanceof GatewayUnreachableError) return err.message;
   return "The Hermes gateway session failed.";
@@ -793,8 +804,9 @@ var HermesDriver = class {
   /** `POST /v1/runs`, retried with the same key. Null when the turn ended here. */
   async admit(turn, text) {
     const target = this.target;
-    const systemPrompt = this.args.spawn.systemPrompt;
-    const body = { input: text, session_id: this.sessionId, ...systemPrompt ? { instructions: systemPrompt } : {} };
+    const { systemPrompt, missionId } = this.args.spawn;
+    const instructions = runInstructions(target, systemPrompt, missionId ?? this.args.launch?.missionId);
+    const body = { input: text, session_id: this.sessionId, ...instructions ? { instructions } : {} };
     const started = Date.now();
     let attempt = 0;
     for (; ; ) {

@@ -32,7 +32,7 @@ import {
   type ApprovalRequest, type HermesEvent, type TurnEnd,
 } from './events.js';
 import {
-  call, GatewayError, GatewayUnreachableError, headers, joinUrl, missingFeatures, send, versionTooOld,
+  call, GatewayError, GatewayUnreachableError, headers, isLoopback, joinUrl, missingFeatures, send, versionTooOld,
   type Fetch, type GatewayTarget,
 } from './gateway.js';
 import { readSse } from './sse.js';
@@ -124,6 +124,17 @@ export function approvalChoice(allow: boolean, scope: 'session' | 'always' | und
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+/**
+ * The run's `instructions`: the agent's prompt and, for a gateway on this
+ * machine, which mission it is answering, so the host's `timon` CLI can name it.
+ * Hermes keeps this text in its transcript: an identifier only, never a token.
+ */
+function runInstructions(target: GatewayTarget, systemPrompt: string, missionId: string | null | undefined): string {
+  if (!missionId || !isLoopback(target.root)) return systemPrompt;
+  const line = `Timon mission_id: ${missionId} (this conversation's identifier, for the \`timon\` CLI if this machine has it).`;
+  return systemPrompt ? `${systemPrompt}\n\n${line}` : line;
 }
 
 /** The message of an error a user may read; anything unexpected stays generic. */
@@ -347,8 +358,9 @@ export class HermesDriver implements SessionDriver {
   /** `POST /v1/runs`, retried with the same key. Null when the turn ended here. */
   private async admit(turn: Turn, text: string): Promise<string | null> {
     const target = this.target!;
-    const systemPrompt = this.args.spawn.systemPrompt;
-    const body = { input: text, session_id: this.sessionId, ...(systemPrompt ? { instructions: systemPrompt } : {}) };
+    const { systemPrompt, missionId } = this.args.spawn;
+    const instructions = runInstructions(target, systemPrompt, missionId ?? this.args.launch?.missionId);
+    const body = { input: text, session_id: this.sessionId, ...(instructions ? { instructions } : {}) };
     const started = Date.now();
     let attempt = 0;
     for (;;) {
