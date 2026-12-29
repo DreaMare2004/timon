@@ -6255,8 +6255,9 @@ export async function reattachRemoteMissions(): Promise<Set<string>> {
 }
 
 /**
- * Boot sweep: fails every mission a previous daemon left `running`, except the
+ * Boot sweep: ends every mission a previous daemon left `running`, except the
  * remote ones this boot reattached (`keep`), and announces each end on the bus.
+ * A mission cut at work fails; one idle between two turns ends without a cause.
  *
  * A mission whose turn was still open also gets a persisted `turn_interrupted`
  * (reason `daemon_restarted`) BEFORE its end is announced (TIM-0119). The bus
@@ -6286,8 +6287,8 @@ export function sweepZombieMissions(keep: ReadonlySet<string> = new Set(), boote
       reason: 'daemon_restarted',
     });
   }
-  for (const { id, reason } of swept) {
-    bus.publish({ kind: 'mission_complete', missionId: id, status: 'failed', exitCode: -1, reason });
+  for (const { id, status, exitCode, reason } of swept) {
+    bus.publish({ kind: 'mission_complete', missionId: id, status, exitCode, reason });
   }
   return swept.map((s) => s.id);
 }
