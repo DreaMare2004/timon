@@ -2447,7 +2447,7 @@ function registerPrRoutes(app, deps = {}) {
       });
       return;
     }
-    timon.identity.auditRequest(req, "integration.pr_opened", `${out.repository}#${out.pr.number}`);
+    timon.identity.auditRequest(req, out.updated ? "integration.pr_updated" : "integration.pr_opened", `${out.repository}#${out.pr.number}`);
     res.json(out);
   };
   app.post("/api/tasks/:id/pull-request", handler("task"));

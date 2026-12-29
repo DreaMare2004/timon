@@ -11,6 +11,9 @@
  * The account, the remote and its push URL come from the project's setting,
  * never from the request: the caller names the job, nothing else.
  *
+ * On a job whose pull request is already open, the same call pushes the
+ * commits its branch gained since forward to it (`updateOpenPullRequest`).
+ *
  * A branch under embargo (`sec/…`) is never pushed from here, whatever its
  * setting says: it lands by hand once the advisory is out.
  */
@@ -42,6 +45,7 @@ import { integrationProject, integrationTaskProject } from './integration-projec
 import { readProjectIntegration, type ProjectIntegration } from './project-integration.js';
 import { issueLines, jobIssueClosings, pullRequestBody } from './issue-closing.js';
 import { plannedForcedPullRequest } from './job-landing-policy.js';
+import { jobTasksUnderWay } from './job-tasks.js';
 import { publicationRefusal } from './publication-approval.js';
 import { notifyIntegrationOutcome } from './wake.js';
 
@@ -90,6 +94,9 @@ export type PrOpenOutcome =
       pr: PullRequestRef;
       /** True when the forge already had this pull request open. */
       existing: boolean;
+      /** True when the job's pull request was already open and this call pushed
+       *  new commits to it; its title and description are left as they are. */
+      updated: boolean;
       branch: string;
       target: string;
       repository: string;
@@ -648,8 +655,59 @@ function resolveTarget(
 }
 
 /**
- * Checks, pushes the job's integration branch and opens its pull request.
- * Nothing reaches the forge before every check passed.
+ * `openPullRequest` on a job whose pull request is already open: pushes the
+ * branch forward when it holds commits the pull request lacks
+ * (`pushIntegrationUpdate`: the opening's checks minus the text, never forced).
+ * A branch with nothing new, or that no longer contains the pull request's
+ * head, is refused and nothing moves.
+ *
+ * Refused while a task of the job still waits or runs, as the landing gesture
+ * is (`integration-land.ts`): its work would be left out. The job's own pull
+ * request task does not count when it is the caller: it runs to publish.
+ */
+async function updateOpenPullRequest(
+  request: PrOpenRequest, { row, chainIds, project }: Resolved, deps: PrOpenDeps,
+): Promise<PrOpenOutcome> {
+  const alreadyOpen = `a pull request is already open for ${row.branch}${row.pr_url ? `: ${row.pr_url}` : ''}`;
+  const unchanged = (why: string): Refusal => refuse(409, 'pr_refused', `${alreadyOpen}; nothing was pushed: ${why}`);
+  if (row.pr_number === null || !row.pr_url) return unchanged('its number or address is not recorded');
+  const resolvedSetting = pullRequestSetting(row, project);
+  if ('refusal' in resolvedSetting) return unchanged(resolvedSetting.refusal);
+
+  const isCaller = (t: TaskRow): boolean =>
+    request.target === 'task' && t.id === request.id && t.type === 'merge' && t.landing === 'pr';
+  const running = jobTasksUnderWay(row).filter((t) => !isCaller(t));
+  if (running.length > 0) {
+    return unchanged(`${running.length} task(s) of the job are still waiting or running, push the branch once they are done`);
+  }
+
+  const out = await pushIntegrationUpdate({ ...row, project }, chainIds, deps);
+  if (!out.ok) {
+    if (out.busy) return refuse(409, 'pr_open_busy', out.reason);
+    if (out.stage === 'precheck') return refuse(409, 'pr_precheck_failed', out.reason, out.checks);
+    if (out.stage === 'push') return refuse(502, 'pr_push_failed', out.reason, out.checks);
+    return unchanged(out.reason);
+  }
+  if (!out.pushed) return unchanged('it already holds every commit of the branch');
+  console.log(`[pr-open] ${row.branch}: new commits pushed to its open pull request #${row.pr_number}`);
+  return {
+    ok: true,
+    pr: { number: row.pr_number, url: row.pr_url },
+    existing: true,
+    updated: true,
+    branch: row.branch,
+    target: row.target,
+    repository: resolvedSetting.repository,
+    head_sha: out.head_sha,
+    checks: out.checks,
+    issues: [],
+  };
+}
+
+/**
+ * Checks, pushes the job's integration branch and opens its pull request, or
+ * pushes the branch forward to the one already open. Nothing reaches the forge
+ * before every check passed.
  */
 export async function openPullRequest(request: PrOpenRequest, deps: PrOpenDeps = {}): Promise<PrOpenOutcome> {
   const resolved = resolveTarget(request.target, request.id, deps.agentCwd ?? defaultAgentCwd);
@@ -660,9 +718,7 @@ export async function openPullRequest(request: PrOpenRequest, deps: PrOpenDeps =
   if (row.branch.startsWith('sec/') || row.mode === 'branch') {
     return refuse(409, 'pr_refused', `${row.branch} is under embargo or lands by hand: Timon never pushes it`);
   }
-  if (row.state === 'open') {
-    return refuse(409, 'pr_refused', `a pull request is already open for ${row.branch}${row.pr_url ? `: ${row.pr_url}` : ''}`);
-  }
+  if (row.state === 'open') return updateOpenPullRequest(request, resolved, deps);
   const reopening = row.state === 'closed' && request.reopen === true;
   if (row.state !== 'branch' && !reopening) {
     return refuse(409, 'pr_refused', `the pull request of ${row.branch} is already ${row.state}`);
@@ -721,6 +777,7 @@ export async function openPullRequest(request: PrOpenRequest, deps: PrOpenDeps =
       ok: true,
       pr: created.pr,
       existing: created.existing,
+      updated: false,
       branch,
       target: row.target,
       repository,
@@ -930,7 +987,7 @@ export async function reconcilePullRequest(
   }
 }
 
-// ─── Pushing a repair ───────────────────────────────────────────────────────
+// ─── Pushing to an open pull request ────────────────────────────────────────
 
 export type PrUpdateOutcome =
   | { ok: true; pushed: true; head_sha: string; checks: PrCheck[] }
@@ -940,14 +997,17 @@ export type PrUpdateOutcome =
       /** `precheck`: a check refused, pushing again changes nothing until the
        *  branch does. `push`: the remote did not take it, which may pass. */
       stage: 'refused' | 'precheck' | 'push';
+      /** Set when another call holds the branch: a `push` that never started. */
+      busy?: true;
       reason: string;
       checks?: PrCheck[];
     };
 
 /**
- * Pushes the integration branch of an open pull request forward, once a
- * repair's chain integrated new commits into it (`landing-repair.ts`). The
- * same checks as the opening run first, the text aside, and nothing is pushed
+ * Pushes the integration branch of an open pull request forward, once new
+ * commits were integrated into it: a repair's chain (`landing-repair.ts`), the
+ * landing gesture (`integration-land.ts`) or `updateOpenPullRequest`. The same
+ * checks as the opening run first, the text aside, and nothing is pushed
  * until every one passed; the push is never forced, so a remote branch that
  * moved on its own refuses it. The pull request itself is not touched: the
  * forge shows the new commits on it.
@@ -972,7 +1032,7 @@ export async function pushIntegrationUpdate(row: IntegrationRow, chainIds: reado
     };
   }
   const release = claimIntegrationBusy(row.repo, row.branch);
-  if (!release) return { ok: false, stage: 'push', reason: `${row.branch} is already being pushed` };
+  if (!release) return { ok: false, stage: 'push', busy: true, reason: `${row.branch} is already being pushed` };
   try {
     const forge = (deps.forge ?? ((dir) => githubForge(dir, deps.runners)))(resolved.setting.gh_config_dir);
     const transport = (deps.transport ?? ((r) => gitTransport(r, deps.runners)))(row.repo);

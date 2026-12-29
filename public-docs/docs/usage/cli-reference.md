@@ -272,7 +272,8 @@ Pull requests (projects whose jobs land through one, see set-integration):
   timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]
                                              checks the job's integration branch (account, remote URL,
                                              identity, messages, ignored files, public tree), pushes it
-                                             without force and opens its pull request; sec/ is refused
+                                             without force and opens its pull request, or pushes the
+                                             branch's new commits to the one already open; sec/ is refused
   timon pr branch <branch> [--series ID]       sequential job: cuts its integration branch from the remote's
                                              target and gives the pilot a worktree on it (default: THIS
                                              mission's series)
