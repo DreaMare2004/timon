@@ -33,6 +33,7 @@ export function scopedDb(viewer: DbViewer | null) {
 
     listTasks: (status?: TaskStatus) => dbApi.listTasks(status, viewer),
     getTask: (id: string) => dbApi.getTask(id, viewer),
+    findTasksByIdPrefix: (prefix: string) => dbApi.findTasksByIdPrefix(prefix, viewer),
     listTasksByRoutine: (routineId: string) => dbApi.listTasksByRoutine(routineId, viewer),
     createTask: (...args: Parameters<typeof dbApi.createTask>) => {
       const [id, title, agentName, opts = {}] = args;

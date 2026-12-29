@@ -7274,6 +7274,21 @@ export const dbApi = {
   getTask(id: string, viewer?: DbViewer | null): TaskRow | undefined {
     return taskRowVisible(getTaskStmt.get(id) as TaskRow | undefined, viewer);
   },
+  /**
+   * Tasks whose UUID starts with a shortened id, as logs and reports print it.
+   * Two rows at most: enough to tell a unique match from an ambiguous one. The
+   * viewer's scope is in the query, so a task they may not read neither matches
+   * nor makes a prefix ambiguous. Anything but 8 to 35 UUID characters matches
+   * nothing.
+   */
+  findTasksByIdPrefix(prefix: string, viewer?: DbViewer | null): TaskRow[] {
+    if (!/^[0-9a-f]{8}[0-9a-f-]{0,27}$/i.test(prefix)) return [];
+    const from = prefix.toLowerCase();
+    const owner = taskScopeSql(viewer);
+    return db.prepare(
+      `SELECT * FROM tasks WHERE id >= ? AND id < ? AND ${owner.sql} ORDER BY id LIMIT 2`,
+    ).all(from, `${from}\uffff`, ...owner.params) as TaskRow[];
+  },
   listTasks(status?: TaskStatus, viewer?: DbViewer | null): TaskRow[] {
     const owner = taskScopeSql(viewer);
     if (owner.sql === '1=1') {
