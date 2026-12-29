@@ -1330,7 +1330,16 @@ export function registerRoutes(app: Router, deps: KanbanRouteDeps = {}): void {
 
   app.get('/api/tasks/:id', (req, res) => {
     const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
-    const task = scope.getTask(req.params.id);
+    let task = scope.getTask(req.params.id);
+    if (!task) {
+      const matches = scope.findTasksByIdPrefix(req.params.id);
+      if (matches.length > 1) {
+        const detail = `several tasks have an id starting with ${req.params.id}, use the full id`;
+        res.status(409).json(timon.kit.apiError('task_body_invalid', detail, { detail }));
+        return;
+      }
+      task = matches[0];
+    }
     if (!task) { res.status(404).json(timon.kit.apiError('not_found', 'not found')); return; }
     const { backend, model, runner } = taskExecution(task);
     // Inherited ones included: an iteration works with its root's files.

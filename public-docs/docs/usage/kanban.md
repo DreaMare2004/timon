@@ -476,7 +476,7 @@ The board works without Git installed, but the `code`, `review` and `merge` task
 
 Every task agent receives the `timon-task` skill, and the `timon-worktree` skill when its task runs in a worktree: they tell it how to close its task, write a review verdict and integrate a branch. Each is a short text pasted into the task, with reference files next to it (`references/…`: creating and scheduling tasks, pipelines, landing, the merger's steps) that the agent reads only when its task needs them. Both ship with Timon and appear in **Marketplace → Skills**; Timon never overwrites a copy you edited, nor a reference file you edited, and puts back one you deleted.
 
-Inspect a task with `timon task get TASK_ID` and its Git context with `timon worktree info TASK_ID`. Record a precise completion comment; for longer text use `--comment-file`.
+Inspect a task with `timon task get TASK_ID` and its Git context with `timon worktree info TASK_ID`. Both also accept the start of the id, 8 characters or more, when it matches only one task you can see. Record a precise completion comment; for longer text use `--comment-file`.
 
 ```bash
 timon task done TASK_ID --comment-file result.md --merged-sha FULL_MERGE_SHA
