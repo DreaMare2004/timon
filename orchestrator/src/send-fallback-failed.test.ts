@@ -29,7 +29,8 @@ const { dbApi } = await import('./db.js');
 const { backendNames } = await import('./backends/index.js');
 const { invalidateSettingsCache } = await import('./settings.js');
 const { clearBackendCooldown, noteBackendRateLimit } = await import('./backend-fallback.js');
-const { setRedactionSource } = await import('./secrets/redact.js');
+const { forgetQuotaGroups, rememberQuotaGroups } = await import('./backends/quota-groups.js');
+const { setRedactionSource } =await import('./secrets/redact.js');
 const { registerRoutes } = await import('./plugins-bundled/missions/routes.js');
 
 invalidateSettingsCache();
@@ -101,6 +102,25 @@ test('no fallback at all: the refusal says so', { timeout: 20000 }, async () => 
     assert.equal('fallback' in refused.body, false);
     assert.equal(typeof refused.body.resetsAt, 'number');
   } finally {
+    killAgent(id, { source: 'test' });
+  }
+});
+
+test('only the quota group of the model is dry: the refusal says when that group reopens', { timeout: 20000 }, async () => {
+  const id = await dryChat();
+  const resetsAt = Date.now() + 2 * 3600_000;
+  try {
+    clearBackendCooldown('claude');
+    rememberQuotaGroups('claude', { windows: {}, extra: null, modelGroups: { sonnet: 'sonnet-group' } });
+    dbApi.setBackendGroupCooldown('claude', 'sonnet-group', resetsAt, 'weekly', true);
+    dbApi.setSeriesFallback(id, 'orchestrator', null, null);
+    const refused = await send(id);
+    assert.equal(refused.status, 429);
+    assert.equal(refused.body.code, 'backend_exhausted');
+    assert.equal(refused.body.resetsAt, resetsAt);
+  } finally {
+    forgetQuotaGroups();
+    dbApi.clearBackendGroupCooldowns('claude');
     killAgent(id, { source: 'test' });
   }
 });

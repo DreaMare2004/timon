@@ -26,6 +26,7 @@ const { spawnAgent, upsertAgent, killAgent } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
 const { chatAttachmentsRoot } = await import('./chat-attachments.js');
 const { backendNames } = await import('./backends/index.js');
+const { forgetQuotaGroups, rememberQuotaGroups } = await import('./backends/quota-groups.js');
 const { registerDialect, registerProfile } = await import('./backends/registry.js');
 const { invalidateSettingsCache } = await import('./settings.js');
 const { clearBackendCooldown, noteBackendRateLimit } = await import('./backend-fallback.js');
@@ -107,12 +108,26 @@ test('the quota fallback refuses a turn with files when the fallback cannot open
     const missionFolder = join(chatAttachmentsRoot(), missionId);
     assert.deepEqual(existsSync(missionFolder) ? readdirSync(missionFolder) : [], [], 'no orphan file of the refused turn');
 
+    // Only the quota group of the model is dry: same refusal, with that group's reset.
+    clearBackendCooldown('claude');
+    const resetsAt = Date.now() + 2 * 3600_000;
+    rememberQuotaGroups('claude', { windows: {}, extra: null, modelGroups: { sonnet: 'sonnet-group' } });
+    dbApi.setBackendGroupCooldown('claude', 'sonnet-group', resetsAt, 'weekly', true);
+    const groupRefused = await post(`/api/agents/${missionId}/send`, {
+      input: 'Read the attached notes.',
+      attachments: [{ name: 'notes.txt', mime: 'text/plain', data: Buffer.from('hello').toString('base64') }],
+    });
+    assert.equal(groupRefused.body.code, 'attachments_unsupported');
+    assert.equal(groupRefused.body.resetsAt, resetsAt);
+
     // Without files, the same fallback takes the turn.
     const switched = await post(`/api/agents/${missionId}/send`, { input: 'Plain question.' });
     assert.equal(switched.status, 200, JSON.stringify(switched.body));
     assert.equal((switched.body.switched as { backend?: string } | undefined)?.backend, FALLBACK);
   } finally {
     host.spawn = original;
+    forgetQuotaGroups();
+    dbApi.clearBackendGroupCooldowns('claude');
     for (const backend of backendNames()) clearBackendCooldown(backend);
     if (missionId) killAgent(missionId, { source: 'test' });
     for (const dispose of disposers.reverse()) dispose();

@@ -198,25 +198,34 @@ export function sessionModels(result) {
 }
 
 /**
+ * The reasoning effort agy ends a model with: `Gemini Neon (High)`, `gemini-4-neon-high`. A
+ * separator is required before it, so a name that merely ends in those letters stays whole.
+ */
+const EFFORT_SUFFIX = /[\s(-](?:none|low|medium|high|xhigh|max)\)?\s*$/i;
+
+/**
  * Which group each of the session's models belongs to: a model is placed when its id or its name is
- * one of the names a SINGLE group lists. A model no group lists, or two groups list, is left out: its
- * limit then blocks the whole backend, which is today's behaviour, never a guess.
+ * one of the names a SINGLE group lists. A group lists a model once, while the session offers it once
+ * per effort: a model listed nowhere as it is written is looked up again without its effort. A model
+ * no group lists, or two groups list, is left out: its limit then blocks the whole backend, which is
+ * today's behaviour, never a guess.
  *
  * @param {ReadonlyMap<string, string[]>} namesByGroup
  * @param {readonly { id: string; name: string }[]} models
  * @returns {Record<string, string>}
  */
 function placeModels(namesByGroup, models) {
+  /** The groups that list one of these names. @param {string[]} candidates */
+  const ownersOf = (candidates) => {
+    const keys = new Set(candidates.map(comparable).filter((key) => key !== ''));
+    return [...namesByGroup].filter(([, names]) => names.some((name) => keys.has(comparable(name)))).map(([group]) => group);
+  };
   /** @type {Record<string, string>} */
   const placed = {};
-  for (const model of models) {
-    const keys = new Set([comparable(model.id), comparable(model.name)].filter((key) => key !== ''));
-    /** @type {string[]} */
-    const owners = [];
-    for (const [group, names] of namesByGroup) {
-      if (names.some((name) => keys.has(comparable(name)))) owners.push(group);
-    }
-    if (owners.length === 1) placed[model.id] = owners[0];
+  for (const { id, name } of models) {
+    let owners = ownersOf([id, name]);
+    if (owners.length === 0) owners = ownersOf([id.replace(EFFORT_SUFFIX, ''), name.replace(EFFORT_SUFFIX, '')]);
+    if (owners.length === 1) placed[id] = owners[0];
   }
   return placed;
 }
