@@ -20,6 +20,9 @@ declare module '@timon/ui' {
   /** API 40. Available inside the active call.bubble occupant. */
   export function useCallBubble(): import('./voice.js').CallBubbleContext;
 
+  /** Client API 43. Available inside a component registered in `call.sphere.style`. */
+  export function useCallSphere(): import('./voice.js').CallSphereContext;
+
   /**
    * A voice call is connecting or on, in any tab or window of this browser
    * (client API 40). Ask just before you play a sound of your own, and drop the

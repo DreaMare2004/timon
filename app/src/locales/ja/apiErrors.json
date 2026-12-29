@@ -1,5 +1,6 @@
 {
   "apiErrors": {
+    "call_sphere_invalid": "この通話の球体のスタイルは無効です。",
     "account_link_not_found": "このプラグインのリンクは存在しないか、あなたのものではありません。",
     "account_link_already_accepted": "このリクエストはすでに承諾されています。",
     "account_link_ended": "このリクエストは取り下げられたか、すでに回答済みです。",

@@ -1,0 +1,28 @@
+{
+  "name": "@timon-ai/plugin-call-sphere-style",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": { "./client": "./lib/client.js" },
+  "files": ["lib", "README.md", "SIGNATURE"],
+  "devDependencies": {
+    "@timon-ai/sdk": "^0.43.0"
+  },
+  "timon": {
+    "id": "example-call-sphere-style",
+    "apiVersion": 43,
+    "categories": ["appearance"],
+    "kind": "behavior",
+    "label": "Ripple",
+    "description": "Adds a style to the call sphere: bright green rings. The agent's voice ripples outwards, yours ripples inwards.",
+    "permissions": ["call:sphere"],
+    "client": {
+      "slots": ["call.sphere.style"],
+      "external": ["react", "@timon/ui"],
+      "mode": "esm"
+    },
+    "settings": [],
+    "license": { "required": false }
+  }
+}

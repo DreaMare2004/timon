@@ -1,0 +1,25 @@
+{
+  "callSphere": {
+    "title": "Call sphere",
+    "more": "See more",
+    "less": "See less",
+    "choose": "Choose a style for the call sphere",
+    "from": "From {plugin}",
+    "unavailable": "The style you chose is not available right now. The default one is used.",
+    "saveError": "Your choice could not be saved.",
+    "styles": {
+      "star": "Sun",
+      "quantum": "Quantum",
+      "bricks": "Bricks",
+      "dither": "Pixels",
+      "caustics": "Water light",
+      "storm": "Storm",
+      "terminal": "Terminal",
+      "planet": "Planet",
+      "radar": "Radar",
+      "tiles": "LED wall",
+      "meadow": "Meadow",
+      "thermal": "Thermal"
+    }
+  }
+}

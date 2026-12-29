@@ -1,12 +1,13 @@
 # Voice calls and speech synthesis
 
-API 40 defines three browser slots. A plugin can supply both kinds of engine. Register one settings component per engine through `ctx.slots.register`. Use the engine ID as the key. An ID must be unique within its slot across plugins.
+API 40 defines three browser slots, and API 43 adds a fourth for the look of the [call sphere](#call-sphere-styles). A plugin can supply both kinds of engine. Register one settings component per engine through `ctx.slots.register`. Use the engine ID as the key. An ID must be unique within its slot across plugins.
 
 | Manifest kind | Slot | Permission | Registration field |
 | --- | --- | --- | --- |
 | `voice` | `voice.engine` (keyed) | `voice:engine` | `voice` of type [VoiceEngine](api-reference/type-aliases/VoiceEngine.md) |
 | `speech` | `speech.engine` (keyed) | `speech:engine` | `speech` of type [SpeechEngine](api-reference/type-aliases/SpeechEngine.md) |
 | `overlay` | `call.bubble` (single) | `call:bubble` | The component reads [CallBubbleContext](api-reference/type-aliases/CallBubbleContext.md) through `useCallBubble()` from `@timon/ui` |
+| `behavior`, or the kind of the plugin's other surfaces | `call.sphere.style` (keyed) | `call:sphere` | `sphere` of type [CallSphereOptions](api-reference/type-aliases/CallSphereOptions.md) |
 
 ## Destinations and consent
 
@@ -62,6 +63,24 @@ ctx.slots.register({ slot: 'call.bubble', bubble: { frame: 'none' } }, Ring);
 - `none` is what the product bubble uses. The component fills a square with a round figure and nothing around it. The person drags it, resizes it with the wheel or two fingers, and points at it to see the controls. Draw at any size and keep to the disc: Timon takes the pointer there and lets clicks in the corners reach the page. Once the call is over, the component is unmounted and Timon says why it ended.
 
 Timon draws the call controls itself, above dialogs: the microphone state and a hang-up button, with the service from your manifest. In a window, they are its bar. With `none`, a small microphone mark stays on the edge of the disc, and the name, the mute button, the way back to the conversation and the hang-up button appear beside it on hover, focus or tap. The way back is hidden while that conversation is on screen. The controls stay in view when the sound is blocked, on a problem, once the call is over, and while a dialog covers the bubble. The bubble cannot replace them. If your plugin opens a native modal `<dialog>`, Timon puts its controls inside it while it is open, so they stay clickable: leave the `[data-timon-call-guard]` element there. While the person is muted, the engine receives silence from both `stream` and `onPcm`. When they hang up, Timon cuts the microphone and the sound first, then aborts the engine's signal.
+
+## Call sphere styles
+
+The product bubble shows a sphere that moves with the voices. Since API 43, a plugin can add its own style to the list the person picks from in **Settings → Interface → Voice → Call sphere**. A plugin can exist only for this, and it is one of the smallest you can write. It changes the drawing only: to replace the whole bubble, use `call.bubble`.
+
+```js
+import { useCallSphere } from '@timon/ui'
+
+export function apply(ctx) {
+  return ctx.slots.register({ slot: 'call.sphere.style', key: 'ripple', sphere: { label: 'Ripple' } }, Ripple)
+}
+```
+
+Declare the slot in `client.slots` with the `call:sphere` permission and `apiVersion: 43`; one is refused without the other. The component takes no props: `useCallSphere()` tells it who is heard and how loud, and nothing else about the call.
+
+The list shows four styles at first. Timon's own come first and plugin styles after them, so yours is behind **See more** until the person chooses it. The whole **Call sphere** section is hidden while another plugin replaces the bubble through `call.bubble`, because that bubble does not draw the sphere.
+
+**[Add an orb to the call sphere](call-sphere-style.md)** is the complete guide: the manifest, a working component, the audio levels, the rules for the drawing, installing and removing. Template: [`examples/plugin-call-sphere-style`](examples.md#call-sphere-style).
 
 ## Sounds during a call
 

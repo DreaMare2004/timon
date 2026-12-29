@@ -1936,6 +1936,8 @@ CREATE TABLE IF NOT EXISTS user_prefs (
   // The account's default series plan (`users/series-plan-default.ts`, issue #203):
   // a JSON object `{mode, primaryPresetId, fallbackPresetId, skipDialog}`; NULL = none.
   if (!prefCols.includes('series_plan_default')) db.exec(`ALTER TABLE user_prefs ADD COLUMN series_plan_default TEXT`);
+  // The look of the account's voice call sphere (`users/call-sphere-style.ts`); NULL = the default one.
+  if (!prefCols.includes('call_sphere_style')) db.exec(`ALTER TABLE user_prefs ADD COLUMN call_sphere_style TEXT`);
   // The notices the account closed for good (`users/dismissed-notices.ts`): a
   // JSON array of `<pluginId>:<noticeId>`, so a card closed on one client stays closed on the others.
   if (!prefCols.includes('dismissed_notices')) db.exec(`ALTER TABLE user_prefs ADD COLUMN dismissed_notices TEXT`);
@@ -12904,6 +12906,25 @@ export const dbApi = {
          updated_at=excluded.updated_at`,
     ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, now, value ? JSON.stringify(value) : null);
     return value;
+  },
+
+  /** The account's call sphere style; null with no account, no row or nothing chosen: the default one. */
+  userCallSphereStyleGet(userId: string | null | undefined): string | null {
+    if (!userId) return null;
+    const row = db.prepare(`SELECT call_sphere_style FROM user_prefs WHERE user_id=?`).get(userId) as { call_sphere_style: string | null } | undefined;
+    return row?.call_sphere_style ?? null;
+  },
+  /** Already validated by the route; null goes back to the default. The chrome columns keep their defaults when the row is new. */
+  userCallSphereStyleSet(userId: string, style: string | null): string | null {
+    if (!userId) throw new Error('user_prefs.user_id must not be empty');
+    db.prepare(
+      `INSERT INTO user_prefs (user_id, theme, layout, scheme, updated_at, call_sphere_style)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET
+         call_sphere_style=excluded.call_sphere_style,
+         updated_at=excluded.updated_at`,
+    ).run(userId, DEFAULT_USER_PREFS.theme, DEFAULT_USER_PREFS.layout, DEFAULT_USER_PREFS.scheme, Date.now(), style);
+    return style;
   },
 
   // ── plugin_kv : third-party plugin storage ──────────────────────────────

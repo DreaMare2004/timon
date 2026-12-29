@@ -643,7 +643,7 @@ done
   },
   {
     id: 'create-timon-plugin',
-    version: 12,
+    version: 13,
     content: `---
 name: create-timon-plugin
 description: Create, install and check a Timon plugin (widget, page, theme, behaviour…) in the right order, shippable to anyone from the first line (self-contained, English, neutral defaults, no author data), pointing at the public plugin docs instead of repeating them. Also use it to audit, package or upgrade an existing plugin without losing user data.
@@ -668,7 +668,7 @@ Same pages, two ways in. Prefer the local one (offline, matches this install):
 Pages, by use: \`overview\`, \`quickstart\` (first plugin, start here),
 \`kinds\`, \`manifest\`, \`slots\`, \`permissions\`, \`widget\`, \`island\`, \`page\`,
 \`overlay\`, \`theme\`, \`composer\`, \`bundle\`, \`settings\`, \`realtime\`,
-\`secrets\`, \`providers\`, \`dictation\`, \`voice\` (call engines, speech synthesis, the call bubble), \`mascot-pack\`, \`team\` (a team of agents as data), \`remote-mcp\`,
+\`secrets\`, \`providers\`, \`dictation\`, \`voice\` (call engines, speech synthesis, the call bubble), \`call-sphere-style\` (an orb for the call sphere, complete on its own), \`mascot-pack\`, \`team\` (a team of agents as data), \`remote-mcp\`,
 \`ui-documents\`, \`questions-notifications\`, \`memory\`, \`projects-series-worktrees\`,
 \`forge\` (a project's GitHub repository), \`kanban-pipelines\` (pipelines, step kinds, approvals), \`agents\` (shipping skills), \`missions-control\`, \`screen-and-chat\`,
 \`browser\`, \`events\`, \`contracts\` (calls between plugins), \`kanban-sync\`, \`webhooks\`, \`integrations\`,

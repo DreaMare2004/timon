@@ -1,0 +1,25 @@
+{
+  "callSphere": {
+    "title": "Sphère d’appel",
+    "more": "Voir plus",
+    "less": "Voir moins",
+    "choose": "Choisir un style pour la sphère d’appel",
+    "from": "Du plugin {plugin}",
+    "unavailable": "Le style choisi n’est pas disponible pour le moment. Celui par défaut est utilisé.",
+    "saveError": "Votre choix n’a pas pu être enregistré.",
+    "styles": {
+      "star": "Soleil",
+      "quantum": "Quantique",
+      "bricks": "Briques",
+      "dither": "Pixels",
+      "caustics": "Reflets d’eau",
+      "storm": "Tempête",
+      "terminal": "Terminal",
+      "planet": "Planète",
+      "radar": "Radar",
+      "tiles": "Mur de LED",
+      "meadow": "Prairie",
+      "thermal": "Thermique"
+    }
+  }
+}

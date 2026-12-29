@@ -455,6 +455,7 @@
         "chat": "채팅에 미디어나 명령 추가",
         "onboarding": "온보딩 답변 읽기",
         "dictation": "받아쓰기 엔진 제공",
+        "callSphere": "음성 통화 구체 그리기",
         "forge": "코드 호스팅의 변경 사항 읽기 또는 제안",
         "google": "내 Google 연결 사용"
       }

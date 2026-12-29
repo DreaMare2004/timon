@@ -345,8 +345,12 @@ import type { Capability } from '../host/types.js';
  * permission. Additive and not gated: without `cards` nothing changes, and an
  * older daemon ignores it. Same wave: the list slot `mcp.lead`, above what the
  * Connectors Discover page offers (`SLOT_API_VERSIONS`).
+ *
+ * 43 — styles of the call sphere: the keyed slot `call.sphere.style` and its
+ * permission `call:sphere`. The component draws, and reads with
+ * `useCallSphere` who is heard and how loud, nothing of the conversation.
  */
-export const PLUGIN_API_VERSION = 42;
+export const PLUGIN_API_VERSION = 43;
 
 /** First contract that knows `license.features` and `ctx.license.entitled`. */
 export const LICENSE_FEATURES_API_VERSION = 32;
@@ -433,6 +437,7 @@ export const MASCOT_PARTS_SLOT = 'mascot.parts';
 export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze({
   'voice.engine': 40, 'speech.engine': 40, 'call.bubble': 40,
   'mcp.lead': 42,
+  'call.sphere.style': 43,
   notices: 17,
   'notices.card': 17,
   'updates.dialog': 17,
@@ -625,7 +630,7 @@ export const PLUGIN_PERMISSIONS = [
   'onboarding:read',
   // API 14 — a dictation engine hears the user's voice (TODO #484). Sensitive.
   'dictation:engine',
-  'voice:engine', 'speech:engine', 'call:bubble',
+  'voice:engine', 'speech:engine', 'call:bubble', 'call:sphere',
   // API 19 — the GitHub repository of a project (`ctx.forge`). Both sensitive.
   'forge:read',
   'forge:propose',
@@ -755,6 +760,7 @@ export function sensitivePermissions(permissions: readonly string[]): string[] {
  */
 export const ORDINARY_PLUGIN_PERMISSIONS = Object.freeze([
   'call:bubble', // displays the current call and its recent turns
+  'call:sphere', // draws the call sphere from who is heard and how loud, no content
   'missions:spawn', // the caller's own missions, bounded by the operator's `pluginPolicy.spawn`
   'missions:read', // the caller's missions and their skeleton, no content
   'kanban:write', // creates and updates tasks on the caller's own board
@@ -1683,6 +1689,10 @@ function callMismatch(manifest: PluginManifest): string | null {
     if (!manifest.kind.includes('overlay') || !slots.includes('call.bubble') || !manifest.permissions.includes('call:bubble')) {
       return 'call.bubble needs kind: overlay, the call.bubble slot and permission call:bubble.';
     }
+  }
+  // Any kind: a style is one more thing a theme or a bubble may bring.
+  if (slots.includes('call.sphere.style') !== manifest.permissions.includes('call:sphere')) {
+    return 'call.sphere.style needs both the call.sphere.style slot and permission call:sphere.';
   }
   return null;
 }

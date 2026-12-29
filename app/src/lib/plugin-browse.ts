@@ -26,7 +26,7 @@ export function isBrowseDomain(value: string): value is BrowseDomain {
 }
 
 /** The slots that change how Timon looks: the theme and the mascot's pieces. */
-const LOOK_SLOTS = new Set(['theme', 'agent.mascot', 'mascot.parts', 'agent.lookstyler']);
+const LOOK_SLOTS = new Set(['theme', 'agent.mascot', 'mascot.parts', 'agent.lookstyler', 'call.sphere.style']);
 
 /**
  * A widget is not a type, it is a place (the plugin's page says where it

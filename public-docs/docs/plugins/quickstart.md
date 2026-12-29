@@ -9,6 +9,8 @@ Timon ships a skill named `create-timon-plugin`. Type `/create-timon-plugin` fol
 
 Use [`examples/plugin-widget`](https://github.com/ai-timon/timon/tree/main/examples/plugin-widget), from the public repository, as your first plugin. It has no host half, no requested permissions and no build step: the browser entry is already JavaScript.
 
+Want something visual instead of a card? [Add an orb to the call sphere](call-sphere-style.md) is another good first plugin: the page holds the whole manifest and the whole code.
+
 ## Prepare
 
 Copy that directory to your own plugin directory. Read `package.json` and `lib/client.js`. Change the npm package name to your own scope, set a unique valid manifest ID and update its label and description. Preserve the ESM package type and the `./client` export.

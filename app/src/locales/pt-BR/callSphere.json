@@ -1,0 +1,25 @@
+{
+  "callSphere": {
+    "title": "Esfera da chamada",
+    "more": "Ver mais",
+    "less": "Ver menos",
+    "choose": "Escolher um estilo para a esfera da chamada",
+    "from": "De {plugin}",
+    "unavailable": "O estilo escolhido não está disponível no momento. O padrão está em uso.",
+    "saveError": "Não foi possível salvar sua escolha.",
+    "styles": {
+      "star": "Sol",
+      "quantum": "Quântico",
+      "bricks": "Blocos",
+      "dither": "Pixels",
+      "caustics": "Reflexos d’água",
+      "storm": "Tempestade",
+      "terminal": "Terminal",
+      "planet": "Planeta",
+      "radar": "Radar",
+      "tiles": "Painel de LED",
+      "meadow": "Campina",
+      "thermal": "Térmico"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "callSphere": {
+    "title": "Gespreksbol",
+    "more": "Meer tonen",
+    "less": "Minder tonen",
+    "choose": "Kies een stijl voor de gespreksbol",
+    "from": "Van {plugin}",
+    "unavailable": "De gekozen stijl is nu niet beschikbaar. De standaardstijl wordt gebruikt.",
+    "saveError": "Je keuze kon niet worden opgeslagen.",
+    "styles": {
+      "star": "Zon",
+      "quantum": "Kwantum",
+      "bricks": "Bouwstenen",
+      "dither": "Pixels",
+      "caustics": "Waterlicht",
+      "storm": "Onweer",
+      "terminal": "Terminal",
+      "planet": "Planeet",
+      "radar": "Radar",
+      "tiles": "Ledwand",
+      "meadow": "Weide",
+      "thermal": "Warmtebeeld"
+    }
+  }
+}

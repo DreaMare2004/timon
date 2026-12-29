@@ -2,7 +2,7 @@
 
 import type { ComponentType } from 'react';
 import type { IslandParams } from '@/lib/island-tree';
-import { CALL_BUBBLE_SLOT, VOICE_ENGINE_SLOT, SPEECH_ENGINE_SLOT, readEngine, type CallBubbleOptions, type VoiceEngine, type SpeechEngine } from '../voice/contract';
+import { CALL_BUBBLE_SLOT, CALL_SPHERE_SLOT, VOICE_ENGINE_SLOT, SPEECH_ENGINE_SLOT, readEngine, type CallBubbleOptions, type CallSphereOptions, type VoiceEngine, type SpeechEngine } from '../voice/contract';
 import { callDestination } from '../voice/destination';
 import { DICTATION_ENGINE_SLOT, dictationEngineProblem, type DictationEngine } from '@/lib/dictation/contract';
 import { DICTATION_ENGINE_PERMISSION, clientPluginHolds } from './plugin-permissions';
@@ -316,6 +316,8 @@ export type SlotEntry = {
   speech?: SpeechEngine;
   /** See `RegisterOptions.bubble`. */
   bubble?: CallBubbleOptions;
+  /** See `RegisterOptions.sphere`. */
+  sphere?: CallSphereOptions;
   /** The part of a `mascot.parts` entry, checked; see `RegisterOptions.mascotPart`. */
   mascotPart?: MascotPart;
   /** See `RegisterOptions.official`. */
@@ -391,6 +393,8 @@ export type RegisterOptions = {
   speech?: SpeechEngine;
   /** Read for `call.bubble` only: whether the occupant wants a window of its own (API 40). */
   bubble?: CallBubbleOptions;
+  /** Read for `call.sphere.style` only, where it is mandatory: the name of the style in the settings (API 43). */
+  sphere?: CallSphereOptions;
   /**
    * A part of a mascot pack (client API 15): a skull, a fur, eyes or an
    * accessory, as data. Read for `mascot.parts` only, where it is mandatory
@@ -494,6 +498,24 @@ function sectionRefusal(options: RegisterOptions): string | null {
 /** A component for an entry that is data only (a mascot part): it is never painted. */
 const NOTHING: ComponentType = () => null;
 
+const SPHERE_KEY_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const SPHERE_LABEL_MAX = 80;
+
+/** A style of the call sphere: its key is part of the id an account stores, its label is what the person reads. */
+function sphereRegistration(options: RegisterOptions): RegisterOptions {
+  if (options.slot !== CALL_SPHERE_SLOT) {
+    if (options.sphere !== undefined) throw new Error('Unexpected call sphere options');
+    return options;
+  }
+  if (!clientPluginHolds(options.pluginId, 'call:sphere')) throw new Error('Missing call:sphere permission');
+  if (typeof options.key !== 'string' || !SPHERE_KEY_RE.test(options.key)) {
+    throw new Error('A call sphere style needs a key (a-z, 0-9 and -, up to 40 characters)');
+  }
+  const label = typeof options.sphere?.label === 'string' ? options.sphere.label.trim() : '';
+  if (!label || label.length > SPHERE_LABEL_MAX) throw new Error(`A call sphere style needs a label, up to ${SPHERE_LABEL_MAX} characters`);
+  return { ...options, sphere: Object.freeze({ label }) };
+}
+
 function callRegistration(options: RegisterOptions, slot: Slot): RegisterOptions {
   if (options.slot === CALL_BUBBLE_SLOT) {
     if (!clientPluginHolds(options.pluginId, 'call:bubble')) throw new Error('Missing call:bubble permission');
@@ -516,13 +538,13 @@ function callRegistration(options: RegisterOptions, slot: Slot): RegisterOptions
 export function register(options: RegisterOptions, Component: ComponentType = NOTHING): () => void {
   const slot = slots.get(options.slot);
   if (!slot) throw new Error(`Slot not declared: ${options.slot}`);
-  options = callRegistration(options, slot);
+  options = sphereRegistration(callRegistration(options, slot));
   const refusal = dictationRefusal(options, slot) ?? mascotPartRefusal(options) ?? sectionRefusal(options);
   if (refusal) throw new Error(refusal);
   warnDeprecatedSlot(options);
   const id = `${options.pluginId}:${++sequence}`;
-  // Two packs may both call a part `cap`: the id a look stores is namespaced.
-  const entryKey = options.slot === MASCOT_PARTS_SLOT
+  // Two packs may both call a part `cap`: the id a look, or an account, stores is namespaced.
+  const entryKey = options.slot === MASCOT_PARTS_SLOT || options.slot === CALL_SPHERE_SLOT
     ? `${options.pluginId}:${options.key}`
     : slot.kind === 'keyed' ? options.key ?? options.pluginId : id;
   if (slot.kind === 'single') {
@@ -555,7 +577,7 @@ export function register(options: RegisterOptions, Component: ComponentType = NO
   }
 
   slot.entries.set(entryKey, {
-    voice: options.voice, speech: options.speech, bubble: options.bubble,
+    voice: options.voice, speech: options.speech, bubble: options.bubble, sphere: options.sphere,
     id, pluginId: options.pluginId, key: options.key, section: options.section, Component,
     widget: options.widget, island: options.island, view: options.view, page: options.page, dictation: options.dictation, mascotPart: options.mascotPart, official: options.official, fallback: options.fallback,
     order: options.order ?? Number.POSITIVE_INFINITY, seq: sequence,

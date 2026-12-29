@@ -53,17 +53,23 @@ export function follow(current: number, target: number, elapsedMs: number, pace:
 }
 
 /** The light answers a syllable at once; the body is heavier and trails it. */
-const LEVEL_PACE = { up: 38, down: 240 };
+export const LEVEL_PACE = { up: 38, down: 240 };
 const SWELL_PACE = { up: 95, down: 420 };
 const AIR_PACE = { up: 30, down: 160 };
 
 /** Loudest recent sound, against which the level is read: a soft voice and a
  *  loud one both use the whole range of the sphere. Its floor keeps the noise
  *  of a quiet room at zero. */
-const REFERENCE_FLOOR_DB = -24;
+export const REFERENCE_FLOOR_DB = -24;
 const REFERENCE_CEILING_DB = -8;
 const REFERENCE_PACE = { up: 350, down: 9000 };
 const RANGE_DB = 24;
+
+/** The reference after a sound of `db` was heard for `elapsedMs`. */
+export function stepReference(referenceDb: number, db: number, elapsedMs: number): number {
+  const loudest = Math.min(REFERENCE_CEILING_DB, Math.max(REFERENCE_FLOOR_DB, db));
+  return follow(referenceDb, loudest, elapsedMs, REFERENCE_PACE);
+}
 
 export function levelFromDb(db: number, referenceDb: number): number {
   const x = (db - (referenceDb - RANGE_DB)) / RANGE_DB;
@@ -172,8 +178,7 @@ export function stepMotion(motion: Motion, input: MotionInput, elapsedMs: number
   let referenceDb = motion.referenceDb;
   let target: number;
   if (heard) {
-    const loudest = Math.min(REFERENCE_CEILING_DB, Math.max(REFERENCE_FLOOR_DB, heard.db));
-    referenceDb = follow(referenceDb, loudest, dt, REFERENCE_PACE);
+    referenceDb = stepReference(referenceDb, heard.db, dt);
     target = levelFromDb(heard.db, referenceDb);
     // What is heard while the agent works is not speech: it colours the beat.
     if (state === 'thinking') target = Math.max(reduced ? 0.2 : heartbeat(seconds), target * 0.7);

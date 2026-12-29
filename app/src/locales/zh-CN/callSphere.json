@@ -1,0 +1,25 @@
+{
+  "callSphere": {
+    "title": "通话球体",
+    "more": "查看更多",
+    "less": "收起",
+    "choose": "选择通话球体的样式",
+    "from": "来自 {plugin}",
+    "unavailable": "所选样式目前不可用，正在使用默认样式。",
+    "saveError": "无法保存你的选择。",
+    "styles": {
+      "star": "太阳",
+      "quantum": "量子",
+      "bricks": "积木",
+      "dither": "像素",
+      "caustics": "水光",
+      "storm": "风暴",
+      "terminal": "终端",
+      "planet": "星球",
+      "radar": "雷达",
+      "tiles": "LED 墙",
+      "meadow": "草地",
+      "thermal": "热成像"
+    }
+  }
+}

@@ -120,6 +120,7 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   'voice.engine': 'keyed',
   'speech.engine': 'keyed',
   'call.bubble': 'single',
+  'call.sphere.style': 'keyed',
 };
 
 const FALLBACK: BundledIdentity = {

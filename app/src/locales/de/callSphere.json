@@ -1,0 +1,25 @@
+{
+  "callSphere": {
+    "title": "Anrufkugel",
+    "more": "Mehr anzeigen",
+    "less": "Weniger anzeigen",
+    "choose": "Stil der Anrufkugel wählen",
+    "from": "Von {plugin}",
+    "unavailable": "Der gewählte Stil ist gerade nicht verfügbar. Der Standardstil wird verwendet.",
+    "saveError": "Ihre Auswahl konnte nicht gespeichert werden.",
+    "styles": {
+      "star": "Sonne",
+      "quantum": "Quanten",
+      "bricks": "Bausteine",
+      "dither": "Pixel",
+      "caustics": "Wasserlicht",
+      "storm": "Sturm",
+      "terminal": "Terminal",
+      "planet": "Planet",
+      "radar": "Radar",
+      "tiles": "LED-Wand",
+      "meadow": "Wiese",
+      "thermal": "Wärmebild"
+    }
+  }
+}
