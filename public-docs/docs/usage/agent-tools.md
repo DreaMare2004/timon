@@ -364,7 +364,9 @@ back to the mission that asked. A plain `msg`, a `notification` and a `response`
 that answers nothing are informational: they wait in the recipient's inbox
 (`agent_recv_messages`) and never start or resume a turn. A plain `msg` stays
 there until the agent reads it, however long that takes. Use `request` when you
-need the other agent to act.
+need the other agent to act. When the conversation a `request` goes to is in the
+middle of a turn, or waiting for you to answer a card, the request waits for that
+turn to end, however long that takes.
 Two agents that keep messaging each other with no input from you are stopped:
 past 30 requests and answers between them within 30 minutes (both directions counted),
 their next messages are held in the Inbox with the status **Held**, neither
