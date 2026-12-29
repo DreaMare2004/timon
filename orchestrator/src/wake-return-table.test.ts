@@ -193,7 +193,7 @@ for (const meanwhile of ['nothing', 'idle reap', 'restart', 'crash'] as const) {
     if (meanwhile === 'restart') {
       stop();
       sweepZombieMissions();
-      assert.ok(rows.every((row) => dbApi.getMission(row.id)?.status === 'failed'));
+      assert.ok(rows.every((row) => dbApi.getMission(row.id)?.status === 'terminated'));
       stop = startWake();
     }
     if (meanwhile === 'crash') {

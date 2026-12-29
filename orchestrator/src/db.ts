@@ -5173,6 +5173,12 @@ const markZombieFailedStmt = db.prepare(
                        interrupted_reason = COALESCE(interrupted_reason, 'crash')
    WHERE id = ? AND status = 'running'`,
 );
+// The same end the idle reap gives, minus its cause: nothing was cut. Not
+// `completed`, which would close a task its agent left open as DONE.
+const endIdleZombieStmt = db.prepare(
+  `UPDATE missions SET status = 'terminated', ended_at = ?, exit_code = 0
+   WHERE id = ? AND status = 'running'`,
+);
 const getMissionStmt = db.prepare(`SELECT * FROM missions WHERE id = ?`);
 const missionOwnersStmt = db.prepare(
   `SELECT id, owner_user_id, task_id, cwd_override, agent_name FROM missions WHERE id IN (SELECT value FROM json_each(?))`,
@@ -9956,23 +9962,21 @@ export const dbApi = {
   clearMissionSession(id: string): void {
     updateSessionStmt.run(null, id);
   },
-  /** Sweep any mission left `running` from a previous orchestrator
-   *  process — its subprocess is gone, so the row is a zombie. Marks
-   *  them failed with exit_code=-1 and returns the affected ids so
-   *  callers can emit bus events for live UI clients. */
   /** All currently `running` missions, complete rows. Used by the reaper (agent.ts)
    *  to sweep ghosts without depending on listMissions' LIMIT. */
   listRunningMissions(): MissionRow[] {
     return listRunningMissionRowsStmt.all() as MissionRow[];
   },
-  /** Mark failed every mission left `running` from a previous process and return,
-   *  for each, its qualified death cause (see the statement's COALESCE: `crash` by
-   *  default, the already-observed cause otherwise). */
+  /** End every mission left `running` from a previous process and return, for
+   *  each, how it ended. One whose turn was cut fails with its qualified death
+   *  cause (see the statement's COALESCE: `crash` by default, the already-observed
+   *  cause otherwise). One that was only waiting for its next message lost
+   *  nothing: it is `terminated`, with no cause. */
   markZombiesAsFailed(
     keep: ReadonlySet<string> = new Set(),
     /** A mission started at or after this instant belongs to the current process, never to a dead one (#300). */
     startedBefore: number = Number.POSITIVE_INFINITY,
-  ): Array<{ id: string; reason: InterruptionReason }> {
+  ): Array<{ id: string; status: 'failed' | 'terminated'; exitCode: number; reason: InterruptionReason | null }> {
     // `keep`: the missions this boot reattached (a remote session still alive
     // on its server). The ids returned and the rows updated must be the same
     // set, or a reattached mission gets a `mission_complete` and returns twice.
@@ -9980,14 +9984,22 @@ export const dbApi = {
       .filter((r) => !keep.has(r.id) && r.started_at < startedBefore);
     if (rows.length === 0) return [];
     const now = Date.now();
-    db.transaction(() => {
-      for (const r of rows) markZombieFailedStmt.run(now, r.id);
-      for (const r of rows) deleteRemoteResumeStmt.run(r.id);
-    })();
-    return rows.map((r) => {
-      const m = getMissionStmt.get(r.id) as MissionRow | undefined;
-      return { id: r.id, reason: toInterruptionReason(m?.interrupted_reason) ?? 'crash' };
-    });
+    // A cause still standing on an open mission says its last turn broke
+    // (quota, refused reattachment). A replay or a steer still due says the turn
+    // goes on, though its events read as closed.
+    const idle = (id: string): boolean =>
+      !(getMissionStmt.get(id) as MissionRow | undefined)?.interrupted_reason
+      && !dbApi.missionTurnOpen(id) && !dbApi.lastTurnAwaitsReplay(id) && !dbApi.missionAwaitsSteer(id);
+    return db.transaction(() => rows.map(({ id }) => {
+      deleteRemoteResumeStmt.run(id);
+      if (idle(id)) {
+        endIdleZombieStmt.run(now, id);
+        return { id, status: 'terminated' as const, exitCode: 0, reason: null };
+      }
+      markZombieFailedStmt.run(now, id);
+      const m = getMissionStmt.get(id) as MissionRow | undefined;
+      return { id, status: 'failed' as const, exitCode: -1, reason: toInterruptionReason(m?.interrupted_reason) ?? 'crash' };
+    }))();
   },
   /** Persist (or, with null, forget) the resume state of a remote mission —
    *  JSON already validated by `serializeResumeState`. */
