@@ -793,8 +793,33 @@ test('the token file, where agy wrote one, answers at once: the Windows path is 
   const status = check(WIN_ENV);
   assert.ok(!(status instanceof Promise), 'synchronous: the doctor and the first-run screen read it too');
   assert.deepEqual(status, { ok: true, detail: 'agy keeps its sign-in in its own folder', signInCommand: null, path: WIN_TOKEN, source: 'file' });
-  assert.deepEqual(asked, [WIN_TOKEN]);
+  assert.deepEqual(asked, [`${WIN_TOKEN}-unified`, WIN_TOKEN]);
   assert.equal(ANTIGRAVITY_TOKEN_FILE, 'antigravity-oauth-token');
+});
+
+test('agy 1.6.2 renamed its token file: either name is a sign-in, the path is the file found, the newer one first', async () => {
+  const legacy = '/home/ada/.gemini/antigravity-cli/antigravity-oauth-token';
+  const unified = `${legacy}-unified`;
+  const statusWith = (files: string[]) => {
+    const asked: boolean[] = [];
+    const status = antigravityAuthStatus({
+      platform: 'linux',
+      exists: (path) => files.includes(path),
+      signedIn: async (_profile, options) => { asked.push(options.read); return false; },
+      readAllowed: () => true,
+    })({ HOME: '/home/ada' });
+    return { status, asked };
+  };
+  const cases: Array<[files: string[], path: string]> = [[[unified], unified], [[legacy], legacy], [[legacy, unified], unified]];
+  for (const [files, path] of cases) {
+    const { status, asked } = statusWith(files);
+    assert.deepEqual(status, { ok: true, detail: 'agy keeps its sign-in in its own folder', signInCommand: null, path, source: 'file' });
+    assert.deepEqual(asked, [], 'no agy started when a file answers');
+  }
+
+  const none = statusWith([]);
+  assert.deepEqual(await none.status, { ok: false, detail: 'agy has no saved sign-in', signInCommand: 'agy', path: legacy, source: null });
+  assert.deepEqual(none.asked, [true], 'neither file: agy itself is asked');
 });
 
 test('with no token file (Windows keeps it in the keychain) agy\'s own answer decides; unknown is never "signed out"', async () => {
