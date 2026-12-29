@@ -81,7 +81,7 @@ What the window of a page installed as an app may do on the person's desktop (no
 | `voice:engine` | **Sensitive.** Handle microphone audio, turns and replies in [voice calls](voice.md) (API 40). |
 | `speech:engine` | **Sensitive.** Read replies aloud (API 40). |
 | `call:bubble` | Display the call and read recent turns (API 40). |
-| `call:sphere` | Add a style to the [call sphere](voice.md#call-sphere-styles): it sees who is talking and how loud, never what is said. Requires `apiVersion: 43` |
+| `call:sphere` | Add a style to the [call sphere](call-sphere-style.md): it sees who is talking and how loud, never what is said. Requires `apiVersion: 43` |
 | `forge:read` | **Sensitive.** Read the GitHub repository of a project whose integration opens pull requests: open issues carrying a label, one issue, open pull requests, one pull request and its checks (`ctx.forge`), with the project's account, which the plugin never sees ([The GitHub repository of a project](forge.md)). Requires `apiVersion: 19` |
 | `forge:propose` | **Sensitive.** Propose a comment on an issue or a pull request of such a project (`ctx.forge.propose`): a person reads it and publishes or discards it in **Publish on GitHub**; the plugin never publishes. Requires `apiVersion: 19` |
 | `http:public-images` | **Sensitive.** Fetch an image from any public host with `ctx.fetchPublicImage`, without an entry in `pluginPolicy.http` ([Images from public hosts](#images-from-public-hosts)). Does not open `ctx.fetch`. Requires `apiVersion: 20` |

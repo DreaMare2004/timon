@@ -66,37 +66,21 @@ Timon draws the call controls itself, above dialogs: the microphone state and a 
 
 ## Call sphere styles
 
-The product bubble shows a sphere that moves with the voices. Since API 43, a plugin can add its own style to the list the person picks from in **Settings → Interface → Voice → Call sphere**. It changes the drawing only: to replace the whole bubble, use `call.bubble`.
+The product bubble shows a sphere that moves with the voices. Since API 43, a plugin can add its own style to the list the person picks from in **Settings → Interface → Voice → Call sphere**. A plugin can exist only for this, and it is one of the smallest you can write. It changes the drawing only: to replace the whole bubble, use `call.bubble`.
 
 ```js
 import { useCallSphere } from '@timon/ui'
 
 export function apply(ctx) {
-  return ctx.slots.register({ slot: 'call.sphere.style', key: 'orbit', sphere: { label: 'Orbit' } }, Orbit)
+  return ctx.slots.register({ slot: 'call.sphere.style', key: 'ripple', sphere: { label: 'Ripple' } }, Ripple)
 }
 ```
 
-Declare the slot in `client.slots` with the `call:sphere` permission and `apiVersion: 43`; one is refused without the other. `label` is the name in the list, 1 to 80 characters. The key takes up to 40 lowercase letters, digits and hyphens. Timon stores the person's choice under your plugin ID and this key, so keep both from one version to the next. A plugin can register several styles.
+Declare the slot in `client.slots` with the `call:sphere` permission and `apiVersion: 43`; one is refused without the other. The component takes no props: `useCallSphere()` tells it who is heard and how loud, and nothing else about the call.
 
-No manifest `kind` stands for a sphere style. Use `"kind": "behavior"` for a plugin that only brings styles, as the template does. If your plugin also has a widget, a page or another surface, keep the kind of that surface and add the slot. A `bundle` cannot bring a style, since it has no browser half.
+The list shows four styles at first. Timon's own come first and plugin styles after them, so yours is behind **See more** until the person chooses it. The whole **Call sphere** section is hidden while another plugin replaces the bubble through `call.bubble`, because that bubble does not draw the sphere.
 
-The list shows four styles at first. Timon's own come first and plugin styles after them, so yours is behind **See more** until the person chooses it: the chosen style is always among the four. The whole **Call sphere** section is hidden while another plugin replaces the bubble through `call.bubble`, because that bubble does not draw the sphere. If you cannot find your style, check both.
-
-The component takes no props. `useCallSphere()` returns a [CallSphereContext](api-reference/type-aliases/CallSphereContext.md) and nothing else about the call:
-
-- `activity` is `hearing` while the person talks, `working` while the agent is on a request, `speaking` while the voice talks, and `listening` otherwise.
-- `levels()` returns how loud the `person` and the `voice` are, from 0 to 1 and already smoothed. Read it in an animation frame and write to the DOM, never into React state.
-
-A style gets no turn, no name, no audio and no command. Keep to these rules:
-
-- Fill the box, a square of any size, from the picker's preview (80 × 80 CSS pixels at the default text size) to a sphere the person enlarged. Timon clips what goes past it.
-- Draw a round figure of about 80% of the box, without a border: the person drags the sphere by its disc, and the microphone mark sits on its edge.
-- Use the theme's colours, such as `hsl(var(--primary))`, so the style works in light and dark.
-- Under `prefers-reduced-motion`, keep the figure still and let only its light answer. `levels()` already rises and falls slowly then.
-
-Timon keeps the clicks and the focus for itself, and hides the drawing from screen readers. The picker plays a plugin's style with made-up levels, without opening the microphone. Its preview runs the whole time it is on screen, chosen or not, and several can run at once: keep the drawing light.
-
-If the component throws, while rendering or in an animation frame, the default style takes its place. It also does when the plugin is turned off or removed. The person's choice is kept, and the style comes back with the plugin. Template: [`examples/plugin-call-sphere-style`](examples.md#call-sphere-style).
+**[Add an orb to the call sphere](call-sphere-style.md)** is the complete guide: the manifest, a working component, the audio levels, the rules for the drawing, installing and removing. Template: [`examples/plugin-call-sphere-style`](examples.md#call-sphere-style).
 
 ## Sounds during a call
 
