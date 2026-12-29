@@ -62,7 +62,8 @@ export const tools = [
     title: 'Read a Kanban task',
     description: 'Reads one task with all its fields, its attached files included (id, name, size, type; CLI `timon task get`). ' +
       'A running task whose mission waits on an Allow / Deny card or a question carries `pending_permission` (tool, since, time left). ' +
-      'A ready PENDING task the dispatcher holds (machine load, mission or parallel cap, disk) carries `dispatch_wait` (code, reason, since).',
+      'A ready PENDING task the dispatcher holds (machine load, mission or parallel cap, disk) carries `dispatch_wait` (code, reason, since). ' +
+      '`manual_retry_count` counts the accepted retries of the blocked task (null: unknown, older task), `last_manual_retry_at` dates the last one.',
     inputSchema: { type: 'object', properties: { id: id('Task') }, required: ['id'] },
   },
   {

@@ -251,7 +251,7 @@ export function open() {
       'getChainApproval', 'getHumanStep', 'getIntegrationById', 'getLayoutProposal', 'getMissionRunner', 'getPipelineRun', 'getProjectRow',
       'getProjectTodo', 'getTask', 'getTaskByMission', 'getTaskStepOutput', 'getUserById', 'humanStepOfTask', 'listChainSteps',
       'listIntegrationsBySeries', 'listPendingChainApprovals', 'listPendingHumanSteps', 'listTaskLineage', 'publicationApprovalOfTask',
-      'resetTaskRequeues', 'seriesIdForMission', 'seriesPilotMission', 'setTaskBaseBranch', 'setTaskMergedSha', 'setTaskStepOutput', 'setTaskTodoId',
+      'recordManualRetry', 'resetTaskRequeues', 'seriesIdForMission', 'seriesPilotMission', 'setTaskBaseBranch', 'setTaskMergedSha', 'setTaskStepOutput', 'setTaskTodoId',
       'updateTask', 'updateTaskStatus', 'verificationChainLookup',
     ]),
   };

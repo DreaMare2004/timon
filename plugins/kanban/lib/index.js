@@ -1263,6 +1263,7 @@ ${comment}` : note;
       });
     }
     timon.kanban.db.updateTaskStatus(task.id, "PENDING");
+    timon.kanban.db.recordManualRetry(task.id);
     if (retrier === null) timon.kanban.db.resetTaskRequeues(task.id);
     timon.identity.auditRequest(req, "task.retry", `${task.id}${reassigned ? ` agent:${agent}` : ""}${body.backend_override ? ` backend:${body.backend_override}` : ""}`);
     res.json({ task: scope.getTask(task.id) });
