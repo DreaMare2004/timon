@@ -1305,8 +1305,10 @@ Memory (rules injected into agents — DIRECT write to the database):
   timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME]
                                [--project SLUG] [--role ROLE]
                                [--kind pitfall|decision|preference] [--tier normal|core]
-                               [--text-file PATH] [--json]
+                               [--attended-only] [--text-file PATH] [--json]
       defaults: --scope agent, --kind pitfall, agent = $TIMON_AGENT, project = $TIMON_PROJECT.
+      --attended-only: injected only in missions you take part in, never in an unattended one
+      (Kanban task, routine, trigger, delegated mission).
       This is THE way to memorize: writing to pieges.md no longer injects anything.
       An exact duplicate on the same scope is refused (exit 3).
   timon memory rule list [--scope …] [--agent NAME] [--project SLUG] [--json]
@@ -4668,7 +4670,8 @@ function ruleLine(r) {
   const cible = r.scope === 'agent' ? r.agent : r.scope === 'project' ? r.project : r.scope === 'role' ? r.role : '—';
   const tier = r.tier && r.tier !== 'normal' ? ` [${r.tier}]` : '';
   const st = r.status && r.status !== 'active' ? ` (${r.status})` : '';
-  return `[${r.id}] ${r.scope}:${cible} ${r.kind}${tier}${st}\n  ${r.text}\n`;
+  const attended = r.attended_only ? ' [attended only]' : '';
+  return `[${r.id}] ${r.scope}:${cible} ${r.kind}${tier}${attended}${st}\n  ${r.text}\n`;
 }
 
 async function cmdMemoryRule(argv) {
@@ -4683,6 +4686,7 @@ async function cmdMemoryRule(argv) {
     let project = takeFlag(rest, 'project');
     const role = takeFlag(rest, 'role');
     const json = rest.includes('--json') ? (rest.splice(rest.indexOf('--json'), 1), true) : false;
+    const attendedOnly = rest.includes('--attended-only') ? (rest.splice(rest.indexOf('--attended-only'), 1), true) : false;
     // A long text doesn't survive argv well (shell quoting) — same escape
     // hatch as `task done --comment-file`.
     const textFile = takeFlag(rest, 'text-file');
@@ -4690,7 +4694,7 @@ async function cmdMemoryRule(argv) {
     if (!text && textFile) text = fs.readFileSync(textFile, 'utf8').trim();
     if (!text && !process.stdin.isTTY) text = (await readAll(process.stdin)).trim();
     if (!text) {
-      process.stderr.write('usage: timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME] [--project SLUG] [--role ROLE] [--kind pitfall|decision|preference] [--tier normal|core]\n');
+      process.stderr.write('usage: timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME] [--project SLUG] [--role ROLE] [--kind pitfall|decision|preference] [--tier normal|core] [--attended-only]\n');
       process.exit(64);
     }
     // Defaults inferred from execution context: an agent noting a pitfall
@@ -4710,6 +4714,7 @@ async function cmdMemoryRule(argv) {
     if (project) body.project = project;
     if (role) body.role = role;
     if (tier) body.tier = tier;
+    if (attendedOnly) body.attended_only = true;
     const r = await httpRaw('POST', '/api/memory/rules', body);
     if (!r.ok) {
       // 409 = exact duplicate: not a failure, but still an error exit
@@ -4720,7 +4725,7 @@ async function cmdMemoryRule(argv) {
     }
     const rule = r.body.rule;
     if (json) process.stdout.write(JSON.stringify(rule) + '\n');
-    else process.stdout.write(`rule #${rule.id} saved (${rule.scope})\n  ${rule.text}\n`);
+    else process.stdout.write(`rule #${rule.id} saved (${rule.scope}${rule.attended_only ? ', attended missions only' : ''})\n  ${rule.text}\n`);
     return;
   }
 

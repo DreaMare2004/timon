@@ -1466,11 +1466,16 @@ export type MemoryInjection = {
  *  so the view can never drift from what the agent actually receives. */
 const NO_MEMORY_INJECTION: MemoryInjection = Object.freeze({ globalDigest: '', rules: [], pitfalls: [], slug: null, role: null });
 
+/**
+ * `taskProject`: the project of the task the mission runs, for an agent without one (`projectForMission`).
+ * `attended`: a person takes part in the mission (`dbApi.missionAttended`). Without it, the attended-only rules stay out.
+ */
 export function collectMemoryInjection(
   agentName: string,
   cfg: AgentConfig,
   missionText = '',
   taskProject?: string | null,
+  attended = false,
 ): MemoryInjection {
   const empty: MemoryInjection = { globalDigest: '', rules: [], pitfalls: [], slug: null, role: null };
   // The module first, the setting second. This code reads `dbApi` directly: the
@@ -1513,12 +1518,12 @@ export function collectMemoryInjection(
     // exactly when it is needed — a "run the targeted tests" rule must
     // reach a mission that does not mention tests. Volume is bounded
     // (≤5 per project today).
-    const projectCore = slug ? dbApi.coreRulesForProject(slug) : [];
+    const projectCore = slug ? dbApi.coreRulesForProject(slug, { includeAttendedOnly: attended }) : [];
     const core = dbApi.searchRules(missionText, {
-      project: slug, agent: agentName, role, includeGlobal: true, tier: 'core', limit: CORE_CAP,
+      project: slug, agent: agentName, role, includeGlobal: true, includeAttendedOnly: attended, tier: 'core', limit: CORE_CAP,
     });
     const normal = dbApi.searchRules(missionText, {
-      project: slug, agent: agentName, role, includeGlobal: true, tier: 'normal', limit: normalN,
+      project: slug, agent: agentName, role, includeGlobal: true, includeAttendedOnly: attended, tier: 'normal', limit: normalN,
     });
     const seen = new Set<number>();
     const picked: MemoryRuleRow[] = [];
@@ -1915,6 +1920,8 @@ export type PromptLaunch = {
   delegated?: boolean;
   /** The project of the task the mission runs: an agent without a project gets that project's skills and memory. */
   taskProject?: string | null;
+  /** A person takes part in the mission: it gets the attended-only memory rules too. Absent is unattended. */
+  attended?: boolean;
 };
 
 /**
@@ -1963,7 +1970,8 @@ export function buildPromptSegments(
   // mode changed mid-mission reaches the preamble with the CLI's relaunch.
   const mode = resolvedPermissionModeFor(backend.name, cfg.permission_mode);
   const unguarded = runsUnguarded(mode);
-  const inj = readOnly ? NO_MEMORY_INJECTION : collectMemoryInjection(agentName, cfg, missionText, launch.taskProject);
+  const inj = readOnly ? NO_MEMORY_INJECTION
+    : collectMemoryInjection(agentName, cfg, missionText, launch.taskProject, launch.attended === true);
   const vault = readOnly ? '' : configuredVaultRoot();
   const memory = formatMemoryInjection(inj);
   const shownAs = readAgentDisplayName(cfg.display_name);
@@ -2122,6 +2130,9 @@ export type SpawnOptions = {
    *  what the spawn source implies (`originFromSpawnSource`); callers that
    *  know the real sender (wake digest) pass it explicitly. */
   origin?: UserEventOrigin | null;
+  /** The mission carries on a conversation a person had (`missions.user_engaged`).
+   *  Marked before the first launch, whose prompt depends on it. */
+  userEngaged?: boolean;
   /** Display-only sectioning of that first message (a slash expansion folds
    *  the inlined skill away). Carries no sender: the bubble stays the
    *  human's. */
@@ -2353,6 +2364,7 @@ export async function spawnAgent(
     opts.traceId ?? null,
     opts.workflow ?? null,
   );
+  if (opts.userEngaged) dbApi.markMissionUserEngaged(missionId);
   dbApi.setMissionBrowserProfile(missionId, browserProfile?.id ?? null);
   if (typeof opts.title === 'string' && opts.title.trim()) {
     dbApi.setMissionPresetTitle(missionId, opts.title.replace(/\s+/g, ' ').trim().slice(0, 200));
@@ -3224,6 +3236,7 @@ async function spawnTurn(args: {
     preamble: storedPreambleMode(missionRow?.preamble),
     delegated: !!missionRow && isDelegatedJob(missionRow),
     taskProject,
+    attended: dbApi.missionAttended(missionId),
   });
 
   // Resolve memory dir based on scope. Create it if needed.

@@ -77,7 +77,7 @@ import {
 import { bestRateLimit, isOverloadedEvent, rateLimitFromEvent, type RateLimitHit } from './rate-limit.js';
 import { isFailedResult } from './turn-retry.js';
 import { extractSearchFragments, toMissionFtsQuery } from './mission-search.js';
-import { missionOriginSql, type MissionOrigin, type MissionOriginFilter } from './mission-origin.js';
+import { mayHaveBeenAttendedSql, missionOriginSql, type MissionOrigin, type MissionOriginFilter } from './mission-origin.js';
 import type { MissionTitleOrigin, MissionTitleSource } from './mission-title-source.js';
 import {
   canonicalScope,
@@ -2280,6 +2280,8 @@ if (!ruleCols.includes('support')) db.exec(`ALTER TABLE memory_rules ADD COLUMN 
 // decision (merge/supersede/new/reject) is traced and individually reversible (an
 // after-the-fact veto only makes sense if we can undo ONE decision, not just read a
 if (!ruleCols.includes('role')) db.exec(`ALTER TABLE memory_rules ADD COLUMN role TEXT`);
+// 1 = recalled only in a mission a person takes part in (`dbApi.missionAttended`).
+if (!ruleCols.includes('attended_only')) db.exec(`ALTER TABLE memory_rules ADD COLUMN attended_only INTEGER NOT NULL DEFAULT 0`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_rules_status_tier ON memory_rules(status, tier, scope)`);
 db.exec(`CREATE INDEX IF NOT EXISTS idx_rules_role ON memory_rules(role) WHERE scope='role'`);
 
@@ -5489,6 +5491,10 @@ export function missionListQuery(
 const missionOriginStmt = db.prepare(
   `SELECT ${MISSION_ORIGIN_SQL} AS origin FROM missions m LEFT JOIN tasks ot ON ot.id = m.task_id WHERE m.id = ?`,
 );
+const missionAttendedStmt = db.prepare(
+  `SELECT 1 FROM missions m LEFT JOIN tasks ot ON ot.id = m.task_id WHERE m.id = ? AND ${MISSION_ORIGIN_SQL} = 'user'`,
+);
+const agentAttendedStmt = db.prepare(`SELECT 1 FROM missions m WHERE m.agent_name = ? AND ${mayHaveBeenAttendedSql('m')} LIMIT 1`);
 const ACTIVE_MISSIONS_SQL =
   `SELECT id, agent_name, status, started_at, ended_at, source_channel, task_id
      FROM missions
@@ -6090,6 +6096,7 @@ export type MemoryRuleRow = {
   tier: string;        // 'archived' 'project' | 'agent' | 'role' | 'global' job (scope='role'): coder |
   supersedes: number | null;
   support: number;
+  attended_only: number; // 0|1 — 1 = never injected into an unattended mission
 };
 
 /** A memory search hit; `project` and `agent` say what it is about, for project sharing. */
@@ -9224,6 +9231,14 @@ export const dbApi = {
     const row = missionOriginStmt.get(id) as { origin: MissionOrigin } | undefined;
     return row?.origin ?? null;
   },
+  /** Whether a person takes part in the mission: its origin is the user. */
+  missionAttended(id: string): boolean {
+    return missionAttendedStmt.get(id) !== undefined;
+  },
+  /** Whether a person may have taken part in a mission of the agent, so that an attended-only rule reached it. */
+  agentMayHaveBeenAttended(agentName: string): boolean {
+    return agentAttendedStmt.get(agentName) !== undefined;
+  },
   /** Display card of a mission's owner. The caller has already checked the
    *  mission is visible: only the owner of a row the viewer sees is read. */
   missionOwner(ownerUserId: string | null): MissionOwner | null {
@@ -11760,14 +11775,15 @@ export const dbApi = {
   insertRule(r: {
     scope: string; project?: string | null; agent?: string | null; role?: string | null;
     kind: string; text: string; source?: string;
-    tier?: string; status?: string; supersedes?: number | null; support?: number;
+    tier?: string; status?: string; supersedes?: number | null; support?: number; attended_only?: boolean;
   }): number {
     const info = db.prepare(
-      `INSERT INTO memory_rules (scope, project, agent, role, kind, text, source, created_at, tier, status, supersedes, support)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO memory_rules (scope, project, agent, role, kind, text, source, created_at, tier, status, supersedes, support, attended_only)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       r.scope, r.project ?? null, r.agent ?? null, r.role ?? null, r.kind, r.text, r.source ?? 'manual', Date.now(),
       r.tier ?? 'normal', r.status ?? 'active', r.supersedes ?? null, r.support ?? 1,
+      r.attended_only ? 1 : 0,
     );
     return Number(info.lastInsertRowid);
   },
@@ -11775,7 +11791,7 @@ export const dbApi = {
    *  text). Missing fields = unchanged. The FTS trigger handles the text. */
   updateRule(id: number, patch: {
     scope?: string; project?: string | null; agent?: string | null; role?: string | null;
-    kind?: string; text?: string; tier?: string; status?: string; supersedes?: number | null;
+    kind?: string; text?: string; tier?: string; status?: string; supersedes?: number | null; attended_only?: boolean;
   }): MemoryRuleRow | undefined {
     const cur = db.prepare(`SELECT * FROM memory_rules WHERE id=?`).get(id) as MemoryRuleRow | undefined;
     if (!cur) return undefined;
@@ -11784,6 +11800,7 @@ export const dbApi = {
     for (const k of ['scope', 'project', 'agent', 'role', 'kind', 'text', 'tier', 'status', 'supersedes'] as const) {
       if (patch[k] !== undefined) { sets.push(`${k}=?`); args.push(patch[k]); }
     }
+    if (patch.attended_only !== undefined) { sets.push('attended_only=?'); args.push(patch.attended_only ? 1 : 0); }
     if (!sets.length) return cur;
     db.prepare(`UPDATE memory_rules SET ${sets.join(', ')} WHERE id=?`).run(...args, id);
     return db.prepare(`SELECT * FROM memory_rules WHERE id=?`).get(id) as MemoryRuleRow;
@@ -11870,23 +11887,29 @@ export const dbApi = {
    * already thinking of them.
    *
    * Volume bounded by nature (12 rules in total across all projects, 5 at most for
-   * a single project), so injectable without a budget.
+   * a single project), so injectable without a budget. Attended-only rules: as in
+   * `searchRules`.
    */
-  coreRulesForProject(project: string): MemoryRuleRow[] {
+  coreRulesForProject(project: string, opts: { includeAttendedOnly?: boolean } = {}): MemoryRuleRow[] {
     return db.prepare(
       `SELECT * FROM memory_rules
-        WHERE scope='project' AND project=? AND tier='core' AND status='active'
+        WHERE scope='project' AND project=? AND tier='core' AND status='active'${opts.includeAttendedOnly ? '' : ' AND attended_only=0'}
         ORDER BY created_at DESC`,
     ).all(project) as MemoryRuleRow[];
   },
   /**
    * Recall: rules relevant to `query` (the task description), bounded to the scopes
    * visible to the agent. FTS5 MATCH ranked by rank; if `query` is empty or matches
-   * nothing, fall back to the most recent rules of the scope.
+   * nothing, fall back to the most recent rules of the scope. Attended-only rules
+   * are left out unless `includeAttendedOnly`: a caller that forgets it never hands
+   * them to an unattended mission.
    */
   searchRules(
     query: string,
-    opts: { project?: string | null; agent?: string | null; role?: string | null; includeGlobal?: boolean; limit?: number; tier?: string } = {},
+    opts: {
+      project?: string | null; agent?: string | null; role?: string | null;
+      includeGlobal?: boolean; includeAttendedOnly?: boolean; limit?: number; tier?: string;
+    } = {},
   ): MemoryRuleRow[] {
     const limit = opts.limit ?? 12;
     // Visibility filter: project rules of the current project, agent rules of the
@@ -11909,6 +11932,7 @@ export const dbApi = {
     const extra = [`r.status='active'`];
     const extraArgs: unknown[] = [];
     if (opts.tier) { extra.push(`r.tier=?`); extraArgs.push(opts.tier); }
+    if (!opts.includeAttendedOnly) extra.push(`r.attended_only=0`);
     const extraSql = extra.join(' AND ');
     const ftsQuery = toFtsQuery(query);
     if (ftsQuery) {

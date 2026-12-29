@@ -114,3 +114,35 @@ test('removing a project rule reaches the shared agents that ran a task of the p
   assert.ok(role('coder').includes(SHARED));
   assert.ok(!role('reviewer').includes(SHARED));
 });
+
+test('a shared agent running a task gets the project\'s rules, without those limited to attended missions', () => {
+  const agent = 'memory-shared-unattended';
+  const project = 'memory-r';
+  upsertAgent({ name: agent, system_prompt: '# unattended\n', config: { skills: [], role: 'coder' } });
+  dbApi.createTask('memory-task-r', 'work on R', agent, { type: 'code', project });
+  const always: string[] = [];
+  const limited: string[] = [];
+  for (const tier of ['core', 'normal']) {
+    always.push(addMemoryRule({ scope: 'project', project, tier, text: `${tier} rule for every mission` }).text);
+    limited.push(addMemoryRule({ scope: 'project', project, tier, text: `${tier} rule for attended missions`, attended_only: true }).text);
+  }
+
+  const id = mission(agent, { taskId: 'memory-task-r', linked: true, cwd: WORKTREE });
+  const attended = dbApi.missionAttended(id);
+  assert.equal(attended, false);
+  const recalled = (withPerson: boolean) =>
+    collectMemoryInjection(agent, { ...loadConfig(agent), cwd: WORKTREE }, '', project, withPerson).rules.map((r) => r.text).sort();
+  assert.deepEqual(recalled(attended), [...always].sort());
+  assert.deepEqual(recalled(true), [...always, ...limited].sort(), 'a person in the mission brings the others');
+
+  const shown = JSON.stringify(buildInjections(agent, '', { ...dbApi.getMission(id)!, attended }).blocks);
+  for (const text of always) assert.ok(shown.includes(text), text);
+  for (const text of limited) assert.ok(!shown.includes(text), text);
+
+  // The fence follows the recall: removing a rule the agent never saw keeps its conversation.
+  const reached = (attended_only: number) => agentsReachedByRule({ scope: 'project', project, agent: null, role: null, attended_only });
+  assert.deepEqual(reached(0), [agent]);
+  assert.deepEqual(reached(1), []);
+  mission(agent, { channel: 'web' });
+  assert.deepEqual(reached(1), [agent], 'a person talked to it');
+});

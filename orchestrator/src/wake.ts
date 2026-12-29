@@ -1277,9 +1277,9 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
         origin: { ...originOfDigest(deliverable), presentation: composed.presentation },
         ownerUserId,
         remoteOrigin,
+        userEngaged: resumesUserSession,
       },
     );
-    if (resumesUserSession) dbApi.markMissionUserEngaged(missionId);
     // Placement only: no `parentAgent`, so `enqueueMissionReturn` never sends
     // the end of this wake back to its own agent as a delegation return.
     if (wakeParent && wakeParent !== missionId) dbApi.setMissionLineage(missionId, { parentMissionId: wakeParent });
