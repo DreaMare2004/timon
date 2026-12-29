@@ -11,6 +11,8 @@ The access is off until you turn it on, and an update never turns it on for you.
 
 Open **Marketplace**, then the **MCP connectors** type under the tabs. At the top of **Discover**, the **Timon in your other tools** card has a **Turn on** button, for the administrator. Turned on, Timon answers outside apps on the addresses it already has; no new address is opened.
 
+![The Timon in your other tools card while the access is off, with its Turn on button](/img/ai-tools/card-off.webp)
+
 The **…** menu at the top right of the card holds the rest: **How to connect** (the three steps), a link to this guide, and **Turn off**, which stops every connected app at once.
 
 ## Find the address
@@ -26,6 +28,8 @@ The card shows the address to paste, with a copy icon at the end of the field. I
 Claude and ChatGPT connect from their vendor's servers, even when you use their desktop or mobile app. Those servers are not on your tailnet, so they need the address to be open to the internet.
 
 Press **Open to the internet** in the card. Timon says what becomes public, asks you to confirm, then switches on [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) for the address you already have. **The web interface keeps its address and its port**: nothing changes on your phone or your other computers.
+
+![The card once the address is open to the internet, with the address to paste and the Close to the internet button](/img/ai-tools/card-open.webp)
 
 What anyone on the internet can reach:
 
