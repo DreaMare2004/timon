@@ -70,7 +70,7 @@ The **HTTP request** node calls a web service once and puts the response in its 
 
 The output is `{ status, headers, body }`: `body` is parsed when the service answers JSON, and is the text otherwise. Read it further down with `{{nodes.<id>.output.body}}`. A status outside 200–299, a timeout, or a response over 1 MB fails the node (and takes its `failed` port if one is wired).
 
-**Secrets.** To send an API key, store it in the vault (**Settings → Secrets**) and write `{{secrets.NAME}}` in a header value, for example `Authorization: Bearer {{secrets.API_TOKEN}}`. The secret must be granted to everyone, to the workflow's project, or to the node's own agent name `wf.<workflow>.<node>`, as for a script node. A secret can only be used in a header: it is refused in the URL and in the body, which end up in logs. A secret the node cannot read fails the node.
+**Secrets.** To send an API key, store it in the vault (**Settings → Secrets**) and write `{{secrets.NAME}}` in a header value, for example `Authorization: Bearer {{secrets.API_TOKEN}}`. The secret must be granted to everyone, to the workflow's project, or to the node's own agent name `wf.<workflow>.<node>`, as for a script node. A secret can only be used in a header: it is refused in the URL and in the body, which end up in logs. If the service sends the value back, the output and the error show `[secret NAME]` in its place. A secret the node cannot read fails the node.
 
 **Who can use it.** The request is made on behalf of the workflow's owner, checked when you publish and again at every run:
 
