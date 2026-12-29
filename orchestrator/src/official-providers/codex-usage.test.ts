@@ -45,10 +45,11 @@ const { providerRuntime } = await import('../backends/provider-runtime.js');
 const { isUsageNotSignedInError } = await import('../backends/usage-error.js');
 const { createCodexUsage } = await import('../../official-providers/provider-codex/lib/usage.js') as {
   createCodexUsage(runtime: unknown): {
-    getCodexUsage(opts?: { force?: boolean; fetchImpl?: typeof fetch }): Promise<import('../backends/types.js').AccountUsage>;
-    getCodexAccountUsage(dir: string, opts?: { force?: boolean; fetchImpl?: typeof fetch }): Promise<import('../backends/types.js').AccountUsage>;
+    getCodexUsage(opts?: ProbeOptions): Promise<import('../backends/types.js').AccountUsage>;
+    getCodexAccountUsage(dir: string, opts?: ProbeOptions): Promise<import('../backends/types.js').AccountUsage>;
   };
 };
+type ProbeOptions = { force?: boolean; fetchImpl?: typeof fetch; timeoutMs?: number };
 
 /** A JWT the server would parse: only `exp` matters to the probe, which never checks the signature. */
 function jwt(exp: number): string {
@@ -144,6 +145,36 @@ test('an outage is cached briefly without its body, and ↻ (force) asks again',
   const usage = await getCodexUsage({ force: true, fetchImpl });
   assert.equal(usage.windows.five_hour?.utilization, 42);
   assert.equal(fetchImpl.calls, 2);
+});
+
+test('a hung request times out as an outage, for the host and an account, and the next probe answers', async () => {
+  const dir = hostSignIn(jwt(IN_AN_HOUR()));
+  const { getCodexUsage, getCodexAccountUsage } = createCodexUsage(providerRuntime);
+  for (const probe of [getCodexUsage, (opts: ProbeOptions) => getCodexAccountUsage(dir, opts)]) {
+    const signals: unknown[] = [];
+    // Hangs like a dead socket until its own signal aborts it. The guard timer keeps the event loop
+    // alive (a timeout signal does not) and fails a probe that passes no signal.
+    const fetchImpl = (async (_input: string | URL | Request, init?: RequestInit) => {
+      signals.push(init?.signal);
+      if (signals.length > 1) return usageBody();
+      return new Promise<Response>((_resolve, reject) => {
+        const guard = setTimeout(() => reject(new Error('the probe never aborted')), 5_000);
+        init?.signal?.addEventListener('abort', () => {
+          clearTimeout(guard);
+          reject(init.signal!.reason);
+        }, { once: true });
+      });
+    }) as typeof fetch;
+    await assert.rejects(probe({ force: true, fetchImpl, timeoutMs: 40 }), (error: Error) => {
+      assert.equal(isUsageNotSignedInError(error), false, 'a timeout is not a sign-out');
+      assert.equal(error.message, 'wham/usage timed out after 0.04 s');
+      return true;
+    });
+    const usage = await probe({ force: true, fetchImpl });
+    assert.equal(usage.windows.five_hour?.utilization, 42);
+    assert.equal(signals.length, 2);
+    assert.ok(signals.every((signal) => signal instanceof AbortSignal));
+  }
 });
 
 test('an account: an expired token is a gap its next mission fills, a refused one a sign-in', async () => {
