@@ -71,8 +71,24 @@ function missionOver(missionId: string): boolean {
   return !!mission && mission.status !== 'running';
 }
 
+/**
+ * Said while every mission still gets its servers: the "left out" alert comes
+ * once a mission already runs without one. A report, not an alert: nothing failed.
+ */
+export function noticeNearCap(running: number, cap: number): void {
+  const hint = 'Past the limit, new missions start without the servers that do not fit: '
+    + 'raise TIMON_MCP_BRIDGE_MAX (Settings → Missions) or run fewer missions at once.';
+  console.warn(`[timon] mcp bridges near their limit: ${running} of ${cap} running. ${hint}`);
+  createNotification({
+    type: 'report',
+    title: 'Bridged MCP servers are close to their limit',
+    body: `Timon runs ${running} bridged MCP servers out of ${cap}. ${hint}`,
+  });
+}
+
 export const stdioBridges = new StdioBridgeManager({
   maxBridges: bridgeCap,
+  onNearCap: noticeNearCap,
   missionOver,
   spawn: spawnBridge,
   stop: (child) => stopProcessGroup(child, 'SIGTERM'),
