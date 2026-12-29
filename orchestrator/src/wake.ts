@@ -101,6 +101,7 @@ import {
 } from './agent.js';
 import { CwdUnusableError } from './cwd-check.js';
 import { discardLegacyWorkflowReturns, reconcileMissionReturns, recordTaskRestart, reportTurnEnd } from './mission-return.js';
+import { nameDelegatedMission } from './mission-title-delegated.js';
 import { sharedAsker } from './mission-wait.js';
 import { cooldownReason, redirectIfStillDry } from './backend-fallback.js';
 import { agentDir } from './paths.js';
@@ -1282,7 +1283,12 @@ async function flushWakeInner(agent: string, st: WakeState): Promise<void> {
     if (resumesUserSession) dbApi.markMissionUserEngaged(missionId);
     // Placement only: no `parentAgent`, so `enqueueMissionReturn` never sends
     // the end of this wake back to its own agent as a delegation return.
-    if (wakeParent && wakeParent !== missionId) dbApi.setMissionLineage(missionId, { parentMissionId: wakeParent });
+    if (wakeParent && wakeParent !== missionId) {
+      dbApi.setMissionLineage(missionId, { parentMissionId: wakeParent });
+      // `spawnAgent` was not given the parent, so it could not name the wake
+      // after it; without a title the lists show the raw digest.
+      nameDelegatedMission(missionId);
+    }
     // Delivery = injection into the prompt. `spawnAgent` did NOT throw → the first
     // turn was dispatched → the content is in the agent's transcript (durable).
     // So we mark picked RIGHT NOW: that is the correct "delivered" signal.
