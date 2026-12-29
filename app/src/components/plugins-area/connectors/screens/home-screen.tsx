@@ -2,14 +2,14 @@
 
 /**
  * Discover, the first tab of the Connectors space: a showcase of what can be
- * added. The bento, a few services everyone knows, then the catalogue by
- * category and whatever a plugin adds (`mcp.featured`). What is already set up
- * is the other tab's.
+ * added. What a plugin puts first (`mcp.lead`), the bento, a few services
+ * everyone knows, then the catalogue by category and whatever a plugin adds
+ * (`mcp.featured`). What is already set up is the other tab's.
  */
 import { useMemo, type ReactElement } from 'react';
 import { PageTocLayout } from '@/components/page-toc/page-toc';
 import { t } from '@/lib/i18n';
-import { MCP_FEATURED_SLOT, McpTabProvider } from '@/lib/mcp-tab-context';
+import { MCP_FEATURED_SLOT, MCP_LEAD_SLOT, McpTabProvider } from '@/lib/mcp-tab-context';
 import { Slot, useSlotEntries } from '@/lib/plugin-host/render';
 import { PAGE_TOC_SLOT } from '@/lib/plugin-host/slots';
 import { Loading, Screen } from '../../screen-parts';
@@ -47,6 +47,9 @@ export function ConnectorsHomeScreen(): ReactElement {
   const tocClaimed = useSlotEntries(PAGE_TOC_SLOT).length > 0;
   const sections = (
     <>
+      <div className="mt-6 flex flex-col gap-4 empty:hidden">
+        <Slot name={MCP_LEAD_SLOT} />
+      </div>
       <ConnectorsBento entries={available} />
       {reading && <Loading />}
       {source.status === 'ready' && !source.partial && available.length === 0 && (

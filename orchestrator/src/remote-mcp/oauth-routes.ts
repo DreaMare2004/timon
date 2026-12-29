@@ -13,6 +13,8 @@
  *
  *   a signed-in person, through the web app:
  *     GET    /api/remote-access                   the address to copy
+ *     POST   /api/remote-access/public            open that address to the internet (superadmin)
+ *     DELETE /api/remote-access/public            close it (superadmin)
  *     POST   /api/remote-access/authorize/preview what the consent page shows
  *     POST   /api/remote-access/authorize         allow or deny → where to go next
  *     GET    /api/remote-access/clients           the person's authorized clients
@@ -27,6 +29,7 @@ import { z } from 'zod';
 import { apiError } from '../api-error.js';
 import { isPersonAuth, isSessionAuth } from '../users/identity.js';
 import { consentAppOrigin, mcpAddress } from './address.js';
+import type { changePublicMcp } from './funnel.js';
 import { MCP_PATH, PROTECTED_RESOURCE_METADATA_PATH, REMOTE_MCP_PATH } from './auth.js';
 import {
   exchangeAuthorizationCode, getOAuthClient, issueAuthorizationCode, listOAuthGrants, normalizeScope,
@@ -286,7 +289,8 @@ function requirePerson(req: Request, res: Response): string | null {
 
 const DecisionBody = AuthorizeParams.extend({ approve: z.boolean() });
 
-export function registerOAuthRoutes(app: Router): void {
+/** `publish` is handed in: importing `funnel.ts` here would tie it into this file's import cycle. */
+export function registerOAuthRoutes(app: Router, publish: typeof changePublicMcp): void {
   for (const path of [PROTECTED_RESOURCE_METADATA_PATH, `${PROTECTED_RESOURCE_METADATA_PATH}${MCP_PATH}`,
     `${PROTECTED_RESOURCE_METADATA_PATH}${REMOTE_MCP_PATH}`]) {
     app.get(path, resourceMetadata);
@@ -340,6 +344,19 @@ export function registerOAuthRoutes(app: Router): void {
     });
     noStore(res).json({ redirect: withParams(check.redirectUri, { code, state: check.state }) });
   });
+
+  // Publishing on the internet is the machine's business: the superadmin only, like the tailnet publication.
+  for (const [method, open] of [['post', true], ['delete', false]] as const) {
+    app[method]('/api/remote-access/public', async (req, res) => {
+      if (!requireSession(req, res)) return;
+      if (req.auth?.isSuperadmin !== true) {
+        res.status(403).json(apiError('superadmin_required', 'only the administrator can publish this machine'));
+        return;
+      }
+      const result = await publish(open);
+      res.status(result.ok ? 200 : 409).json(result);
+    });
+  }
 
   app.get('/api/remote-access/clients', (req, res) => {
     const userId = requirePerson(req, res);

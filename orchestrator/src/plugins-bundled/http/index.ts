@@ -10,6 +10,7 @@ import { registerRoutes as registerLicenseRoutes } from '../../kernel/routes/lic
 import { registerRoutes } from './routes.js';
 import { registerRemoteMcpRoutes } from '../../remote-mcp/routes.js';
 import { registerOAuthRoutes } from '../../remote-mcp/oauth-routes.js';
+import { changePublicMcp } from '../../remote-mcp/funnel.js';
 import { registerRoutes as registerAppRearmRoute } from '../../web-app/routes.js';
 import { registerShutdownRoute } from './shutdown-route.js';
 
@@ -33,7 +34,7 @@ export function apply(ctx: Context): void {
   registerRemoteMcpRoutes(ctx.http.router());
   // Its OAuth authorization server: how an outside client gets a grant with
   // nothing pasted but the endpoint's address.
-  registerOAuthRoutes(ctx.http.router());
+  registerOAuthRoutes(ctx.http.router(), changePublicMcp);
   // Here rather than in `@timon/web-app`: it must answer while that module is
   // off, to say why there is nothing to rearm (TODO #485).
   registerAppRearmRoute(ctx.http.router());

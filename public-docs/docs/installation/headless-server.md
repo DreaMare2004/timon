@@ -82,7 +82,7 @@ tailscale serve status
 **MagicDNS** and **HTTPS certificates** must be on in the Tailscale admin console. Then add `"daemon": { "behindTlsProxy": true }` to `~/.timon/timon.config.json` and restart the daemon, so session cookies are only sent over HTTPS. Open `https://<server>.<your-tailnet>.ts.net` from any of your devices: it is the full Timon interface, installable as an app on your phone.
 
 :::warning Serve, not Funnel
-`tailscale serve` shares with your tailnet only. **Tailscale Funnel** publishes on the public internet: never use it for Timon.
+`tailscale serve` shares with your tailnet only. **Tailscale Funnel** publishes on the public internet: never open it yourself for Timon. The one case that needs it, [Claude or ChatGPT using Timon's tools](../usage/connect-ai-tools.md), has its own button.
 :::
 
 A reverse proxy with a certificate (Caddy, nginx) or a Cloudflare Tunnel works too: [Remote access](remote-access.md) describes each method, with its firewall rules and its pitfalls.
