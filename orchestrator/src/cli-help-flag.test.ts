@@ -69,6 +69,8 @@ const WRITERS: Array<{ args: string[]; usage: string }> = [
   { args: ['task', 'create', '--agent', 'a', '--help'], usage: 'timon task create --title TEXT' },
   { args: ['project', 'create', '--help'], usage: 'timon project create <slug>' },
   { args: ['project', 'update', '-h'], usage: 'timon project update <slug>' },
+  { args: ['project', 'remove', 'acme', '--help'], usage: 'timon project remove <slug>' },
+  { args: ['project', 'rm', 'acme', '-h'], usage: 'timon project remove <slug>' },
 ];
 
 for (const { args, usage } of WRITERS) {

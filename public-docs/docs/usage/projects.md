@@ -162,6 +162,13 @@ Open the project's panel and choose **Delete** in its **…** menu, then confirm
 
 The project's folder under your Timon home is removed with the project; your own working directory is never touched.
 
+From a terminal, `timon project remove` does the same. If the project still has agents, the command is refused until `--agents` says what to do with them (`move`, `detach` or `delete`):
+
+```bash
+timon project remove acme-app --agents detach
+timon project remove acme-app --agents move --to other-app
+```
+
 ## Git isolation
 
 A coding task's worktree has its own branch and files. The final merge integrates that branch into the chosen base. Check the task's worktree information before editing or integrating: sharing a project does not mean sharing one working directory.
