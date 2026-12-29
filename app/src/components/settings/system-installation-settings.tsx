@@ -235,8 +235,7 @@ function ServiceGroup({ info, onChanged }: { info: SystemInfo; onChanged: () => 
 }
 
 /**
- * Does the service keep running once the user logs out? The onboarding asked
- * (`steps/background.tsx`); this row shows what the machine does and offers
+ * Does the service keep running once the user logs out? This row shows what the machine does and offers
  * the one gesture that flips it. On Linux, stopping at logout turns lingering
  * off for the whole account: the row says so before the click and after it.
  */

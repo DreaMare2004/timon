@@ -8,6 +8,7 @@
  * skipped "Your AIs" and the name for those installs.
  */
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
+import type { FirstQuestionFacts } from './first-answer';
 
 /** The open setup conversation of this tab: a reload resumes it instead of starting another. */
 export const RESUME_KEY = 'timon.setup.chat';
@@ -22,6 +23,8 @@ export type MainAgentStatus = {
   tour?: boolean;
   /** The teammates the conversation recruited (`setup_recruit_team`). */
   team?: SetupTeammate[];
+  /** The first question, which the page asks itself, and its answer once given. Only while the step waits. */
+  first?: FirstQuestionFacts;
 };
 
 export type SetupTeammate = { name: string; role: 'coder' | 'reviewer' };
@@ -53,6 +56,10 @@ export function readResume(): { agent: string; missionId: string } | null {
   } catch { return null; }
 }
 
+export function forgetResume(): void {
+  try { machineScopedStorage(sessionStorage).removeItem(RESUME_KEY); } catch { /* private mode */ }
+}
+
 /**
  * The setup conversation the reader skipped, kept on this machine: a later visit
  * of the TIMs page reopens a welcome that ended, never one walked out of (the
@@ -66,4 +73,15 @@ export function markWelcomeSkipped(missionId: string): void {
 
 export function welcomeSkipped(missionId: string): boolean {
   try { return machineScopedStorage(localStorage).getItem(SKIPPED_KEY) === missionId; } catch { return false; }
+}
+
+/** The setup conversation that met its AI's usage limit, kept for the reloads that follow (`SetupTroubleInput.metLimit`). */
+export const LIMITED_KEY = 'timon.setup.limited';
+
+export function markWelcomeLimited(missionId: string): void {
+  try { machineScopedStorage(localStorage).setItem(LIMITED_KEY, missionId); } catch { /* private mode */ }
+}
+
+export function welcomeLimited(missionId: string): boolean {
+  try { return machineScopedStorage(localStorage).getItem(LIMITED_KEY) === missionId; } catch { return false; }
 }

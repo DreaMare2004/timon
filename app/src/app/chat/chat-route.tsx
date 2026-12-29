@@ -4,7 +4,7 @@ import { useAgentLabels } from '@/lib/agent-label';
 import { Suspense, useDeferredValue, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { chatUrlWithAgent, designateMainAgent, explainMissingMainAgent, resolveChatAgent, type MissingMainAgent } from '@/lib/chat-entry';
+import { designateMainAgent, explainMissingMainAgent, resolveChatUrl, type MissingMainAgent } from '@/lib/chat-entry';
 import { chatMissionWait, chatSwitchMission, preloadChatMission } from '@/lib/chat-mission-preload';
 import { getCachedChatMission } from '@/lib/chat-mission-cache';
 import { isFreshChatUrl } from '@/lib/new-mission-agents';
@@ -39,9 +39,9 @@ export function ChatRoute() {
     if (agent) return;
     let cancelled = false;
     setFailedQuery(null);
-    void resolveChatAgent(new URLSearchParams(query)).then((resolved) => {
+    void resolveChatUrl(new URLSearchParams(query)).then((resolved) => {
       if (cancelled) return;
-      if (resolved) router.replace(chatUrlWithAgent(new URLSearchParams(query), resolved));
+      if (resolved) router.replace(resolved);
       else setFailedQuery(query);
     });
     return () => { cancelled = true; };

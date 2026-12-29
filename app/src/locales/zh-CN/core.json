@@ -1494,7 +1494,9 @@
       "taskBlocked": "任务受阻",
       "taskReturn": "任务进展",
       "missionReturn": "任务会话结果",
-      "agentMessage": "智能体消息"
+      "agentNote": "发给智能体的说明",
+      "agentMessage": "智能体消息",
+      "welcomeRetry": "达到用量上限后重试"
     },
     "returnCard": {
       "details": "详情",
@@ -2076,6 +2078,7 @@
     "permissionsSelfBadge": "自行管理权限",
     "permissionsSelfBadgeHint": "此智能体自行决定是否调用工具，并使用自身配置指定的沙箱。TIMON 不会为它显示「允许／拒绝」卡片。",
     "permissionModeLabel": "权限模式",
+    "permissionHintFree": "使用 OpenCode 免费模型时，Timon 会在执行命令前请求批准。绕过模式允许直接执行命令。",
     "permissionModeIgnored": "此模式不会生效，后端使用自己的权限配置。对于 opencode，请编辑其 opencode.json 文件中的 permission 键。",
     "identifier": "技术标识符",
     "identifierHint": "文件夹名称，消息和任务通过它找到智能体",
@@ -3077,6 +3080,7 @@
       "ok": "端点响应正常，密钥有效。",
       "okModels": "端点响应正常，密钥有效，找到 {count} 个模型。",
       "keyRefused": "端点有响应，但拒绝了密钥（HTTP {status}）。",
+      "managementKey": "这是管理密钥，只能用于管理其他密钥，无法运行模型。请创建普通 API 密钥并改用它。",
       "unreachable": "此地址没有响应。",
       "unexpected": "查询模型列表时，端点返回 HTTP {status}，无法验证密钥。",
       "noListing": "端点有响应，但未在此地址列出模型，请在下方手动填写。"
@@ -3201,7 +3205,8 @@
     },
     "failure": {
       "expired": "登录超时，流程已结束。请重新登录。",
-      "cancelled": "已取消登录。",
+      "cancelled": "此登录已在 Timon 的另一个窗口或标签页中停止。请重新登录。",
+      "lost": "Timon 已没有此登录流程：它在别处重新开始，或 Timon 已重启。请重新登录。",
       "code_rejected": "提供商拒绝了该代码。请重新登录，并粘贴新页面显示的代码。",
       "duplicate": "此订阅已在本机通过另一个账号登录。",
       "mismatch": "此账号属于 {identity}，请使用对应的订阅登录，或添加其他账号。",
@@ -3225,7 +3230,7 @@
   },
   "missionTitles": {
     "title": "会话标题",
-    "description": "你发起的会话会在首次回复结束后生成简短标题，并显示在任务会话列表中。你可以选择生成标题的模型。「自动」会使用会话后端中最轻量的模型；远程托管的后端不支持自动生成标题。",
+    "description": "你发起的会话会在首次回复开始时生成简短标题，并显示在任务会话列表中。你可以选择生成标题的模型。「自动」会使用会话后端中最轻量的模型；远程托管的后端不支持自动生成标题。",
     "quotaNote": "每次生成标题都会消耗所选后端的配额或额度，并将会话的第一条消息发送给该后端。",
     "model": "标题生成模型",
     "mode": "标题生成模型设置",
@@ -3286,6 +3291,10 @@
       "skip": "跳过此步骤",
       "restart": "重新开始对话",
       "skipFailed": "无法跳过此步骤，请稍后重试。",
+      "limit": {
+        "reached": "{name} 已达到使用上限。",
+        "reachedUntil": "{name} 已达到使用上限（恢复时间：{time}）。"
+      },
       "tool_error": {
         "title": "你的助手无法使用 Timon",
         "body": "助手的请求遭到拒绝，无法完成自我设置。你可以跳过此步骤，稍后在助手页面为它取名并设定性格。"
@@ -3312,7 +3321,44 @@
     "voiceStop": "停止语音输入",
     "send": "发送",
     "toTour": "来看看 Timon 吧…",
-    "starting": "正在启动你的助手…",
+    "answerKept": "你的回答已保存，AI 就绪后会立即发送。",
+    "first": {
+      "asked": "{hello}{question}",
+      "hello": "你好，{name}！",
+      "helloPlain": "你好！",
+      "assist": {
+        "question": "我们从什么开始？",
+        "week": "规划我的一周",
+        "list": "整理一份杂乱的待办清单",
+        "meeting": "准备一次会议"
+      },
+      "code": {
+        "question": "我们来看哪个项目？",
+        "demo": "演示项目",
+        "demoHint": "一个很小的项目，看看我如何工作",
+        "folder": "我电脑上的文件夹",
+        "folderHint": "你告诉我它的路径",
+        "page": "我还没有项目：来做一个小网页吧"
+      },
+      "watch": {
+        "question": "你想让我关注什么话题？",
+        "ai": "工作中的人工智能",
+        "news": "我所在行业的动态",
+        "competitors": "我的竞争对手"
+      },
+      "write": {
+        "question": "我们来写什么？",
+        "email": "一封不好写的邮件",
+        "post": "一篇 LinkedIn 帖子",
+        "minutes": "一份会议纪要"
+      },
+      "custom": {
+        "question": "我能为你做什么？",
+        "email": "写一封邮件",
+        "week": "安排我的一周",
+        "show": "让我看看你能做什么"
+      }
+    },
     "name": {
       "title": "你想给助手取什么名字？",
       "submit": "认识你的助手",
@@ -3327,6 +3373,15 @@
       "title": "暂时无法启动你的助手",
       "body": "Timon 无法连接到 AI 模型。请在 {settingsPath} 中确认模型账号已连接，然后重试；也可以跳过此步骤，稍后再配置。",
       "retry": "重试"
+    },
+    "chooseAnother": "选择其他 AI",
+    "failed": {
+      "signed_out": "{name} 没有回应：尚未登录账号。",
+      "limit": "{name} 没有回应：目前已达到使用上限。",
+      "model": "{name} 没有回应：它不提供助手所用的模型。",
+      "unreachable": "{name} 没有回应：其服务目前无法响应。",
+      "missing": "{name} 没有回应：在这台电脑上找不到它。",
+      "unknown": "{name} 没有回应，Timon 无法确定原因。"
     },
     "avatar": {
       "title": "要为我选一张头像吗？",
@@ -3369,6 +3424,25 @@
     "overlap": "允许多次运行重叠",
     "noAlert": "失败时不告警",
     "warning": "此程序将以你的权限在这台电脑上运行，之后不再征求确认。仅批准你愿意亲自在终端运行的程序。"
+  },
+  "routineProposal": {
+    "badge": "例行任务",
+    "title": "要启用这个例行任务吗？",
+    "agent": "由 {agent} 执行",
+    "inZone": "{when}（{zone} 时间）",
+    "project": "项目：{project}",
+    "taskType": "任务类型：{type}",
+    "tools": "额外工具：{names}",
+    "skills": "额外技能：{names}",
+    "mcpServers": "额外 MCP 服务器：{names}",
+    "strictAgent": "仅由此智能体运行",
+    "turnOn": "启用",
+    "notNow": "暂不",
+    "applied": "例行任务已启用",
+    "stateApplied": "已启用",
+    "stale": "此卡片已过期：例行任务已更改或已删除。请重新提出，或在“触发器”页面启用。",
+    "policyRefused": "按照当前设置，此智能体无法执行该例行任务。请检查智能体的角色和委派权限。",
+    "forbidden": "你的账户无法启用例行任务（缺少权限：{reasons}）。"
   },
   "layoutProposal": {
     "alsoProjects": "也会应用到以下项目的同一页面：{names}。",
@@ -3643,6 +3717,15 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "你为谁使用 Timon？",
+      "optional": "可选",
+      "loadFailed": "无法加载你的回答",
+      "solo": "为我自己",
+      "team": "为我的团队或公司",
+      "agency": "为我的代理机构或客户",
+      "failed": "无法保存你的回答。请重试。"
+    },
     "label": "合作伙伴",
     "title": "合作伙伴计划",
     "status": {

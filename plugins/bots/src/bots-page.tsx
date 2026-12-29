@@ -102,7 +102,9 @@ export function BotsPage(): ReactElement {
             {selectedBot ? agentLabel(selectedBot) : t('bots.showRail')}
           </button>
         )}
-        {selectedBot && (
+        {/* Not above the main TIM's welcome: a rule on teams means nothing to
+            someone meeting their first agent. Nor while that is looked up. */}
+        {selectedBot && chatMode !== 'welcome' && chatMode !== 'hold' && (
           <CloisonnementStrip
             bot={selectedBot}
             team={teams.find((team) => team.id === selectedBot.team) ?? null}

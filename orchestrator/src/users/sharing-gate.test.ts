@@ -25,7 +25,7 @@ const { dbApi } = await import('../db.js');
 const { AGENTS_DIR } = await import('../paths.js');
 const { createProject } = await import('../projects.js');
 const { registerProjectMembershipSource } = await import('./project-access.js');
-const { createProjectSharingGate, sharingActionOf, sharingTargetOf } = await import('./sharing-gate.js');
+const { createProjectSharingGate, missionSendTargetOf, sharingActionOf, sharingTargetOf } = await import('./sharing-gate.js');
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 const { registerRoutes: registerAgentRoutes } = await import('../plugins-bundled/agents/routes.js');
 const { registerRoutes: registerMemoryRoutes } = await import('../../../plugins/memory/src/routes.js');
@@ -148,6 +148,24 @@ test('only the exact fixed routes are left alone, never a name that looks like o
   ] as const) {
     assert.equal(sharingTargetOf(method, path)?.key, key, `${method} ${path}`);
   }
+});
+
+test('a message to a mission names a mission, not an agent; every other path under the prefix stays an agent\'s', () => {
+  const id = '0b6f1c1e-6f0e-4a55-9a43-0d3c5a1f7e21';
+  for (const path of [`/api/agents/${id}/send`, `/API/Agents/${id}/Send/`]) {
+    assert.equal(missionSendTargetOf('POST', path), id, path);
+    assert.equal(sharingTargetOf('POST', path), null, path);
+  }
+  for (const [method, path] of [
+    ['GET', '/api/agents/y.coder/send'], ['PUT', '/api/agents/y.coder/send'], ['POST', '/api/agents/y.coder/send/more'],
+    ['POST', '/api/agents/y.coder/docs/send'], ['POST', '/api/agents/y.coder'],
+    // Express matches the raw path: an escaped `send` is not that route.
+    ['POST', '/api/agents/y.coder/%73end'],
+  ] as const) {
+    assert.equal(missionSendTargetOf(method, path), null, `${method} ${path}`);
+    assert.equal(sharingTargetOf(method, path)?.key, 'y.coder', `${method} ${path}`);
+  }
+  assert.equal(missionSendTargetOf('POST', '/api/agents/%E0%A4%A/send'), null, 'a malformed escape is the route\'s to refuse');
 });
 
 test('a read needs view, a write edit, deleting or renaming an agent administer', () => {

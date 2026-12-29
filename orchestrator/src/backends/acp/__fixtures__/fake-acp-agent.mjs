@@ -48,6 +48,7 @@
  * FAKE_ACP_MUTE=1 reads its stdin and never answers anything (an agent waiting for something else),
  * FAKE_ACP_EXIT=<code> exits with that code at start, after FAKE_ACP_STDERR,
  * FAKE_ACP_NO_SET_MODEL=1 answers session/set_model with -32601 (opencode, TIM-0129).
+ * FAKE_ACP_FREE_MODEL=<id> announces opencode's guarded mode and only the locked model.
  * FAKE_ACP_MODES=1 announces the session modes `default` (current), `plan`, `accept-edits` as `modes`
  *   (session/set_mode), FAKE_ACP_MODES=config as a `mode` config option instead, FAKE_ACP_MODES=both as both;
  *   session/resume and session/load announce them too. FAKE_ACP_NO_SET_MODE=1 answers session/set_mode with -32601.
@@ -78,17 +79,19 @@ const call = (method, params) => new Promise((resolve) => {
 let cancelWaiter = null;
 const cancelled = new Promise((resolve) => { cancelWaiter = resolve; });
 
+const freeModel = process.env.FAKE_ACP_FREE_MODEL;
+const MODEL_IDS = freeModel ? [freeModel] : ['a', 'b'];
 const configOptions = () => [
   ...modeOption(),
-  { id: 'model', category: 'model', currentValue: currentModel, options: [{ value: 'a' }, { value: 'b' }] },
+  { id: 'model', category: 'model', currentValue: currentModel, options: MODEL_IDS.map((value) => ({ value })) },
   ...(currentModel === 'a'
     ? [{ id: 'effort', category: 'thought_level', currentValue: 'low', options: [{ value: 'low' }, { value: 'high' }, { value: 'default' }] }]
     : []),
 ];
 
-const MODE_IDS = ['default', 'plan', 'accept-edits'];
-const MODES = process.env.FAKE_ACP_MODES ?? '';
-let currentMode = 'default';
+const MODE_IDS = freeModel ? ['timon-free'] : ['default', 'plan', 'accept-edits'];
+const MODES = freeModel ? 'config' : process.env.FAKE_ACP_MODES ?? '';
+let currentMode = MODE_IDS[0];
 let lastModeVia = null;
 const modeFields = () => ({
   ...(MODES === '1' || MODES === 'both'
@@ -103,7 +106,7 @@ const USAGE = { inputTokens: 12, outputTokens: 34, thoughtTokens: 5, cachedReadT
 let seenClientCapabilities = null;
 let lastModel = null;
 let lastEffort = null;
-let currentModel = 'a';
+let currentModel = MODEL_IDS[0];
 let seenMcpServers = null;
 let authenticated = false;
 const authenticateCalls = [];
@@ -377,7 +380,7 @@ rl.on('line', (line) => {
       return out({ id: msg.id, result: {} });
     case 'session/set_config_option':
       if (process.env.FAKE_ACP_NO_CONFIG === '1') return out({ id: msg.id, error: { code: -32601, message: 'Method not found: session/set_config_option' } });
-      if (p.configId === 'model' && (p.value === 'a' || p.value === 'b')) {
+      if (p.configId === 'model' && MODEL_IDS.includes(p.value)) {
         lastModel = p.value;
         currentModel = p.value;
         return out({ id: msg.id, result: { configOptions: configOptions() } });

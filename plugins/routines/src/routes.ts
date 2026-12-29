@@ -6,6 +6,7 @@ import type { Request, Response, Router } from 'express';
 import type { AgentConfig } from '../../../orchestrator/src/agent-config.js';
 import type { ApiErrorBody } from '../../../orchestrator/src/api-error.js';
 import type { RoutineExtras, RoutineRow, TaskType } from '../../../orchestrator/src/db.js';
+import { awaitsActivation, canOfferActivation, offerActivation, registerActivationCard, ROUTINE_ON_CARD } from './activation-card.js';
 import { timon } from './timon.js';
 
 /**
@@ -59,7 +60,8 @@ function taskRefusal(req: Request, agent: string): ApiErrorBody | null {
  * A routine opens a task at every tick, long after the mission that made it
  * and its revoked token: like a trigger (TODO #529), what an agent sets up is
  * born off and runs once a person switched it on. An agent cannot switch one
- * on, and changing what an enabled one does switches it off.
+ * on, and changing what an enabled one does switches it off. When a person is
+ * in front of the mission, a card asks them there (`activation-card.ts`).
  *
  * A mission running with no safeguards (`bypassPermissions`) lifts that rule,
  * as for a trigger: its shell already runs any command, so its routine is
@@ -71,6 +73,18 @@ function taskRefusal(req: Request, agent: string): ApiErrorBody | null {
 const AGENT_ROUTINE_OFF = 'Saved switched off: a routine an agent sets up only runs once the user switches it on '
   + '(Triggers page). Tell the user it is waiting for them; do not create it again.';
 const ROUTINE_BEHAVIOUR = ['agent_name', 'prompt', 'task_type', 'cron_expr', 'project', 'strict_agent'] as const;
+
+/** A card failure after a successful save must not prompt the agent to retry the write. */
+function activationMessage(req: Request, row: RoutineRow, message: string | null = null): string {
+  try {
+    return offerActivation(req, row, message) ? ROUTINE_ON_CARD : AGENT_ROUTINE_OFF;
+  } catch (err) {
+    // The error message may contain the routine's prompt.
+    const kind = err instanceof Error ? err.constructor.name : typeof err;
+    console.warn(`[routines] Could not offer an activation card for saved routine ${row.id} (${req.method}, ${kind})`);
+    return AGENT_ROUTINE_OFF;
+  }
+}
 
 /**
  * The extras a routine copies onto each task it opens (`kanban_add`'s fields,
@@ -103,8 +117,8 @@ function parseStrict(body: unknown): { ok: true; value: boolean | undefined } | 
  * (an orchestrator of the project is accepted, the holder of another role is
  * not): refused at the save rather than blocked at every tick.
  */
-function strictRefusal(agent: string, taskType: TaskType | undefined): ApiErrorBody | null {
-  const refusal = timon.routines.routineStrictRefusal({ agent_name: agent, task_type: taskType });
+function strictRefusal(agent: string, taskType: TaskType | undefined, project: string | null): ApiErrorBody | null {
+  const refusal = timon.routines.routineStrictRefusal({ agent_name: agent, task_type: taskType, project });
   return refusal ? timon.kit.apiError('routine_strict_agent_refused', refusal, { detail: refusal }) : null;
 }
 
@@ -171,6 +185,13 @@ function backupOperator(req: Request, res: Response): boolean {
 }
 
 export function registerRoutes(app: Router): void {
+  registerActivationCard({
+    permissions: [ROUTINES_PERMISSION, TASK_PERMISSION],
+    visible,
+    refusal: (req, row) => taskRefusal(req, row.agent_name)
+      ?? (row.strict_agent === 1 ? strictRefusal(row.agent_name, row.task_type, row.project) : null),
+  });
+
   app.get('/api/backup/status', (req, res) => {
     if (!backupOperator(req, res)) return;
     res.json(timon.routines.backupStatus());
@@ -211,21 +232,26 @@ export function registerRoutes(app: Router): void {
       res.status(400).json(timon.kit.apiError('task_type_invalid', `invalid task_type "${body.task_type}"`, { type: String(body.task_type) }));
       return;
     }
+    // The agent's `message` is posted above the card: without one, it goes nowhere.
+    const card = timon.proposals.splitCardMessage(req.body);
+    if (!card.ok) { res.status(400).json(timon.kit.apiError('trigger_message_invalid', card.defect)); return; }
     const extras = parseExtras(req.body);
     if (!extras.ok) { res.status(400).json({ error: extras.error }); return; }
     const strict = parseStrict(req.body);
     if (!strict.ok) { res.status(400).json({ error: strict.error }); return; }
     const refused = taskRefusal(req, body.agent_name);
     if (refused) { res.status(403).json(refused); return; }
-    const unroutable = strict.value === true ? strictRefusal(body.agent_name, body.task_type as TaskType | undefined) : null;
+    const unroutable = strict.value === true
+      ? strictRefusal(body.agent_name, body.task_type as TaskType | undefined, body.project ?? null) : null;
     if (unroutable) { res.status(400).json(unroutable); return; }
     const widening = extrasWidening(req, extras.value, body.agent_name, null);
     if (widening) { timon.identity.rejectOverride(req, res, 'routine.override_denied', `agent:${body.agent_name}`, widening); return; }
     const byAgent = callerIsAgent(req);
     const bypass = byAgent ? timon.automations.bypassMission(req) : null;
     const guarded = byAgent && !bypass;
+    let r: RoutineRow;
     try {
-      const r = timon.routines.createRoutine({
+      r = timon.routines.createRoutine({
         name: body.name,
         agent_name: body.agent_name,
         prompt: body.prompt,
@@ -237,19 +263,20 @@ export function registerRoutes(app: Router): void {
         strict_agent: strict.value === true,
         ...extras.value,
       });
-      timon.automations.emitAutomationEvent({ kind: 'routine_created', row: r, origin: timon.automations.automationOriginOf(req) });
-      if (bypass) {
-        timon.automations.traceUnattended(bypass, { id: r.id, name: r.name, source: 'schedule', enabled: r.enabled }, []);
-        timon.identity.auditRequest(req, 'routine.create.unattended', r.id);
-      }
-      res.status(201).json({
-        routine: r,
-        ...(bypass ? { created_unattended: true, message: timon.automations.unattendedMessage(r.enabled === 1, false) } : {}),
-        ...(guarded ? { needs_activation: true, message: AGENT_ROUTINE_OFF } : {}),
-      });
     } catch (err) {
       res.status(400).json(timon.kit.apiError('routine_save_failed', (err as Error).message, { detail: (err as Error).message }));
+      return;
     }
+    timon.automations.emitAutomationEvent({ kind: 'routine_created', row: r, origin: timon.automations.automationOriginOf(req) });
+    if (bypass) {
+      timon.automations.traceUnattended(bypass, { id: r.id, name: r.name, source: 'schedule', enabled: r.enabled }, []);
+      timon.identity.auditRequest(req, 'routine.create.unattended', r.id);
+    }
+    res.status(201).json({
+      routine: r,
+      ...(bypass ? { created_unattended: true, message: timon.automations.unattendedMessage(r.enabled === 1, false) } : {}),
+      ...(guarded ? { needs_activation: true, message: body.enabled === false ? AGENT_ROUTINE_OFF : activationMessage(req, r, card.message) } : {}),
+    });
   });
 
   app.put('/api/routines/:id', (req, res) => {
@@ -284,7 +311,9 @@ export function registerRoutes(app: Router): void {
       const refused = taskRefusal(req, fields.agent_name ?? r.agent_name);
       if (refused) { res.status(403).json(refused); return; }
       const willBeStrict = fields.strict_agent ?? r.strict_agent === 1;
-      const unroutable = willBeStrict ? strictRefusal(fields.agent_name ?? r.agent_name, fields.task_type ?? r.task_type) : null;
+      // Merged as the save merges it: a null project keeps the stored one.
+      const unroutable = willBeStrict
+        ? strictRefusal(fields.agent_name ?? r.agent_name, fields.task_type ?? r.task_type, fields.project ?? r.project) : null;
       if (unroutable) { res.status(400).json(unroutable); return; }
     }
     // A routine handed to another agent carries its extras there: they are
@@ -300,27 +329,40 @@ export function registerRoutes(app: Router): void {
     const widening = extrasWidening(req, judged, agent, reassigned ? null : r);
     if (widening) { timon.identity.rejectOverride(req, res, 'routine.override_denied', `agent:${agent}`, widening); return; }
     let switchedOff = false;
+    let asksPerson = false;
     // No safeguards: the agent switches on, and edits without switching off.
     const bypass = callerIsAgent(req) ? timon.automations.bypassMission(req) : null;
     if (callerIsAgent(req) && !bypass) {
       if (r.enabled !== 1 && fields.enabled === true) {
-        res.status(403).json(timon.kit.apiError('routine_enable_by_agent', 'an agent cannot switch a routine on: the user does it (Triggers page)'));
-        return;
+        if (!canOfferActivation(req)) {
+          res.status(403).json(timon.kit.apiError('routine_enable_by_agent', 'an agent cannot switch a routine on: the user does it (Triggers page)'));
+          return;
+        }
+        // It stays off: what the agent asked for becomes a question to the person.
+        fields.enabled = undefined;
+        asksPerson = true;
       }
+      // The card it waits on shows the former version, and refuses from now on: the new one gets its own.
+      if (r.enabled !== 1 && fields.enabled !== false && awaitsActivation(req, r.id)) asksPerson = true;
       switchedOff = r.enabled === 1 && fields.enabled !== false
         && (ROUTINE_BEHAVIOUR.some((key) => fields[key] !== undefined
           && (key === 'strict_agent' ? fields.strict_agent !== (r.strict_agent === 1) : fields[key] !== r[key]))
           || extrasChanged(extras.value, r));
       if (switchedOff) fields.enabled = false;
     }
+    let updated: RoutineRow;
     try {
-      const updated = timon.routines.updateRoutine(r.id, fields);
-      timon.automations.emitAutomationEvent({ kind: 'routine_updated', row: updated, origin: timon.automations.automationOriginOf(req) });
-      if (bypass) timon.identity.auditRequest(req, 'routine.update.unattended', r.id);
-      res.json({ routine: updated, ...(switchedOff ? { needs_activation: true, message: AGENT_ROUTINE_OFF } : {}) });
+      updated = timon.routines.updateRoutine(r.id, fields);
     } catch (err) {
       res.status(400).json(timon.kit.apiError('routine_save_failed', (err as Error).message, { detail: (err as Error).message }));
+      return;
     }
+    timon.automations.emitAutomationEvent({ kind: 'routine_updated', row: updated, origin: timon.automations.automationOriginOf(req) });
+    if (bypass) timon.identity.auditRequest(req, 'routine.update.unattended', r.id);
+    res.json({
+      routine: updated,
+      ...(switchedOff || asksPerson ? { needs_activation: true, message: activationMessage(req, updated) } : {}),
+    });
   });
 
   app.delete('/api/routines/:id', (req, res) => {

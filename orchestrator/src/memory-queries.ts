@@ -5,7 +5,7 @@
  */
 import { dbApi, type DbViewer, type MemoryRuleRow } from './db.js';
 import { emitMemoryRuleEvent, type PluginMemoryActor } from './memory-rule-events.js';
-import { deleteMemoryRuleAndFence, reviseMemoryRule } from './memory-session-fence.js';
+import { agentsReachedByRule, deleteMemoryRuleAndFence, reviseMemoryRule } from './memory-session-fence.js';
 import { listProjects } from './projects.js';
 import { settingNum } from './settings.js';
 import { scopedDb } from './users/scoped-db.js';
@@ -100,6 +100,15 @@ export function removeMemoryRule(
   });
   emitMemoryRuleEvent('memory_rule_removed', cur, actor);
   return removed;
+}
+
+/**
+ * What `removeMemoryRule` would answer, without writing anything: no deletion,
+ * no fence, no audit line, no event. `undefined` when the rule does not exist.
+ */
+export function previewMemoryRuleRemoval(id: number): { rule: MemoryRuleRow; freshConversation: string[] } | undefined {
+  const rule = dbApi.getRule(id);
+  return rule && { rule, freshConversation: agentsReachedByRule(rule) };
 }
 
 /** `removeMemoryRule` for the callers that only need the deleted row. */

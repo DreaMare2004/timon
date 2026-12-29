@@ -13,7 +13,7 @@ import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn as nodeSpawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +58,12 @@ function opts(over: Partial<BuildSpawnOpts> = {}, cfg: Partial<BuildSpawnOpts['c
     ...over,
   };
 }
+
+/** A model of the person's own on opencode: Timon neither locks it nor sets its rules. */
+const PAID_MODEL = 'anthropic/claude-sonnet-5-6';
+
+/** The one a mission without a model is locked on. */
+const FREE_MODEL = 'opencode/deepseek-v4.1-flash-free';
 
 test('one provider per agent, registered under the product\'s own ids by the one plugin', () => {
   const owners = registeredBackendOwners().dialects;
@@ -156,6 +162,12 @@ test('skipPermissions: only when switched on, only in Bypass permissions, never 
   }
   assert.equal(ANTIGRAVITY_SKIP_PERMISSIONS_FLAG, '--dangerously-skip-permissions');
   assert.deepEqual(antigravityLaunchArgs(spawnOf('bypassPermissions', true), true), [], 'a daemon one-shot never approves its own tools');
+  // Denied tools hold only while agy asks Timon: the flag is never passed over them.
+  const denying = (disallowed: string[]) => ({ cfg: { permission_mode: 'bypassPermissions', disallowed_tools: disallowed } });
+  assert.deepEqual(antigravityLaunchArgs(denying(['Bash']), true), []);
+  assert.deepEqual(antigravityLaunchArgs(denying(['mcp__timon-browser__*']), true), []);
+  assert.deepEqual(antigravityLaunchArgs(denying([]), true), [ANTIGRAVITY_SKIP_PERMISSIONS_FLAG]);
+  assert.deepEqual(antigravityLaunchArgs(denying(['', '  ']), true), [ANTIGRAVITY_SKIP_PERMISSIONS_FLAG], 'blank entries deny nothing');
   type Ctx = Parameters<typeof skipPermissionsOn>[0];
   const settings = (value: unknown) => ({ settings: { get: (key: string) => (key === 'skipPermissions' ? value : undefined) } }) as unknown as Ctx;
   assert.equal(skipPermissionsOn(settings(undefined)), false);
@@ -172,6 +184,7 @@ test('skipPermissions: only when switched on, only in Bypass permissions, never 
   dbApi.pluginKvSet('provider-acp', '@settings/skipPermissions', 'true');
   try {
     assert.deepEqual((await buildUnderSeal('antigravity', opts({}, { permission_mode: 'bypassPermissions' }))).args, ['acp', ANTIGRAVITY_SKIP_PERMISSIONS_FLAG]);
+    assert.deepEqual((await buildUnderSeal('antigravity', opts({}, { permission_mode: 'bypassPermissions', disallowed_tools: ['Bash'] }))).args, ['acp']);
     assert.deepEqual((await buildUnderSeal('antigravity', opts({}, { permission_mode: 'acceptEdits' }))).args, ['acp']);
     assert.deepEqual((await buildUnderSeal('opencode', opts({}, { permission_mode: 'bypassPermissions' }))).args, ['acp'], 'Antigravity alone');
   } finally {
@@ -184,7 +197,8 @@ test('opencode keeps its cache and state in the profile\'s folder, which the fen
   const { resolveFence, fenceAccess } = await import('../host/isolation.js');
   const { config } = await import('../config/load.js');
   const cfg = config();
-  const o = opts();
+  // On a model of the person's: a free one may be lent a configuration folder (`opencode-free.test.ts`).
+  const o = opts({}, { model: PAID_MODEL });
   const spawn = await buildUnderSeal('opencode', o);
   const folder = join(TIMON_HOME, 'provider-cache', 'provider-acp', 'profiles', 'opencode');
   assert.equal(spawn.env?.XDG_CACHE_HOME, join(folder, 'cache'));
@@ -226,7 +240,7 @@ test('Hermes keeps its Python bytecode cache in the profile\'s folder, which the
   }
 });
 
-test('a daemon one-shot on opencode carries the deny config; a mission, and the agents without the lever, do not', async () => {
+test('a daemon one-shot on opencode carries the deny config; a mission on a paid model, and the agents without the lever, carry nothing', async () => {
   const oneShot = await buildUnderSeal('opencode', opts({ oneShot: true }));
   const config = JSON.parse(oneShot.env?.OPENCODE_CONFIG_CONTENT ?? '{}') as { permission?: Record<string, unknown> };
   // Everything first, then the read-only trio: a list of denials let the project's MCP tools through.
@@ -234,13 +248,104 @@ test('a daemon one-shot on opencode carries the deny config; a mission, and the 
   assert.equal(config.permission?.['*'], 'deny');
   // TODO #587: no file of the project is read, so none of its MCP servers is started.
   assert.equal(oneShot.env?.OPENCODE_DISABLE_PROJECT_CONFIG, '1');
-  const mission = await buildUnderSeal('opencode', opts());
-  assert.equal(mission.env?.OPENCODE_CONFIG_CONTENT, undefined, 'a mission keeps the agent\'s own permissions');
-  assert.equal(mission.env?.OPENCODE_DISABLE_PROJECT_CONFIG, undefined, 'a mission keeps the project\'s configuration');
+  const mission = await buildUnderSeal('opencode', opts({}, { model: PAID_MODEL }));
+  assert.equal(mission.env?.OPENCODE_CONFIG_CONTENT, undefined, 'a mission on a paid model keeps the agent\'s own permissions');
+  assert.equal(mission.env?.OPENCODE_DISABLE_PROJECT_CONFIG, undefined, 'a mission on a paid model keeps the project\'s configuration');
   for (const id of ['hermes', 'antigravity'] as const) {
     const spawn = await buildUnderSeal(id, opts({ oneShot: true }));
     assert.equal(spawn.env?.OPENCODE_CONFIG_CONTENT, undefined, id);
     assert.equal(spawn.env?.OPENCODE_DISABLE_PROJECT_CONFIG, undefined, id);
+  }
+});
+
+test('a mission on a free opencode model is locked on it and runs under Timon\'s guard, with or without a model named', async () => {
+  for (const [cfg, model] of [[{}, FREE_MODEL], [{ model: 'opencode/big-pickle' }, 'opencode/big-pickle']] as const) {
+    const { env } = await buildUnderSeal('opencode', opts({}, cfg));
+    const config = JSON.parse(env?.OPENCODE_CONFIG_CONTENT ?? '{}') as {
+      model?: string; small_model?: string; provider?: { opencode?: { whitelist?: string[] } }; plugin?: [string, unknown][];
+    };
+    assert.equal(config.model, model);
+    assert.equal(config.small_model, model);
+    assert.deepEqual(config.provider?.opencode?.whitelist, [model.slice('opencode/'.length)], 'the only model opencode may list');
+    assert.equal(config.plugin?.length, 1);
+    assert.match(config.plugin?.[0]?.[0] ?? '', /^file:.*opencode-guard\.js$/);
+    assert.equal(env?.OPENCODE_DISABLE_PROJECT_CONFIG, '1', 'no plugin nor MCP server of the project starts');
+  }
+});
+
+test('free opencode: grep cannot bypass file permissions through a pattern, include or direct path', async () => {
+  const { default: guard } = await import('../../official-providers/provider-acp/lib/opencode-guard.js');
+  const directory = mkdtempSync(join(tmpdir(), 'acp-grep-'));
+  mkdirSync(join(directory, 'keep'));
+  for (const file of ['.env', '.env.local', 'keep/private.txt']) writeFileSync(join(directory, file), 'API_KEY=dummy');
+  writeFileSync(join(directory, 'opencode.json'), JSON.stringify({ permission: { read: { 'keep/*': 'deny' }, grep: 'allow' } }));
+  const { env } = await buildUnderSeal('opencode', opts({}, { cwd: directory }));
+  const config = JSON.parse(env!.OPENCODE_CONFIG_CONTENT!) as { plugin: [string, { data: string }][] };
+  const hooks = await guard.server({ directory, client: { session: { abort: async () => {} } } }, config.plugin[0]![1]);
+  const settings = { permission: { read: { '*.local': 'ask' } as Record<string, string>, grep: 'allow' } };
+  await hooks.config(settings);
+  assert.equal(settings.permission.read['*/keep/*'], 'deny', 'opencode checks the absolute path for a relative read');
+  for (const scope of [{}, { include: '.env' }, { include: '*' }, { include: '{.env,x}' }, { path: '.env' },
+    { path: join(directory, '.env.local') }, { path: 'keep' }, { path: 'keep/private.txt' }]) {
+    await assert.rejects(hooks['tool.execute.before']({ tool: 'grep' }, { args: { pattern: 'API_KEY', ...scope } }), /glob.*read/);
+  }
+  await hooks['tool.execute.before']({ tool: 'glob' }, { args: { pattern: '**/*.txt' } });
+  await hooks['tool.execute.before']({ tool: 'read' }, { args: { filePath: 'a.txt' } });
+  symlinkSync(join(directory, 'keep'), join(directory, 'alias'), 'junction');
+  await assert.rejects(hooks['tool.execute.before']({ tool: 'read' }, { args: { filePath: 'alias/private.txt' } }), /link/);
+});
+
+test('opencode checks the Zen key granted to this launch, including inheritance, without copying secrets into the spec', async () => {
+  const { config, setConfig } = await import('../config/load.js');
+  const { dbApi } = await import('../db.js');
+  const { seal } = await import('../secrets/box.js');
+  const { resolveMasterKey } = await import('../secrets/key.js');
+  const key = resolveMasterKey({ keyring: null });
+  const name = 'OPENCODE_API_KEY';
+  const previous = config();
+  const home = mkdtempSync(join(tmpdir(), 'acp-zen-'));
+  const saved = new Map(['HOME', 'USERPROFILE', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'OPENCODE_CONFIG',
+    'OPENCODE_CONFIG_DIR', 'OPENCODE_CONFIG_CONTENT', name].map(k => [k, process.env[k]] as const));
+  const secret = dbApi.createSecret({ name, value_enc: 'placeholder', mode: 'inject' });
+  const launch = async (agentName: string, model = 'opencode/claude-sonnet-5') => {
+    const { env } = await buildUnderSeal('opencode', opts({ agentName }, { model, cwd: home }));
+    assert.equal(env?.[name], undefined);
+    return env?.OPENCODE_CONFIG_CONTENT;
+  };
+  try {
+    for (const k of saved.keys()) delete process.env[k];
+    process.env.HOME = process.env.USERPROFILE = home;
+    setConfig({ ...previous, secrets: { ...previous.secrets, inheritEnv: false } });
+    dbApi.updateSecret(secret.id, { value_enc: seal('dummy-grant', key, { secretId: secret.id, name }) });
+    dbApi.addSecretGrant(secret.id, 'agent', 'timon.granted');
+    assert.equal(await launch('timon.granted'), undefined, 'the vault grant keeps the paid model untouched');
+    assert.ok(await launch('timon.granted', FREE_MODEL), 'a free model stays locked with a key');
+    process.env[name] = 'dummy-daemon';
+    const locked = JSON.parse((await launch('timon.other')) ?? '{}');
+    assert.equal(locked.model, 'opencode/claude-sonnet-5', 'the daemon key does not reach this agent');
+    assert.match(locked.plugin[0][0], /opencode-guard\.js$/);
+    setConfig({ ...previous, secrets: { ...previous.secrets, inheritEnv: true } });
+    assert.equal(await launch('timon.other'), undefined, 'inherited daemon key');
+    delete process.env[name];
+    assert.ok(await launch('timon.granted'), 'inheritance replaces the grant layer');
+    const inline = (apiKey: string) => JSON.stringify({ provider: { opencode: { options: { apiKey } } } });
+    process.env.OPENCODE_CONFIG_CONTENT = inline('dummy-inline');
+    assert.equal(await launch('timon.other'), undefined, 'inherited inline sign-in');
+    setConfig({ ...previous, secrets: { ...previous.secrets, inheritEnv: false } });
+    assert.ok(await launch('timon.other'), 'daemon-only inline sign-in');
+    delete process.env.OPENCODE_CONFIG_CONTENT;
+    process.env.OPENCODE_CONFIG = join(home, 'zen.json');
+    writeFileSync(process.env.OPENCODE_CONFIG, inline('{env:OPENCODE_API_KEY}'));
+    assert.ok(await launch('timon.other'), 'a reference to a missing key is not a sign-in');
+    writeFileSync(process.env.OPENCODE_CONFIG, inline('dummy-profile'));
+    assert.equal(await launch('timon.other'), undefined, 'the profile supplies the configuration path');
+  } finally {
+    dbApi.deleteSecret(secret.id);
+    setConfig(previous);
+    for (const [k, v] of saved) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
   }
 });
 
@@ -809,7 +914,11 @@ function acpScript(id: string, sessionId: string, authMethod: string): import('.
   const toolCall = { toolCallId: 'call-1', title: 'Edit README.md', kind: 'edit', rawInput: { path: 'README.md' } };
   return [
     { on: 'initialize', reply: { protocolVersion: 1, agentCapabilities: { loadSession: true }, agentInfo: { name: id, version: 'scripted' }, authMethods: [{ id: authMethod, name: 'Sign in' }] } },
-    { on: 'session/new', reply: { sessionId } },
+    // The bench names no model, so opencode answers as it does under Timon's guard: its agent, one model.
+    { on: 'session/new', reply: { sessionId, ...(id === 'opencode' ? { configOptions: [
+      { id: 'mode', category: 'mode', type: 'select', name: 'Mode', currentValue: 'timon-free', options: [{ value: 'timon-free', name: 'timon-free' }] },
+      { id: 'model', category: 'model', type: 'select', name: 'Model', currentValue: FREE_MODEL, options: [{ value: FREE_MODEL, name: 'DeepSeek' }] },
+    ] } : {}) } },
     {
       on: 'session/prompt',
       send: [

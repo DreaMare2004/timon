@@ -19,6 +19,7 @@ const {
   runInstallBinary,
   failureReason,
   runInstallService,
+  onboardingServiceOptions,
   foreignServiceRefusal,
   parseOnboardingAction,
   OnboardingError,
@@ -308,6 +309,23 @@ test('check-path only accepts a string, and stays a named action', () => {
   });
   assert.throws(() => parseOnboardingAction({ action: 'check-path' }));
   assert.throws(() => parseOnboardingAction({ action: 'check-path', path: 42 }));
+});
+
+test('a new service defaults to the session without overriding lingering or an earlier choice', async () => {
+  const { readServiceSessionMode } = await import('./host/service-session-mode.js');
+  for (const platform of ['linux', 'darwin', 'win32'] as const) {
+    const homeDir = mkdtempSync(join(tmpdir(), 'timon-session-'));
+    const opts = {
+      platform, homeDir, timonHome: join(homeDir, 'app-data'), installDir: join(homeDir, 'app'),
+      userName: 'tester', uid: 1000, heapMb: 2048, port: 3010, nodePath: process.execPath,
+      exec: () => { throw new Error('unexpected command'); },
+    };
+    assert.equal(onboardingServiceOptions(opts).sessionMode, undefined, 'no explicit override');
+    assert.equal(readServiceSessionMode(opts.timonHome), 'session');
+    assert.equal(onboardingServiceOptions(opts, 'always').sessionMode, 'always');
+    onboardingServiceOptions(opts);
+    assert.equal(readServiceSessionMode(opts.timonHome), 'always');
+  }
 });
 
 test('a real service identity refusal reaches onboarding without a CLI workaround', () => {

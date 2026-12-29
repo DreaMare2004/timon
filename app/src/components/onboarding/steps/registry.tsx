@@ -22,13 +22,11 @@ import { PreparationCard } from '../preparation-card';
 import { ServiceGate, type OnboardingGate } from '../service-gate';
 import { AccountStep } from './account';
 import { AgentStep } from './agent';
-import { BackgroundStep } from './background';
 import { LlmStep } from './llm';
 import { MascotStep } from './mascot';
-import { ProfileStep } from './profile';
 import { SigninStep } from './signin';
 import { SplashStep } from './splash';
-import { DiscoverStep } from './discover';
+import { UsageKindStep } from './usage-kind';
 
 export type OnboardingStepEntry = {
   id: OnboardingStepId;
@@ -39,12 +37,10 @@ export type OnboardingStepEntry = {
 
 export const ONBOARDING_STEPS: readonly OnboardingStepEntry[] = [
   { id: 'splash', Component: SplashStep },
-  { id: 'background', Component: BackgroundStep },
   { id: 'account', Component: AccountStep },
   { id: 'llm', Component: LlmStep },
-  { id: 'profile', Component: ProfileStep },
+  { id: 'profile', Component: UsageKindStep },
   { id: 'agent', Component: AgentStep },
-  { id: 'discover', Component: DiscoverStep },
   // Outside the order: the upgrade welcome of an account made before this onboarding (`RETURNING_STEP_IDS`).
   { id: 'signin', Component: SigninStep },
   { id: 'mascot', Component: MascotStep },

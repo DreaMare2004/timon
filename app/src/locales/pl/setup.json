@@ -183,7 +183,7 @@
     "unsupervisedHint": "Ta maszyna nie ma menedżera usług, więc nic nie może uruchomić demona ponownie za ciebie. Możesz kontynuować — konfiguracja zostanie odczytana przy jego następnym starcie.",
     "continueAnyway": "Kontynuuj bez restartu",
     "doneTitle": "Timon jest gotowy.",
-    "doneDescription": "Demon uruchomił się ponownie i działa teraz z twoją konfiguracją.",
+    "doneDescription": "Demon działa z twoją konfiguracją.",
     "open": "Otwórz Timon"
   },
   "setupSteps": {
@@ -238,6 +238,23 @@
       "continue": "Dalej",
       "needOne": "Zainstaluj i zaloguj Claude, Codex, Grok lub Copilot, aby kontynuować.",
       "anyway": "Mimo to kontynuuj"
-    }
+    },
+    "rows": {
+      "searching": "Szukanie…",
+      "installAndSignIn": "Zainstaluj i zaloguj się",
+      "installedNotFound": "Zainstalowano, ale Timon nie może znaleźć programu: uruchom Timon ponownie lub ustaw ścieżkę na stronie dostawcy.",
+      "signInOutcome": {
+        "terminal": "Wpisano w terminalu Timon: naciśnij tam Enter i dokończ w przeglądarce. Timon sprawdzi ponownie, gdy wrócisz.",
+        "copied": "Polecenie skopiowane: wklej je w terminalu na tym komputerze, naciśnij Enter i dokończ w przeglądarce. Timon sprawdzi ponownie, gdy wrócisz.",
+        "failed": "Timon nie mógł skopiować polecenia: uruchom je samodzielnie w terminalu na tym komputerze."
+      },
+      "signInCommand": "Polecenie logowania:",
+      "installWait": "Trwa instalacja: może to potrwać kilka minut. Nie zamykaj tej strony.",
+      "installedReady": "{name} jest już zainstalowany. Logowanie nie jest potrzebne.",
+      "pageOpened": "Zainstaluj go ze strony, która właśnie się otworzyła. Timon sprawdzi ponownie, gdy wrócisz.",
+      "notYet": "Timon właśnie sprawdził: to jeszcze nie jest gotowe.",
+      "checking": "Sprawdzanie…"
+    },
+    "interrupted": "Timon stracił kontakt z tą instalacją. Spróbuj ponownie."
   }
 }

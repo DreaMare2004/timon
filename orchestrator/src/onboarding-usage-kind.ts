@@ -1,8 +1,8 @@
 /**
- * Who a person uses Timon for, as they answered in the onboarding: for
- * themselves, for their team or company, or for an agency and its clients.
- * One row per account (`onboarding.usage_kind`), next to the onboarding
- * profile, and optional: an account that skipped the question has no row.
+ * Who a person uses Timon for, as they answered in the onboarding or in
+ * Settings: for themselves, for their team or company, or for an agency and
+ * its clients. One row per account (`onboarding.usage_kind`), next to the
+ * onboarding profile, and optional: an account that never answered has no row.
  *
  * It lives in the core rather than in the settings module because three
  * modules read it: the settings routes write it, product analytics segments

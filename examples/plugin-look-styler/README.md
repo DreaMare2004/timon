@@ -1,7 +1,7 @@
 # plugin-look-styler
 
-Replaces the mascot configurator (slot `agent.lookstyler`: the onboarding's
-« Customise » panel and the Avatar tab of the agent editor) with three short
+Replaces the mascot configurator (slot `agent.lookstyler`) in the agent editor’s
+Avatar tab and the mascot welcome for returning users with three short
 lists — skull, eyes, accessory — and a row of colour swatches. The product's
 grids come back as soon as the plugin is removed.
 
@@ -12,8 +12,8 @@ closed lists in `choices` and `random()`. Offer only what `choices` holds: the
 daemon refuses any other value, and the host keeps the current one for a field
 off the lists.
 
-The panel or tab around the configurator, its title and its « Done » belong to
-the screen: a replacement paints the inside only.
+Timon owns the surrounding screen and its actions. A replacement paints only
+the configurator.
 
 What a replacement must respect is in [Slots](../../public-docs/docs/plugins/slots.md),
 under `agent.lookstyler`.

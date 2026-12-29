@@ -21,6 +21,7 @@
 import { asBackendName, type BackendName } from './index.js';
 import { catalogBackend } from './catalog.js';
 import { baseBackendId } from './instance-id.js';
+import { hasQuotaGroups, quotaGroupOf } from './quota-groups.js';
 import { activeProfiles, dialectTrust } from './registry.js';
 import type { ModelTier } from './catalog-model.js';
 
@@ -57,9 +58,46 @@ export function tierOf(backend: string, model: string | null | undefined): Model
   return 'mid';
 }
 
+/** Whether a launch can work right now: on the backend as a whole when no model
+ *  is given, else on that model (its quota group may be dry on its own). */
+export type FallbackAvailability = (backend: BackendName, model?: string | null) => boolean;
+
+/**
+ * A model of the same tier on the SAME connection, in another quota group.
+ *
+ * Only when the group being left is known: without groups a backend has a
+ * single reserve, and another of its models would hit the same wall. The
+ * connection is kept as it is, account included: another group of a
+ * subscription is no move to another subscription. The tier is strict here:
+ * with none left at this calibre, another backend may still have one.
+ */
+function otherGroupFallback(
+  from: string | null | undefined,
+  fromModel: string | null | undefined,
+  isAvailable: FallbackAvailability,
+): { backend: BackendName; model: string } | null {
+  const source = asBackendName(from);
+  if (!source || !hasQuotaGroups(source)) return null;
+  const cat = catalogBackend(source);
+  const leaving = (fromModel ?? '').trim() || cat?.defaultModel || null;
+  const leavingGroup = quotaGroupOf(source, leaving);
+  if (!cat || !leavingGroup) return null;
+  const tier = tierOf(source, leaving);
+  const found = cat.models.find(({ slug }) => {
+    const group = quotaGroupOf(source, slug);
+    return group !== null && group !== leavingGroup && tierOf(source, slug) === tier && isAvailable(source, slug);
+  });
+  return found ? { backend: source, model: found.slug } : null;
+}
+
 /**
  * Automatic fallback by tier equivalence, or null if no catalogued and
  * available backend fits.
+ *
+ * Another quota group of the same backend comes first: same sign-in, same
+ * tools, and the session goes on, where another backend restarts from a
+ * replayed transcript. A backend whose groups are unknown never gets there and
+ * keeps the ranked walk over the others.
  *
  * `isAvailable` is injected rather than imported to avoid a cycle with
  * `backend-fallback.ts` (which imports this module) — this function stays
@@ -68,8 +106,10 @@ export function tierOf(backend: string, model: string | null | undefined): Model
 export function defaultEquivalentFallback(
   from: string | null | undefined,
   fromModel: string | null | undefined,
-  isAvailable: (backend: BackendName) => boolean,
+  isAvailable: FallbackAvailability,
 ): { backend: BackendName; model: string | null } | null {
+  const sameBackend = otherGroupFallback(from, fromModel, isAvailable);
+  if (sameBackend) return sameBackend;
   // An account instance is its backend here: never a candidate for itself.
   const fromName = asBackendName(baseBackendId(from));
   const tier = tierOf(fromName ?? '', fromModel);
@@ -78,9 +118,11 @@ export function defaultEquivalentFallback(
     if (!isAvailable(candidate)) continue;
     const cat = catalogBackend(candidate);
     if (!cat || cat.models.length === 0) continue; // inactive profile (no credentials)
-    const sameTier = cat.models.find((m) => tierOf(candidate, m.slug) === tier);
-    const model = sameTier?.slug ?? cat.defaultModel ?? null;
-    return { backend: candidate, model };
+    const sameTier = cat.models.filter((m) => tierOf(candidate, m.slug) === tier).map((m) => m.slug);
+    // The backend is up, but one of its quota groups may not be.
+    const models = sameTier.length > 0 ? sameTier : [cat.defaultModel ?? null];
+    const model = models.find((slug) => isAvailable(candidate, slug));
+    if (model !== undefined) return { backend: candidate, model };
   }
   return null;
 }

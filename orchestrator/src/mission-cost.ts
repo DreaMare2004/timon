@@ -16,11 +16,15 @@ type Price = {
   input: number;
   output: number;
   cacheRead: number;
+  /** Every rate is multiplied once the full prompt, cached input included,
+   *  exceeds `above` tokens. */
+  longPrompt?: { above: number; multiplier: number };
 };
 
 // Standard API list prices in USD per million tokens.
 // https://platform.claude.com/docs/en/about-claude/pricing
 // Cache writes cost 1.25x input for 5 minutes and 2x for 1 hour.
+// Keep each family newest first: its first entry prices its unlisted versions.
 const PRICES: ReadonlyMap<string, Price> = new Map([
   ['claude-fable-5-2', { input: 8, output: 40, cacheRead: 0.2 }],
   ['claude-mythos-5-2', { input: 8, output: 40, cacheRead: 0.2 }],
@@ -28,6 +32,7 @@ const PRICES: ReadonlyMap<string, Price> = new Map([
   ['claude-mythos-5-1', { input: 10, output: 50, cacheRead: 0.25 }],
   ['claude-fable-5', { input: 10, output: 50, cacheRead: 1 }],
   ['claude-mythos-5', { input: 10, output: 50, cacheRead: 1 }],
+  ['claude-opus-5-6', { input: 4, output: 20, cacheRead: 0.2 }],
   ['claude-opus-5-5', { input: 4, output: 20, cacheRead: 0.2 }],
   ['claude-opus-5', { input: 5, output: 25, cacheRead: 0.5 }],
   ['claude-opus-4-8', { input: 5, output: 25, cacheRead: 0.5 }],
@@ -36,13 +41,14 @@ const PRICES: ReadonlyMap<string, Price> = new Map([
   ['claude-opus-4-5', { input: 5, output: 25, cacheRead: 0.5 }],
   ['claude-opus-4-1', { input: 15, output: 75, cacheRead: 1.5 }],
   ['claude-opus-4', { input: 15, output: 75, cacheRead: 1.5 }],
+  ['claude-sonnet-5-6', { input: 2, output: 10, cacheRead: 0.1 }],
   ['claude-sonnet-5-5', { input: 2, output: 10, cacheRead: 0.1 }],
   ['claude-sonnet-5', { input: 2, output: 10, cacheRead: 0.2 }],
   ['claude-sonnet-4-6', { input: 3, output: 15, cacheRead: 0.3 }],
   ['claude-sonnet-4-5', { input: 3, output: 15, cacheRead: 0.3 }],
   ['claude-sonnet-4', { input: 3, output: 15, cacheRead: 0.3 }],
   ['claude-3-7-sonnet', { input: 3, output: 15, cacheRead: 0.3 }],
-  ['claude-haiku-5-5', { input: 0.1, output: 0.5, cacheRead: 0.01 }],
+  ['claude-haiku-5-5', { input: 0.1, output: 0.5, cacheRead: 0.01, longPrompt: { above: 100_000, multiplier: 5 } }],
   ['claude-haiku-4-5', { input: 1, output: 5, cacheRead: 0.1 }],
   ['claude-3-5-haiku', { input: 0.8, output: 4, cacheRead: 0.08 }],
 ]);
@@ -57,6 +63,18 @@ function priceKey(model: string): string {
     .replace(/[-@]\d{8}$/, '');
 }
 
+/** The listed price, else the newest one of the same Claude family: a release
+ *  this table does not know yet gets an approximate cost instead of none. */
+function priceFor(model: string): Price | undefined {
+  const key = priceKey(model);
+  const listed = PRICES.get(key);
+  if (listed) return listed;
+  const family = /^claude-(?:opus|sonnet|haiku|fable|mythos)-/.exec(key)?.[0];
+  if (!family) return undefined;
+  for (const [id, price] of PRICES) if (id.startsWith(family)) return price;
+  return undefined;
+}
+
 function num(value: unknown): number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
@@ -67,8 +85,7 @@ export function estimateMessageCost(message: unknown): number | null {
   if (!message || typeof message !== 'object') return null;
   const m = message as { model?: unknown; usage?: unknown };
   if (typeof m.model !== 'string' || !m.usage || typeof m.usage !== 'object') return null;
-  const model = priceKey(m.model);
-  const price = PRICES.get(model);
+  const price = priceFor(m.model);
   if (!price) return null;
   const u = m.usage as Record<string, unknown>;
   const creation = u.cache_creation && typeof u.cache_creation === 'object'
@@ -87,8 +104,8 @@ export function estimateMessageCost(message: unknown): number | null {
     + write5m * price.input * 1.25
     + write1h * price.input * 2;
   if (usd === 0) return null;
-  // This tier is based on the full prompt, including cached input.
-  const multiplier = model === 'claude-haiku-5-5' && input + cacheRead + write5m + write1h > 100_000 ? 5 : 1;
+  const tier = price.longPrompt;
+  const multiplier = tier && input + cacheRead + write5m + write1h > tier.above ? tier.multiplier : 1;
   return usd * multiplier / 1_000_000;
 }
 

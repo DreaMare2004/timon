@@ -1,0 +1,4 @@
+node_modules/
+.timon-source/
+*.tgz
+*.pem

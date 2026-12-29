@@ -1590,7 +1590,9 @@
       "taskBlocked": "Task blocked",
       "taskReturn": "Task update",
       "missionReturn": "Mission return",
-      "agentMessage": "Agent message"
+      "agentNote": "Note to the agent",
+      "agentMessage": "Agent message",
+      "welcomeRetry": "Retry after the usage limit"
     },
     "returnCard": {
       "details": "Details",
@@ -2224,6 +2226,7 @@
     "permissionsSelfBadge": "Manages its own permissions",
     "permissionsSelfBadgeHint": "This agent decides tool uses itself: the sandbox its own configuration sets applies, and TIMON shows no Allow/Deny card for it.",
     "permissionModeLabel": "Permission mode",
+    "permissionHintFree": "On a free OpenCode model, Timon asks before running commands. Bypass allows commands without approval.",
     "permissionModeIgnored": "This mode is ignored: the backend applies its own permission configuration. For opencode, edit the permission key of its opencode.json file.",
     "permissionModeRunsAsPlan": "This backend cannot run {mode}: the agent runs as plan (read-only). Choose one of the modes it supports.",
     "permissionModeRunsAsAcceptEdits": "This backend has no judge of its own: the agent runs in Accept edits.",
@@ -2472,6 +2475,7 @@
       "addApart": "+ Another value for a project, an agent or a plugin",
       "delete": "Delete this secret",
       "close": "Close",
+      "expand": "Open the full page",
       "search": "Search",
       "pick": "Pick a secret to see who can use it."
     },
@@ -3556,6 +3560,7 @@
       "ok": "The endpoint answers and accepts the key.",
       "okModels": "The endpoint answers and accepts the key — {count} models found.",
       "keyRefused": "The endpoint answers, but refuses the key (HTTP {status}).",
+      "managementKey": "This is a management key: it only manages other keys and cannot run a model. Create a regular API key and use that one.",
       "unreachable": "No answer at this address.",
       "unexpected": "The endpoint answers HTTP {status} to a model listing: the key could not be checked.",
       "noListing": "The endpoint answers, but lists no models at this address — name them yourself below."
@@ -3681,7 +3686,8 @@
     },
     "failure": {
       "expired": "The sign-in took too long and was stopped. Start again.",
-      "cancelled": "The sign-in was cancelled.",
+      "cancelled": "This sign-in was stopped from another Timon window or tab. Start again.",
+      "lost": "Timon no longer has this sign-in: it was started again somewhere else, or Timon restarted. Start again.",
       "code_rejected": "The provider refused that code. Start again and paste the code of the new page.",
       "duplicate": "This subscription is already signed in under another account on this machine.",
       "mismatch": "This account belongs to {identity}: sign in with that subscription, or add another account.",
@@ -3710,7 +3716,7 @@
   },
   "missionTitles": {
     "title": "Conversation titles",
-    "description": "A conversation you open gets a short title at the end of its first reply, shown in the missions lists. Choose which model writes it: Automatic takes the lightest model of the conversation's backend; a backend served remotely cannot do it.",
+    "description": "A conversation you open gets a short title as its first reply starts, shown in the missions lists. Choose which model writes it: Automatic takes the lightest model of the conversation's backend; a backend served remotely cannot do it.",
     "quotaNote": "Each generated title uses the quota or credits of the chosen backend, and the first message of the conversation is sent to that backend.",
     "model": "Title model",
     "mode": "Title model setting",
@@ -3819,6 +3825,10 @@
       "skip": "Skip this step",
       "restart": "Restart the conversation",
       "skipFailed": "This step could not be skipped. Try again in a moment.",
+      "limit": {
+        "reached": "{name} has reached its usage limit.",
+        "reachedUntil": "{name} has reached its usage limit (available again: {time})."
+      },
       "tool_error": {
         "title": "Your assistant cannot use Timon",
         "body": "Its requests are being refused, so it cannot finish setting itself up. Skip this step: you can name it and shape its character later, from its page."
@@ -3845,7 +3855,44 @@
     "voiceStop": "Stop dictation",
     "send": "Send",
     "toTour": "Let’s take a look around Timon…",
-    "starting": "Waking your assistant up…",
+    "answerKept": "Your answer is kept. It will be sent as soon as an AI is ready.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Hello {name}!",
+      "helloPlain": "Hello!",
+      "assist": {
+        "question": "What shall we start with?",
+        "week": "Plan my week",
+        "list": "Sort a jumbled to-do list",
+        "meeting": "Prepare a meeting"
+      },
+      "code": {
+        "question": "Which project shall we look at?",
+        "demo": "The demo project",
+        "demoHint": "A tiny project to see me work",
+        "folder": "A folder on my computer",
+        "folderHint": "You give me its path",
+        "page": "I have no project yet: let’s make a small web page"
+      },
+      "watch": {
+        "question": "What topic should I follow for you?",
+        "ai": "Artificial intelligence at work",
+        "news": "The news of my line of work",
+        "competitors": "My competitors"
+      },
+      "write": {
+        "question": "What are we writing?",
+        "email": "A delicate email",
+        "post": "A LinkedIn post",
+        "minutes": "The minutes of a meeting"
+      },
+      "custom": {
+        "question": "What can I do for you?",
+        "email": "Write an email",
+        "week": "Organise my week",
+        "show": "Show me what you can do"
+      }
+    },
     "name": {
       "title": "What should your assistant be called?",
       "submit": "Meet your assistant",
@@ -3860,6 +3907,16 @@
       "title": "Your assistant cannot start yet",
       "body": "Timon could not reach an AI model. Check that your model account is connected in {settingsPath}, then try again — or skip this step and arrange it later.",
       "retry": "Try again"
+    },
+    "chooseAnother": "Choose another AI",
+    "failed": {
+      "signed_out": "{name} did not answer: it is not signed in.",
+      "limit": "{name} did not answer: its usage limit is reached for now.",
+      "model": "{name} did not answer: it does not offer the model your assistant uses.",
+      "unreachable": "{name} did not answer: its service is not responding right now.",
+      "missing": "{name} did not answer: it was not found on this computer.",
+      "freeRules": "OpenCode 2.x doesn’t load the rules Timon requires for free models. Nothing was sent. Choose another AI or use OpenCode 1.x with Timon.",
+      "unknown": "{name} did not answer, and Timon could not tell why."
     },
     "avatar": {
       "title": "Would you like to give me a picture?",
@@ -3936,6 +3993,25 @@
     "overlap": "overlapping runs allowed",
     "noAlert": "no alert on failure",
     "warning": "This program will run on this computer with your rights, without asking again. Approve only what you would run yourself in a terminal."
+  },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Turn this routine on?",
+    "agent": "Done by {agent}",
+    "inZone": "{when} ({zone} time)",
+    "project": "Project: {project}",
+    "taskType": "Kind of task: {type}",
+    "tools": "Extra tools: {names}",
+    "skills": "Extra skills: {names}",
+    "mcpServers": "Extra MCP servers: {names}",
+    "strictAgent": "Runs with this agent only",
+    "turnOn": "Turn on",
+    "notNow": "Not now",
+    "applied": "Routine turned on",
+    "stateApplied": "On",
+    "stale": "This card is out of date: the routine changed or was deleted. Ask for it again, or switch it on from the Triggers page.",
+    "policyRefused": "This agent can’t run the routine with the current settings. Check the agent’s role and delegation permissions.",
+    "forbidden": "Your account is not allowed to turn a routine on (missing permission: {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Also applied to the same page for: {names}.",
@@ -4858,6 +4934,15 @@
     "savedProject": "Folders saved: they apply to the project's next missions"
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Who do you use Timon for?",
+      "optional": "Optional",
+      "loadFailed": "Couldn’t load your answer",
+      "solo": "For me",
+      "team": "For my team or company",
+      "agency": "For my agency or my clients",
+      "failed": "Your answer could not be saved. Try again."
+    },
     "label": "Partners",
     "title": "Partner program",
     "status": {

@@ -261,7 +261,12 @@ function announceDecision(
 export type ProposalDecideOutcome =
   | ProposalResolveOutcome
   | { ok: true; row: LayoutProposalRow; detail: string }
-  | { ok: false; error: 'stale'; problems: ProposalProblem[] };
+  | { ok: false; error: 'stale' | 'forbidden'; problems: ProposalProblem[] };
+
+/** A policy can prevent applying an unchanged proposal, even at the last check inside the claim. */
+function refusalError(problems: ProposalProblem[]): 'stale' | 'forbidden' {
+  return problems.some((p) => p.code === 'policy_refused') ? 'forbidden' : 'stale';
+}
 
 class ApplyRefused extends Error {
   constructor(readonly problems: ProposalProblem[]) { super('apply refused'); }
@@ -294,7 +299,7 @@ export function decideLayoutProposal(
   } catch (err) {
     if (!(err instanceof ApplyRefused)) throw err;
     if (!err.problems.length) return { ok: false, error: dbApi.getLayoutProposal(row.id) ? 'already_decided' : 'not_found' };
-    return { ok: false, error: 'stale', problems: err.problems };
+    return { ok: false, error: refusalError(err.problems), problems: err.problems };
   }
   applied.after?.();
   return { ok: true, row: announceDecision(row.id, origin, deliver, applied.detail), detail: applied.detail };
@@ -373,13 +378,17 @@ export function registerLayoutProposalRoutes(app: Router, opts: ProposalRouteOpt
       }
       const problems = kind ? kind.revalidate(layoutProposalView(row).payload, user, req) : [{ code: 'unknown_kind', message: row.kind }];
       if (problems.length) {
-        res.status(409).json({ error: 'stale', problems });
+        const error = refusalError(problems);
+        res.status(error === 'forbidden' ? 403 : 409).json({ error, problems });
         return;
       }
     }
     const outcome = decideLayoutProposal(row, body.data.decision, req, body.data.origin ?? 'unknown', opts.deliver, body.data.choice ?? null);
     if (!outcome.ok) {
-      if (outcome.error === 'stale') { res.status(409).json({ error: 'stale', problems: outcome.problems }); return; }
+      if ('problems' in outcome) {
+        res.status(outcome.error === 'forbidden' ? 403 : 409).json({ error: outcome.error, problems: outcome.problems });
+        return;
+      }
       res.status(outcome.error === 'already_decided' ? 409 : 404).json({ error: outcome.error });
       return;
     }

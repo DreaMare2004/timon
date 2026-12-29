@@ -3,8 +3,8 @@
 /**
  * The agent's permission mode, as a segmented choice.
  *
- * A backend that arbitrates its own tool uses (`selfManagedPermissions`, today
- * opencode) never reads this mode: leaving the choice clickable let a user pick
+ * A model that arbitrates its own tool uses never reads this mode:
+ * leaving the choice clickable let a user pick
  * `plan` and believe the agent was read-only (TIM-0126). The choice is then
  * frozen and says where the rules really live. The saved value is kept as is,
  * so switching the agent back to another backend restores it.

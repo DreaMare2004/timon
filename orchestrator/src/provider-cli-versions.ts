@@ -22,7 +22,7 @@ import { otherBinaryCopies } from './host/binary-path.js';
 import { getHost } from './host/index.js';
 import { settingBool, settingInt } from './settings.js';
 
-const VERSION = /\b(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b/;
+const VERSION = /\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b/;
 const VERSION_TIMEOUT_MS = 10_000;
 const FETCH_TIMEOUT_MS = 10_000;
 /** First check once the daemon has settled: boot has better things to do with the network. */

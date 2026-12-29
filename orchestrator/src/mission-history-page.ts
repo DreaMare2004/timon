@@ -15,6 +15,7 @@
  */
 import { z } from 'zod';
 import { dbApi, type EventRow } from './db.js';
+import { lastContextSnapshot } from './mission-context-usage.js';
 import { CHAT_VIEW_SQL, INIT_PREFIX, INIT_ROW_SQL, keepLatestState, likeContains } from './mission-events-view.js';
 
 /** Rows of a page when `before=` comes without `tail=`. */
@@ -255,28 +256,6 @@ const sqlList = (values: readonly string[]): string => values.map((v) => `'${v}'
  */
 function scan<T>(missionId: string, where: string, params: (string | number)[], order: 'ASC' | 'DESC', extra: { limit?: number; columns?: string } = {}): T[] {
   return dbApi.scanMissionEvents(missionId, { where: `(${where}) AND ${CHAT_VIEW_SQL}`, params, order, ...extra }) as T[];
-}
-
-function lastContextTokens(missionId: string, cut: number): number {
-  type Row = { type: string; sub: string | null; tin: number | null; tread: number | null; tmake: number | null; ctx: number | null };
-  const rows = scan<Row>(missionId, `id < ? AND type IN ('assistant', 'result')`, [cut], 'DESC', {
-    limit: 50,
-    columns: `id, type, json_extract(payload, '$.parent_tool_use_id') AS sub,
-      json_extract(payload, '$.message.usage.input_tokens') AS tin,
-      json_extract(payload, '$.message.usage.cache_read_input_tokens') AS tread,
-      json_extract(payload, '$.message.usage.cache_creation_input_tokens') AS tmake,
-      json_extract(payload, '$.context_tokens') AS ctx`,
-  });
-  for (const row of rows) {
-    if (row.type === 'assistant') {
-      if (row.sub) continue;
-      const snapshot = num(row.tin) + num(row.tread) + num(row.tmake);
-      if (snapshot > 0) return snapshot;
-    } else if (num(row.ctx) > 0) {
-      return num(row.ctx);
-    }
-  }
-  return 0;
 }
 
 /** The words a typed `user` row carries, `null` when it is not one. */
@@ -581,7 +560,7 @@ export function readHistoryPrelude(
     stats: { ...fold.stats },
     totals: { ...fold.totals },
     context_windows: { ...fold.contextWindows },
-    last_context_tokens: lastContextTokens(missionId, cut),
+    last_context_tokens: lastContextSnapshot(missionId, cut)?.tokens ?? 0,
     last_human_text: human ? typedText(human) : null,
     todo_tool_uses: fold.todo,
     events,

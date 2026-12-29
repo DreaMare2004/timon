@@ -63,8 +63,9 @@
             ],
             "install": {
               "any": {
-                "kind": "npm",
-                "package": "opencode-ai"
+                "kind": "script",
+                "posix": "(c=${TIMON_RESOLVED_BIN:-$(command -v opencode||echo \"$HOME/.opencode/bin/opencode\")};p=${c%/bin/opencode};PATH=${c%/*}:$PATH;if [ -e \"$c\" ];then case $(\"$c\" --version) in 1.[0-9].*|1.1[0-8].*|1.19.[0-5]);;1.*)echo 'OpenCode is already 1.19.6 or newer';exit;;*)echo 'Expected OpenCode 1.x'>&2;exit 1;;esac;fi;if [ \"$p\" = \"$HOME/.opencode\" ];then mkdir -p \"$p/bin\"&&t=$(mktemp -d \"$p/tmp.XXXXXX\")&&trap 'rm -rf \"$t\"' EXIT&&s=$(curl -fsSL https://opencode.ai/install)&&CURL_HOME=${CURL_HOME:-$HOME} HOME=$t bash -c \"$s\" -- --version 1.19.6 --no-modify-path&&mv -f \"$t/.opencode/bin/opencode\" \"$c\";elif [ -f \"$p/lib/node_modules/opencode-ai/package.json\" ];then npm install -g --prefix \"$p\" opencode-ai@1.19.6;else echo 'Install OpenCode 1.19.6 with your package manager'>&2;exit 1;fi&&test \"$(\"$c\" --version)\" = 1.19.6)",
+                "windows": "sv ErrorActionPreference Stop;sv ProgressPreference SilentlyContinue;function dest{Join-Path (gv HOME -va) '.opencode\\bin'};function bin{(@((gi Env:TIMON_RESOLVED_BIN -ea 0).Value,(gcm opencode -ea 0).Source,((dest)+'/opencode.exe')) -match '.')[0]};function at{Split-Path (bin)};function ver{if(Test-Path (bin)){[version]((& (bin) --version) -replace '.* v?')}};if((ver) -ge '1.19.6'){'Kept OpenCode '+(ver);exit (ver).Major-1};if((at) -ne (dest)){if(!(Test-Path ((at)+'/node_modules/opencode-ai'))){throw 'Use the package manager'};& @(gcm ((at)+'/npm.cmd'),npm.cmd -ea 0)[0] install -g --prefix (at) opencode-ai@1.19.6}else{md -Force (dest);sv f ([IO.Path]::GetTempFileName());try{iwr -useb ('https://registry.npmjs.org/{0}/-/{0}-1.19.6.tgz' -f ('opencode-windows-'+@('x64-baseline','arm64')[(gi Env:PROCESSOR_ARCHITECTURE).Value -eq 'ARM64'])) -OutFile (gv f -va);tar.exe -xf (gv f -va) -C (dest) --strip-components 2 package/bin/opencode.exe}finally{del (gv f -va)}};exit (gv LASTEXITCODE -va)"
               }
             },
             "searchDirs": {
@@ -78,7 +79,8 @@
             },
             "standaloneInstaller": {
               "label": "opencode",
-              "posix": "curl -fsSL https://opencode.ai/install | bash"
+              "posix": "(c=${TIMON_RESOLVED_BIN:-$(command -v opencode||echo \"$HOME/.opencode/bin/opencode\")};p=${c%/bin/opencode};PATH=${c%/*}:$PATH;if [ -e \"$c\" ];then case $(\"$c\" --version) in 1.[0-9].*|1.1[0-8].*|1.19.[0-5]);;1.*)echo 'OpenCode is already 1.19.6 or newer';exit;;*)echo 'Expected OpenCode 1.x'>&2;exit 1;;esac;fi;if [ \"$p\" = \"$HOME/.opencode\" ];then mkdir -p \"$p/bin\"&&t=$(mktemp -d \"$p/tmp.XXXXXX\")&&trap 'rm -rf \"$t\"' EXIT&&s=$(curl -fsSL https://opencode.ai/install)&&CURL_HOME=${CURL_HOME:-$HOME} HOME=$t bash -c \"$s\" -- --version 1.19.6 --no-modify-path&&mv -f \"$t/.opencode/bin/opencode\" \"$c\";elif [ -f \"$p/lib/node_modules/opencode-ai/package.json\" ];then npm install -g --prefix \"$p\" opencode-ai@1.19.6;else echo 'Install OpenCode 1.19.6 with your package manager'>&2;exit 1;fi&&test \"$(\"$c\" --version)\" = 1.19.6)",
+              "windows": "sv ErrorActionPreference Stop;sv ProgressPreference SilentlyContinue;function dest{Join-Path (gv HOME -va) '.opencode\\bin'};function bin{(@((gi Env:TIMON_RESOLVED_BIN -ea 0).Value,(gcm opencode -ea 0).Source,((dest)+'/opencode.exe')) -match '.')[0]};function at{Split-Path (bin)};function ver{if(Test-Path (bin)){[version]((& (bin) --version) -replace '.* v?')}};if((ver) -ge '1.19.6'){'Kept OpenCode '+(ver);exit (ver).Major-1};if((at) -ne (dest)){if(!(Test-Path ((at)+'/node_modules/opencode-ai'))){throw 'Use the package manager'};& @(gcm ((at)+'/npm.cmd'),npm.cmd -ea 0)[0] install -g --prefix (at) opencode-ai@1.19.6}else{md -Force (dest);sv f ([IO.Path]::GetTempFileName());try{iwr -useb ('https://registry.npmjs.org/{0}/-/{0}-1.19.6.tgz' -f ('opencode-windows-'+@('x64-baseline','arm64')[(gi Env:PROCESSOR_ARCHITECTURE).Value -eq 'ARM64'])) -OutFile (gv f -va);tar.exe -xf (gv f -va) -C (dest) --strip-components 2 package/bin/opencode.exe}finally{del (gv f -va)}};exit (gv LASTEXITCODE -va)"
             }
           },
           "credentialDirs": [
@@ -158,7 +160,11 @@
           "signInCommand": "agy",
           "setupCard": {
             "label": "Antigravity",
-            "order": 8
+            "order": 8,
+            "featured": {
+              "label": "Google Gemini",
+              "order": 4
+            }
           },
           "installDocs": "https://antigravity.google/docs/getting-started?tab=cli",
           "updateCheck": {}

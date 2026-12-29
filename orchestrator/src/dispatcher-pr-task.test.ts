@@ -15,12 +15,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
+// The bare remote lives under the system temporary folder: the daemon's git
+// accepts such a local remote only when no filesystem fence is configured.
+writeFileSync(join(process.env.TIMON_HOME!, 'timon.config.json'), JSON.stringify({ host: { isolation: { filesystem: 'off' } } }));
+
 const { dbApi } = await import('./db.js');
 type TaskRow = import('./db.js').TaskRow;
 const { agentDir } = await import('./paths.js');
 const { blockIfBaseUnavailable, worktreeDirective } = await import('./dispatcher.js');
 const { mergeCloseRefusal } = await import('./code-gate.js');
 const { decodeDaemonMessage } = await import('./daemon-message.js');
+const { updateProjectIntegration } = await import('./project-integration.js');
 
 const AGENT = 'prtask.merger';
 
@@ -91,6 +96,64 @@ test('a pull request task in a job that merges locally is blocked, never started
     assert.equal(row.status, 'BLOCKED');
     assert.equal(decodeDaemonMessage(row.blocked_reason_code)?.code, 'integration_branch_unavailable');
     assert.match(row.blocked_reason ?? '', /does not land through one \(integration mode "local"\)/);
+  } finally {
+    cleanup();
+  }
+});
+
+/** A `code` task of a project in `pr` mode, given to a role agent shared
+ *  between projects: no folder and no project of its own. */
+function mkSharedAgentTask(repo: string, base: string): { task: TaskRow; slug: string } {
+  const agent = 'shared.coder';
+  mkdirSync(agentDir(agent), { recursive: true });
+  writeFileSync(join(agentDir(agent), 'config.json'), JSON.stringify({ role: 'coder', cwd: null, project: null }));
+  writeFileSync(join(agentDir(agent), 'system-prompt.md'), 'Test');
+  const slug = `prtask-${randomUUID().slice(0, 8)}`;
+  dbApi.upsertProject(slug, { cwd: repo });
+  updateProjectIntegration(slug, { mode: 'pr', account: 'octocat' });
+  const id = randomUUID();
+  dbApi.createTask(id, 'Add the topic', agent, { type: 'code', project: slug, baseBranch: base });
+  return { task: dbApi.getTask(id)!, slug };
+}
+
+test('a shared agent without a folder: the integration branch is cut in the project\'s repository', async () => {
+  const { repo, cleanup } = mkRepo();
+  try {
+    const bare = join(repo, '..', 'remote.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
+    git(repo, 'remote', 'add', 'origin', bare);
+    git(repo, 'push', '-q', 'origin', 'main');
+    const remoteMain = git(repo, 'rev-parse', 'main');
+    // The local base moves on: the branch must come from the remote one.
+    git(repo, 'commit', '-q', '--allow-empty', '-m', 'local only');
+
+    const { task, slug } = mkSharedAgentTask(repo, 'feat/shared');
+    assert.equal(await blockIfBaseUnavailable(task), false);
+    const row = dbApi.getTask(task.id)!;
+    assert.equal(row.status, 'PENDING');
+    assert.equal(row.integration_mode, 'pr');
+    assert.equal(row.base_ref, 'origin/main');
+    assert.equal(row.base_branch, 'feat/shared');
+    assert.equal(git(repo, 'rev-parse', 'feat/shared'), remoteMain);
+    const integration = dbApi.getIntegration(repo, 'feat/shared');
+    assert.equal(integration?.mode, 'pr');
+    assert.equal(integration?.project, slug);
+  } finally {
+    cleanup();
+  }
+});
+
+test('a shared agent without a folder: an unavailable base blocks the task with its reason', async () => {
+  const { repo, cleanup } = mkRepo();
+  try {
+    // No remote: the branch cannot be cut, and never comes from the local base.
+    const { task } = mkSharedAgentTask(repo, 'feat/unreachable');
+    assert.equal(await blockIfBaseUnavailable(task), true);
+    const row = dbApi.getTask(task.id)!;
+    assert.equal(row.status, 'BLOCKED');
+    assert.equal(decodeDaemonMessage(row.blocked_reason_code)?.code, 'integration_branch_unavailable');
+    assert.equal(git(repo, 'branch', '--list', 'feat/unreachable'), '');
+    assert.equal(dbApi.getIntegration(repo, 'feat/unreachable'), undefined);
   } finally {
     cleanup();
   }

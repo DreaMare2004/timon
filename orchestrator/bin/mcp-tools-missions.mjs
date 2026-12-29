@@ -1,6 +1,7 @@
 /**
  * MCP tools mirroring the CLI mission commands (`send`, `steer`, `wait`, `status`,
- * `kill`, `stop`, `mission summarize|fork|reindex|permission-mode|egress`, `trace backfill`).
+ * `kill`, `stop`, `mission summarize|fork|reindex|permission-mode|egress`, `trace backfill`),
+ * plus `mission_rename`, which has no command.
  */
 
 const enc = encodeURIComponent;
@@ -147,6 +148,23 @@ export const tools = [
     },
   },
   {
+    name: 'mission_rename',
+    title: 'Rename a mission',
+    description:
+      'Sets the name a mission is listed under, in place of any earlier one, even one the user typed. It is ' +
+      'saved as a manual title (`title_source: "manual"`), which generated titles never overwrite. `null` or an empty ' +
+      'string clears it: the mission is then listed by the first line of its first message. ' +
+      'Returns the `title` and `title_source` saved.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        mission_id,
+        title: { type: ['string', 'null'], maxLength: 200, description: 'New name, 200 characters at most; null or "" clears it.' },
+      },
+      required: ['mission_id', 'title'],
+    },
+  },
+  {
     name: 'mission_summarize',
     title: 'Summarize a mission',
     description: 'Compresses a mission transcript into a summary usable for cross-LLM continuation (CLI `timon mission summarize`).',
@@ -290,6 +308,11 @@ export const handlers = {
     if (args.before !== undefined) query.set('before', String(args.before));
     const qs = query.toString();
     return await call('GET', `/api/missions/${enc(args.mission_id)}/egress${qs ? `?${qs}` : ''}`);
+  },
+  async mission_rename(args, { call }) {
+    // The route reads a missing title as "clear it": a forgotten argument must not erase a name.
+    if (args.title === undefined) throw new Error('title is required: a string, or null to clear the name');
+    return await call('POST', `/api/missions/${enc(args.mission_id)}/title`, { title: args.title });
   },
   async mission_summarize(args, { call }) {
     return await call('POST', `/api/missions/${enc(args.mission_id)}/summarize`, { force: args.force === true });

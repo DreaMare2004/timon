@@ -1,6 +1,7 @@
 import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { launchSettings as settingsOfLaunch } from '../../tests/helpers/claude-settings.js';
 import { createProviderContext, dialectConformance, defineConformanceTests } from '../../../packages/provider-testing/src/index.js';
 import { claudeToolset, commandPolicyDenyRules, createClaudeProvider, FILE_EDIT_GUIDANCE, extraDirArgs, thirdPartyEndpoint, TOOL_SEARCH_ENV, withToolSearchEnv, writeGuardSettings, WRITE_GUARD_TIMEOUT_S } from '../../official-providers/provider-claude/lib/claude.js';
 import { CLAUDE_SIGN_IN_ENV, createClaudeToken, withSignInEnv } from '../../official-providers/provider-claude/lib/token.js';
@@ -365,8 +366,7 @@ test('#1369: the account\'s claude.ai connectors are cut on an endpoint other th
       agentName: 'claude.contract', systemPrompt: 'contract', message: 'ping', resumeSession: null, missionId: `mission-claude-connectors-${id}`,
       cfg: { cwd: scratch.path, permission_mode: 'auto', mcp_servers: [] },
     } as never, { id, cmd: 'claude', env } as never);
-    const at = args.indexOf('--settings');
-    return at === -1 ? {} : JSON.parse(args[at + 1]!) as { disableClaudeAiConnectors?: boolean };
+    return settingsOfLaunch(args) as { disableClaudeAiConnectors?: boolean };
   };
   assert.equal((await settingsOf('zai', { ANTHROPIC_BASE_URL: 'https://api.z.ai/api/anthropic' })).disableClaudeAiConnectors, true);
   // A proxy that turns tool search back on still serves a model the account's data should not reach unasked.
@@ -408,7 +408,7 @@ test('the write guard runs the forms server\'s Node on the hook script beside it
   assert.equal(writeGuardSettings([], 'linux'), null);
 });
 
-/** The settings a launch passes inline (`--settings`), parsed: what the CLI reads of hooks and rules. */
+/** The settings a launch passes (`--settings`, inline or a file on Windows), parsed: what the CLI reads of hooks and rules. */
 async function launchSettings(permission_mode: string, extra: Record<string, unknown> = {}): Promise<{
   hooks?: { PreToolUse?: unknown[] };
   permissions?: { allow?: string[]; deny?: string[] };
@@ -418,8 +418,7 @@ async function launchSettings(permission_mode: string, extra: Record<string, unk
     missionId: `mission-claude-settings-${permission_mode}-${Object.keys(extra).join('-')}`,
     cfg: { cwd: scratch.path, permission_mode, mcp_servers: [] }, ...extra,
   } as never, { id: 'claude', cmd: 'claude', env: { ANTHROPIC_BASE_URL: 'https://example.invalid' } } as never);
-  const at = spec.args.indexOf('--settings');
-  return at < 0 ? {} : JSON.parse(spec.args[at + 1]!) as never;
+  return settingsOfLaunch(spec.args) as never;
 }
 
 test('bypassPermissions installs no write-guard hook; every guarded mode keeps it', async () => {

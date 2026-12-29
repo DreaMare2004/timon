@@ -85,6 +85,16 @@ function claudeToolName(server: string, tool: string): string {
 export const CLAUDE_PERMISSION_PROMPT_TOOL = claudeToolName(ASK_MCP_SERVER, ASK_TOOL_REQUEST);
 
 /**
+ * The form tools of a session opened today, by their exact names. The former
+ * ones are left out: no new session registers their server, so whoever
+ * answers under that name is not Timon.
+ */
+export const SESSION_FORM_TOOLS: ReadonlySet<string> = new Set([
+  claudeToolName(ASK_MCP_SERVER, ASK_TOOL_QUESTION),
+  claudeToolName(ASK_MCP_SERVER, ASK_TOOL_KANBAN_PLAN),
+]);
+
+/**
  * The form tools in claude's naming, current names first then the former ones.
  *
  * Both are pre-allowed: an agent configuration or a resumed session written
@@ -94,8 +104,7 @@ export const CLAUDE_PERMISSION_PROMPT_TOOL = claudeToolName(ASK_MCP_SERVER, ASK_
  */
 export function claudeAskToolNames(): string[] {
   return [
-    claudeToolName(ASK_MCP_SERVER, ASK_TOOL_QUESTION),
-    claudeToolName(ASK_MCP_SERVER, ASK_TOOL_KANBAN_PLAN),
+    ...SESSION_FORM_TOOLS,
     ...Object.keys(LEGACY_ASK_TOOLS).map((tool) => claudeToolName(LEGACY_ASK_MCP_SERVER, tool)),
   ];
 }

@@ -1271,18 +1271,16 @@ function ComposerSettingsPills({
   const catalog = useBackendCatalog();
   const appearance = useChatAppearance();
   const [effortBusy, setEffortBusy] = useState(false);
-  const modelShort = effModel.replace(/^claude-/, '').replace(/-\d{8}$/, '');
+  const effEntry = catalog.backends.find((b) => b.id === effBackend);
+  const catalogued = effEntry?.models.find((m) => m.slug === effModel);
+  const modelShort = catalogued?.label || effModel.replace(/^claude-/, '').replace(/-\d{8}$/, '');
 
   // The current pair may not be cataloged (versioned slug, custom
   // provider with no list): we then display `backend · model` rather than
   // just the model name, which would be ambiguous.
-  const catalogued = catalog.backends.some(
-    (b) => b.id === effBackend && b.models.some((m) => m.slug === effModel),
-  );
   // A subscription account shares its models with its backend: without its
   // name, `opus` on the Perso account and on the Pro one read the same. An
   // account the catalogue no longer lists reads as unavailable, not as its id.
-  const effEntry = catalog.backends.find((b) => b.id === effBackend);
   const llmLabel = !catalogued && effBackend
     ? `${isAccountInstance(effBackend) ? backendLabel(catalog, effBackend) : effBackend} · ${modelShort}`
     : effEntry?.account
@@ -1334,6 +1332,7 @@ function ComposerSettingsPills({
               currentMissionId
                 ? i18n('chatPage.changeLlm')
                 : i18n('chatPage.backendModelOfConv'),
+              effModel,
               // The selected alias (`opus`) doesn't say which version is
               // actually running: the CLI's `system:init` does.
               liveStats.model && liveStats.model !== effModel

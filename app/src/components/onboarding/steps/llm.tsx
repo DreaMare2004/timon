@@ -1,34 +1,23 @@
 'use client';
 
-/**
- * "Choose your LLM" (mockup screen `ai`, docs/ONBOARDING-LLM.md). The header
- * stays put — a row of mascots, the title, the promise — and only the block
- * under it changes, in place: the two choices, then the provider cards of the
- * subscription the person already pays for, or the local models. "Back"
- * first brings the two choices back on this same screen.
- *
- * The terms sit under the two choices, with one line saying that anonymous
- * usage statistics are sent and a one-click way to turn them off. No box to
- * tick: sharing is on by default, an opt-out.
- */
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { ArrowRight, Check, ChevronRight, ExternalLink } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { ArrowRight, Check, ChevronDown, ExternalLink, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BrandMark } from '@/components/brand-mark';
 import { AgentMascotHost } from '@/components/mascot/agent-mascot';
 import type { AgentLook } from '@/components/mascot/agent-look';
 import { ProviderCliCards } from '@/components/provider-cli/provider-cli-cards';
-import { fetchProviderClis, type ProviderCli } from '@/lib/provider-clis';
+import { InstallPageNotice } from '@/components/provider-cli/provider-cli-rows';
+import type { ProviderCli } from '@/lib/provider-clis';
+import type { ProviderCliRowPainter, ProviderCliRowsProgress } from '@/components/provider-cli/provider-cli-row-order';
 import { t } from '@/lib/i18n';
-import type { OnboardingScreenDetail } from '@/lib/usage-events';
-import { formatList } from '@/lib/intl';
-import { settingsPath } from '@/lib/settings-path';
 import {
-  LEGAL_LINKS, llmBack, llmOutcome, OLLAMA_DOWNLOAD_URL, OLLAMA_NAME, planStatus, splitAtSlots, subscriptionProviders,
-  type LlmView, type ProviderAnswer,
+  aiChoices, EMPTY_INVENTORY, llmOutcome, modelName, OLLAMA_DOWNLOAD_URL, OLLAMA_NAME, skipOutcome,
+  type AiPick, type Inventory, type PreviousAi,
 } from '../llm-choice';
+import { clisWithVersions, readInventory, readPreviousAi, rememberAi, saveChoice, startingMode, versionPending } from '../ai-setup';
 import { useOnboarding, useOnboardingBack } from '../onboarding-context';
-import { ViewSwap } from '../view-swap';
+import { reopenedFromWelcome } from '../onboarding-flow';
 import { TelemetryNotice } from '../telemetry-notice';
 
 /** The row above the title: a small crowd of every skull, standing on one line. */
@@ -44,193 +33,217 @@ const TEAM: readonly { look: Partial<AgentLook>; size: number }[] = [
 
 export function LlmStep(): ReactElement {
   const { next, setOutcome } = useOnboarding();
-  const [view, setView] = useState<LlmView>('choose');
-  // Read once for the names on the "subscription" choice; the local block never waits for it.
-  const [known, setKnown] = useState<ProviderAnswer>(undefined);
+  const [list, setList] = useState<ProviderCli[] | null>();
+  const [inventory, setInventory] = useState<Inventory>();
+  const [expanded, setExpanded] = useState(false);
+  const [previous, setPrevious] = useState<PreviousAi>();
+  const [preferred, setPreferred] = useState<string | null>();
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const action = useRef<AbortController | null>(null);
+  const moreRows = useRef<HTMLDivElement>(null);
+  const onBackends = useCallback((answer: ProviderCli[] | null) => setList(answer), []);
+
   useEffect(() => {
-    let alive = true;
-    fetchProviderClis()
-      .then((list) => { if (alive) setKnown(list.backends); })
-      .catch(() => { if (alive) setKnown(null); });
-    return () => { alive = false; };
+    if (!list?.some(versionPending)) return;
+    void clisWithVersions(list).then((checked) => {
+      const refused = checked.filter((cli) => cli.unsupportedVersion && !list.find(({ name }) => name === cli.name)?.unsupportedVersion);
+      if (refused.length) {
+        setList((current) => current === list ? list.map((cli) => refused.find(({ name }) => name === cli.name) ?? cli) : current);
+      }
+    });
+  }, [list]);
+
+  useEffect(() => {
+    let live = true;
+    void readPreviousAi(reopenedFromWelcome(window.location.search)).then((value) => { if (live) setPrevious(value); });
+    return () => { live = false; };
   }, []);
-  // The funnel learns the choice and whether an AI was ready, with the "Continue" that leaves.
-  const goOn = useCallback((detail: OnboardingScreenDetail): void => {
-    setOutcome(detail);
-    next();
-  }, [next, setOutcome]);
-  useOnboardingBack(() => {
-    const to = llmBack(view);
-    if (!to) return false;
-    setView(to);
-    return true;
-  });
+  useEffect(() => {
+    if (!list) return;
+    const controller = new AbortController();
+    void readInventory(controller.signal).catch(() => EMPTY_INVENTORY).then((value) => {
+      if (!controller.signal.aborted) setInventory(value);
+    });
+    return () => controller.abort();
+  }, [list]);
+  useEffect(() => () => action.current?.abort(), []);
+  // The rows unfolded land below the fold on a small screen: bring them in, or the click seems to do nothing.
+  useEffect(() => { if (expanded) moreRows.current?.scrollIntoView?.({ block: 'nearest' }); }, [expanded]);
+  useOnboardingBack(() => saving);
+  // Nothing is selected before the earlier choice is known: the selection would jump.
+  const known = previous && inventory ? inventory : EMPTY_INVENTORY;
+  const { local } = known;
+  const { rows, picks, unproven, selected, ready, failed } = aiChoices(list ?? [], known, preferred, previous);
+  const loaded = !!previous && (list === null || (!!list && !!inventory));
+
+  async function choose(pick: AiPick, kind: 'connected' | 'unproven' | 'local') {
+    if (action.current) return;
+    const controller = new AbortController();
+    action.current = controller;
+    setSaveFailed(false);
+    setSaving(true);
+    try {
+      await saveChoice(pick, startingMode(pick, inventory?.backends ?? []), controller.signal);
+      if (!previous?.reopened) await rememberAi(selected!);
+      if (controller.signal.aborted) return;
+      setOutcome(llmOutcome(pick, kind));
+      next();
+    } catch {
+      if (!controller.signal.aborted) setSaveFailed(true);
+    } finally {
+      action.current = null;
+      setSaving(false);
+    }
+  }
+
+  const select = (name: string, label: string, primary = false) => (
+    <Button type="button" size="sm" variant={selected === name ? 'secondary' : primary ? 'default' : 'ghost'}
+      aria-pressed={selected === name} aria-label={t('onboarding.llm.choose', { name: label })}
+      disabled={saving} onClick={() => {
+        // An unproven AI is let go by a second click: its row gets "Sign in" back.
+        setPreferred(selected === name && unproven.has(name) ? null : name);
+        setSaveFailed(false);
+      }}>
+      {selected === name && <Check className="size-4" aria-hidden />}
+      {selected === name ? t('onboarding.llm.selected') : t('onboarding.llm.select')}
+    </Button>
+  );
+
+  /** Said under the row of the AI the welcome came back from. */
+  const justFailed = (row: string, label: string) => failed === row && (
+    <p data-just-failed={row} className="pb-2 pl-[52px] pr-2 text-xs text-warning">{t('onboarding.llm.justFailed', { name: label })}</p>
+  );
+
+  const localSection = (openPage: (name: string) => void) => (
+    <section aria-label={OLLAMA_NAME} data-ollama className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted/50">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background">
+        <BrandMark brand="ollama" className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium">{OLLAMA_NAME}</span>
+        <span className="block text-xs text-muted-foreground">
+          {local.pick ? t('onboarding.llm.localReady', { model: local.pick.model ?? '' })
+            : local.needsRunner ? t('onboarding.llm.runner', { name: local.needsRunner })
+            : local.installed ? t('onboarding.llm.noModel') : t('onboarding.llm.local')}
+        </span>
+      </span>
+      {local.pick && select(OLLAMA_NAME, OLLAMA_NAME)}
+      {!local.installed && (
+        <a href={OLLAMA_DOWNLOAD_URL} target="_blank" rel="noreferrer noopener" onClick={() => openPage(OLLAMA_NAME)}
+          className="inline-flex h-8 items-center gap-1 rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground hover:bg-secondary/80">
+          {t('providerClis.install')}<ExternalLink className="size-3" aria-hidden />
+        </a>
+      )}
+    </section>
+  );
+  const localRow = ({ openPage, opened, rechecked }: ProviderCliRowsProgress) => (
+    <>
+      {localSection(openPage)}
+      {!local.installed && opened.has(OLLAMA_NAME) && <InstallPageNotice rechecked={rechecked.has(OLLAMA_NAME)} />}
+      {justFailed(OLLAMA_NAME, OLLAMA_NAME)}
+    </>
+  );
+  const model = modelName(ready, known.backends);
+
+  /** One AI: its row, and under it what the person can still do with it. */
+  const aiRow = (row: ProviderCliRowPainter, cli: ProviderCli, handedOver: ReadonlySet<string>, first: boolean) => {
+    const canPick = picks.has(cli.name) || selected === cli.name;
+    // Nothing to sign in to: once installed, choosing it is the only gesture left.
+    const pickOnly = unproven.has(cli.name) && cli.signInNeeded === false;
+    const waiting = handedOver.has(cli.name);
+    return (
+      <Fragment key={cli.name}>
+        {row(cli, canPick || pickOnly ? select(cli.name, cli.label, pickOnly && first) : undefined, first)}
+        {justFailed(cli.name, cli.label)}
+        {selected === cli.name && unproven.has(cli.name) && model && (
+          <p data-model className="pb-2 pl-[52px] pr-2 text-xs text-muted-foreground">{t('onboarding.llm.model', { model })}</p>
+        )}
+        {unproven.has(cli.name) && !pickOnly && selected !== cli.name && (
+          <div className="pb-2 pl-[52px] pr-2">
+            {/* Without this line the person comes back to a row that never changes. */}
+            {waiting && <p className="pb-1 text-xs">{t('onboarding.llm.cannotCheck')}</p>}
+            <button type="button" disabled={saving} data-unproven={cli.name}
+              className={waiting
+                ? 'inline-flex h-8 items-center rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground hover:bg-secondary/80'
+                : 'block text-left text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline'}
+              onClick={() => { setPreferred(cli.name); setSaveFailed(false); }}>
+              {t('onboarding.llm.unproven', { name: cli.label })}
+            </button>
+          </div>
+        )}
+      </Fragment>
+    );
+  };
+
+  /** The featured AIs, then the ones this machine has or is getting; the rest waits behind "See more". */
+  const arrange = (row: ProviderCliRowPainter, progress: ProviderCliRowsProgress) => {
+    const featured = rows.filter((cli) => cli.featured);
+    const others = rows.filter((cli) => !cli.featured);
+    const inSight = (cli: ProviderCli) => !!cli.path || progress.active.has(cli.name) || failed === cli.name;
+    const localInSight = local.installed || progress.opened.has(OLLAMA_NAME) || failed === OLLAMA_NAME;
+    // An older daemon features none: nothing to fold the others behind.
+    const showAll = expanded || featured.length === 0;
+    const first = ready ? undefined : rows.find((cli) => cli.path && !picks.has(cli.name) && !cli.unsupportedVersion)?.name;
+    const paint = (cli: ProviderCli) => aiRow(row, cli, progress.handedOver, cli.name === first);
+    return (
+      <>
+        {featured.map(paint)}
+        <div ref={moreRows} className="scroll-mb-12">
+          {others.filter((cli) => showAll || inSight(cli)).map(paint)}
+          {(showAll || localInSight) && localRow(progress)}
+        </div>
+        {featured.length > 0 && !(localInSight && others.every(inSight)) && (
+          // Held at the bottom of the list: on a small screen it was cut, and nothing said there was more.
+          // It covers the list's own padding (`p-1.5`), so no row shows through under it.
+          <div className="sticky -bottom-1.5 -mx-1.5 -mb-1.5 bg-card p-1.5">
+            <button type="button" className="flex w-full items-center justify-center gap-1 rounded-xl py-2.5 text-sm font-medium hover:bg-muted"
+              aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-more>
+              {expanded ? t('onboarding.llm.less') : t('onboarding.llm.more')}
+              <ChevronDown className={expanded ? 'size-4 rotate-180' : 'size-4'} aria-hidden />
+            </button>
+          </div>
+        )}
+      </>
+    );
+  };
 
   return (
-    <section className="flex max-h-full min-h-0 w-[min(560px,100%)] flex-col items-center text-center" data-llm-step>
-      <div className="flex h-[clamp(64px,13vh,100px)] shrink-0 items-end justify-center gap-2.5" aria-hidden>
+    <section className="flex max-h-full min-h-0 w-[min(520px,100%)] flex-col items-center gap-3 px-3 text-center" data-llm-step>
+      <div className="flex shrink-0 items-end justify-center gap-2" aria-hidden>
         {TEAM.map((member, i) => (
           <div key={i} className="timon-onboarding-drop" style={{ animationDelay: `${0.06 * i}s` }}>
-            <div className="timon-mascot-hop" style={{ animationDelay: `${0.9 + i * 0.18}s` }}>
-              <AgentMascotHost look={member.look} size={Math.round(member.size * 0.92)} live fit shadow={false} />
-            </div>
+            <AgentMascotHost look={member.look} size={Math.round(member.size * 0.7)} live fit shadow={false} />
           </div>
         ))}
       </div>
-      <h1 className="mt-3 shrink-0 whitespace-pre-line text-[clamp(38px,min(8vw,10vh),92px)] font-extrabold leading-[0.95] tracking-[-0.045em]">
-        {t('onboarding.llm.title')}
-      </h1>
-      <p className="mb-5 mt-3 max-w-[470px] shrink-0 text-[15px] leading-normal text-muted-foreground">{t('onboarding.llm.subtitle')}</p>
-      <ViewSwap
-        view={view}
-        className="flex min-h-0 w-full flex-col items-center px-4 pb-5"
-        render={(shown) => (shown === 'plan'
-          ? <PlanBlock onContinue={goOn} />
-          : shown === 'local'
-            ? <LocalBlock onContinue={goOn} />
-            : <ChooseBlock onPick={setView} known={known} />)}
-      />
-    </section>
-  );
-}
-
-function ChooseBlock({ onPick, known }: { onPick: (view: LlmView) => void; known: ProviderAnswer }): ReactElement {
-  const legal = splitAtSlots((vars) => t('onboarding.llm.legal', vars), ['terms', 'privacy']);
-  const providers = known ? subscriptionProviders(known) : { names: [], brands: [] };
-  return (
-    <>
-      <div className="w-full max-w-[460px] space-y-0.5 rounded-2xl bg-card p-1.5 text-left shadow-elev-2">
-        <ChoiceRow
-          title={t('onboarding.llm.plan.title')}
-          detail={providers.names.length > 0 ? formatList(providers.names, 'or') : t('onboarding.llm.plan.detailAny')}
-          onClick={() => onPick('plan')}
-          marks={providers.brands.map((brand) => (
-            <span key={brand} className="flex size-5 items-center justify-center rounded-md bg-muted">
-              <BrandMark brand={brand} className="size-3.5" />
-            </span>
-          ))}
-          name="plan"
-        />
-        <ChoiceRow
-          title={t('onboarding.llm.local.title')}
-          detail={t('onboarding.llm.local.detail')}
-          onClick={() => onPick('local')}
-          name="local"
-        />
+      <div className="shrink-0">
+        <h1 className="text-[clamp(28px,5vh,38px)] font-bold leading-tight tracking-tight">{t('onboarding.llm.title')}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t('onboarding.llm.subtitle')}</p>
       </div>
-      <p className="mt-4 max-w-[420px] text-xs leading-relaxed text-muted-foreground" data-legal>
-        {legal.map((part, i) => (part.kind === 'text'
-          ? <span key={i}>{part.text}</span>
-          : (
-            <a
-              key={i}
-              href={part.name === 'terms' ? LEGAL_LINKS.terms : LEGAL_LINKS.privacy}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="text-foreground underline underline-offset-2 hover:text-primary"
-            >
-              {t(part.name === 'terms' ? 'onboarding.llm.terms' : 'onboarding.llm.privacy')}
-            </a>
-          )))}
-      </p>
-      <TelemetryNotice />
-    </>
-  );
-}
-
-function ChoiceRow({ title, detail, onClick, marks, name }: {
-  title: string; detail: string; onClick: () => void; marks?: ReactElement[]; name: string;
-}): ReactElement {
-  return (
-    <button
-      type="button"
-      data-choice={name}
-      onClick={onClick}
-      className="group flex w-full items-center gap-3.5 rounded-xl p-3.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="block text-[14.5px] font-semibold">{title}</span>
-        <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{detail}</span>
-      </span>
-      {marks && <span className="flex shrink-0 gap-1.5">{marks}</span>}
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden />
-    </button>
-  );
-}
-
-function PlanBlock({ onContinue: leave }: { onContinue: (detail: OnboardingScreenDetail) => void }): ReactElement {
-  const [answer, setAnswer] = useState<ProviderAnswer>(undefined);
-  const onBackends = useCallback((backends: ProviderCli[] | null) => setAnswer(backends), []);
-  const status = planStatus(answer);
-  const onContinue = (): void => leave(llmOutcome('plan', answer));
-  return (
-    <>
-      <p className="mb-2.5 max-w-[460px] text-[13px] text-muted-foreground">{t('onboarding.llm.plan.hint')}</p>
-      <div className="flex min-h-0 w-full max-w-[500px] flex-col">
-        <ProviderCliCards mode="onboarding" onBackends={onBackends} />
-      </div>
-      <p
-        role="status"
-        data-plan-status={status.line?.kind ?? 'none-yet'}
-        className={status.line?.kind === 'ready'
-          ? 'mt-2 flex h-[22px] items-center justify-center gap-1.5 text-[12.5px] text-emerald-700 dark:text-emerald-300'
-          : 'mt-2 flex h-[22px] items-center justify-center gap-1.5 text-[12.5px] text-muted-foreground'}
-      >
-        {status.line?.kind === 'ready' && (
-          <>
-            <Check className="size-3.5" aria-hidden />
-            {t('onboarding.llm.plan.ready', { names: formatList(status.line.names, 'and') })}
-          </>
-        )}
-        {status.line?.kind === 'none' && t('onboarding.llm.plan.none')}
-      </p>
-      <Button type="button" className="mt-2 shrink-0 gap-2" disabled={!status.canContinue} onClick={onContinue} data-continue>
-        {t('onboarding.continue')}<ArrowRight className="size-4" aria-hidden />
-      </Button>
-      {status.anyway && (
-        <button
-          type="button"
-          data-anyway
-          className="mt-1.5 shrink-0 text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          onClick={onContinue}
-        >
-          {t('onboarding.llm.plan.anyway')}
-        </button>
-      )}
-    </>
-  );
-}
-
-function LocalBlock({ onContinue: leave }: { onContinue: (detail: OnboardingScreenDetail) => void }): ReactElement {
-  const onContinue = (): void => leave(llmOutcome('local', undefined));
-  return (
-    <>
-      <p className="mb-2.5 max-w-[460px] text-[13px] text-muted-foreground">{t('onboarding.llm.local.hint')}</p>
-      <div className="w-full max-w-[460px] rounded-2xl bg-card p-1.5 text-left shadow-elev-2" data-ollama>
-        <div className="flex items-center gap-3 rounded-xl p-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-muted">
-            <BrandMark brand="ollama" className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">{OLLAMA_NAME}</p>
-            <p className="text-xs text-muted-foreground">{t('onboarding.llm.local.ollama')}</p>
-          </div>
-          <a
-            href={OLLAMA_DOWNLOAD_URL}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground shadow-sm hover:bg-secondary/80"
-          >
-            {t('providerClis.install')}<ExternalLink className="size-3" aria-hidden />
-          </a>
+      <ProviderCliCards mode="onboarding" disabled={saving} onBackends={onBackends} renderRows={arrange} />
+      {loaded && (
+        <div className="flex shrink-0 flex-col items-center gap-2" aria-live="polite">
+          {saveFailed && <p role="alert" className="text-sm text-destructive">{t('onboarding.llm.saveFailed')}</p>}
+          {saving ? (
+            <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" aria-hidden />{t('onboarding.llm.saving')}</p>
+          ) : ready ? (
+            <Button type="button" className="gap-2" data-continue
+              onClick={() => void choose(ready, selected === OLLAMA_NAME ? 'local' : unproven.has(selected!) ? 'unproven' : 'connected')}>
+              {t('onboarding.continue')}<ArrowRight className="size-4" aria-hidden />
+            </Button>
+          ) : (
+            // No AI ready is never a dead end: the agent is made, and says what it waits for.
+            <>
+              <p className="text-sm text-muted-foreground">{t('onboarding.llm.offline')}</p>
+              <Button type="button" variant="secondary" data-anyway onClick={() => { setOutcome(skipOutcome(list)); next(); }}>
+                {t('onboarding.llm.skip')}
+              </Button>
+            </>
+          )}
+          <TelemetryNotice />
         </div>
-      </div>
-      <p className="mt-3 max-w-[460px] text-xs leading-relaxed text-muted-foreground">
-        {t('onboarding.llm.local.connect', { settingsPath: settingsPath('models', 'backends') })}
-      </p>
-      <Button type="button" className="mt-5 shrink-0 gap-2" onClick={onContinue} data-continue>
-        {t('onboarding.continue')}<ArrowRight className="size-4" aria-hidden />
-      </Button>
-    </>
+      )}
+    </section>
   );
 }

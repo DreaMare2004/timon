@@ -70,6 +70,52 @@ test('nothing is sent when the agent announces no modes, the table maps nothing,
   assert.deepEqual(await open(BASE, 'plan', true), [], 'a provider that declares no table');
 });
 
+/** The mode a session of `spec` is switched to at its start, for an agent denied `disallowed`; the agent announces `ids` and opens in the first. */
+async function openedIn(spec: Spec, ids: readonly string[], mode: string, disallowed?: string[]): Promise<unknown> {
+  const peer = createAcpReplayPeer([
+    INIT,
+    { on: 'session/new', reply: { sessionId: 's-1', modes: { currentModeId: ids[0]!, availableModes: ids.map((id) => ({ id, name: id })) } } },
+    { on: 'session/set_mode', reply: {} },
+  ]);
+  const definition = defineProvider(services, spec);
+  if (definition.codec.kind !== 'driver') throw new Error('not a driver');
+  const driver = definition.codec.openSession({
+    io: peer.io,
+    spawn: {
+      agentName: 'acme', systemPrompt: '', message: 'hi', resumeSession: null, missionId: `m-${Math.random()}`,
+      cfg: { cwd: TMP_HOME, permission_mode: mode, ...(disallowed ? { disallowed_tools: disallowed } : {}) },
+    } as never,
+    host: { emit: () => undefined, requestPermission: async () => ({ allow: false }) },
+    profileId: 'acme',
+  });
+  try {
+    await driver.start();
+    const sent = peer.received.filter((m) => m.method === 'session/set_mode').map((m) => (m.params as { modeId: string }).modeId);
+    assert.ok(sent.length <= 1);
+    return sent[0] ?? ids[0];
+  } finally {
+    driver.close();
+    peer.close();
+  }
+}
+
+test('an agent denied file edits runs its default mode where the level would approve edits unasked', async () => {
+  const { ACP_AGENTS } = await import('../../../official-providers/provider-acp/lib/agents.js');
+  const agy: Spec = { ...BASE, sessionModes: ACP_AGENTS.find((a) => a.id === 'antigravity')!.sessionModes! };
+  const ids = ['plan', 'default', 'accept-edits', 'auto'];
+  for (const mode of ['acceptEdits', 'bypassPermissions', 'danger-full-access']) {
+    for (const rule of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Edit(*)']) {
+      assert.equal(await openedIn(agy, ids, mode, ['Bash', rule]), 'default', `${mode}, ${rule}`);
+    }
+    for (const list of [undefined, [], ['Bash'], ['Edit(src/**)'], ['mcp__timon__*', 'WebSearch']]) {
+      assert.equal(await openedIn(agy, ids, mode, list), 'accept-edits', `${mode}, ${JSON.stringify(list)}`);
+    }
+  }
+  assert.equal(await openedIn(agy, ['default', 'plan', 'accept-edits'], 'plan', ['Edit']), 'plan', 'a stricter level is kept');
+  assert.equal(await openedIn({ ...BASE, sessionModes: { acceptEdits: 'edit' } }, ['ask', 'edit'], 'acceptEdits', ['Edit']), 'edit',
+    'a table with no default has no other mode to run');
+});
+
 test('a table that names an unknown permission mode or an empty agent mode is refused at definition', () => {
   assert.throws(() => defineProvider(services, { ...BASE, sessionModes: { readonly: 'plan' } as never }), /unknown permission mode "readonly"/);
   assert.throws(() => defineProvider(services, { ...BASE, sessionModes: { plan: ' ' } }), /sessionModes\.plan/);
@@ -137,7 +183,7 @@ function holdFirstSetMode(peer: Peer): { io: Io; held: Promise<void>; release: (
 }
 
 /** A started session of `spec` at `mode`, on a peer that plays `steps` after `session/new`. */
-async function live(spec: Spec, mode: string, announced: boolean, steps: Step[], wrap?: (peer: Peer) => Io) {
+async function live(spec: Spec, mode: string, announced: boolean, steps: Step[], wrap?: (peer: Peer) => Io, disallowed: string[] = []) {
   const peer = createAcpReplayPeer([
     INIT,
     { on: 'session/new', reply: { sessionId: 's-1', ...(announced ? { modes: MODES } : {}) } },
@@ -148,7 +194,7 @@ async function live(spec: Spec, mode: string, announced: boolean, steps: Step[],
   const missionId = `m-${Math.random()}`;
   const driver = definition.codec.openSession({
     io: wrap ? wrap(peer) : peer.io,
-    spawn: { agentName: 'acme', systemPrompt: '', message: 'hi', resumeSession: null, missionId, cfg: { cwd: TMP_HOME, permission_mode: mode } } as never,
+    spawn: { agentName: 'acme', systemPrompt: '', message: 'hi', resumeSession: null, missionId, cfg: { cwd: TMP_HOME, permission_mode: mode, disallowed_tools: disallowed } } as never,
     host: { emit: () => undefined, requestPermission: async () => ({ allow: false }) },
     profileId: 'acme',
   });
@@ -179,6 +225,20 @@ test('a level changed between two turns selects its agent mode before the next p
     s.done();
   }
   assert.equal(acpSessionModeStatus(s.missionId, null), null, 'forgotten when the mission lets go of its backend');
+});
+
+test('a level changed mid-mission never brings an agent denied file edits into a mode that approves them', async () => {
+  const s = await live({ ...BASE, sessionModes: TABLE }, 'plan', true,
+    [{ on: 'session/set_mode', reply: {} }, { on: 'session/set_mode', reply: {} }, PROMPT], undefined, ['Edit']);
+  try {
+    stored.set(s.missionId, 'acceptEdits');
+    await s.driver.prompt('next');
+    assert.deepEqual(s.calls('session/set_mode').map((m) => (m.params as { modeId: string }).modeId), ['read-only', 'ask']);
+    assert.equal(acpSessionModeStatus(s.missionId, 'acceptEdits')?.status, 'applied', 'the level holds, through the gate');
+  } finally {
+    stored.clear();
+    s.done();
+  }
 });
 
 test('a level changed again while the agent answers a switch is selected too, before the prompt', async () => {

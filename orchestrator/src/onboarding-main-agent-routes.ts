@@ -21,15 +21,20 @@ import {
   setMainAgentAvatar,
   setMainAgentSoul,
 } from './onboarding-main-agent.js';
-import { answerAvatarRequest, requestAvatar, setupChatMission, startSetupChat } from './onboarding-main-agent-chat.js';
+import { answerAvatarRequest, requestAvatar, SetupChatFailed, setupChatMission, startSetupChat } from './onboarding-main-agent-chat.js';
 import { onboardingStep } from './onboarding-events.js';
+import { FirstAnswerSchema } from './onboarding-first-answer.js';
 import { recruitSetupTeam } from './onboarding-setup-team.js';
 import { createSetupTim } from './onboarding-setup-tim.js';
 import { apiError } from './api-error.js';
 
 // The picture is chosen with the name, on the same form.
 const NameBody = z.object({ name: z.string().min(1).max(48), avatarUrl: z.string().max(300).optional() }).strict();
-const ChatBody = z.object({ locale: z.string().max(12).optional() }).strict();
+// `retry`: go on with the welcome its AI's usage limit cut, on the same AI.
+// `restart`: start over the one that died. `answer`: what the person answered to the first question.
+const ChatBody = z.object({
+  locale: z.string().max(12).optional(), retry: z.boolean().optional(), restart: z.boolean().optional(), answer: FirstAnswerSchema.optional(),
+}).strict();
 const AvatarAnswer = z.union([
   z.object({ id: z.string().min(8).max(64), avatarUrl: z.string().max(300) }).strict(),
   z.object({ id: z.string().min(8).max(64), skipped: z.literal(true) }).strict(),
@@ -100,16 +105,19 @@ export function registerSetupChatRoutes(app: Router): void {
     const userId = req.auth?.user?.id;
     if (!body.success || !userId) { res.status(400).json(apiError('invalid_request', 'invalid_request')); return; }
     try {
-      const started = await startSetupChat({ ownerUserId: userId, locale: body.data.locale ?? 'en' });
+      const { locale = 'en', retry, restart, answer } = body.data;
+      const started = await startSetupChat({ ownerUserId: userId, locale, retry, restart, answer });
       if (!started.resumed) auditRequest(req, 'setup.main-agent.chat', started.missionId);
       // 200 = the conversation already open (another tab, a page reloaded): nothing new was started.
       res.status(started.resumed ? 200 : 201).json({ mission_id: started.missionId, agent: started.agent, resumed: started.resumed });
     } catch (error) {
       if (error instanceof MainAgentSetupError) { res.status(409).json({ error: error.message }); return; }
-      // The backend is not connected, not installed, or refused: the UI sends the
-      // user to the AI Models page. The message of the CLI stays in the log.
+      // The AI is not connected, not installed, or refused: the UI names it and
+      // the reason. The message of the CLI stays in the log.
       console.warn(`[setup-chat] could not start: ${(error as Error).message}`);
-      res.status(503).json({ error: 'chat_unavailable' });
+      const failure = error instanceof SetupChatFailed
+        ? { ai: error.ai, reason: error.reason, cli: error.cli, ...(error.resetsAt ? { resets_at: error.resetsAt } : {}) } : undefined;
+      res.status(503).json({ error: 'chat_unavailable', failure });
     }
   });
 

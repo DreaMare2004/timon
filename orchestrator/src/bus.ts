@@ -209,8 +209,8 @@ export type BusEvent =
   | { kind: 'todo_done'; todoId: number; previousProgress: string | null }
   /**
    * A mission's title was written (TODO #358): renamed by hand, named by its
-   * launcher at spawn, read from the CLI's session or generated at the end of
-   * the first turn. `title` null = cleared. Carries `missionId`, so the browser
+   * launcher at spawn, read from the CLI's session or generated as the
+   * first turn starts. `title` null = cleared. Carries `missionId`, so the browser
    * stream relays it under the mission's own visibility, and plugins receive
    * it translated (`mission-events.ts`) under `missions:read`.
    */
@@ -360,6 +360,17 @@ export type BusEvent =
   | { kind: 'marketplace_changed'; seq: number };
 
 class Bus extends EventEmitter {
+  /** The message each mission is writing right now, as its readers got it. */
+  private readonly beingWritten = new Map<string, string>();
+
+  /**
+   * What a reader who arrives in the middle of a message has missed of it:
+   * fragments are never stored, so nothing else can give it back.
+   */
+  textBeingWritten(missionId: string): string {
+    return this.beingWritten.get(missionId) ?? '';
+  }
+
   publish(ev: BusEvent): void {
     // Output redaction (SECRETS-VAULT.md §7) for the SSE stream, applied at the
     // single point every producer goes through rather than at each of them.
@@ -429,7 +440,20 @@ class Bus extends EventEmitter {
     });
   }
 
+  /** Dropped on the same events as the chat's provisional bubble (`endsStreamingBubble`, app). */
+  private followText(ev: BusEvent): void {
+    if (ev.kind === 'event_delta') {
+      const { text, mode } = (ev.payload ?? {}) as { text?: unknown; mode?: unknown };
+      if (ev.type !== ASSISTANT_DELTA || typeof text !== 'string') return;
+      this.beingWritten.set(ev.missionId, mode === 'replace' ? text : this.textBeingWritten(ev.missionId) + text);
+    } else if (ev.kind === 'turn_complete' || ev.kind === 'mission_complete'
+      || (ev.kind === 'event' && (ev.type === 'assistant' || ev.type === 'result' || ev.type === 'user'))) {
+      this.beingWritten.delete(ev.missionId);
+    }
+  }
+
   private dispatch(ev: BusEvent): void {
+    this.followText(ev);
     this.emit('event', ev);
     // task_blocked is not attached to a mission → no per-mission channel.
     if ('missionId' in ev) this.emit(`mission:${ev.missionId}`, ev);

@@ -16,7 +16,7 @@ var styles_default = ':where([data-timon-in-bots]) .sr-only, :where([data-timon-
 
 // src/client.tsx
 var PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9 4v16"/><circle cx="6.25" cy="8" r=".9"/><circle cx="6.25" cy="12" r=".9"/><circle cx="6.25" cy="16" r=".9"/><path d="M12 9h5.5M12 12.5h4"/></svg>';
-var Page = lazy(() => import("/api/ui/plugin-bundles/bots/client-bots-page-IQAQT2CS.js").then((m) => ({ default: m.BotsPage })));
+var Page = lazy(() => import("/api/ui/plugin-bundles/bots/client-bots-page-ULMQKR2X.js").then((m) => ({ default: m.BotsPage })));
 var Rail = lazy(() => import("/api/ui/plugin-bundles/bots/client-bots-rail-widget-VRFZUHG6.js").then((m) => ({ default: m.BotsRailWidget })));
 var BotsPage = () => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Page, null));
 var BotsRail = (props) => /* @__PURE__ */ createElement(Suspense, { fallback: null }, /* @__PURE__ */ createElement(Rail, { ...props }));

@@ -254,7 +254,11 @@ export function antigravityReadings(services, gaugeOn = () => true) {
  * in bypass it allows them without a card, and refuses what the agent's own `disallowed_tools` names
  * (`agentRulesVerdict`), as claude's `--disallowedTools` does. `--dangerously-skip-permissions` approved
  * everything inside agy, out of the gate's sight: it is passed only behind the provider page's `skipPermissions`
- * switch (`antigravityLaunchArgs`), off by default. A refusal ends agy's turn.
+ * switch (`antigravityLaunchArgs`), off by default, and never to an agent with denied tools. A refusal ends
+ * agy's turn.
+ *
+ * An agent denied file edits (a bare `Edit`, `Write`…) runs both `acceptEdits` and `bypassPermissions` in
+ * `default` instead (the daemon's `sessionModeFor`): `accept-edits` writes in the workspace without asking.
  *
  * No `auto` entry, and Timon's Auto is not offered for agy (`ACP_SUPPORTED_MODES`). Timon's Auto is the CLI's
  * own judge, and agy's review is not one Timon can stand behind: measured on agy 1.5.25 (05/12/2026, session
@@ -273,23 +277,25 @@ const ANTIGRAVITY_SESSION_MODES = Object.freeze({
 
 /**
  * The flag `agy acp --help` lists to approve every tool permission request without prompting (agy 1.5.25). Passed
- * only behind the provider page's `skipPermissions` switch, and only in `bypassPermissions`: agy then answers
- * its own requests, so Timon's gate no longer sees the commands and the agent's denied tools stop applying. The
- * mission fence (the OS-level isolation around the process) stays whatever this flag does.
+ * only behind the provider page's `skipPermissions` switch, only in `bypassPermissions`, and never to an agent
+ * with denied tools: agy then answers its own requests, so Timon's gate sees none of them and could refuse
+ * nothing. The mission fence (the OS-level isolation around the process) stays whatever this flag does.
  */
 export const ANTIGRAVITY_SKIP_PERMISSIONS_FLAG = '--dangerously-skip-permissions';
 
 /**
  * The arguments added to `agy acp` for one launch: the approve-everything flag when a person switched it on
- * and the agent is in Bypass permissions; nothing otherwise, a daemon one-shot included (it never approves its
- * own tools).
+ * and the agent is in Bypass permissions with no denied tool; nothing otherwise, a daemon one-shot included (it
+ * never approves its own tools).
  *
- * @param {{ oneShot?: boolean, cfg: { permission_mode?: string } }} spawn
+ * @param {{ oneShot?: boolean, cfg: { permission_mode?: string, disallowed_tools?: readonly string[] } }} spawn
  * @param {boolean} skipOn the `skipPermissions` setting
  * @returns {string[]}
  */
 export function antigravityLaunchArgs(spawn, skipOn) {
-  return skipOn && spawn.oneShot !== true && spawn.cfg.permission_mode === 'bypassPermissions'
+  const { disallowed_tools: disallowed, permission_mode: mode } = spawn.cfg;
+  const hasDisallowed = Array.isArray(disallowed) && disallowed.some((entry) => typeof entry === 'string' && entry.trim().length > 0);
+  return skipOn && spawn.oneShot !== true && !hasDisallowed && mode === 'bypassPermissions'
     ? [ANTIGRAVITY_SKIP_PERMISSIONS_FLAG]
     : [];
 }

@@ -409,6 +409,11 @@ test('test reports each outcome, with an exit code a script can use', async () =
   assert.match(dead.stdout, /^unreachable/);
   assert.doesNotMatch(dead.stdout + dead.stderr, LEAK);
 
+  const management = fakeDeps({ httpRaw: async () => ({ ok: true, status: 200, body: { outcome: 'management-key', status: 200 } }) });
+  await cmdBackend(['test', 'cli-box'], management.deps);
+  assert.equal(management.log.exit, 1);
+  assert.match(management.log.out, /^management key — .*create a regular API key/);
+
   assert.equal((await timon(['test', 'nobody-here'])).code, 2);
   // A saved key goes to its saved address only: said before any prompt, as the route would.
   assert.equal((await timon(['test', 'cli-box', '--base-url', 'https://elsewhere.example.com'])).code, 64);

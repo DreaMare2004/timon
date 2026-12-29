@@ -82,8 +82,10 @@ function agyEdit(target: string, opts: { relativeLocations?: boolean } = {}): Ac
     join(dirname(fileURLToPath(import.meta.url)), 'backends', 'acp', '__fixtures__', 'antigravity-permission-edit.json'), 'utf8',
   )) as { toolCall: AcpCall };
   const relative = `../${basename(dirname(target))}/${basename(target)}`;
+  // The target lands inside JSON text: escaped, or the backslashes of a Windows path break it.
+  const escaped = JSON.stringify(opts.relativeLocations ? relative : target).slice(1, -1);
   const text = JSON.stringify(fixture.toolCall)
-    .replaceAll('<NEIGHBOUR>/auto-agy.txt', opts.relativeLocations ? relative : target)
+    .replaceAll('<NEIGHBOUR>/auto-agy.txt', () => escaped)
     .replaceAll('../<NEIGHBOUR_NAME>/auto-agy.txt', relative);
   return { ...(JSON.parse(text) as AcpCall), toolCallId: `call-${randomUUID()}` };
 }

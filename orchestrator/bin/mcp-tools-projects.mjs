@@ -86,8 +86,8 @@ export const tools = [
   {
     name: 'memory_rule_rm',
     title: 'Delete a memory rule',
-    description: 'Deletes a memory rule by id (CLI `timon memory rule rm`); ids come from memory_rule_list. The agents the rule may have reached start a fresh conversation at their next mission (`fresh_conversation`).',
-    inputSchema: { type: 'object', properties: { id: { type: ['string', 'number'] } }, required: ['id'] },
+    description: 'Deletes a memory rule by id (CLI `timon memory rule rm`); ids come from memory_rule_list. The agents the rule may have reached start a fresh conversation at their next mission (`fresh_conversation`); `dry_run` names them without deleting.',
+    inputSchema: { type: 'object', properties: { id: { type: ['string', 'number'] }, dry_run: { type: 'boolean' } }, required: ['id'] },
   },
   {
     name: 'memory_search',
@@ -187,8 +187,19 @@ export const handlers = {
     return await call('PUT', path, body);
   },
   async memory_rule_rm(args, { call }) {
-    const r = await call('DELETE', `/api/memory/rules/${enc(String(args.id))}`);
+    // Any other value than a boolean goes to the daemon, which refuses what it does not know: "yes" must not delete.
+    const dryRun = args.dry_run == null || args.dry_run === false ? '' : `?dry_run=${args.dry_run === true ? '1' : enc(String(args.dry_run))}`;
+    const r = await call('DELETE', `/api/memory/rules/${enc(String(args.id))}${dryRun}`);
     const fresh = Array.isArray(r.fresh_conversation) ? r.fresh_conversation : [];
+    // Read from the answer, not from the request: a daemon that predates the preview deletes the rule.
+    if (r.dry_run === true) {
+      return {
+        dry_run: true,
+        rule: r.rule,
+        fresh_conversation: fresh,
+        ...(fresh.length ? { note: 'The rule was NOT deleted. Deleting it would make these agents start a fresh conversation at their next mission.' } : {}),
+      };
+    }
     return {
       deleted: r.deleted ?? { id: args.id },
       fresh_conversation: fresh,

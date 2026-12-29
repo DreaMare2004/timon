@@ -1,17 +1,15 @@
 /**
- * Onboarding step 5 — the restart, which is no longer optional.
+ * The restart a first setup may owe.
  *
- * `timon.config.json` is read ONCE, at boot: the daemon that wrote it during
- * setup is still running on the defaults the wizard just replaced. Until now
- * the restart was advice at the bottom of a confirmation dialog, with a "later"
- * button next to it — so the normal ending of onboarding was a cockpit served
- * by a daemon that knew nothing about the configuration its owner had just
- * chosen. Pinned binaries invisible, modules still at their defaults, and every
- * symptom blamed on the wrong thing.
+ * Most of `timon.config.json` is read ONCE, at boot: a daemon that wrote a value
+ * it does not run on (a pinned binary, a port, an edition) must restart to apply
+ * it, or every symptom gets blamed on the wrong thing. The onboarding, though,
+ * writes the very values the daemon already runs on: asking for a restart there
+ * would greet a beginner with a banner that applies nothing. So the written file
+ * is compared with the running configuration (`startupChanges`), and only a real
+ * difference asks.
  *
- * It is now the last step of the wizard, and the first-run gate holds there.
- * Which means "has it restarted?" must be answerable, and unfakeable by a
- * browser reload:
+ * "Has it restarted?" must be answerable, and unfakeable by a browser reload:
  *
  *   The pending marker holds the BOOT ID of the process that wrote the config.
  *   A process compares it to its own. Equal → this is still that very process,
@@ -23,10 +21,12 @@
  * that never finished — all answer "not pending" on the next process.
  */
 import { randomUUID } from 'node:crypto';
-import { CONFIG_FILE } from './config/load.js';
+import { isDeepStrictEqual } from 'node:util';
+import { CONFIG_FILE, config, loadConfig } from './config/load.js';
 import { dbApi } from './db.js';
 import { diagnose } from './doctor.js';
 import { getHost } from './host/index.js';
+import { PACKAGED_MODULES } from './kernel/legacy-ids.js';
 import { LAUNCHD_SYSTEM_KIND, LINUX_UNIT, MACOS_LABEL, WINDOWS_TASK } from './host/service-install.js';
 import { ownLinuxUnit } from './host/packaged-service.js';
 import { TIMON_HOME } from './paths.js';
@@ -47,7 +47,52 @@ export function markRestartPending(): void {
 }
 
 /**
- * The ONLY legitimate arming: the end of a first setup (the maintainer, 12/09/2026).
+ * Written in the file, yet nothing a restart of this daemon would apply:
+ *
+ *   - `daemon.supervisor` says who keeps the daemon alive. The desktop shell and
+ *     the CLI read it from the file; the daemon asks the machine instead;
+ *   - the modules that became packages: the plugin loader watches the file and
+ *     applies them within a second (`configuredPlugins`).
+ *
+ * Anything not listed counts as read at startup: a useless banner costs less
+ * than a setting silently ignored.
+ */
+const NOT_A_STARTUP_VALUE: ReadonlySet<string> = new Set([
+  'daemon.supervisor',
+  ...Object.keys(PACKAGED_MODULES).map((id) => `modules.${id}`),
+]);
+
+const isTable = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function differences(running: unknown, written: unknown, path: string): string[] {
+  if (NOT_A_STARTUP_VALUE.has(path) || isDeepStrictEqual(running, written)) return [];
+  if (!isTable(running) || !isTable(written)) return [path];
+  return [...new Set([...Object.keys(running), ...Object.keys(written)])]
+    .flatMap((key) => differences(running[key], written[key], path ? `${path}.${key}` : key));
+}
+
+/**
+ * Dotted paths this process runs on with another value than the one a restart
+ * would load. The environment is applied to both sides, as it would be again.
+ */
+export function startupChanges(file: string = CONFIG_FILE): string[] {
+  return differences(config(), loadConfig(file, { readonly: true }), '');
+}
+
+/** Unreadable counts as changed: a need that cannot be ruled out is kept. */
+function owedChanges(): string[] {
+  try {
+    return startupChanges();
+  } catch (err) {
+    console.warn(`[setup] cannot compare the written configuration with the running one: ${(err as Error).message}`);
+    return ['the whole file'];
+  }
+}
+
+/**
+ * The ONLY legitimate arming: the end of a first setup (the maintainer, 12/09/2026)
+ * that wrote a value this process does not run on.
  *
  * Restarting the daemon is not a harmless refresh — the agent processes are its
  * children and die with it. It is worth doing exactly once, when a machine that
@@ -68,6 +113,9 @@ export function markRestartPending(): void {
  */
 export function armRestartForFirstSetup(written: { path: string; firstSetup: boolean }): boolean {
   if (written.path !== CONFIG_FILE || !written.firstSetup) return false;
+  const changes = owedChanges();
+  if (changes.length === 0) return false;
+  console.log(`[setup] a restart is needed to apply: ${changes.join(', ')}`);
   markRestartPending();
   return true;
 }

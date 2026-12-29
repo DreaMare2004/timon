@@ -24,6 +24,9 @@ test('a version is read out of what each CLI prints', () => {
   assert.equal(parseCliVersion('codex-cli 0.159.0'), '0.159.0');
   assert.equal(parseCliVersion('grok 1.0.13 (5e9a58528b76) [stable]'), '1.0.13');
   assert.equal(parseCliVersion('GitHub Copilot CLI 1.0.105-beta.2.'), '1.0.105-beta.2');
+  assert.equal(parseCliVersion('opencode v2.6.7\n'), '2.6.7');
+  assert.equal(parseCliVersion('v1.19.6-beta.1'), '1.19.6-beta.1');
+  assert.equal(parseCliVersion('dev2.6.7'), null);
   assert.equal(parseCliVersion('command not found'), null);
 });
 
@@ -109,7 +112,7 @@ test('opencode 2 is another generation: no update offered over it, whatever the 
   let asked = false;
   assert.equal(await installedBeyondSupportedMajor('claude', '/x/claude', async () => { asked = true; return '9.0.0'; }), false);
   assert.equal(asked, false);
-  assert.equal(await installedBeyondSupportedMajor('opencode', path, async () => '2.0.0'), true);
+  assert.equal(await installedBeyondSupportedMajor('opencode', path, async () => parseCliVersion('opencode v2.6.7')), true);
 });
 
 test('Kimi Code 2 is the supported generation: a 0.x is offered it, a 2.x is not held back', async () => {

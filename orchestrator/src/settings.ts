@@ -220,9 +220,9 @@ export const SETTINGS: SettingDef[] = [
       + "message of the conversation is sent to it." },
   { key: 'TIMON_MISSION_TITLE_TIMEOUT_MS', type: 'int', default: 60_000, group: 'Missions', unit: 'ms',
     label: 'Title generation timeout',
-    description: "A conversation you open gets a short title from a one-shot model call at the end of "
-      + "its first turn. Past this delay the call is killed and the mission keeps the first "
-      + "message as its label; nothing is retried.",
+    description: "A conversation you open gets a short title from a one-shot model call as its "
+      + "first turn starts. Past this delay the call is killed, then tried once more at most; "
+      + "after that the mission keeps the first message as its label.",
     advanced: true },
   { key: 'TIMON_LOCAL_LLM_PRESET', type: 'string', default: 'compact', group: 'Local LLM',
     label: 'Memory profile', options: ['compact', 'balanced', 'wide'],

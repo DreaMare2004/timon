@@ -42,7 +42,7 @@ class FakeStream {
   }
 }
 
-async function chatDom(tail: ReturnType<typeof thread>, stored: Record<string, string> = {}) {
+async function chatDom(tail: ReturnType<typeof thread>, stored: Record<string, string> = {}, props: { setup?: boolean; chromeComplet?: boolean } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/chat?mission=m1', pretendToBeVisual: true });
   const scrolledTo: Element[] = [];
@@ -90,7 +90,7 @@ async function chatDom(tail: ReturnType<typeof thread>, stored: Record<string, s
   const { SearchParamsContext, PathnameContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
   const { WidgetHost } = await import('../components/widget-host/widget-host');
   const { ChatClient } = await import('../app/chat/chat-client');
-  const Chat = ChatClient as React.FunctionComponent<{ forcedMission?: string; compact?: boolean }>;
+  const Chat = ChatClient as React.FunctionComponent<{ forcedMission?: string; compact?: boolean; setup?: boolean; chromeComplet?: boolean }>;
   const { getLocale, setLocale } = await import('./i18n');
   const locale = getLocale();
   setLocale('en');
@@ -105,7 +105,7 @@ async function chatDom(tail: ReturnType<typeof thread>, stored: Record<string, s
       React.createElement(AppRouterContext.Provider, { value: router as never },
         React.createElement(PathnameContext.Provider, { value: '/chat' },
           React.createElement(SearchParamsContext.Provider, { value: new URLSearchParams('mission=m1') as never },
-            React.createElement(WidgetHost, null, React.createElement(Chat, { forcedMission: 'm1', compact: true }))))),
+            React.createElement(WidgetHost, null, React.createElement(Chat, { forcedMission: 'm1', compact: true, ...props }))))),
     ));
     await settle();
     return root;
@@ -146,8 +146,8 @@ async function chatDom(tail: ReturnType<typeof thread>, stored: Record<string, s
   };
 }
 type Chat = Awaited<ReturnType<typeof chatDom>>;
-async function withChat(tail: ReturnType<typeof thread>, run: (chat: Chat) => Promise<void>, stored?: Record<string, string>) {
-  const chat = await chatDom(tail, stored);
+async function withChat(tail: ReturnType<typeof thread>, run: (chat: Chat) => Promise<void>, stored?: Record<string, string>, props?: { setup?: boolean; chromeComplet?: boolean }) {
+  const chat = await chatDom(tail, stored, props);
   try { await run(chat); } finally { await chat.close(); }
 }
 
@@ -183,6 +183,24 @@ test('one live copy, outside the thread that scrolls; the thread says it was ask
 const stack = () => Array.from(document.querySelectorAll<HTMLElement>('[data-composer-stack] [data-waiting-card]'))
   .map((card) => `${card.dataset.waitingCard}:${card.dataset.waitingDock}`);
 const header = (id: string) => document.querySelector<HTMLButtonElement>(`[data-waiting-card="${id}"] button[aria-expanded]`)!;
+
+test('in the first conversation the card has the message box\'s width and slips under it', async () => {
+  const { SETUP_COMPOSER_COLUMN } = await import('../components/chat/composer-stack');
+  const column = (el: Element | null | undefined) => SETUP_COMPOSER_COLUMN.split(' ').every((name) => el?.classList.contains(name));
+  await withChat(thread(says('hello'), asks('q1')), async (chat) => {
+    const composer = document.querySelector('[data-setup-composer]');
+    assert.ok(column(composer), 'the message box');
+    assert.ok(column(chat.dock()!.closest('.composer-stack')!.parentElement), 'the stack');
+    assert.equal(chat.dock()!.closest('[data-composer-stack]')!.getAttribute('data-composer-stack'), 'docked');
+    // 'docked' runs the last card 1rem below the message box's top: painted under it, or it covers the field.
+    const stackEl = chat.dock()!.closest('[data-composer-stack]')!;
+    assert.ok(stackEl.compareDocumentPosition(composer!) & Node.DOCUMENT_POSITION_FOLLOWING, 'the message box comes after');
+    for (const name of ['relative', 'z-10', 'bg-card']) assert.ok(composer!.classList.contains(name), name);
+  }, undefined, { setup: true, chromeComplet: true });
+  await withChat(thread(says('hello'), asks('q1')), async (chat) => {
+    assert.equal(chat.dock()!.closest('[data-composer-stack]')!.getAttribute('data-composer-stack'), 'docked');
+  }, undefined, { chromeComplet: true });
+});
 
 test('every card that waits is in the stack, oldest on top, and folds on its own', async () => {
   const permission = ev('permission_request', { id: 'p1', tool_name: 'Bash', input: { command: 'git push' }, tool_use_id: 'tu-p1', shell_command: 'git push', choices: ['allow', 'paste', 'deny'] });

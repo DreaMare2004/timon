@@ -6,8 +6,8 @@
  * It replaces the bare `/activate` form, which could only ever say "installed"
  * and never what had been installed. Once a licence is in place the plan, its
  * end date and the payment state are the whole point of coming here; the entry
- * form stays available underneath to replace it. An agency that did not
- * apply to the partner program during the onboarding applies here
+ * form stays available underneath to replace it. The account also says here who
+ * it uses Timon for, and an agency applies to the partner program
  * (`AgencyOfferRow`).
  */
 

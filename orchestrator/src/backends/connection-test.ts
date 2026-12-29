@@ -12,6 +12,9 @@
  * they are what the endpoint itself claims, the best source short of a
  * declaration.
  *
+ * OpenRouter lists its models to anyone, so its listing proves nothing about
+ * the key: there, a second call asks the endpoint that describes the key.
+ *
  * The key exists in this function's scope and nowhere else. The outcome is an
  * enum, a status code, model ids and level names checked against a strict
  * pattern: no error message, no other part of the body, no header is relayed —
@@ -35,6 +38,9 @@ export type ConnectionOutcome =
   }
   /** 401 / 403. */
   | { outcome: 'key-refused'; status: number }
+  /** The key is valid, but only manages other keys: every generation with it
+   *  would be refused (OpenRouter's management or provisioning keys). */
+  | { outcome: 'management-key'; status: number }
   /** DNS, TCP, TLS or timeout: no HTTP answer at all. */
   | { outcome: 'unreachable' }
   /** An HTTP answer that says nothing about the key (404: no model listing
@@ -49,6 +55,26 @@ const MAX_MODELS = 500;
 export function modelsUrl(protocol: BackendProtocol, baseUrl: string): string {
   const base = baseUrl.replace(/\/+$/, '');
   return protocol === 'anthropic' ? `${base}/v1/models` : `${base}/models`;
+}
+
+/** Where OpenRouter describes the key it is called with, or null for any other
+ *  host. Built from the origin: the base URL ends differently per protocol. */
+function openRouterKeyUrl(baseUrl: string): string | null {
+  if (!URL.canParse(baseUrl)) return null;
+  const { hostname, origin } = new URL(baseUrl);
+  return hostname === 'openrouter.ai' || hostname.endsWith('.openrouter.ai') ? `${origin}/api/v1/key` : null;
+}
+
+const keyInfoSchema = z.object({
+  is_management_key: z.unknown().optional(),
+  is_provisioning_key: z.unknown().optional(),
+});
+
+function isManagementKey(body: unknown): boolean {
+  return [(body as { data?: unknown } | null)?.data, body].some((row) => {
+    const parsed = keyInfoSchema.safeParse(row);
+    return parsed.success && (parsed.data.is_management_key === true || parsed.data.is_provisioning_key === true);
+  });
 }
 
 function authHeaders(protocol: BackendProtocol, key: string): Record<string, string> {
@@ -115,13 +141,14 @@ export async function testBackendConnection(
 ): Promise<ConnectionOutcome> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const get = (url: string): Promise<Response> => fetchImpl(url, {
+    method: 'GET',
+    headers: { accept: 'application/json', ...authHeaders(input.protocol, input.key) },
+    redirect: 'manual',
+    signal: ctrl.signal,
+  });
   try {
-    const res = await fetchImpl(modelsUrl(input.protocol, input.baseUrl), {
-      method: 'GET',
-      headers: { accept: 'application/json', ...authHeaders(input.protocol, input.key) },
-      redirect: 'manual',
-      signal: ctrl.signal,
-    });
+    const res = await get(modelsUrl(input.protocol, input.baseUrl));
     if (res.status === 401 || res.status === 403) return { outcome: 'key-refused', status: res.status };
     if (!res.ok) return { outcome: 'unexpected-status', status: res.status };
     let models: string[] = [];
@@ -132,6 +159,15 @@ export async function testBackendConnection(
       if (input.protocol === 'anthropic') reasoningLevels = effortLevels(body);
     } catch {
       // A 2xx that is not JSON still proves the endpoint and the key.
+    }
+    const keyUrl = openRouterKeyUrl(input.baseUrl);
+    if (keyUrl) {
+      const keyRes = await get(keyUrl);
+      if (keyRes.status === 401 || keyRes.status === 403) return { outcome: 'key-refused', status: keyRes.status };
+      // Not `ok`: the public listing alone says nothing about the key.
+      if (!keyRes.ok) return { outcome: 'unexpected-status', status: keyRes.status };
+      const keyBody: unknown = await keyRes.json().catch(() => null);
+      if (isManagementKey(keyBody)) return { outcome: 'management-key', status: keyRes.status };
     }
     return { outcome: 'ok', status: res.status, models, ...(reasoningLevels ? { reasoningLevels } : {}) };
   } catch {

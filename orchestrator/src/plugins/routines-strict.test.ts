@@ -175,6 +175,35 @@ test('the Triggers route sets a routine\'s strict flag on its column, judged the
   assert.equal(back.status, 400, JSON.stringify(back.json));
 });
 
+test('a strict routine is judged on its own project, on both routes', async () => {
+  dbApi.upsertProject('otherco', { cwd: mkdtempSync(join(tmpdir(), 'timon-routine-strict-other-')) });
+  const refused = (r: Result) => {
+    assert.equal(r.status, 400, JSON.stringify(r.json));
+    assert.equal(r.json.code, 'routine_strict_agent_refused');
+    assert.match(String(r.json.error), /does not belong to project "otherco"/);
+  };
+  refused(await call('POST', '/api/routines', person, routine('pilotco.main', { strict_agent: true, project: 'otherco' })));
+
+  const created = await call('POST', '/api/routines', person, routine('pilotco.main', { strict_agent: true, project: PROJECT }));
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  const id = (created.json.routine as Saved).id;
+  // Only the project changes: the verdict is asked again all the same.
+  refused(await call('PUT', `/api/routines/${id}`, person, { project: 'otherco' }));
+  const action = { type: 'task', agent: 'pilotco.main', prompt: 'Plan the night.', task_type: 'chore', raw: true };
+  refused(await call('PATCH', `/api/triggers/${id}`, person, { actions: [{ ...action, project: 'otherco' }] }));
+  assert.equal(dbApi.getRoutine(id)?.project, PROJECT);
+
+  // An edit that does not name the project judges the one it keeps.
+  const loose = await call('POST', '/api/routines', person, routine('pilotco.main', { project: 'otherco' }));
+  const looseId = (loose.json.routine as Saved).id;
+  refused(await call('PUT', `/api/routines/${looseId}`, person, { strict_agent: true }));
+  // A null project keeps the stored one (`dbApi.updateRoutine`): judged on it too.
+  refused(await call('PUT', `/api/routines/${looseId}`, person, { strict_agent: true, project: null }));
+  const moved = await call('PUT', `/api/routines/${looseId}`, person, { strict_agent: true, project: PROJECT });
+  assert.equal(moved.status, 200, JSON.stringify(moved.json));
+  assert.equal(dbApi.getRoutine(looseId)?.project, PROJECT);
+});
+
 test('the tick opens a strict task that runs on the orchestrator, pin or not', async () => {
   const r = await call('POST', '/api/routines', person, routine('pilotco.main', { strict_agent: true, name: 'Tick strict' }));
   const id = (r.json.routine as Saved).id;

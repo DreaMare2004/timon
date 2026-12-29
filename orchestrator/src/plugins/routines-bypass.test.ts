@@ -3,7 +3,7 @@
  * 30/11/2026), as for a trigger: saved as asked (on by default), switched on
  * by the agent, left on when the agent reshapes it, traced in the mission
  * thread and audited. Every other mode keeps it off until the user switches it
- * on (`needs_activation`, `routine_enable_by_agent`).
+ * on (`needs_activation`).
  */
 import { createTestAccount, grantTestPermissions } from '../../tests/helpers/accounts.js';
 import '../test-home.js';
@@ -144,9 +144,11 @@ test('any other mode: saved off, cannot be switched on by the agent, switched of
   assert.equal(threadEvents(auto, id).length, 0);
   assert.equal(audited('routine.create.unattended', id), false);
 
-  const refused = await api('PUT', `/api/routines/${id}`, { enabled: true }, 'auto');
-  assert.equal(refused.status, 403);
-  assert.equal(refused.body.code, 'routine_enable_by_agent');
+  // A person is in front of this mission: they are asked (routines-activation-card.test.ts), it stays off.
+  const asked = await api('PUT', `/api/routines/${id}`, { enabled: true }, 'auto');
+  assert.equal(asked.status, 200);
+  assert.equal(asked.body.needs_activation, true);
+  assert.equal((asked.body.routine as Json).enabled, 0);
   assert.equal(dbApi.getRoutine(id)!.enabled, 0);
 
   // Switched on by the user (daemon-side), then reshaped by the agent: off again.

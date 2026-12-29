@@ -48,6 +48,8 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['mission_status', { mission_id: 'm', view: 'full' }, 'GET /api/missions/m'],
   ['mission_kill', { mission_id: 'm' }, 'DELETE /api/missions/m'],
   ['stop_scope', { project: 'p' }, 'POST /api/stop', { project: 'p' }],
+  ['mission_rename', { mission_id: 'm', title: 'Release plan' }, 'POST /api/missions/m/title', { title: 'Release plan' }],
+  ['mission_rename', { mission_id: 'm', title: null }, 'POST /api/missions/m/title', { title: null }],
   ['mission_summarize', { mission_id: 'm', force: true }, 'POST /api/missions/m/summarize', { force: true }],
   ['mission_fork', { mission_id: 'm', to: 'b', message: 'go' }, 'POST /api/missions/m/fork', { agent: 'b', message: 'go' }],
   ['mission_permission_mode_get', { mission_id: 'm' }, 'GET /api/missions/m/permission-mode'],

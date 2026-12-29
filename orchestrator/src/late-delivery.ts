@@ -8,6 +8,7 @@
 import { getTurnState, sendToAgent, type SendOutcome } from './agent.js';
 import { bus, type BusEvent } from './bus.js';
 import { dbApi } from './db.js';
+import { composePrompt } from './prompt-presentation.js';
 
 /**
  * Whether a message sent now would reach an agent that can still act on it:
@@ -28,10 +29,20 @@ export type LateDelivery = {
   send: (missionId: string, text: string) => Promise<SendOutcome>;
 };
 
+/**
+ * The text is written for the agent, in English, while the person already sees
+ * their answer on the card: the thread keeps it as an instruction, one folded
+ * line in the reader's language. `sendToAgent` drops the trailing newlines, and
+ * a presentation that no longer matches its text shows it in full.
+ */
 export const LIVE_DELIVERY: LateDelivery = {
   turnActive: (missionId) => getTurnState(missionId)?.turnActive ?? false,
-  send: (missionId, text) =>
-    sendToAgent(missionId, text, undefined, { kind: 'system', from: 'orchestrator', mission_id: missionId }),
+  send: (missionId, text) => {
+    const note = composePrompt([{ kind: 'instruction', label: 'agentNote', text: text.replace(/\n+$/, '') }]);
+    return sendToAgent(
+      missionId, note.text, undefined, { kind: 'system', from: 'orchestrator', mission_id: missionId }, note.presentation,
+    );
+  },
 };
 
 /** Late answers held until the agent's current turn ends. */

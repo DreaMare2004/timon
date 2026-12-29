@@ -363,7 +363,6 @@ const YELLOW = [
 const YELLOWS_THAT_DO_NOT_WARN: Record<string, readonly [count: number, reason: string]> = {
   'app/src/components/chat/composer.tsx': [2, 'where a skill comes from: a plugin'],
   'app/src/components/instance-provider.tsx': [2, 'the DEV pill, the same in every theme'],
-  'app/src/components/onboarding/steps/agent.tsx': [1, 'a star'],
   'app/src/components/plugin-kind-badge.tsx': [6, 'the kind of a plugin'],
   'app/src/lib/attachments.ts': [15, 'the type of a file'],
   'app/src/lib/instance.ts': [1, 'the logo of a development build'],

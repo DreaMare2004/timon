@@ -1465,7 +1465,9 @@
       "taskBlocked": "Taak geblokkeerd",
       "taskReturn": "Taakupdate",
       "missionReturn": "Missieterugkoppeling",
-      "agentMessage": "Agentbericht"
+      "agentNote": "Bericht aan de agent",
+      "agentMessage": "Agentbericht",
+      "welcomeRetry": "Nieuwe poging na de gebruikslimiet"
     },
     "returnCard": {
       "details": "Details",
@@ -2015,6 +2017,7 @@
     "permissionsSelfBadge": "Beheert zijn eigen toestemmingen",
     "permissionsSelfBadgeHint": "Deze agent beslist zelf over toolgebruik: de sandbox van zijn eigen configuratie geldt, en TIMON toont voor hem geen Toestaan/Weigeren-kaart.",
     "permissionModeLabel": "Toestemmingsmodus",
+    "permissionHintFree": "Bij een gratis OpenCode-model vraagt Timon toestemming voor opdrachten. In de bypassmodus worden ze zonder toestemming uitgevoerd.",
     "permissionModeIgnored": "Deze modus wordt genegeerd: de backend past zijn eigen toestemmingsconfiguratie toe. Voor opencode bewerk je de sleutel permission van zijn bestand opencode.json.",
     "identifier": "Technische identificatie",
     "identifierHint": "mapnaam, gebruikt door berichten en taken",
@@ -3011,6 +3014,7 @@
       "ok": "Het endpoint antwoordt en accepteert de sleutel.",
       "okModels": "Het endpoint antwoordt en accepteert de sleutel — {count} modellen gevonden.",
       "keyRefused": "Het endpoint antwoordt, maar weigert de sleutel (HTTP {status}).",
+      "managementKey": "Dit is een beheersleutel: die beheert alleen andere sleutels en kan geen model uitvoeren. Maak een gewone API-sleutel aan en gebruik die.",
       "unreachable": "Geen antwoord op dit adres.",
       "unexpected": "Het endpoint antwoordt HTTP {status} op een modellijst: de sleutel kon niet worden gecontroleerd.",
       "noListing": "Het endpoint antwoordt, maar toont op dit adres geen modellen — vul ze hieronder zelf in."
@@ -3135,7 +3139,8 @@
     },
     "failure": {
       "expired": "De aanmelding duurde te lang en is gestopt. Begin opnieuw.",
-      "cancelled": "De aanmelding is geannuleerd.",
+      "cancelled": "Deze aanmelding is gestopt vanuit een ander venster of tabblad van Timon. Begin opnieuw.",
+      "lost": "Timon heeft deze aanmelding niet meer: ze is elders opnieuw gestart, of Timon is herstart. Begin opnieuw.",
       "code_rejected": "De provider weigerde die code. Begin opnieuw en plak de code van de nieuwe pagina.",
       "duplicate": "Dit abonnement is op deze machine al onder een ander account aangemeld.",
       "mismatch": "Dit account hoort bij {identity}: meld je aan met dat abonnement, of voeg een ander account toe.",
@@ -3159,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "Titels van gesprekken",
-    "description": "Een gesprek dat je opent, krijgt aan het eind van het eerste antwoord een korte titel, getoond in de missielijsten. Kies welk model hem schrijft: Automatisch neemt het lichtste model van de backend van het gesprek; een extern geleverde backend kan dat niet.",
+    "description": "Een gesprek dat je opent, krijgt aan het begin van het eerste antwoord een korte titel, getoond in de missielijsten. Kies welk model hem schrijft: Automatisch neemt het lichtste model van de backend van het gesprek; een extern geleverde backend kan dat niet.",
     "quotaNote": "Elke gegenereerde titel gebruikt het quotum of tegoed van de gekozen backend, en het eerste bericht van het gesprek wordt naar die backend gestuurd.",
     "model": "Titelmodel",
     "mode": "Instelling van het titelmodel",
@@ -3220,6 +3225,10 @@
       "skip": "Deze stap overslaan",
       "restart": "Gesprek opnieuw starten",
       "skipFailed": "Deze stap kon niet worden overgeslagen. Probeer het zo opnieuw.",
+      "limit": {
+        "reached": "{name} heeft de gebruikslimiet bereikt.",
+        "reachedUntil": "{name} heeft de gebruikslimiet bereikt (weer beschikbaar: {time})."
+      },
       "tool_error": {
         "title": "Je assistent kan Timon niet gebruiken",
         "body": "Zijn verzoeken worden geweigerd, dus hij kan zijn configuratie niet afronden. Sla deze stap over: je kunt hem later op zijn pagina een naam en karakter geven."
@@ -3246,7 +3255,44 @@
     "voiceStop": "Dictee stoppen",
     "send": "Versturen",
     "toTour": "Laten we even rondkijken in Timon…",
-    "starting": "Je assistent wordt gewekt…",
+    "answerKept": "Je antwoord is bewaard. Het wordt verstuurd zodra er een AI klaar is.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Hallo {name}!",
+      "helloPlain": "Hallo!",
+      "assist": {
+        "question": "Waar beginnen we mee?",
+        "week": "Mijn week plannen",
+        "list": "Een rommelige takenlijst ordenen",
+        "meeting": "Een vergadering voorbereiden"
+      },
+      "code": {
+        "question": "Welk project bekijken we?",
+        "demo": "Het demoproject",
+        "demoHint": "Een piepklein project om mij aan het werk te zien",
+        "folder": "Een map op mijn computer",
+        "folderHint": "Je geeft me het pad",
+        "page": "Ik heb nog geen project: laten we een kleine webpagina maken"
+      },
+      "watch": {
+        "question": "Welk onderwerp zal ik voor je volgen?",
+        "ai": "Kunstmatige intelligentie op het werk",
+        "news": "Het nieuws uit mijn vakgebied",
+        "competitors": "Mijn concurrenten"
+      },
+      "write": {
+        "question": "Wat schrijven we?",
+        "email": "Een lastige e-mail",
+        "post": "Een LinkedIn-bericht",
+        "minutes": "Het verslag van een vergadering"
+      },
+      "custom": {
+        "question": "Wat kan ik voor je doen?",
+        "email": "Een e-mail schrijven",
+        "week": "Mijn week organiseren",
+        "show": "Laat me zien wat je kunt"
+      }
+    },
     "name": {
       "title": "Hoe moet je assistent heten?",
       "submit": "Maak kennis met je assistent",
@@ -3261,6 +3307,15 @@
       "title": "Je assistent kan nog niet starten",
       "body": "Timon kon geen AI-model bereiken. Controleer of je modelaccount is gekoppeld in {settingsPath} en probeer het opnieuw — of sla deze stap over en regel het later.",
       "retry": "Opnieuw proberen"
+    },
+    "chooseAnother": "Andere AI kiezen",
+    "failed": {
+      "signed_out": "{name} heeft niet geantwoord: er is geen account aangemeld.",
+      "limit": "{name} heeft niet geantwoord: de gebruikslimiet is voorlopig bereikt.",
+      "model": "{name} heeft niet geantwoord: het model van je assistent wordt er niet aangeboden.",
+      "unreachable": "{name} heeft niet geantwoord: de dienst reageert op dit moment niet.",
+      "missing": "{name} heeft niet geantwoord: het is niet gevonden op deze computer.",
+      "unknown": "{name} heeft niet geantwoord, en Timon kon niet achterhalen waarom."
     },
     "avatar": {
       "title": "Wil je me een foto geven?",
@@ -3303,6 +3358,25 @@
     "overlap": "overlappende runs toegestaan",
     "noAlert": "geen waarschuwing bij fout",
     "warning": "Dit programma draait op deze computer met jouw rechten, zonder het opnieuw te vragen. Keur alleen goed wat je zelf in een terminal zou uitvoeren."
+  },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Deze routine inschakelen?",
+    "agent": "Uitgevoerd door {agent}",
+    "inZone": "{when} (tijd van {zone})",
+    "project": "Project: {project}",
+    "taskType": "Soort taak: {type}",
+    "tools": "Extra tools: {names}",
+    "skills": "Extra skills: {names}",
+    "mcpServers": "Extra MCP-servers: {names}",
+    "strictAgent": "Alleen met deze agent",
+    "turnOn": "Inschakelen",
+    "notNow": "Niet nu",
+    "applied": "Routine ingeschakeld",
+    "stateApplied": "Ingeschakeld",
+    "stale": "Deze kaart is verouderd: de routine is gewijzigd of verwijderd. Vraag er opnieuw om of schakel haar in op de pagina Triggers.",
+    "policyRefused": "Deze agent kan de routine met de huidige instellingen niet uitvoeren. Controleer de rol van de agent en de rechten voor het delegeren van taken.",
+    "forbidden": "Je account mag geen routine inschakelen (ontbrekende machtiging: {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Ook toegepast op dezelfde pagina voor: {names}.",
@@ -3577,6 +3651,15 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Voor wie gebruik je Timon?",
+      "optional": "Optioneel",
+      "loadFailed": "Je antwoord kon niet worden geladen",
+      "solo": "Voor mezelf",
+      "team": "Voor mijn team of bedrijf",
+      "agency": "Voor mijn bureau of mijn klanten",
+      "failed": "Je antwoord kon niet worden opgeslagen. Probeer het opnieuw."
+    },
     "label": "Partners",
     "title": "Partnerprogramma",
     "status": {

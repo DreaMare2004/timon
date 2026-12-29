@@ -51,6 +51,8 @@ const { useTimon: useWorkflows } = await import('../../plugins/workflows/src/tim
 const { registerRoutes: registerWorkflowRoutes } = await import('../../plugins/workflows/src/routes.js');
 const { registerRoutes: registerTriggerRoutes } = await import('../../plugins/triggers/src/routes.js');
 (await import('../../plugins/triggers/src/timon.js')).useTimon(await (await import('../tests/helpers/system-api.js')).systemApi('triggers'));
+const { registerRoutes: registerRoutineRoutes } = await import('../../plugins/routines/src/routes.js');
+(await import('../../plugins/routines/src/timon.js')).useTimon(await computerApi('routines'));
 await import('../tests/helpers/board.js');
 const { registerKanbanProposalRoutes } = await import('../../plugins/kanban/src/kanban-proposal-routes.js');
 
@@ -90,6 +92,7 @@ registerUiDocumentRoutes(app, { waitMs: () => 1 });
 useWorkflows(await computerApi('workflows'));
 registerWorkflowRoutes(app);
 registerTriggerRoutes(app, { listensOnLoopback: () => true });
+registerRoutineRoutes(app);
 registerKanbanProposalRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -175,6 +178,10 @@ const CASES: Record<CardTool, { args: Record<string, unknown>; isCard: (ev: BusE
       source: 'schedule', name: 'nightly script', config: { cron: '*/5 7-22 * * *' },
       actions: [{ type: 'script', command: process.execPath, args: ['-e', '1'], cwd: projectDir }],
     },
+    isCard: eventOf('layout_proposal'),
+  },
+  routine_create: {
+    args: { name: 'morning digest', agent_name: 'card.agent', cron: '0 8 * * *', prompt: 'three points, with links' },
     isCard: eventOf('layout_proposal'),
   },
   kanban_pipeline_propose: {

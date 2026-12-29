@@ -1,7 +1,7 @@
 /**
  * Who the account uses Timon for, and the partner program an `agency` account
  * may apply to. Pure helpers over the daemon's routes (through the Next proxy), so
- * the onboarding step, the Settings row and their tests share them.
+ * the Settings row and its tests share them.
  *
  * The daemon owns both: it stores the answer (`PUT /api/onboarding/usage-kind`)
  * and it alone sends the offer request to the site (`/api/partners/lead`). The

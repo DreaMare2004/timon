@@ -180,6 +180,7 @@ import type { WorkingEnterMode } from '@/components/chat/chat-appearance';
 import { endsStreamingBubble, routeStreamDelta } from '@/lib/stream-delta';
 import { spawnFailureNotice, type SpawnFailedPayload } from '@/lib/spawn-failure-notice';
 import { turnInterruptedNotice, type TurnInterruptedPayload } from '@/lib/turn-interrupted-notice';
+import { SETUP_ANSWERED_CARD } from '@/components/chat/setup-composer';
 import { chatTroubleSignal, type SetupChatSignal } from '@/components/onboarding/setup-trouble';
 import {
   lineOnAbandoned, lineOnOutput, lineOnProviderRetry, lineOnReplayStarted, lineOnResult, retryLineOpen, type RetryLine,
@@ -1326,6 +1327,7 @@ export function ChatClient({
   onConversationShown,
   onTitleChange,
   keepInView,
+  onThreadShown,
   onAgentSpoke,
   onSetupTrouble,
   routeParams,
@@ -1386,7 +1388,9 @@ export function ChatClient({
    *  another agent in the page's panel, `true` when it did. The view then
    *  keeps its agent and the URL only names the mission (TIM-0140). */
   keepInView?: (missionId: string, owner: string) => boolean;
-  /** Called once the agent's first words are on screen (the setup wizard lifts its loader). */
+  /** Called once the conversation is painted (the setup removes what it drew in its place). */
+  onThreadShown?: () => void;
+  /** `setup` only: called once the agent's first words are on screen. */
   onAgentSpoke?: () => void;
   /** `setup` only: the conversation hit something the agent will not get past
    *  alone (a refused tool, a cut turn, the mission ending) — the wizard then
@@ -1438,21 +1442,33 @@ export function ChatClient({
    *  model) the display depends on. Single request, module-cached. */
   const backendCatalog = useBackendCatalog();
   const [messages, setMessages] = useState<Msg[]>([]);
+  const proposals = useMemo(() => {
+    const cards: LayoutProposalView[] = [];
+    for (const message of messages) if (message.proposal) cards.push(message.proposal);
+    return cards;
+  }, [messages]);
   /** First mounted message of the thread (`lib/thread-window.ts`): a long
    *  mission only mounts its tail. `null` = the tail, not yet pinned. */
   const [threadAnchor, setThreadAnchor] = useState<string | null>(null);
   const threadStart = threadWindowStart(messages, threadAnchor);
-  // The setup conversation opens on the bootstrap turn (the skill, sent by the daemon): the
-  // person must meet an agent that speaks first, not an instruction they never wrote.
+  // The setup conversation starts on the bootstrap turn (the skill, sent by the daemon): the
+  // person must meet their agent, not an instruction they never wrote.
   const firstUserId = setup ? messages.find((m) => m.role === 'user')?.id ?? null : null;
+  const threadShownRef = useRef(false);
+  useEffect(() => {
+    if (threadShownRef.current || !onThreadShown || messages.length === 0) return;
+    threadShownRef.current = true;
+    onThreadShown();
+  }, [messages, onThreadShown]);
   const spokeRef = useRef(false);
   useEffect(() => {
     if (spokeRef.current || !onAgentSpoke) return;
-    // Words, or the form it opens first (the setup skill starts on a `question` card).
-    if (!messages.some((m) => (m.role === 'agent' && hasProse(m)) || m.role === 'permission')) return;
+    // Words, or a form. What stands before the bootstrap turn is Timon's own question, not the agent's.
+    const from = messages.findIndex((m) => m.id === firstUserId);
+    if (from < 0 || !messages.slice(from).some((m) => (m.role === 'agent' && hasProse(m)) || m.role === 'permission')) return;
     spokeRef.current = true;
     onAgentSpoke();
-  }, [messages, onAgentSpoke]);
+  }, [messages, firstUserId, onAgentSpoke]);
   const setupTroubleRef = useRef(onSetupTrouble);
   setupTroubleRef.current = setup ? onSetupTrouble : undefined;
   useEffect(() => {
@@ -1898,7 +1914,7 @@ export function ChatClient({
   // The list holds only its first rows (`?first=`), the rest on its way: the
   // rail's filters and counts say so instead of "none".
   const [missionsPartial, setMissionsPartial] = useState(false);
-  // A title the daemon writes (generated at the end of a first turn, renamed
+  // A title the daemon writes (generated as a first turn starts, renamed
   // from another tab) lands in the rail at once, without waiting for the poll.
   useEffect(() => sseOn('mission_title_changed', (ev) => {
     const change = parseMissionTitleChange(String(ev.data));
@@ -2260,7 +2276,7 @@ export function ChatClient({
         }
         if (view.kind !== 'ok') return;
         const rec = body as {
-          windows?: Record<string, { utilization: number; resets_at: string } | null>;
+          windows?: Record<string, { utilization: number; resets_at: string | null } | null>;
           extra?: {
             is_enabled: boolean;
             utilization: number;
@@ -2278,13 +2294,13 @@ export function ChatClient({
         setLiveStats((s) => {
           const merge = (
             cur: RateLimitInfo | undefined,
-            src: { utilization: number; resets_at: string } | null,
+            src: { utilization: number; resets_at: string | null } | null,
           ): RateLimitInfo | undefined => {
             if (!src) return cur;
             // Existing rateLimits.resetsAt is encoded in seconds (the
             // status line multiplies by 1000 before formatting). The
             // OAuth endpoint returns ISO-8601 — convert to seconds.
-            const ms = Date.parse(src.resets_at);
+            const ms = src.resets_at ? Date.parse(src.resets_at) : Number.NaN;
             const resetsAt = Number.isFinite(ms)
               ? Math.floor(ms / 1000)
               : cur?.resetsAt ?? 0;
@@ -6847,6 +6863,7 @@ export function ChatClient({
                 ) : <Message
                   key={m.id}
                   msg={m}
+                  proposals={m.proposal ? proposals : undefined}
                   missionId={currentMissionId}
                   agentName={agent.name}
                   accent={accentColor}
@@ -6916,7 +6933,7 @@ export function ChatClient({
               wherever the reader is in the thread; then what is running: the
               queue, the tool in flight, and what the pilot still waits for
               (the same hook as the rail's card). */}
-          <ComposerStack compact={dense} wide={larg}>
+          <ComposerStack compact={dense} wide={larg} setup={setup}>
             {!readOnly && waitingCards.map((m, i) => (
               <WaitingCardDock
                 key={m.id}
@@ -6940,7 +6957,7 @@ export function ChatClient({
                     onLateAnswer={onLateAnswer}
                   />
                 ) : m.cmd ? <CommandRequestCard request={m.cmd} time={m.t} />
-                  : m.proposal ? <LayoutProposalCard proposal={m.proposal} time={m.t} />
+                  : m.proposal ? <LayoutProposalCard proposal={m.proposal} thread={proposals} time={m.t} />
                     : m.secretRequest ? <ChatSecretRequestSlot request={m.secretRequest} />
                       : m.fenceGrant ? <ChatFenceGrantSlot grant={m.fenceGrant} />
                         : m.elicitation ? <ChatElicitationSlot request={m.elicitation} />
@@ -7614,6 +7631,7 @@ const Message = memo(function Message(props: Parameters<typeof MessageBody>[0]) 
 
 function MessageBody({
   msg,
+  proposals,
   missionId,
   agentName,
   accent,
@@ -7631,6 +7649,7 @@ function MessageBody({
   onRetryTurn,
 }: {
   msg: Msg;
+  proposals?: readonly LayoutProposalView[];
   /** Thread's mission — only permission cards use it (retrieving the
    *  payload of an unrenderable form). */
   missionId: string | null;
@@ -7752,6 +7771,7 @@ function MessageBody({
     return (
       <LayoutProposalCard
         proposal={msg.proposal}
+        thread={proposals}
         time={msg.t}
         highlighted={highlighted}
         avatar={<BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />}
@@ -8390,7 +8410,7 @@ function PermissionCard({
           <p className="text-[11.5px] text-muted-foreground">{i18n('chatSurface.lateAnswerHint')}</p>
         )}
         <div
-          className={docked ? 'min-w-0 text-[13px]' : cn(
+          className={docked ? 'min-w-0 text-[13px]' : hideToolNoise && isAskUser && !answerable ? SETUP_ANSWERED_CARD : cn(
             'rounded-xl rounded-tl-sm border px-3.5 py-3 text-[13px] transition-[background-color,border-color,box-shadow] duration-200',
             // Neutral surface identical to normal agent text bubbles; the
             // lifecycle is signalled by the BORDER colour only (amber while
@@ -8786,7 +8806,7 @@ const Thinking = memo(function Thinking({
   // Show the current activity (last tool name) when available so the
   // user sees what claude is actually doing between bubbles — otherwise
   // a long stretch of "thinking" looks like a frozen UI.
-  const label = hint ? `running ${toolLabel(hint)}` : 'thinking';
+  const label = hint ? i18n('chatCards.runningTool', { tool: toolLabel(hint) }) : i18n('chatCards.thinking');
   const agentShown = useAgentLabel(agentName);
   // Same skin as the agent bubbles it stands in for: a frame here while the
   // replies are flat made the indicator the only boxed thing in the thread.

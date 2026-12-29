@@ -2,7 +2,7 @@
 title: Create a mascot pack
 ---
 
-A mascot pack adds parts to the mascot configurator: skulls, furs, eyes and accessories that people can dress their agents with, beside Timon's own. Your parts show in their own group, under your plugin's name, in the **Customise** panel of the first-run agent step and in the **Avatar** tab of the agent editor. A random draw picks among them too.
+A mascot pack adds parts to the mascot configurator: skulls, furs, eyes and accessories that people can dress their agents with, beside Timon's own. Your parts show in their own group, under your plugin's name, in the **Avatar** tab of the agent editor and the mascot welcome for returning users. A random draw picks among them too.
 
 A pack is mostly data: you describe each part, and Timon draws it. A skull is the exception you may take: your pack can [draw a whole head itself](#draw-a-head-yourself), for the agents that wear it. Requires `apiVersion: 15`, and `apiVersion: 19` for a head your pack draws. The complete template is `examples/plugin-mascot-pack`: a woolly hat, a scarf, a midnight fur and snowflake eyes; `examples/plugin-mascot-head` draws its own head, an ember.
 

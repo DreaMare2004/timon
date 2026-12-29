@@ -1,0 +1,35 @@
+{
+  "name": "@timon-ai/provider-ollama-local",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "timon": {
+    "id": "provider-ollama-local",
+    "apiVersion": 12,
+    "kind": "provider",
+    "label": "Ollama",
+    "description": "Runs local Ollama models through the Codex CLI without a cloud account.",
+    "author": "Timon",
+    "permissions": [
+      "backends:register"
+    ],
+    "provider": {
+      "binaries": [
+        {
+          "name": "ollama"
+        }
+      ],
+      "backends": [
+        {
+          "id": "ollama-local",
+          "rank": 91,
+          "credentialDirs": []
+        }
+      ]
+    },
+    "license": {
+      "required": false
+    }
+  }
+}

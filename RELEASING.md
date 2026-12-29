@@ -367,8 +367,10 @@ pull request reaches none of it.
 The protection of `main` requires five checks: `ubuntu-latest · daemon 1/2`,
 `ubuntu-latest · daemon 2/2`, `ubuntu-latest · app`, `public docs policy` (all
 four from `ci.yml`) and **`protected paths`**. The first three are the verdict
-of the `required` job on the parts each suite is cut into, so the number of
-parts can change without touching the protection. `protected paths` must stay
+of the `required` job on the Linux parts each suite is cut into, so the number
+of parts can change without touching the protection. macOS and Windows run in
+jobs of their own (`daemon-other-os`, `app-other-os`) the verdict never reads:
+a runner GitHub cannot supply does not fail it. `protected paths` must stay
 required. `ci.yml` runs as the pull request has it, and its `changes` job may
 let the daemon and app suites stand down when a pull request only changes
 documentation pages, changelog fragments or Markdown at the root

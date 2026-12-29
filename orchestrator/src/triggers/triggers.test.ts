@@ -766,7 +766,10 @@ test('an agent\'s routine is born off too: it cannot switch one on, and reshapin
   assert.equal(routine.next_run_at, null);
   assert.equal(created.body.needs_activation, true);
 
-  assert.equal((await api('PUT', `/api/routines/${id}`, { enabled: true }, 'agent-full')).status, 403);
+  // The person in front of the mission is asked instead (`routines-activation-card.test.ts`): it stays off.
+  const asked = await api('PUT', `/api/routines/${id}`, { enabled: true }, 'agent-full');
+  assert.equal(asked.body.needs_activation, true);
+  assert.equal(dbApi.getRoutine(id)!.enabled, 0);
   // The same row through the triggers API.
   assert.equal((await api('PATCH', `/api/triggers/${id}`, { enabled: true }, 'agent-full')).status, 403);
   assert.equal(dbApi.getRoutine(id)!.enabled, 0);

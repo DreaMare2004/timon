@@ -146,10 +146,13 @@ export function projectLanding(
   }
   const setting = read.integration;
   if (setting.mode !== 'pr') {
+    // An agent shared between projects has no folder of its own: its jobs are
+    // recorded under the project's.
+    const repo = cfg?.cwd || dbApi.getProjectRow(slug)?.cwd || null;
     // A task on the branch of a job this project runs on a branch of its own
     // (a task created outside the plan's series, a sequential job's last task
     // created by another mission) carries on in that job's mode.
-    const row = task.base_branch && cfg?.cwd ? dbApi.getIntegration(cfg.cwd, task.base_branch) : undefined;
+    const row = task.base_branch && repo ? dbApi.getIntegration(repo, task.base_branch) : undefined;
     if (row && row.remote === '' && row.state === 'branch') {
       return { kind: 'integration', mode: 'branch', baseRef: localBaseRef(row.target), branch: row.branch };
     }
@@ -157,7 +160,7 @@ export function projectLanding(
     // one) keeps that mode for its own branch, whatever the series planned
     // after it: its pull request task created later still publishes it. Read
     // from the store directly: `job-landing-policy.ts` would close an import cycle.
-    const job = task.base_branch ? dbApi.getJobPullRequestPlan(slug, cfg?.cwd ?? null, task.base_branch) : undefined;
+    const job = task.base_branch ? dbApi.getJobPullRequestPlan(slug, repo, task.base_branch) : undefined;
     if (job?.forced === 1) return { kind: 'integration', mode: 'pr', baseRef: job.base_ref, branch: job.branch };
     return { kind: 'local' };
   }

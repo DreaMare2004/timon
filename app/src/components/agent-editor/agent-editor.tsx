@@ -474,8 +474,10 @@ export function AgentEditor({ agent, isNew, onClose, onDirtyChange, initialTab }
   const draftBackend = asBackend(draft?.backend);
   const subscription = catalog.backends.find((b) => b.id === draftBackend)?.subscription;
   const modelPick = agentModelPick(catalog, draftBackend, draft?.model);
-  const ownPermissions = managesOwnPermissions(catalog, draftBackend);
-  const permissionHintId = permissionHintKey(catalog, draftBackend);
+  const ownPermissions = managesOwnPermissions(catalog, draftBackend, draft?.model ?? '');
+  const permissionHintId = !ownPermissions && managesOwnPermissions(catalog, draftBackend)
+    ? 'editPage.permissionHintFree'
+    : permissionHintKey(catalog, draftBackend);
   const readsOnDemand = canReadSkillOnDemand(capabilitiesFor(catalog, draftBackend));
   const shownWeights = skillWeights ? weightsOnBackend(skillWeights, readsOnDemand, skillsPreview) : null;
   const permissionHint = permissionHintId ? t(permissionHintId) : null;

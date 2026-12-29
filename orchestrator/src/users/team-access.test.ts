@@ -144,6 +144,18 @@ test('writes on a blue agent are refused the same way', async () => {
   });
 });
 
+test('an agent that does not exist answers a teamed mission a 404 on every route, reads and writes', async () => {
+  await withServer(async (call) => {
+    const id = randomUUID();
+    for (const name of ['bot.nobody', id]) {
+      for (const path of agentReads(name)) assert.equal((await call('GET', path, 'red-mission')).status, 404, path);
+      for (const [method, path] of [['PUT', `/api/agents/${name}/docs/SOUL.md`], ['PATCH', `/api/agents/${name}/config`], ['DELETE', `/api/agents/${name}`]] as const) {
+        assert.equal((await call(method, path, 'red-mission')).status, 404, `${method} ${path}`);
+      }
+    }
+  });
+});
+
 test('its own team, its pilot and itself stay readable', async () => {
   await withServer(async (call) => {
     for (const name of ['bot.red-b', 'bot.red-a', '_main']) {

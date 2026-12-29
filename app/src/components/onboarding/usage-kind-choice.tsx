@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * "Who do you use Timon for?", the second question of the profile step: three
- * rows in the same card style as the profile, optional. The agency row
- * carries the partner badge; once chosen, the offer opens under it with one
- * button that opens the application panel (`AgencyApplicationSheet`), and,
- * once the application is sent, says so.
+ * "Who do you use Timon for?", the onboarding's one optional question
+ * (`steps/usage-kind.tsx`): three rows in a card. The agency row carries the
+ * partner badge; once chosen, the offer opens under it with one button that
+ * opens the application panel (`AgencyApplicationSheet`), and, once the
+ * application is sent, says so.
  *
  * The answer is written to the daemon on click (`saveUsageKind`), so a change
  * of mind is a change; the application is sent from the panel, never by the
@@ -37,12 +37,12 @@ export function UsageKindChoice({
   const sent = offer?.state === 'subscribed' || offer?.state === 'pending';
   return (
     <div className="flex w-full flex-col items-center">
-      <h2 id={titleId} className="text-[20px] font-semibold leading-tight tracking-[-0.01em]">{t('onboarding.usage.title')}</h2>
-      <p className="mb-4 mt-1.5 text-[13px] text-muted-foreground">{t('onboarding.usage.optional')}</p>
+      <h1 id={titleId} className="text-[30px] font-bold leading-tight tracking-[-0.02em]">{t('onboarding.usage.title')}</h1>
+      <p className="mb-5 mt-2 text-sm text-muted-foreground">{t('onboarding.usage.optional')}</p>
       <div
         role="group"
         aria-labelledby={titleId}
-        className="flex w-full flex-col gap-0.5 rounded-2xl bg-card p-1.5 text-left shadow-elev-3 ring-1 ring-border"
+        className="flex w-full flex-col gap-0.5 rounded-2xl bg-card p-1.5 text-left shadow-elev-2"
       >
         {USAGE_KINDS.map((kind) => {
           const Icon = ICONS[kind];
@@ -95,7 +95,7 @@ export function UsageKindChoice({
       </div>
 
       {value === 'agency' && (
-        <div data-agency-offer className="timon-onboarding-rise mt-3 w-full rounded-2xl bg-primary/[0.07] p-4 text-left ring-1 ring-primary/20">
+        <div data-agency-offer className="timon-onboarding-rise mt-3 w-full rounded-2xl bg-primary/[0.07] p-4 text-left">
           <p className="text-[13.5px] font-semibold">{t('onboarding.usage.offer.title')}</p>
           <ul className="mt-2 space-y-1.5">
             {(['early', 'partners'] as const).map((line) => (

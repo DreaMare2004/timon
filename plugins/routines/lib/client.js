@@ -5,7 +5,7 @@ function apply(ctx) {
     held.effect(() => {
       const leaves = [];
       let gone = false;
-      void import("/api/ui/plugin-bundles/routines/client-stand-in-YYNRKPZ7.js").then(({ standIn }) => {
+      void import("/api/ui/plugin-bundles/routines/client-stand-in-IJGAS5LB.js").then(({ standIn }) => {
         if (gone) return;
         standIn({ ...held, effect: (setup) => {
           const leave = setup();

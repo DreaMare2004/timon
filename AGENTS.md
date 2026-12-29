@@ -80,7 +80,8 @@ precedence over this file.
 9. **A visible change** gets a changelog fragment in `changes/` (one small file,
    format in `changes/README.md`; never an edit of `CHANGELOG.md`, which the
    release writes), from the user's point of view, and its documentation in
-   `public-docs/`. Internal work (refactor, tests) gets no fragment.
+   `public-docs/`. Its pull request description must include a screenshot
+   (made-up data only). Internal work (refactor, tests) gets no fragment.
 10. **No version bump, no new npm dependency** without a maintainer's request.
 11. TypeScript strict, no `any`. Comments explain why.
 12. **Everything reaches `main` through a pull request.** Nobody pushes to

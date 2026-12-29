@@ -3,7 +3,8 @@
     "toolError": "erreur",
     "toolInterrupted": "interrompu",
     "toolInterruptedLabel": "{label} (interrompu)",
-    "thinking": "réflexion"
+    "thinking": "réflexion",
+    "runningTool": "exécute {tool}"
   },
   "composerUsage": {
     "commandBadge": "cmd",

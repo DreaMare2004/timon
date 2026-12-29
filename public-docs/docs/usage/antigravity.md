@@ -67,6 +67,8 @@ If `agy` starts its final reply with a provider error such as `⚠ NOT_FOUND (co
 
 The LLM quotas widget and the strip under the chat composer show Antigravity's quota: one gauge per model group of your plan (for example **Gemini Models** and **Claude and GPT models**), each with the share of its weekly limit already used and when it resets. The models of a group share one weekly limit.
 
+When one group runs out and the other still has quota, the quota fallback can stay on Antigravity: Timon moves the work to a model of the other group, in the same conversation, and sends the message that met the limit again. A fallback you set on a task or a series is tried first, and it may name an Antigravity model of the other group. This needs a quota reading that says which group each model belongs to: without one, a limit sets the whole provider aside, and the fallback goes to another one.
+
 To read it, Timon starts `agy` for about a second, asks it for the figures, then stops it. `agy` fetches them with its own sign-in: Timon reads no token and contacts no Google server itself. Reading the quota uses none of it. `agy` saves the short session Timon opens as an empty conversation; Timon has `agy` delete that one conversation right after the reading. Once per start, it also has `agy` delete the empty conversations earlier versions left: only conversations that were opened in Timon's own folder, never received a message and were untouched for an hour, so your own conversations are never touched. A reading is reused for 15 minutes; the widget's ↻ button asks again.
 
 The gauge is **experimental**: `agy` gives its quota through an internal interface that Google does not document, so a later version may change it. It is on by default. To turn it off, open **Antigravity (Google)** in **Settings → AI models → Providers** and switch off **Quota gauge** in its **Settings** section: Timon then starts no `agy` to read the quota, and Antigravity shows no figures, like a provider that reports none. Agents keep working either way.
@@ -86,6 +88,8 @@ Antigravity runs in the `agy` mode that matches the agent's permission mode:
 | **Plan** | `plan` | Every edit, command and MCP tool |
 | **Default** | `default` | Every edit, command and MCP tool |
 
+An agent whose **Denied tools** name `Edit`, `Write`, `MultiEdit` or `NotebookEdit` on their own (or as `Edit(*)`) runs in `agy`'s `default` mode under **Bypass permissions** and **Accept edits** too. `accept-edits` writes in the project without asking, so Timon could not refuse those edits; in `default`, `agy` asks about each one and Timon refuses it. Everything the agent is not denied is still settled by its permission mode, without more cards.
+
 **Auto** is not offered for Antigravity. Timon's Auto hands each action to the CLI's own judge, and `agy`'s review is too lenient to be that judge: with `agy` 1.5.25 it let through, without asking, writes outside the project (another folder, the home folder), a force-push and the deletion of a folder next to the project. An Antigravity agent set to Auto, or given no mode, runs in **Accept edits**, and new Antigravity agents start there.
 
 Under **Accept edits**, each command or MCP tool `agy` asks about gets a card, refused at once on a mission nobody watches, unless the agent's allowed tools cover it (see below) ([Permission mode of a conversation](./missions.md#permission-mode-of-a-conversation)).
@@ -98,15 +102,17 @@ By default, **Bypass permissions** keeps the gate in Timon's hands, as above. If
 
 When it is on, an Antigravity agent in **Bypass permissions** starts `agy acp` with `--dangerously-skip-permissions`, the flag `agy` documents to approve every tool permission request without prompting. Other modes are not affected: **Accept edits**, **Default** and **Plan** keep their cards, and a daemon one-shot (a summary, for instance) never gets the flag. The setting is read at each launch, so a mission already running keeps the mode it started in.
 
+The flag is never passed to an agent that has **Denied tools**: `agy` would answer its own requests and Timon could refuse nothing. Such an agent runs as if the switch were off, and its denied tools hold. That includes the tools Timon itself hides from the agent, such as the Google tools above the access level you granted. To use the switch with an agent, clear its denied tools.
+
 What you give up, and what stays:
 
-- `agy` answers its own requests: Timon no longer sees the commands, so the agent's **Denied tools** stop applying, and the thread no longer notes what was allowed.
+- `agy` answers its own requests: Timon no longer sees the commands, and the thread no longer notes what was allowed. A denied tool added while a mission runs holds only from its next launch.
 - **Mission isolation** (the file protection around the process, **Settings → Security**) stays applied exactly as before.
 - Everything the agent does runs on your Google account. You take every risk of it, including any restriction or ban by Google, with no liability on Timon. Read [Google's terms](https://antigravity.google/terms/) first.
 
 **Auto** stays unavailable for Antigravity, for the reason given above.
 
-Once Timon allows a command, `agy` runs it outside its own terminal sandbox, with the network and the repository's `.git` within reach: `npm install`, `git commit` and `git push` work. Reads and edits in the project never ask, in **Bypass permissions** and **Accept edits**.
+Once Timon allows a command, `agy` runs it outside its own terminal sandbox, with the network and the repository's `.git` within reach: `npm install`, `git commit` and `git push` work. Reads and edits in the project never ask, in **Bypass permissions** and **Accept edits**, unless the agent is denied file edits (see above).
 
 What `agy` asks about appears as an **Allow / Deny** card, or is settled by Timon's permission mode without one: **Allow** lets that one action through, **Deny** refuses it and Antigravity carries on without it. On a shell command or a file edit, **Allow for this session** and **Always allow** let Timon answer the next ones it covers without a card ([what an approval covers](./agents.md#allow-for-this-session-always-allow)). On an autonomous mission with nobody to answer, a card left open ends in a refusal after the usual delay.
 
@@ -120,6 +126,14 @@ What `agy` asks about appears as an **Allow / Deny** card, or is settled by Timo
 | `Bash` | every command |
 | `mcp__timon__agent_list` | that tool of the `timon` MCP server |
 | `mcp__grepai__*` | every tool of the `grepai` MCP server |
+| `Edit` or `Write` (denied only) | every file edit |
+| `WebSearch` (denied only) | every search `agy` asks about |
+
+`Bash` covers commands only: an agent denied `Bash` keeps its MCP tools, which have rules of their own.
+
+:::caution `agy`'s own `toolPermission` setting
+Denied tools hold only for what `agy` asks Timon about. If `agy`'s `settings.json` contains `"toolPermission": "always-proceed"`, `agy` approves tools by itself and never asks, so Timon cannot refuse them. Remove that line on the machine that runs Timon if you rely on **Denied tools**.
+:::
 
 Timon reads the command line `agy` gives (or the title it puts on the call). The program's case and its `.exe` or `.cmd` suffix do not matter. A line of several commands (`&&`, `;`, `|`) is allowed only when each of them is, and a line that writes into a file (`>`) or runs a substitution (`$(…)`) still gets its card. An allowed command or tool goes through in **Default** and **Accept edits**, on a mission nobody watches too; in **Plan** it still gets its card. A denied one (for example `Bash(rm:*)` or `PowerShell(Remove-Item:*)`) is refused before any card, in every mode, **Bypass permissions** included. A denied rule also catches the command after `env`, `sudo` or a path (`/bin/rm`). List each name you mean: `Bash(rm:*)` does not cover PowerShell's `Remove-Item`. A write into another project's folder still gets its card, whatever the agent allows.
 

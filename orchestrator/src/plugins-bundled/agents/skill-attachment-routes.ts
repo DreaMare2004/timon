@@ -27,7 +27,7 @@ import type { Request, Response } from 'express';
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { apiError } from '../../api-error.js';
-import { canonicalAgentName, loadConfig, resolveSpawnSkills, restartAgentSparingCaller } from '../../agent.js';
+import { applyAgentChangeToMissions, canonicalAgentName, loadConfig, resolveSpawnSkills } from '../../agent.js';
 import { getRole } from '../../agent-roles.js';
 import { tryDefaultBackendName } from '../../backends/index.js';
 import { agentDir, skillFile } from '../../paths.js';
@@ -78,8 +78,15 @@ const attachSchema = z.object({
   target: TARGET.optional(),
   mode: z.enum(SKILL_MODES).default('include'),
   exclude: z.boolean().default(false),
+  /** `agent` scope: true restarts the agent's running missions now; by default they pick the change up at their next start. */
+  restart_missions: z.boolean().default(false),
 }).strict().refine((b) => b.scope === 'global' || b.target !== undefined, {
   message: 'target is required for scope project, role and agent', path: ['target'],
+});
+
+/** A DELETE carries no body: the same switch travels in the query string. */
+const detachQuerySchema = z.object({
+  restart_missions: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 
 const listSchema = z.object({
@@ -107,14 +114,22 @@ function anonymous(req: Request, res: Response): boolean {
   return true;
 }
 
-/** Why this caller may not write an attachment of `scope` on `target`, or null. */
-/** Restarts the agent an `agent` attachment reaches, sparing the calling mission (`restartAgentSparingCaller`). */
-function restartAgentScope(req: Request, row: SkillAttachment): { killed: number; spared: number } {
-  if (row.scope !== 'agent') return { killed: 0, spared: 0 };
+/**
+ * What an `agent` attachment does to that agent's running missions, as the
+ * counters of the answer. Same rule as a `skills` change in the agent's config
+ * (`applyAgentChangeToMissions`): they keep running and pick the new prompt up
+ * at their next start, unless `restart` stops them now. A mission changing its
+ * own agent is spared either way: it waits for this answer. A wider scope
+ * leaves running missions alone.
+ */
+function applyToAgentMissions(req: Request, row: SkillAttachment, restart: boolean): { _killed: number; _restart_pending: number; _deferred: number } {
+  if (row.scope !== 'agent') return { _killed: 0, _restart_pending: 0, _deferred: 0 };
   const caller = req.auth?.kind === 'api-token' ? req.auth.missionId ?? null : null;
-  return restartAgentSparingCaller(row.target, caller);
+  const { killed, spared, deferred } = applyAgentChangeToMissions(row.target, caller, restart);
+  return { _killed: killed, _restart_pending: spared, _deferred: deferred };
 }
 
+/** Why this caller may not write an attachment of `scope` on `target`, or null. */
 function writeRefusal(req: Request, scope: SkillAttachment['scope'], target: string): string | null {
   if (isPrivilegedCaller(req)) return null;
   if (scope === 'agent') return promptRewriteRefusal(req, target);
@@ -194,16 +209,17 @@ export function registerSkillAttachmentRoutes(app: express.IRouter): void {
     }
     const row = putSkillAttachment({ skill: body.skill, scope: body.scope, target, mode: body.mode, exclude: body.exclude });
     auditRequest(req, 'skill.attach', `skill:${row.skill}@${row.scope}:${row.target} mode=${row.mode}${row.exclude ? ' exclude' : ''}`);
-    // Same as a `skills` change in the agent's config: the running process
-    // carries the old prompt, the next turn respawns with the new one. A
-    // mission attaching to its own agent is spared: it waits for this answer.
-    const { killed, spared } = restartAgentScope(req, row);
-    res.json({ ...row, _killed: killed, _restart_pending: spared });
+    res.json({ ...row, ...applyToAgentMissions(req, row, body.restart_missions) });
   });
 
   app.delete('/api/skill-attachments/:id', (req, res) => {
     if (anonymous(req, res)) return;
     if (rejectIfDenied(req, res, 'agents:manage')) return;
+    const query = detachQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ ...apiError('invalid_fields', 'invalid query', { fields: Object.keys(query.error.flatten().fieldErrors).join(', ') }), fields: query.error.flatten().fieldErrors });
+      return;
+    }
     const id = Number(req.params.id);
     const row = Number.isInteger(id) && id > 0 ? getSkillAttachment(id) : null;
     if (!row) { res.status(404).json(apiError('skill_attachment_not_found', 'skill attachment not found')); return; }
@@ -216,8 +232,7 @@ export function registerSkillAttachmentRoutes(app: express.IRouter): void {
     if (refusal) { rejectOverride(req, res, 'skill.detach_denied', `skill:${row.skill}@${row.scope}:${row.target}`, refusal); return; }
     deleteSkillAttachment(id);
     auditRequest(req, 'skill.detach', `skill:${row.skill}@${row.scope}:${row.target}`);
-    const { killed, spared } = restartAgentScope(req, row);
-    res.json({ ok: true, _killed: killed, _restart_pending: spared });
+    res.json({ ok: true, ...applyToAgentMissions(req, row, query.data.restart_missions) });
   });
 
   // Read by the agent editor to weigh each box: the bodies are not sent, only

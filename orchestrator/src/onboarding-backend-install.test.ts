@@ -45,18 +45,32 @@ test('more vendors, each with its own documented line, and none made up', () => 
   // is expanded by a PowerShell paste, and the backtick escaping it there reaches the inner shell
   // intact from a CMD paste: no escape works for both, hence `Get-Variable` over `$LASTEXITCODE`.
   assert.ok(!/["$]/.test(copilotWin), copilotWin);
-  assert.equal(installBackendPlanFor('opencode', 'linux')?.display, 'curl -fsSL https://opencode.ai/install | bash');
-  // opencode documents package managers on Windows, no script: the card links to its page.
-  assert.equal(installBackendPlanFor('opencode', 'win32'), null);
-  const win = setupBackends('win32', () => null, () => null, NO_VERSION).find((b) => b.name === 'opencode')!;
-  assert.equal(win.installable, false);
-  assert.equal(win.installCommand, null);
-  assert.equal(win.installDocs, 'https://opencode.ai/docs/');
   // pi.dev gives both sides; the installer writes `pi` itself, the CLI the provider drives over RPC.
   assert.equal(installBackendPlanFor('pi', 'linux')?.display, 'curl -fsSL https://pi.dev/install.sh | sh');
   assert.equal(installBackendPlanFor('pi', 'darwin')?.display, 'curl -fsSL https://pi.dev/install.sh | sh');
   assert.deepEqual(installBackendPlanFor('pi', 'win32')?.argv, ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://pi.dev/install.ps1 | iex']);
   for (const platform of ['linux', 'darwin', 'win32'] as const) assert.equal(installBackendPlanFor('pi', platform)?.elevated, false);
+});
+
+test('OpenCode installs and updates only the tested release, including a global npm copy', () => {
+  for (const platform of ['linux', 'darwin', 'win32'] as const) {
+    const plan = backendInstallPlan('opencode', platform, null)!;
+    const command = plan.argv.at(-1)!;
+    const card = setupBackends(platform, () => null, () => null, NO_VERSION).find((b) => b.name === 'opencode')!;
+    assert.equal(card.installCommand, plan.display);
+    assert.equal(plan.elevated, false);
+    assert.match(command, /opencode-ai@1\.19\.6/);
+    assert.doesNotMatch(command, /@latest/);
+    assert.match(command, /TIMON_RESOLVED_BIN/);
+    if (platform === 'win32') {
+      assert.match(command, /1\.19\.6\.tgz/);
+      assert.match(command, /package\/bin\/opencode\.exe/);
+      assert.doesNotMatch(command, /["$]/);
+    } else {
+      assert.match(command, /--version 1\.19\.6 --no-modify-path/);
+    }
+    assert.deepEqual(backendInstallPlan('opencode', platform, 'opencode'), plan);
+  }
 });
 
 test('opencode 2 found: the card offers neither Install nor Update, which would replace it with opencode 1', () => {
@@ -223,8 +237,6 @@ test('Update of the standalone copy stays the vendor installer (#263)', async (t
   }, locate);
   assert.equal(calls[0]![0], 'powershell');
   assert.equal(calls[0]!.at(-1), 'irm https://chatgpt.com/codex/install.ps1 | iex');
-  // No standalone installer for this OS, no button: an npm copy does not make one up (opencode on Windows).
-  assert.equal(backendInstallPlan('opencode', 'win32', f.npmNative, () => ({ package: 'opencode-ai', prefix: f.npmPrefix, npm: null })), null);
 });
 
 test('a newer copy the daemon does not run: the card names it and stops offering an installer that lands there (#263)', async (t) => {
@@ -243,4 +255,14 @@ test('a newer copy the daemon does not run: the card names it and stops offering
     () => ({ ...versions(), otherCopy: { path: g.standalone, version: '0.172.0' } })).find((b) => b.name === 'codex')!;
   assert.equal(npmCard.installable, true);
   assert.match(npmCard.installCommand ?? '', /^npm install -g /);
+});
+
+test('the four AIs shown first are declared by their providers, under the names the public knows', () => {
+  const cards = setupBackends('linux', () => null, () => null, NO_VERSION);
+  assert.deepEqual(cards.flatMap((card) => (card.featured ? [[card.featured.order, card.featured.label, card.name]] : [])).sort(), [
+    [1, 'Claude', 'claude'], [2, 'ChatGPT', 'codex'], [3, 'GitHub Copilot', 'copilot'], [4, 'Google Gemini', 'agy'],
+  ]);
+  // OpenCode declares no sign-in: the screen must not send the person to one.
+  assert.deepEqual(cards.filter((card) => !card.signInNeeded).map((card) => card.name), ['opencode']);
+  assert.ok(cards.find((card) => card.name === 'opencode')?.versionBound);
 });

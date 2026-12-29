@@ -183,7 +183,7 @@
     "unsupervisedHint": "Dieser Rechner hat keinen Dienstmanager, daher kann nichts den Daemon für dich neu starten. Du kannst fortfahren — deine Konfiguration wird beim nächsten Start gelesen.",
     "continueAnyway": "Ohne Neustart fortfahren",
     "doneTitle": "Timon ist bereit.",
-    "doneDescription": "Der Daemon wurde neu gestartet und läuft jetzt mit deiner Konfiguration.",
+    "doneDescription": "Der Daemon läuft mit deiner Konfiguration.",
     "open": "Timon öffnen"
   },
   "setupSteps": {
@@ -238,6 +238,23 @@
       "continue": "Weiter",
       "needOne": "Installiere Claude, Codex, Grok oder Copilot und melde dich an, um fortzufahren.",
       "anyway": "Trotzdem fortfahren"
-    }
+    },
+    "rows": {
+      "searching": "Suche…",
+      "installAndSignIn": "Installieren und anmelden",
+      "installedNotFound": "Installiert, aber Timon findet das Programm nicht: Starte Timon neu oder lege den Pfad auf der Seite des Anbieters fest.",
+      "signInOutcome": {
+        "terminal": "Im Terminal von Timon eingegeben: Drücke dort Enter und schließe die Anmeldung im Browser ab. Timon prüft erneut, sobald du zurückkommst.",
+        "copied": "Befehl kopiert: Füge ihn in ein Terminal auf diesem Rechner ein, drücke Enter und schließe die Anmeldung im Browser ab. Timon prüft erneut, sobald du zurückkommst.",
+        "failed": "Timon konnte den Befehl nicht kopieren: Führe ihn selbst in einem Terminal auf diesem Rechner aus."
+      },
+      "signInCommand": "Der Anmeldebefehl:",
+      "installWait": "Installation läuft: Das kann einige Minuten dauern. Lass diese Seite geöffnet.",
+      "installedReady": "{name} ist installiert. Eine Anmeldung ist nicht nötig.",
+      "pageOpened": "Installiere es über die Seite, die sich gerade geöffnet hat. Timon prüft erneut, sobald du zurückkommst.",
+      "notYet": "Timon hat gerade geprüft: Es ist noch nicht bereit.",
+      "checking": "Wird geprüft…"
+    },
+    "interrupted": "Timon hat diese Installation aus den Augen verloren. Versuche es erneut."
   }
 }

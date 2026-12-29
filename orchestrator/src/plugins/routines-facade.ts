@@ -115,8 +115,8 @@ export function routinesFor(caller: RoutineCallerScope): ScopedRoutines {
     return value;
   };
   /** As `PUT /api/routines/:id`: a strict routine's agent is refused at the save, not blocked at every tick. */
-  const strictRoutable = (agent: string, taskType: TaskType): void => {
-    const refusal = routineStrictRefusal({ agent_name: agent, task_type: taskType });
+  const strictRoutable = (agent: string, taskType: TaskType, project: string | null): void => {
+    const refusal = routineStrictRefusal({ agent_name: agent, task_type: taskType, project });
     if (refusal) throw new PluginAutomationError('invalid', refusal);
   };
 
@@ -147,7 +147,7 @@ export function routinesFor(caller: RoutineCallerScope): ScopedRoutines {
       }
       const project = projectOf(fields.project);
       const strict = strictOf(fields.strictAgent) === true;
-      if (strict) strictRoutable(agent, taskType);
+      if (strict) strictRoutable(agent, taskType, project);
       if (mineCount() >= MAX_PLUGIN_ROUTINES) {
         throw new PluginAutomationError('quota', `a plugin owns at most ${MAX_PLUGIN_ROUTINES} routines`);
       }
@@ -178,12 +178,15 @@ export function routinesFor(caller: RoutineCallerScope): ScopedRoutines {
       }
       const agent = fields.agent === undefined ? undefined : agentOf(fields.agent);
       const taskType = fields.taskType === undefined ? undefined : taskTypeOf(fields.taskType);
+      const project = fields.project === undefined ? undefined : projectOf(fields.project);
       const strict = strictOf(fields.strictAgent);
       // Judged when it will be strict and that verdict may have changed: made
-      // strict, or a strict one given another agent or task type.
+      // strict, or a strict one given another agent, task type or project.
       const wasStrict = row.strict_agent === 1;
-      if ((strict ?? wasStrict) && (!wasStrict || agent !== undefined || taskType !== undefined)) {
-        strictRoutable(agent ?? row.agent_name, taskType ?? row.task_type);
+      if ((strict ?? wasStrict)
+        && (!wasStrict || agent !== undefined || taskType !== undefined || project !== undefined)) {
+        // Merged as the save merges it: a null project keeps the stored one.
+        strictRoutable(agent ?? row.agent_name, taskType ?? row.task_type, project ?? row.project);
       }
       if (fields.enabled === true && row.enabled !== 1) approved('ctx.routines.update');
       let updated: RoutineRow;
@@ -195,7 +198,7 @@ export function routinesFor(caller: RoutineCallerScope): ScopedRoutines {
           task_type: taskType,
           cron_expr: fields.cron === undefined ? undefined : checkCron(fields.cron),
           enabled: fields.enabled as boolean | undefined,
-          project: fields.project === undefined ? undefined : projectOf(fields.project),
+          project,
           strict_agent: strict,
         });
       } catch (err) {

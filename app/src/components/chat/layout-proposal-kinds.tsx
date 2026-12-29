@@ -83,11 +83,14 @@ export type ProposalKindRenderer = {
   appliedStateOf?: (payload: unknown) => string | null;
   /** The card's title when it names more than the proposer (the agent a proposal is about): null falls back to the labels. */
   titleOf?: (payload: unknown) => string | null;
+  /** Cards for the same item replace earlier offers. A stale offer has no actions. */
+  replacementKey?: (payload: unknown) => string | null;
   /** i18n keys of the card's words, for a kind that is not a screen arrangement (a trigger). */
   labels?: {
     badge?: string; title?: string; titleFrom?: string; applied?: string; stateApplied?: string; dismiss?: string; stale?: string;
     /** A refusal of the person's rights (403) the daemon words, `{reasons}` given. */
     forbidden?: string;
+    policyRefused?: string;
   };
 };
 

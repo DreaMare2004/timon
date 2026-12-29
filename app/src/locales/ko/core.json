@@ -1465,7 +1465,9 @@
       "taskBlocked": "작업 차단됨",
       "taskReturn": "작업 업데이트",
       "missionReturn": "미션 결과",
-      "agentMessage": "에이전트 메시지"
+      "agentNote": "에이전트에게 보낸 메모",
+      "agentMessage": "에이전트 메시지",
+      "welcomeRetry": "사용 한도 도달 후 재시도"
     },
     "returnCard": {
       "details": "세부 정보",
@@ -2015,6 +2017,7 @@
     "permissionsSelfBadge": "자체 권한 관리",
     "permissionsSelfBadgeHint": "이 에이전트는 도구 사용을 스스로 결정합니다: 자체 설정이 정한 샌드박스가 적용되며, TIMON은 허용/거부 카드를 표시하지 않습니다.",
     "permissionModeLabel": "권한 모드",
+    "permissionHintFree": "OpenCode 무료 모델에서는 Timon이 명령 실행 전에 승인을 요청합니다. 우회 모드에서는 승인 없이 실행합니다.",
     "permissionModeIgnored": "이 모드는 무시됩니다: 백엔드가 자체 권한 설정을 적용합니다. opencode라면 opencode.json 파일의 permission 키를 편집하세요.",
     "identifier": "기술 식별자",
     "identifierHint": "폴더 이름이며 메시지와 작업에서 사용됩니다",
@@ -3011,6 +3014,7 @@
       "ok": "엔드포인트가 응답하고 키를 받았습니다.",
       "okModels": "엔드포인트가 응답하고 키를 받았습니다 — 모델 {count}개를 찾았습니다.",
       "keyRefused": "엔드포인트가 응답했지만 키를 거부했습니다 (HTTP {status}).",
+      "managementKey": "이 키는 관리 키입니다. 다른 키를 관리하는 용도이며 모델을 실행할 수 없습니다. 일반 API 키를 만들어 사용하세요.",
       "unreachable": "이 주소에서 응답이 없습니다.",
       "unexpected": "엔드포인트가 모델 목록 요청에 HTTP {status}을(를) 응답했습니다: 키를 확인할 수 없습니다.",
       "noListing": "엔드포인트가 응답했지만 이 주소에서 모델을 나열하지 않습니다 — 아래에 직접 입력하세요."
@@ -3135,7 +3139,8 @@
     },
     "failure": {
       "expired": "로그인이 너무 오래 걸려 중단되었습니다. 다시 시작하세요.",
-      "cancelled": "로그인이 취소되었습니다.",
+      "cancelled": "이 로그인은 다른 Timon 창이나 탭에서 중단되었습니다. 다시 시작하세요.",
+      "lost": "Timon에 이 로그인이 더 이상 없습니다. 다른 곳에서 다시 시작되었거나 Timon이 재시작되었습니다. 다시 시작하세요.",
       "code_rejected": "공급자가 그 코드를 거부했습니다. 다시 시작하고 새 페이지의 코드를 붙여넣으세요.",
       "duplicate": "이 구독은 이미 이 컴퓨터의 다른 계정으로 로그인되어 있습니다.",
       "mismatch": "이 계정은 {identity}의 것입니다: 그 구독으로 로그인하거나 다른 계정을 추가하세요.",
@@ -3159,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "대화 제목",
-    "description": "여는 대화는 첫 답변이 끝날 때 짧은 제목을 받아 미션 목록에 표시됩니다. 제목을 쓸 모델을 선택하세요: 자동은 대화 백엔드의 가장 가벼운 모델을 사용하며, 원격으로 제공되는 백엔드는 할 수 없습니다.",
+    "description": "여는 대화는 첫 답변이 시작될 때 짧은 제목을 받아 미션 목록에 표시됩니다. 제목을 쓸 모델을 선택하세요: 자동은 대화 백엔드의 가장 가벼운 모델을 사용하며, 원격으로 제공되는 백엔드는 할 수 없습니다.",
     "quotaNote": "생성되는 제목마다 선택한 백엔드의 할당량이나 크레딧을 사용하며, 대화의 첫 메시지가 그 백엔드로 전송됩니다.",
     "model": "제목 모델",
     "mode": "제목 모델 설정",
@@ -3220,6 +3225,10 @@
       "skip": "이 단계 건너뛰기",
       "restart": "대화 다시 시작",
       "skipFailed": "이 단계를 건너뛸 수 없습니다. 잠시 후 다시 시도하세요.",
+      "limit": {
+        "reached": "{name}이(가) 사용 한도에 도달했습니다.",
+        "reachedUntil": "{name}이(가) 사용 한도에 도달했습니다(다시 사용 가능: {time})."
+      },
       "tool_error": {
         "title": "어시스턴트가 Timon을 사용할 수 없습니다",
         "body": "요청이 거부되고 있어 어시스턴트가 스스로 설정을 마칠 수 없습니다. 이 단계를 건너뛰세요: 이름과 성격은 나중에 어시스턴트 페이지에서 정할 수 있습니다."
@@ -3246,7 +3255,44 @@
     "voiceStop": "받아쓰기 중지",
     "send": "보내기",
     "toTour": "Timon을 둘러봅시다…",
-    "starting": "어시스턴트를 깨우는 중…",
+    "answerKept": "답변이 저장되었습니다. AI가 준비되는 대로 전송됩니다.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "{name}님, 안녕하세요!",
+      "helloPlain": "안녕하세요!",
+      "assist": {
+        "question": "무엇부터 시작할까요?",
+        "week": "이번 주 계획 세우기",
+        "list": "뒤섞인 할 일 목록 정리하기",
+        "meeting": "회의 준비하기"
+      },
+      "code": {
+        "question": "어떤 프로젝트를 살펴볼까요?",
+        "demo": "데모 프로젝트",
+        "demoHint": "제가 일하는 모습을 볼 수 있는 아주 작은 프로젝트",
+        "folder": "내 컴퓨터의 폴더",
+        "folderHint": "경로를 알려 주세요",
+        "page": "아직 프로젝트가 없으니 작은 웹 페이지 만들기"
+      },
+      "watch": {
+        "question": "어떤 주제를 지켜볼까요?",
+        "ai": "업무에서의 인공지능",
+        "news": "내 업계 소식",
+        "competitors": "경쟁사"
+      },
+      "write": {
+        "question": "무엇을 써 볼까요?",
+        "email": "조심스러운 이메일",
+        "post": "LinkedIn 게시물",
+        "minutes": "회의록"
+      },
+      "custom": {
+        "question": "무엇을 도와드릴까요?",
+        "email": "이메일 쓰기",
+        "week": "이번 주 정리하기",
+        "show": "할 수 있는 일을 보여 주세요"
+      }
+    },
     "name": {
       "title": "어시스턴트의 이름을 무엇으로 할까요?",
       "submit": "어시스턴트 만나기",
@@ -3261,6 +3307,15 @@
       "title": "어시스턴트를 아직 시작할 수 없습니다",
       "body": "Timon이 AI 모델에 연결할 수 없습니다. {settingsPath}에서 모델 계정이 연결되어 있는지 확인한 뒤 다시 시도하세요 — 또는 이 단계를 건너뛰고 나중에 처리하세요.",
       "retry": "다시 시도"
+    },
+    "chooseAnother": "다른 AI 선택",
+    "failed": {
+      "signed_out": "{name}이(가) 응답하지 않았습니다. 로그인되어 있지 않습니다.",
+      "limit": "{name}이(가) 응답하지 않았습니다. 현재 사용 한도에 도달했습니다.",
+      "model": "{name}이(가) 응답하지 않았습니다. 어시스턴트가 사용하는 모델을 제공하지 않습니다.",
+      "unreachable": "{name}이(가) 응답하지 않았습니다. 지금 서비스가 응답하지 않습니다.",
+      "missing": "{name}이(가) 응답하지 않았습니다. 이 컴퓨터에서 찾을 수 없습니다.",
+      "unknown": "{name}이(가) 응답하지 않았으며, Timon이 원인을 알 수 없습니다."
     },
     "avatar": {
       "title": "사진을 정해 주시겠어요?",
@@ -3303,6 +3358,25 @@
     "overlap": "겹치는 실행 허용",
     "noAlert": "실패 시 경고 없음",
     "warning": "이 프로그램은 이 컴퓨터에서 내 권한으로 다시 묻지 않고 실행됩니다. 터미널에서 직접 실행할 만한 것만 승인하세요."
+  },
+  "routineProposal": {
+    "badge": "루틴",
+    "title": "이 루틴을 켤까요?",
+    "agent": "담당: {agent}",
+    "inZone": "{when} ({zone} 시간)",
+    "project": "프로젝트: {project}",
+    "taskType": "작업 유형: {type}",
+    "tools": "추가 도구: {names}",
+    "skills": "추가 스킬: {names}",
+    "mcpServers": "추가 MCP 서버: {names}",
+    "strictAgent": "이 에이전트로만 실행",
+    "turnOn": "켜기",
+    "notNow": "나중에",
+    "applied": "루틴을 켰습니다",
+    "stateApplied": "켜짐",
+    "stale": "이 카드는 더 이상 최신이 아닙니다. 루틴이 변경되었거나 삭제되었습니다. 다시 요청하거나 트리거 페이지에서 켜세요.",
+    "policyRefused": "현재 설정에서는 이 에이전트가 루틴을 실행할 수 없습니다. 에이전트의 역할과 위임 권한을 확인하세요.",
+    "forbidden": "이 계정은 루틴을 켤 수 없습니다(없는 권한: {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "같은 페이지에 다음 프로젝트에도 적용됨: {names}.",
@@ -3577,6 +3651,15 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "누구를 위해 Timon을 사용하나요?",
+      "optional": "선택 사항",
+      "loadFailed": "답변을 불러오지 못했습니다",
+      "solo": "나를 위해",
+      "team": "우리 팀이나 회사를 위해",
+      "agency": "우리 에이전시나 고객을 위해",
+      "failed": "답변을 저장하지 못했습니다. 다시 시도하세요."
+    },
     "label": "파트너",
     "title": "파트너 프로그램",
     "status": {

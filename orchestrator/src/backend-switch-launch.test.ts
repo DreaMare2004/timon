@@ -138,6 +138,25 @@ test('a dry target is refused by the route without changing mission, session, fr
   } finally { server.close(); dbApi.clearBackendCooldown('codex'); }
 });
 
+test('the quota group that counts is the one of the model the conversation switches to', async () => {
+  const { forgetQuotaGroups, rememberQuotaGroups } = await import('./backends/quota-groups.js');
+  const { id } = fixture();
+  const before = missionState(id);
+  // The model being left has a group on the target too: reading that one let the switch through.
+  rememberQuotaGroups('codex', { windows: {}, extra: null, modelGroups: { 'gpt-5.6-sol': 'gpt', sonnet: 'claude' } });
+  dbApi.setBackendGroupCooldown('codex', 'gpt', Date.now() + 3600_000, 'five_hour', true);
+  try {
+    await assert.rejects(
+      switchMissionBackend(id, { backend: 'codex', model: 'gpt-5.6-sol', contextMode: 'transcript' }),
+      { name: 'BackendExhaustedError', backend: 'codex', model: 'gpt-5.6-sol' },
+    );
+    assert.deepEqual(missionState(id), before);
+  } finally {
+    forgetQuotaGroups();
+    dbApi.clearBackendGroupCooldowns('codex');
+  }
+});
+
 test('a failed launch restores the original state and permits another switch', async () => {
   const { id } = fixture();
   dbApi.finishMission(id, 'failed', 1, 'rate_limit');

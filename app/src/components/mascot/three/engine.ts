@@ -15,7 +15,7 @@ import { baseExpression, buildEyeAtlas, COLS, D_IN, D_RANGE, ROWS } from './eyes
 import { base64Bytes, decodeArray, decodeFloats, shapeData, type BodyData, type ModelData, type ShapeData } from './model-data';
 import { CENTER_Y, FRAME, MAX_PIECES, piecesFor, placePiece, skullLift, skullMetrics, skullScale, standsUp, type Piece, type SkullMetrics } from './place';
 import { createSim, settle, shellsFor, stepSim, supersampleFor, unfocusedFps, type Sim } from './sim';
-import { createTile, MAX_PX, type Tile } from './tile';
+import { createTile, MAX_PX, sizeBitmap, tilePixels, type Tile } from './tile';
 
 const SH_MAX = 22;
 const FOV = 18;
@@ -34,6 +34,19 @@ const MIN_FRAME_MS = 15.5;
 const RECT_TTL_MS = 330;
 /** A size change smaller than this share keeps a tile's canvas: the mascots' squash-and-stretch animations stay cheap. */
 const RESIZE_SLACK = 0.2;
+
+export function measureTile(t: Tile, width: number, devicePixelRatio: number): { css: number; px: number } {
+  // A hop can briefly squash a head below its own size. Only zooming in needs more pixels.
+  const css = Math.max(t.cssSize, width);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const px = tilePixels(css, dpr);
+  // Only a previous 3D frame is a baseline for hysteresis, never the default canvas or a flat preview.
+  const had = t.canvas.width;
+  if (t.drawnAt > 0 && had > 0 && t.canvas.height === had && Math.abs(px - had) / had < RESIZE_SLACK) {
+    return { css: had / dpr, px: had };
+  }
+  return { css, px };
+}
 
 export type EngineStats = {
   seconds: number; tiles: number; onPage: number; live: number; models: number;
@@ -479,16 +492,7 @@ export function createEngine(data: ModelData): Mascot3DEngine {
     return t.rect;
   }
   function measure(t: Tile): { css: number; px: number } {
-    const r = rectOf(t);
-    // A transform only ever enlarges the drawing: a hop or a drop-in squashes a head below its own size for a
-    // moment, and following it would reallocate the canvas (and redraw it from blank) several times a second.
-    const css = Math.max(t.cssSize, r.width > 0 ? r.width : 0);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const px = Math.max(8, Math.min(MAX_PX, Math.round(css * dpr)));
-    // Hysteresis: a squash and stretch of a few percent keeps the canvas it has; a real zoom still resizes it.
-    const had = t.canvas.width;
-    if (had > 0 && Math.abs(px - had) / had < RESIZE_SLACK) return { css: had / dpr, px: had };
-    return { css, px };
+    return measureTile(t, rectOf(t).width, window.devicePixelRatio);
   }
 
   const perf = { since: performance.now(), frames: 0, draws: 0, drawMs: 0, maxDrawMs: 0, simMs: 0 };
@@ -602,7 +606,7 @@ export function createEngine(data: ModelData): Mascot3DEngine {
   function draw(t: Tile): void {
     const t0 = performance.now();
     const { css, px } = measure(t);
-    if (t.canvas.width !== px) { t.canvas.width = px; t.canvas.height = px; }
+    sizeBitmap(t.canvas, px);
     render(t, css, px);
     t.dirty = false;
     t.drawnAt = performance.now();
@@ -672,7 +676,7 @@ export function createEngine(data: ModelData): Mascot3DEngine {
     for (const t of tiles) {
       if (!t.canvas.isConnected) continue;
       const { px } = measure(t);
-      if (Math.abs(px - t.canvas.width) > t.canvas.width * 0.1) { t.dirty = true; changed = true; }
+      if (px !== t.canvas.width || px !== t.canvas.height) { t.dirty = true; changed = true; }
     }
     if (changed) wake();
   }, 500);

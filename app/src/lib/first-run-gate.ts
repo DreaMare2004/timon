@@ -130,10 +130,9 @@ export function firstRunTarget(state: {
    */
   welcomeAvailable?: boolean;
   /**
-   * `capabilities.restartOnboarding`: the daemon is still the process that
-   * wrote `timon.config.json`, so it runs on the configuration the wizard
-   * replaced. Step 5 — the LAST one, checked after the team: it is the ending
-   * of the wizard, not a detour inside it.
+   * `capabilities.restartOnboarding`: the first setup wrote a value the daemon
+   * reads only at startup, and it has not restarted since. Holds nobody: the
+   * banner offers the restart.
    */
   restartOnboarding?: boolean;
   /**
@@ -174,4 +173,13 @@ export function firstRunTarget(state: {
     return null;
   }
   return FIRST_RUN_PATH;
+}
+
+/** The restart route refuses with steps_pending while the welcome or team is unfinished. */
+export function canOfferSetupRestart(state: {
+  restartOnboarding?: boolean;
+  teamOnboarding?: boolean;
+  mainAgentOnboarding?: boolean;
+} | null | undefined): boolean {
+  return state?.restartOnboarding === true && !state.teamOnboarding && !state.mainAgentOnboarding;
 }

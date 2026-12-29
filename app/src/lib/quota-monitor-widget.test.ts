@@ -745,6 +745,19 @@ test('monthly and >6-day quota resets render calendar dates while short-term and
         extra: null,
       },
     },
+    {
+      backend: 'antigravity',
+      label: 'Antigravity',
+      brand: 'gemini',
+      state: 'available',
+      risk: 0,
+      usage: {
+        windows: {
+          'Claude and GPT models': { utilization: 0, resets_at: null },
+        },
+        extra: null,
+      },
+    },
   ];
 
   const registrations: Registration[] = [];
@@ -793,6 +806,9 @@ test('monthly and >6-day quota resets render calendar dates while short-term and
     const codexText = codexTile.textContent ?? '';
     assert.ok(codexText.includes(formatCalendar(sevenDayFarIso)), 'reset more than 6 days away renders calendar month + day');
     assert.ok(!codexText.includes(formatWeekday(sevenDayFarIso)), 'reset more than 6 days away omits weekday-only format');
+
+    const antigravityText = document.querySelector<HTMLElement>('[data-quota-tile="antigravity"]')?.textContent ?? '';
+    assert.match(antigravityText, /reset unknown/, 'no reset time is said, never drawn as 1970');
   } finally {
     await React.act(async () => { root.unmount(); });
     dispose();

@@ -44,12 +44,14 @@ function freshest(event: LayoutProposalView, listed: LayoutProposalView | null):
 
 export function LayoutProposalCard({
   proposal,
+  thread,
   time,
   avatar,
   highlighted = false,
   owner: ownerOverride,
 }: {
   proposal: LayoutProposalView;
+  thread?: readonly LayoutProposalView[];
   time: string;
   /** The agent's avatar, drawn like the bubbles around the card. */
   avatar?: ReactNode;
@@ -60,11 +62,19 @@ export function LayoutProposalCard({
 }): ReactElement {
   const [fresh, setFresh] = useState<LayoutProposalView | null>(null);
   const [busy, setBusy] = useState(false);
+  const [staleId, setStaleId] = useState<string | null>(null);
   const docked = useDockedCard();
   const shown = freshest(proposal, fresh);
-  const pending = shown.status === 'pending';
   const packaged = usePackagedProposalKind(shown.kind);
   const kind = PROPOSAL_KINDS[shown.kind] ?? packaged;
+  const keyOf = kind?.replacementKey;
+  const item = keyOf?.(shown.payload);
+  // Thread order also distinguishes two offers created in the same millisecond.
+  const position = item && thread ? thread.findIndex((p) => p.id === shown.id) : -1;
+  const replaced = position >= 0 && thread?.some((other, index) => index > position
+    && other.kind === shown.kind && other.missionId === shown.missionId && keyOf?.(other.payload) === item);
+  const stale = shown.status === 'pending' && (staleId === shown.id || replaced);
+  const pending = shown.status === 'pending' && !stale;
   const workspace = useWorkspaceLayout();
   const owner = ownerOverride ?? workspace.owner;
   const catalog = useWidgetCatalog();
@@ -90,9 +100,12 @@ export function LayoutProposalCard({
       return true;
     }
     const reasons = outcome.problems?.map((p) => p.message).join('; ') ?? '';
+    if (outcome.error === 'stale' && kind?.replacementKey) setStaleId(shown.id);
+    const policyRefused = outcome.problems?.some((p) => p.code === 'policy_refused');
     const key = outcome.error === 'stale' && kind?.labels?.stale ? kind.labels.stale
-      : outcome.error === 'forbidden' && reasons && kind?.labels?.forbidden ? kind.labels.forbidden
-        : `layoutProposal.errors.${outcome.error}`;
+      : policyRefused && kind?.labels?.policyRefused ? kind.labels.policyRefused
+        : outcome.error === 'forbidden' && reasons && kind?.labels?.forbidden ? kind.labels.forbidden
+          : `layoutProposal.errors.${outcome.error}`;
     toast.error(t(key, { reasons }));
     if (outcome.error === 'already_decided') void reload();
     return false;
@@ -147,7 +160,7 @@ export function LayoutProposalCard({
       className={docked ? 'min-w-0' : 'grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]'}
       // The deep-link of a notification looks for this attribute, as for a permission card.
       data-perm-id={shown.id}
-      data-layout-proposal={shown.status}
+      data-layout-proposal={stale ? 'stale' : shown.status}
     >
       {!docked && (avatar ?? <span aria-hidden />)}
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
@@ -165,7 +178,7 @@ export function LayoutProposalCard({
             'flex flex-col gap-2.5',
             cardFrameClass(docked, pending
               ? 'border-primary/40'
-              : shown.status === 'dismissed'
+              : stale || shown.status === 'dismissed'
                 ? 'border-border'
                 : 'border-[hsl(var(--success)/0.5)]'),
             highlighted && 'ring-2 ring-primary shadow-[0_0_28px_hsl(var(--primary)/0.45)]',
@@ -173,13 +186,13 @@ export function LayoutProposalCard({
         >
           <div className="flex items-center gap-2 font-medium">
             <LayoutDashboard className="size-3.5 shrink-0 text-primary" aria-hidden />
-            <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{stale ? t(kind?.labels?.stale ?? 'layoutProposal.errors.stale') : title}</span>
           </div>
           {shown.note && <p className="text-[12.5px] text-muted-foreground">{shown.note}</p>}
           {Preview
             ? <Preview payload={shown.payload} titleOf={titleOf} />
             : <p className="text-[12.5px] text-muted-foreground">{t('layoutProposal.unknownKind')}</p>}
-          {pending ? (
+          {stale ? null : pending ? (
             <div className="flex flex-wrap items-center gap-2" data-card-actions>
               {choices ? choices.map((option, index) => (
                 <Button

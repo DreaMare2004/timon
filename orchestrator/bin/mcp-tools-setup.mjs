@@ -81,7 +81,7 @@ export const tools = [
     description:
       'Ends the welcome (CLI `timon setup finish [--no-tour]`): the step is answered, your card appears on their cockpit, '
       + 'and this conversation stays open on the TIMs page. `tour`: true when the user picked the guided tour (the default), '
-      + 'false otherwise. Call it once, at the end of the branch they picked, after one short sentence.',
+      + 'false otherwise. Call it once, when their first result is delivered.',
     inputSchema: {
       type: 'object',
       properties: { tour: { type: 'boolean', description: 'Start the guided tour next (default true).' } },

@@ -447,6 +447,7 @@ export function resumedTurnInput(systemPrompt, message, sent, turn = {}) {
 export function createCodexProvider(services, log) {
     const { runtime } = services;
     const { getCodexAccountUsage, getCodexUsage } = createCodexUsage(runtime);
+    const { UsageNotSignedInError } = runtime.usage;
     const { discover: discoverModels } = createCodexModels(services, CODEX.binary.names[0]);
     /** `codex --version`, once per daemon lifetime; null when unknown. */
     let cliVersion;
@@ -622,16 +623,17 @@ export function createCodexProvider(services, log) {
             const account = services.account.of(profile);
             const accountAuth = account ? join(account.configDir, 'auth.json') : undefined;
             if (account && !existsSync(accountAuth)) {
-                throw new Error(profile.id.includes('@')
+                throw new UsageNotSignedInError(profile.id.includes('@')
                     ? `The codex account "${account.name}" is not signed in yet: sign it in before running missions on it.`
                     : 'The Codex sign-in kept by Timon is missing: sign in again from the Codex page (Settings, Providers).');
             }
             // A missing local login is a configuration error before any CLI starts,
-            // not a provider bounce: it must not trip the shared backend breaker.
+            // not a provider bounce: it must not trip the shared backend breaker. Typed,
+            // so the daemon moves the work to its fallback instead of replaying a crash.
             if (!profile.providerConfig && !account) {
                 const auth = inspectCodexAuth(env);
                 if (!auth.ok)
-                    throw new Error(auth.detail);
+                    throw new UsageNotSignedInError(auth.detail);
                 if (auth.source === 'environment')
                     apiKey = codexApiKey(env);
             }

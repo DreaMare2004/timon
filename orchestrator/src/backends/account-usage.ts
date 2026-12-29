@@ -2,10 +2,11 @@
  * Building and checking the account-consumption gauge (`Dialect.accountUsage`).
  *
  * Every probe re-derived the same four rules: `utilization` is a PERCENTAGE in
- * [0, 100] and not a 0..1 ratio, `resets_at` is an ISO-8601 instant, a window
- * the provider does not report is `null`, and "unknown" is `null` for the whole
- * answer — never a zero, which the UI would draw as an empty gauge. These
- * helpers make the right shape the easy one.
+ * [0, 100] and not a 0..1 ratio, `resets_at` is an ISO-8601 instant (or `null`
+ * when the provider gives none), a window the provider does not report is
+ * `null`, and "unknown" is `null` for the whole answer — never a zero, which
+ * the UI would draw as an empty gauge. These helpers make the right shape the
+ * easy one.
  */
 
 import type { AccountUsage, UsageWindow } from './types.js';
@@ -67,8 +68,8 @@ export function accountUsageProblems(usage: unknown): string[] {
     if (typeof utilization !== 'number' || !Number.isFinite(utilization) || utilization < 0 || utilization > 100) {
       problems.push(`window \`${name}\`: utilization must be a percentage in [0, 100], got ${String(utilization)}`);
     }
-    if (typeof resetsAt !== 'string' || toIso(resetsAt) === null) {
-      problems.push(`window \`${name}\`: resets_at must be an ISO-8601 instant, got ${String(resetsAt)}`);
+    if (resetsAt !== null && (typeof resetsAt !== 'string' || toIso(resetsAt) === null)) {
+      problems.push(`window \`${name}\`: resets_at must be an ISO-8601 instant or null, got ${String(resetsAt)}`);
     }
   }
   if (modelGroups !== undefined) {

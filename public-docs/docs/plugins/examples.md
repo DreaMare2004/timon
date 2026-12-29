@@ -1721,7 +1721,7 @@ export function apply(ctx) {
 
 Source: `examples/plugin-look-styler`. Manifest ID: `example-look-styler`. Minimum API: **15**.
 
-API 15. One registration in the single agent.lookstyler slot replaces the mascot configurator of the onboarding's Customise panel and of the Avatar tab of the agent editor, both at once. This template shows three short lists and a row of colour swatches instead of the preview and its grids. The component reads useLookStyler(): the look being edited, onChange to hand back a whole look, the agent's name and role, the lists in choices (mascot packs' parts included, grouped in packs), and random() for a whole look drawn from them. Offer only what choices holds: a value off the lists keeps the current one. The panel or tab around it, its title and Done stay Timon's. Remove the plugin and Timon's own configurator comes back.
+API 15. One registration in the single agent.lookstyler slot replaces the mascot configurator in the Avatar tab of the agent editor and the mascot welcome for returning users. This template shows three short lists and a row of colour swatches instead of the preview and its grids. The component reads useLookStyler(): the look being edited, onChange to hand back a whole look, the agent's name and role, the lists in choices (mascot packs' parts included, grouped in packs), and random() for a whole look drawn from them. Offer only what choices holds: a value off the lists keeps the current one. Timon owns the surrounding screen and its actions. Remove the plugin and Timon's own configurator comes back.
 
 Permissions: none. Read the [related guide](slots.md).
 

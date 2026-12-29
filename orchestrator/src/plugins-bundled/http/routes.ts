@@ -1,7 +1,7 @@
 import { applyTeam, teamStatus, TeamChoiceSchema, TeamSetupError } from '../../onboarding-team.js';
 import { teamOnboardingPending } from '../../onboarding-team-state.js';
 import { registerSetupChatRoutes } from '../../onboarding-main-agent-routes.js';
-import { stopSetupChat } from '../../onboarding-main-agent-chat.js';
+import { stopSetupChat, welcomeQuestion } from '../../onboarding-main-agent-chat.js';
 import { setupTeam } from '../../onboarding-setup-team.js';
 import { requestActor } from '../../users/audit-actor.js';
 import { applyMainAgent, mainAgentStatus, MainAgentSchema, MainAgentSetupError, skipMainAgent } from '../../onboarding-main-agent.js';
@@ -31,7 +31,7 @@ import { existingInstance, resumeExistingInstance, ResumeError } from '../../onb
 import {
   armRestartForFirstSetup, clearRestartPending, restartForOnboarding, restartOnboardingPending, restartStatus,
 } from '../../onboarding-restart.js';
-import { requireSuperadmin, viewerFromRequest } from '../../users/identity.js';
+import { isPersonAuth, requireSuperadmin, viewerFromRequest } from '../../users/identity.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { attachSurfaces } from '../../users/surfaces.js';
 import { galleryPlugins, loaderFromApp } from '../../plugins/runtime.js';
@@ -228,7 +228,10 @@ export function registerRoutes(app: Router): void {
   app.get('/api/setup/main-agent', (req, res) => {
     if (!requireSuperadmin(req, res)) return;
     // The teammates the conversation recruited: the wizard lists them beside the chat.
-    res.json({ ...mainAgentStatus(), team: setupTeam() });
+    const status = mainAgentStatus();
+    // The first question, which the page asks itself: to the person signed in, only while the step waits.
+    const userId = isPersonAuth(req.auth) ? req.auth?.user?.id : undefined;
+    res.json({ ...status, team: setupTeam(), ...(userId && status.status === 'pending' ? { first: welcomeQuestion(userId) } : {}) });
   });
 
   registerSetupChatRoutes(app);

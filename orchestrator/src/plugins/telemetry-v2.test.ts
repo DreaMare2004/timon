@@ -700,6 +700,6 @@ test('every screen of the app\'s onboarding is on the closed list, and nothing e
     return [...list.matchAll(/'([a-z]+)'/g)].map((m) => m[1]!);
   };
   const app = [...ids('ONBOARDING_STEP_IDS'), ...ids('RETURNING_STEP_IDS')];
-  assert.ok(app.length >= 7, 'the app\'s lists were read');
+  assert.ok(app.length >= 6, 'the app\'s lists were read');
   assert.deepEqual([...app].sort(), [...ONBOARDING_SCREENS].sort());
 });

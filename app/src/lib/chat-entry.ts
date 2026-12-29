@@ -24,36 +24,73 @@ async function readJson(fetcher: Fetcher, url: string): Promise<unknown> {
   }
 }
 
+/** Only the owner is needed. The default view may send an entire journal. */
+async function readMissionOwner(fetcher: Fetcher, mission: string): Promise<string | null> {
+  return missionOwnerAgent(await readJson(fetcher, '/api/ui/missions/' + encodeURIComponent(mission) + '?view=status'));
+}
+
+/** What a link opens: an agent, and the mission its task ran in, if any. */
+type ChatEntry = { agent: string; taskMission?: string };
+
 /**
- * The agent to open, or `null` when the install has no main agent to offer.
- *
  * A mission-only link opens the mission's owner: defaulting to the main agent
  * would bind the requested id to someone else's conversation list. A task-only
- * link (a notification about a task that never got a mission, e.g. a BLOCKED
- * one) opens the task's assignee for the same reason (TIM-0079).
+ * link opens the mission that ran the task (#638), under the mission's owner:
+ * the task may have been reassigned since. A task without a mission (e.g. a
+ * BLOCKED one), or whose mission cannot be read, opens its assignee (TIM-0079).
  */
-export async function resolveChatAgent(
-  params: URLSearchParams,
-  fetcher: Fetcher = fetch,
-): Promise<string | null> {
+async function resolveChatEntry(params: URLSearchParams, fetcher: Fetcher): Promise<ChatEntry | null> {
   const explicit = params.get('agent');
-  if (explicit) return explicit;
+  if (explicit) return { agent: explicit };
   const mission = params.get('mission');
   if (mission) {
-    // Only the owner is needed. The default view may send an entire journal.
-    const path = '/api/ui/missions/' + encodeURIComponent(mission);
-    const owner = missionOwnerAgent(await readJson(fetcher, path + '?view=status'));
-    if (owner) return owner;
+    const owner = await readMissionOwner(fetcher, mission);
+    if (owner) return { agent: owner };
   }
   const task = params.get('task');
   if (task) {
     const detail = await readJson(fetcher, '/api/ui/tasks/' + encodeURIComponent(task)) as
-      { task?: { agent_name?: unknown } } | null;
-    const owner = detail?.task?.agent_name;
-    if (typeof owner === 'string' && owner) return owner;
+      { task?: { agent_name?: unknown; mission_id?: unknown } } | null;
+    const taskMission = detail?.task?.mission_id;
+    // A mission the link names itself stays the one it asks for.
+    if (!mission && typeof taskMission === 'string' && taskMission) {
+      const owner = await readMissionOwner(fetcher, taskMission);
+      if (owner) return { agent: owner, taskMission };
+    }
+    const assignee = detail?.task?.agent_name;
+    if (typeof assignee === 'string' && assignee) return { agent: assignee };
   }
   const list = await readJson(fetcher, '/api/ui/agents') as { agents?: MainAgentCandidate[] } | null;
-  return mainAgentOf(Array.isArray(list?.agents) ? list.agents : []);
+  const main = mainAgentOf(Array.isArray(list?.agents) ? list.agents : []);
+  return main ? { agent: main } : null;
+}
+
+/** The agent to open, or `null` when the install has no main agent to offer. */
+export async function resolveChatAgent(
+  params: URLSearchParams,
+  fetcher: Fetcher = fetch,
+): Promise<string | null> {
+  return (await resolveChatEntry(params, fetcher))?.agent ?? null;
+}
+
+/**
+ * The chat URL to open instead of one without `?agent=`, or `null` when nobody
+ * can be opened. A task's mission replaces `?task=`: the address is then the
+ * one a link to that mission gives, and stays right if the task is deleted or
+ * another conversation is picked.
+ */
+export async function resolveChatUrl(
+  params: URLSearchParams,
+  fetcher: Fetcher = fetch,
+): Promise<string | null> {
+  const entry = await resolveChatEntry(params, fetcher);
+  if (!entry) return null;
+  const next = new URLSearchParams(params.toString());
+  if (entry.taskMission) {
+    next.delete('task');
+    next.set('mission', entry.taskMission);
+  }
+  return chatUrlWithAgent(next, entry.agent);
 }
 
 /**

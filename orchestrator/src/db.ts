@@ -1514,6 +1514,15 @@ db.exec(`CREATE TABLE IF NOT EXISTS backend_group_cooldowns (
   PRIMARY KEY (backend, quota_group)
 )`);
 
+// Which quota group each model belongs to, as the last usage reading of its backend said
+// (`backends/quota-groups.ts`). Persisted for the same reason as the cooldowns: right after
+// a restart no usage was read yet, and a limit hit then would sideline the whole backend.
+db.exec(`CREATE TABLE IF NOT EXISTS backend_quota_groups (
+  backend TEXT PRIMARY KEY,
+  model_groups TEXT NOT NULL,
+  noted_at INTEGER NOT NULL
+)`);
+
 // fallback everywhere: the coder runs on a large model and must fall back to another
 // large model, whereas a review can make do with a small one. And the orchestrator has
 // its own fallback — it is the one that receives every alert; if it falls the project
@@ -1774,12 +1783,13 @@ if (!cols.includes('turn_opened_event')) db.exec(`ALTER TABLE missions ADD COLUM
 if (!cols.includes('asked_by')) db.exec(`ALTER TABLE missions ADD COLUMN asked_by TEXT`);
 // Where `title` came from (TODO #358): `manual` (the user renamed it), `preset`
 // (the launcher named it at spawn), `native` (read from the CLI's own session)
-// or `generated` (a one-shot at the end of the first turn). NULL = no title.
+// or `generated` (a one-shot as the first turn starts). NULL = no title.
 // The rank decides who may overwrite whom: manual and preset are never touched
 // by native or generated. A title that predates the column was typed by the
 // user — the only way one could exist — so it is marked `manual`.
 // `title_generation` is the per-mission idempotence marker of the one-shot
-// (same pattern as `tasks.return_notified`): 0 = never attempted, 1 = claimed.
+// (same pattern as `tasks.return_notified`): 0 = to do (never attempted, or
+// given back once by a failed call), 1 = claimed.
 // Claimed BEFORE the asynchronous generation starts, so a replayed turn or a
 // second `turn_complete` never pays a second one-shot. Every mission that
 // predates the column is marked claimed at once: the one-shot belongs to the
@@ -3783,7 +3793,7 @@ export type MissionRow = {
   title: string | null;
   /** Where `title` came from (`mission-titles.ts`): manual > preset > native > generated. NULL = no title. */
   title_source: MissionTitleSource | null;
-  /** 1 once the one-shot title generation has been claimed for this mission (never twice). */
+  /** 1 while the one-shot title generation is claimed: for good, unless a failed call gives it back. */
   title_generation: number;
   /** Work return already delivered to the pilot for the current turn. */
   return_notified: number;
@@ -6460,17 +6470,18 @@ function resolveNotificationOwner(n: {
 }
 
 /** Ids a mission's source meta names as its lineage, before the row's columns are set. */
-function lineageOfSourceMeta(sourceMeta: string | null): { parent: string | null; task: string | null } {
-  if (!sourceMeta) return { parent: null, task: null };
+export function lineageOfSourceMeta(sourceMeta: string | null): { parent: string | null; task: string | null; routine: string | null } {
+  if (!sourceMeta) return { parent: null, task: null, routine: null };
   try {
     const meta = JSON.parse(sourceMeta) as Record<string, unknown> | null;
-    if (meta === null || typeof meta !== 'object') return { parent: null, task: null };
+    if (meta === null || typeof meta !== 'object') return { parent: null, task: null, routine: null };
     return {
       parent: typeof meta.parent_mission_id === 'string' ? meta.parent_mission_id : null,
       task: typeof meta.task_id === 'string' ? meta.task_id : null,
+      routine: typeof meta.routine_id === 'string' ? meta.routine_id : null,
     };
   } catch {
-    return { parent: null, task: null };
+    return { parent: null, task: null, routine: null };
   }
 }
 
@@ -6591,6 +6602,13 @@ const getBackendGroupCooldownStmt = db.prepare(`SELECT * FROM backend_group_cool
 const listBackendGroupCooldownsStmt = db.prepare(`SELECT * FROM backend_group_cooldowns ORDER BY until DESC`);
 const clearBackendGroupCooldownStmt = db.prepare(`DELETE FROM backend_group_cooldowns WHERE backend = ? AND quota_group = ?`);
 const clearBackendGroupCooldownsStmt = db.prepare(`DELETE FROM backend_group_cooldowns WHERE backend = ?`);
+const setBackendQuotaGroupsStmt = db.prepare(
+  `INSERT INTO backend_quota_groups (backend, model_groups, noted_at) VALUES (?, ?, ?)
+   ON CONFLICT(backend) DO UPDATE SET model_groups = excluded.model_groups, noted_at = excluded.noted_at`,
+);
+const getBackendQuotaGroupsStmt = db.prepare(`SELECT model_groups FROM backend_quota_groups WHERE backend = ?`);
+const clearBackendQuotaGroupsStmt = db.prepare(`DELETE FROM backend_quota_groups WHERE backend = ?`);
+const clearAllBackendQuotaGroupsStmt = db.prepare(`DELETE FROM backend_quota_groups`);
 
 /** Scope of a fallback rule within a series. `'*'` applies to every task type not
  *  named explicitly; `'orchestrator'` targets the pilot mission and NEVER inherits
@@ -8920,6 +8938,19 @@ export const dbApi = {
   clearBackendGroupCooldowns(backend: string): void {
     clearBackendGroupCooldownsStmt.run(backend);
   },
+  /** The model → quota group pairs of a backend's last usage reading (`backends/quota-groups.ts`). */
+  setBackendQuotaGroups(backend: string, modelGroups: [model: string, group: string][]): void {
+    setBackendQuotaGroupsStmt.run(backend, JSON.stringify(modelGroups), Date.now());
+  },
+  getBackendQuotaGroups(backend: string): [model: string, group: string][] {
+    const row = getBackendQuotaGroupsStmt.get(backend) as { model_groups: string } | undefined;
+    return row ? JSON.parse(row.model_groups) as [string, string][] : [];
+  },
+  /** Without a backend, every mapping goes. */
+  clearBackendQuotaGroups(backend?: string): void {
+    if (backend === undefined) clearAllBackendQuotaGroupsStmt.run();
+    else clearBackendQuotaGroupsStmt.run(backend);
+  },
 
   // ── missions ───────────────────────────────────────────────────────────────
   /** `traceId`: causal root imposed by the caller (workflow run, TIMON_TRACE_ID).
@@ -9940,6 +9971,13 @@ export const dbApi = {
     );
     db.transaction(() => { for (const name of agentNames) stmt.run(name, at); })();
   },
+  /** The agents that ran a task of this project, whatever project they belong to. */
+  agentsWithTaskMissions(project: string): string[] {
+    const rows = db.prepare(
+      `SELECT DISTINCT m.agent_name FROM tasks t JOIN missions m ON m.task_id = t.id WHERE t.project = ?`,
+    ).all(project) as { agent_name: string }[];
+    return rows.map((r) => r.agent_name);
+  },
   agentSessionFence(agentName: string): number | null {
     const row = db.prepare(`SELECT fenced_at FROM agent_session_fences WHERE agent_name = ?`).get(agentName) as
       { fenced_at: number } | undefined;
@@ -9984,7 +10022,7 @@ export const dbApi = {
    * automatic source ever overwrites. Null or blank clears BOTH the title and
    * its source — the list falls back to the first message — but does NOT re-arm
    * the one-shot: `title_generation` stays as it was, because the generation
-   * belongs to the first turn, which is over by the time anyone clears a title.
+   * names a conversation as it opens, never one whose title was just cleared.
    * The change is announced on the bus with who made it; a no-op write (same
    * title, same source) is announced too — the caller wanted it said.
    */
@@ -10024,15 +10062,25 @@ export const dbApi = {
     return changed > 0;
   },
   /**
-   * Claims the one-shot generation of a mission's title: true exactly once per
-   * mission, and only while it has no title at all. The claim is the
-   * idempotence marker; it is taken before the one-shot runs, so a failed
-   * generation is not retried either (a title is a nicety, a second quota hit
-   * is not).
+   * Claims the one-shot generation of a mission's title: true once until it is
+   * released, and only while the mission has no title at all. The claim is the
+   * idempotence marker; it is taken before the one-shot runs, so two events
+   * never pay for the same title.
    */
   claimMissionTitleGeneration(id: string): boolean {
     return db.prepare(
       `UPDATE missions SET title_generation = 1 WHERE id = ? AND title_generation = 0 AND title IS NULL`,
+    ).run(id).changes > 0;
+  },
+  /**
+   * Gives back the claim of a generation that FAILED, so it can be tried again;
+   * the caller bounds how often (`mission-titles.ts`). Refused once the mission
+   * has a title: a rename made during the call is not reopened.
+   */
+  releaseMissionTitleGeneration(id: string): boolean {
+    return db.prepare(
+      `UPDATE missions SET title_generation = 0
+        WHERE id = ? AND title_generation = 1 AND title IS NULL AND title_source IS NULL`,
     ).run(id).changes > 0;
   },
   setMissionSummary(id: string, summary: string, throughEventId: number): void {

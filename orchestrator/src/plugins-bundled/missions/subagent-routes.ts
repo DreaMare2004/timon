@@ -40,11 +40,11 @@ export function authorizeSubagent(req: Request) {
     // `missionId` sends the run's lifecycle to this mission's thread; the operator branch has none and writes nothing.
     if (missionCanRun(missionId, ownerId, auth.pluginOwner)) return {
       key: JSON.stringify([ownerId, missionId]), ownerId, missionId, stillAllowed,
-      seriesFallback(backend: string) {
+      seriesFallback(backend: string, fromModel: string) {
         const task = dbApi.getTaskByMission(missionId);
         const fallback = fallbackFor(backend, {
           seriesId: dbApi.seriesIdForMission(missionId) ?? missionId,
-          scope: task?.type ?? 'orchestrator', planGroup: task?.plan_group, declaredOnly: true,
+          scope: task?.type ?? 'orchestrator', planGroup: task?.plan_group, fromModel, declaredOnly: true,
         });
         return fallback?.model ? { backend: fallback.backend, model: fallback.model } : null;
       },

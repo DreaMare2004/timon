@@ -350,7 +350,7 @@ export function registerRoutes(app: Router): void {
 
   /**
    * Settings › System: does the service keep running once the user logs out?
-   * The onboarding asked it; this changes the answer (`changeServiceSessionMode`).
+   * The onboarding does not ask: this is where it is chosen (`changeServiceSessionMode`).
    * Same gates as the install above: a signed-in superadmin, never the daemon
    * token, since turning lingering on lets agents run with nobody at the screen.
    */

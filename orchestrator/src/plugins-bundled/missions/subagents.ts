@@ -109,7 +109,7 @@ function responseFormat({ format, output_schema }: z.infer<typeof request>): For
 
 type Target = { backend: string; model: string };
 /** `missionId`: the launching mission, whose thread receives the run's lifecycle; absent for the local CLI. */
-type Caller = { key: string; ownerId: string | null; missionId?: string; stillAllowed(): boolean; seriesFallback?(backend: string): Target | null };
+type Caller = { key: string; ownerId: string | null; missionId?: string; stillAllowed(): boolean; seriesFallback?(backend: string, fromModel: string): Target | null };
 type Job = { backend: string; start(): void };
 type Reply = { kind: 'untrusted_data'; backend: string; model: string; data: unknown; usage: PromptResult['usage']; duration_ms: number };
 type Call = { hash: string; controller: AbortController; promise: Promise<Reply>; waiters: number; finishedAt: number | null };
@@ -220,7 +220,7 @@ export function createSubagentRunner({
         catch (error) {
           if (!(error instanceof SubagentError) || error.code !== 'subagent_quota'
               || input.fallback !== 'series' || input.images?.length || !caller.stillAllowed()) throw error;
-          const fallback = caller.seriesFallback?.(backend);
+          const fallback = caller.seriesFallback?.(backend, input.model);
           if (!fallback) throw error;
           let resolved: string;
           try { resolved = resolveBackend(fallback.backend, fallback.model, caller.ownerId); }

@@ -832,6 +832,8 @@ function errorLabel(error) {
 const SIX_DAYS_MS = 6 * 24 * 60 * 60 * 1000
 
 function resetLabel(iso, windowName) {
+  // A provider may state no reset time: `new Date(null)` would read as 1970.
+  if (!iso) return t('resetUnknown')
   const date = new Date(iso)
   if (!Number.isFinite(date.getTime())) return t('resetUnknown')
   const useCalendarDate = windowName === 'monthly' || date.getTime() - Date.now() > SIX_DAYS_MS

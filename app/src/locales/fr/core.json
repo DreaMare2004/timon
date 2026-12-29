@@ -1590,7 +1590,9 @@
       "taskBlocked": "Tâche bloquée",
       "taskReturn": "Suivi de tâche",
       "missionReturn": "Retour de mission",
-      "agentMessage": "Message d'agent"
+      "agentNote": "Note pour l'agent",
+      "agentMessage": "Message d'agent",
+      "welcomeRetry": "Nouvel essai après la limite d’utilisation"
     },
     "returnCard": {
       "details": "Détails",
@@ -1626,11 +1628,11 @@
     "attachmentsUnsupported": "{backend} n’accepte pas de fichiers joints (images seulement). Retirez-les, ou passez sur un backend local.",
     "dropToAttach": "Déposez pour joindre",
     "slashPopupHelp": "Skills & commandes · ↑↓ naviguer · ⏎/⇥ insérer · échap fermer",
-    "imagesLostOnSwitch": "Les images jointes n'ont pas suivi la bascule — renvoie-les si besoin.",
-    "backendSwitched": "{from} n'a plus de quota — conversation reprise sur {backend}, ton message est parti dessus.{lost}",
+    "imagesLostOnSwitch": "Les images jointes n'ont pas suivi la bascule — renvoyez-les si besoin.",
+    "backendSwitched": "{from} n'a plus de quota — conversation reprise sur {backend}, votre message est parti dessus.{lost}",
     "theBackend": "le backend",
     "reopensAt": "réouverture vers {time}",
-    "quotaExhausted": "{backend} n'a plus de quota{when}. Ton message part dès la reprise.",
+    "quotaExhausted": "{backend} n'a plus de quota{when}. Votre message part dès la reprise.",
     "untitled": "(sans titre)",
     "copyFailed": "Copie impossible (presse-papier refusé par le navigateur)",
     "copied": "Copié",
@@ -1654,13 +1656,13 @@
     "turnCutByRestart": "tour interrompu : Timon a redémarré",
     "conversationResumable": "la conversation reste reprenable — le prochain message repart avec le contexte",
     "hardStop": "ARRÊT DÉFINITIF : ce backend ne sait pas reprendre sa session, le prochain message repartira de zéro",
-    "spawnFailedMissing": "Le CLI {backend} n'a pas pu démarrer : la commande `{binary}` est introuvable sur cette machine. Installe-la, ou indique son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
-    "spawnFailedNotExecutable": "Le CLI {backend} n'a pas pu démarrer : `{binary}` existe mais n'est pas exécutable. Corrige ses permissions, ou indique une autre copie à Timon avec `host.binaries.{binary}` dans la configuration.",
-    "spawnFailedUnknown": "Le CLI {backend} n'a pas pu démarrer : impossible de lancer `{binary}`. Vérifie qu'il est installé, ou indique son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
-    "spawnFailedCwdMissing": "La mission n'a pas pu démarrer : son dossier de travail {cwd} n'existe pas sur cette machine. Restaure le dossier, ou change le dossier de l'agent ou de son projet.",
-    "spawnFailedTaskWorktreeGone": "La mission n'a pas pu démarrer : sa tâche est terminée et Timon a nettoyé sa copie de travail {cwd}. Envoie un nouveau travail à l'orchestrateur, ou ouvre une nouvelle tâche ; Timon ne la recréera pas.",
-    "spawnFailedCwdDenied": "La mission n'a pas pu démarrer : Timon n'a pas le droit d'ouvrir son dossier de travail {cwd}. Donne à Timon l'accès à ce dossier, ou change le dossier de l'agent ou de son projet.",
-    "spawnFailedCwdNotDirectory": "La mission n'a pas pu démarrer : son dossier de travail {cwd} est un fichier, pas un dossier. Change le dossier de l'agent ou de son projet.",
+    "spawnFailedMissing": "Le CLI {backend} n'a pas pu démarrer : la commande `{binary}` est introuvable sur cette machine. Installez-la, ou indiquez son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
+    "spawnFailedNotExecutable": "Le CLI {backend} n'a pas pu démarrer : `{binary}` existe mais n'est pas exécutable. Corrigez ses permissions, ou indiquez une autre copie à Timon avec `host.binaries.{binary}` dans la configuration.",
+    "spawnFailedUnknown": "Le CLI {backend} n'a pas pu démarrer : impossible de lancer `{binary}`. Vérifiez qu'il est installé, ou indiquez son chemin à Timon avec `host.binaries.{binary}` dans la configuration.",
+    "spawnFailedCwdMissing": "La mission n'a pas pu démarrer : son dossier de travail {cwd} n'existe pas sur cette machine. Restaurez le dossier, ou changez le dossier de l'agent ou de son projet.",
+    "spawnFailedTaskWorktreeGone": "La mission n'a pas pu démarrer : sa tâche est terminée et Timon a nettoyé sa copie de travail {cwd}. Envoyez un nouveau travail à l'orchestrateur, ou ouvrez une nouvelle tâche ; Timon ne la recréera pas.",
+    "spawnFailedCwdDenied": "La mission n'a pas pu démarrer : Timon n'a pas le droit d'ouvrir son dossier de travail {cwd}. Donnez à Timon l'accès à ce dossier, ou changez le dossier de l'agent ou de son projet.",
+    "spawnFailedCwdNotDirectory": "La mission n'a pas pu démarrer : son dossier de travail {cwd} est un fichier, pas un dossier. Changez le dossier de l'agent ou de son projet.",
     "fenceRefusedTimonHome": "{stage, select, launch {Mission non lancée : la} other {La}} clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}, dont sa CLI {backend} a besoin. C’est un défaut de Timon, pas de votre configuration : signalez-le. Contournement : passez l’isolation des missions sur Désactivé dans {settingsPath}, puis relancez la mission.",
     "fenceRefusedTimonHomeKept": "La clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}. C’est voulu : la clôture tient toujours les fichiers de Timon (sa configuration, ses secrets et ses jetons) hors de portée des missions ; rien n’est à changer.",
     "fenceRefusedGrantable": "{stage, select, launch {Mission non lancée : la} other {La}} clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}, dont sa CLI {backend} a besoin. Pour l’autoriser, ajoutez le dossier aux exceptions en écriture de cet agent dans {settingsPath} ; cela vaut dès la mission suivante.",
@@ -1669,7 +1671,7 @@
     "fenceRefusedProtectedUnguarded": "{stage, select, launch {Mission non lancée : la} other {La}} clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne laisse pas cette mission {access, select, write {écrire dans} other {lire}} {path}, dont sa CLI {backend} a besoin. Même en accès complet, la clôture tient ce dossier hors de portée des missions (un autre home de Timon, ou un chemin listé dans host.isolation.deny) ; voir {settingsPath}.",
     "fenceSuspectedUnguarded": "La CLI {backend} s’est arrêtée sur « {said} » sans nommer de chemin. Cette mission tourne en accès complet : la clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}) ne tient hors de sa portée que les fichiers de Timon, ce qui n’est la cause que si la commande y a touché. Passer l’isolation des missions sur Désactivé dans {settingsPath} lève aussi cette protection.",
     "fenceSuspected": "La CLI {backend} s’est arrêtée sur « {said} » sans nommer de chemin. Cette mission tourne dans la clôture des missions ({mechanism, select, seatbelt {le bac à sable de macOS} other {Landlock}}), qui l’a peut-être refusé : ajoutez le dossier dont l’agent a besoin à ses dossiers supplémentaires, sur la page de l’agent, ou voyez l’isolation des missions dans {settingsPath}.",
-    "backendFailed": "Le backend {backend} s'est arrêté sans répondre (code de sortie {code}). Vérifie qu'il est connecté et autorisé à tourner sur cette machine.",
+    "backendFailed": "Le backend {backend} s'est arrêté sans répondre (code de sortie {code}). Vérifiez qu'il est connecté et autorisé à tourner sur cette machine.",
     "backendFailedDetail": "Ses derniers mots : {detail}",
     "backendFailedMission": "Mission {missionId}",
     "backendFailedSession": "Mission {missionId} · session {sessionId}",
@@ -1679,7 +1681,7 @@
     "noPriorContext": "aucun contexte antérieur à transmettre",
     "contextTailOnly": "résumé impossible — seule la FIN du transcript a traversé{reason}",
     "backendNotice": "backend {from}{target} — {ctx}",
-    "backendSwitchFailed": "Le passage de {from} à {target} a échoué : {reason}. La conversation reste sur {from}, tu peux réessayer.",
+    "backendSwitchFailed": "Le passage de {from} à {target} a échoué : {reason}. La conversation reste sur {from}, vous pouvez réessayer.",
     "modelNotApplied": "{backend} n'a pas pris le modèle {model} : {reason}. Cette mission tourne sur {active}.",
     "modelNotAppliedDefault": "{backend} n'a pas pris le modèle {model} : {reason}. Cette mission tourne sur le modèle par défaut de l'agent.",
     "effortNotApplied": "{backend} n'a pas pris le niveau de réflexion {effort} : {reason}. Le niveau par défaut du modèle s'applique.",
@@ -1732,7 +1734,7 @@
     "interruptTurn": "Interrompre le tour",
     "agentHasOneQuestion": "L'agent a une question :",
     "agentHasQuestions": "L'agent a quelques questions :",
-    "yourAnswer": "Ta réponse…",
+    "yourAnswer": "Votre réponse…",
     "askActorAgent": "Agent",
     "askActorUser": "Vous",
     "askTab": "Question {n}",
@@ -1741,13 +1743,13 @@
     "permExpiresIn": "Expire dans {time}",
     "permExpiring": "Expiration…",
     "permExpiresHint": "Mission autonome : sans réponse d'ici là, l'agent continue sans elle.",
-    "askFreeTextLabel": "Tes propres mots",
-    "askFreeTextPlaceholder": "Ajoute une remarque, ou réponds avec tes propres mots…",
+    "askFreeTextLabel": "Vos propres mots",
+    "askFreeTextPlaceholder": "Ajoutez une remarque, ou répondez avec vos propres mots…",
     "askAnswered": "répondu",
     "askExpired": "expiré",
     "askCancelled": "annulé",
     "formNotDisplayable": "Formulaire non affichable — payload absent",
-    "formNotDisplayableBody": "{agentName} attend une réponse à un formulaire dont les questions ne sont pas parvenues jusqu'à cette carte. Rien ne t'est demandé tant qu'elles ne sont pas là.",
+    "formNotDisplayableBody": "{agentName} attend une réponse à un formulaire dont les questions ne sont pas parvenues jusqu'à cette carte. Rien ne vous est demandé tant qu'elles ne sont pas là.",
     "recovering": "Récupération…",
     "retryLoad": "Réessayer de charger",
     "reAskAgent": "Redemander à l'agent",
@@ -1901,7 +1903,7 @@
       "titleFallback": "Repli automatique",
       "fallbackExplained": "Le backend précédent n'avait plus de quota — la conversation a continué sur celui-ci, contexte conservé.",
       "fallbackRepointed": "Le backend précédent n'avait plus de quota — la conversation s'est arrêtée et continuera sur celui-ci.",
-      "contextPending": "Arrêtée, pas relancée : la conversation enregistrée passe à ce backend avec ton prochain message ici",
+      "contextPending": "Arrêtée, pas relancée : la conversation enregistrée passe à ce backend avec votre prochain message ici",
       "defaultModel": "modèle par défaut",
       "effectApplied": "Actif immédiatement",
       "effectQueued": "Appliqué à la fin du tour en cours",
@@ -2224,6 +2226,7 @@
     "permissionsSelfBadge": "Gère ses permissions lui-même",
     "permissionsSelfBadgeHint": "Cet agent décide seul de ses tool uses : c'est le bac à sable de sa propre configuration qui s'applique, et TIMON n'affiche aucune carte Allow/Deny pour lui.",
     "permissionModeLabel": "Mode de permission",
+    "permissionHintFree": "Avec un modèle gratuit d’OpenCode, Timon demande votre accord avant chaque commande. Le mode sans garde-fous les autorise sans confirmation.",
     "permissionModeIgnored": "Ce mode est ignoré : le backend applique sa propre configuration de permissions. Pour opencode, modifiez la clé permission de son fichier opencode.json.",
     "permissionModeRunsAsPlan": "Ce backend ne sait pas exécuter {mode} : l'agent tourne en plan (lecture seule). Choisissez l'un des modes qu'il prend en charge.",
     "permissionModeRunsAsAcceptEdits": "Ce backend n'a pas de juge à lui : l'agent tourne en Accepter les modifs.",
@@ -2472,6 +2475,7 @@
       "addApart": "+ Une autre valeur pour un projet, un agent ou un plugin",
       "delete": "Supprimer ce secret",
       "close": "Fermer",
+      "expand": "Ouvrir en grand",
       "search": "Rechercher",
       "pick": "Choisissez un secret pour voir qui peut l’utiliser."
     },
@@ -3556,6 +3560,7 @@
       "ok": "Le point d'accès répond et accepte la clé.",
       "okModels": "Le point d'accès répond et accepte la clé — {count} modèles trouvés.",
       "keyRefused": "Le point d'accès répond, mais refuse la clé (HTTP {status}).",
+      "managementKey": "C'est une clé de gestion : elle ne sert qu'à gérer d'autres clés et ne peut pas faire tourner un modèle. Créez une clé d'API ordinaire et utilisez-la.",
       "unreachable": "Aucune réponse à cette adresse.",
       "unexpected": "Le point d'accès répond HTTP {status} à la liste des modèles : la clé n'a pas pu être vérifiée.",
       "noListing": "L'endpoint répond mais n'énumère aucun modèle à cette adresse — saisissez-les vous-même ci-dessous."
@@ -3681,7 +3686,8 @@
     },
     "failure": {
       "expired": "La connexion a pris trop de temps et a été arrêtée. Recommence.",
-      "cancelled": "La connexion a été annulée.",
+      "cancelled": "Cette connexion a été arrêtée depuis une autre fenêtre ou un autre onglet de Timon. Recommence.",
+      "lost": "Timon n’a plus cette connexion : elle a été relancée ailleurs, ou Timon a redémarré. Recommence.",
       "code_rejected": "Le fournisseur a refusé ce code. Recommence et colle le code de la nouvelle page.",
       "duplicate": "Cet abonnement est déjà connecté sous un autre compte sur cette machine.",
       "mismatch": "Ce compte appartient à {identity} : connecte-toi avec cet abonnement, ou ajoute un autre compte.",
@@ -3710,7 +3716,7 @@
   },
   "missionTitles": {
     "title": "Titres des conversations",
-    "description": "Une conversation que vous ouvrez reçoit un titre court à la fin de sa première réponse, affiché dans les listes de missions. Choisissez le modèle qui l'écrit : Automatique prend le modèle le plus léger du backend de la conversation ; un backend servi à distance ne peut pas le faire.",
+    "description": "Une conversation que vous ouvrez reçoit un titre court dès le début de sa première réponse, affiché dans les listes de missions. Choisissez le modèle qui l'écrit : Automatique prend le modèle le plus léger du backend de la conversation ; un backend servi à distance ne peut pas le faire.",
     "quotaNote": "Chaque titre généré consomme le quota ou les crédits du backend choisi, et le premier message de la conversation est envoyé à ce backend.",
     "model": "Modèle des titres",
     "mode": "Réglage du modèle des titres",
@@ -3819,6 +3825,10 @@
       "skip": "Passer cette étape",
       "restart": "Relancer la conversation",
       "skipFailed": "Impossible de passer cette étape. Réessayez dans un instant.",
+      "limit": {
+        "reached": "{name} a atteint sa limite d’utilisation.",
+        "reachedUntil": "{name} a atteint sa limite d’utilisation (de nouveau disponible : {time})."
+      },
       "tool_error": {
         "title": "Votre assistant ne peut pas utiliser Timon",
         "body": "Ses requêtes sont refusées : il ne peut pas finir de se configurer. Passez cette étape, vous pourrez lui donner un nom et un caractère plus tard, depuis sa page."
@@ -3845,7 +3855,44 @@
     "voiceStop": "Arrêter la dictée",
     "send": "Envoyer",
     "toTour": "On fait le tour de Timon…",
-    "starting": "Réveil de votre assistant…",
+    "answerKept": "Votre réponse est gardée. Elle partira dès qu’une IA sera prête.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Bonjour {name} !",
+      "helloPlain": "Bonjour !",
+      "assist": {
+        "question": "Par quoi commençons-nous ?",
+        "week": "Planifier ma semaine",
+        "list": "Trier une liste de tâches en vrac",
+        "meeting": "Préparer une réunion"
+      },
+      "code": {
+        "question": "Quel projet regardons-nous ?",
+        "demo": "Le projet de démonstration",
+        "demoHint": "Un tout petit projet pour me voir travailler",
+        "folder": "Un dossier de mon ordinateur",
+        "folderHint": "Vous me donnez son chemin",
+        "page": "Je n’ai pas encore de projet : créons une petite page web"
+      },
+      "watch": {
+        "question": "Quel sujet voulez-vous que je suive pour vous ?",
+        "ai": "L’intelligence artificielle au travail",
+        "news": "L’actualité de mon métier",
+        "competitors": "Mes concurrents"
+      },
+      "write": {
+        "question": "Qu’écrivons-nous ?",
+        "email": "Un e-mail délicat",
+        "post": "Un post LinkedIn",
+        "minutes": "Le compte rendu d’une réunion"
+      },
+      "custom": {
+        "question": "Que puis-je faire pour vous ?",
+        "email": "Écrire un e-mail",
+        "week": "Organiser ma semaine",
+        "show": "Montrez-moi ce que vous savez faire"
+      }
+    },
     "name": {
       "title": "Comment voulez-vous appeler votre assistant ?",
       "submit": "Faire sa connaissance",
@@ -3860,6 +3907,16 @@
       "title": "Votre assistant ne peut pas encore démarrer",
       "body": "Timon n'a pas pu joindre un modèle d'IA. Vérifiez que votre compte est connecté dans {settingsPath}, puis réessayez — ou passez cette étape et réglez-la plus tard.",
       "retry": "Réessayer"
+    },
+    "chooseAnother": "Choisir une autre IA",
+    "failed": {
+      "signed_out": "{name} n’a pas répondu : aucun compte n’y est connecté.",
+      "limit": "{name} n’a pas répondu : sa limite d’utilisation est atteinte pour le moment.",
+      "model": "{name} n’a pas répondu : il ne propose pas le modèle choisi pour votre assistant.",
+      "unreachable": "{name} n’a pas répondu : son service ne répond pas pour le moment.",
+      "missing": "{name} n’a pas répondu : il est introuvable sur cet ordinateur.",
+      "freeRules": "OpenCode 2.x ne charge pas les règles que Timon impose aux modèles gratuits. Rien n’a été envoyé. Choisissez une autre IA ou utilisez OpenCode 1.x avec Timon.",
+      "unknown": "{name} n’a pas répondu, et Timon n’a pas pu savoir pourquoi."
     },
     "avatar": {
       "title": "Voulez-vous me donner une photo ?",
@@ -3936,6 +3993,25 @@
     "overlap": "exécutions simultanées autorisées",
     "noAlert": "pas d'alerte en cas d'échec",
     "warning": "Ce programme s'exécutera sur cet ordinateur avec vos droits, sans redemander. N'approuvez que ce que vous lanceriez vous-même dans un terminal."
+  },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Activer cette routine ?",
+    "agent": "Confiée à {agent}",
+    "inZone": "{when} (heure de {zone})",
+    "project": "Projet : {project}",
+    "taskType": "Type de tâche : {type}",
+    "tools": "Outils ajoutés : {names}",
+    "skills": "Skills ajoutés : {names}",
+    "mcpServers": "Serveurs MCP ajoutés : {names}",
+    "strictAgent": "Seulement avec cet agent",
+    "turnOn": "Activer",
+    "notNow": "Pas maintenant",
+    "applied": "Routine activée",
+    "stateApplied": "Activée",
+    "stale": "Cette carte n’est plus à jour : la routine a changé ou a été supprimée. Redemandez-la, ou activez-la depuis la page Triggers.",
+    "policyRefused": "Cet agent ne peut pas exécuter la routine avec les réglages actuels. Vérifiez son rôle et les autorisations de délégation.",
+    "forbidden": "Votre compte ne peut pas activer une routine (permission manquante : {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Appliquée aussi à la même page pour : {names}.",
@@ -4858,6 +4934,15 @@
     "savedProject": "Dossiers enregistrés : ils s'appliquent aux prochaines missions du projet"
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Pour qui utilisez-vous Timon ?",
+      "optional": "Facultatif",
+      "loadFailed": "Impossible de lire votre réponse",
+      "solo": "Pour moi",
+      "team": "Pour mon équipe ou mon entreprise",
+      "agency": "Pour mon agence / mes clients",
+      "failed": "Votre réponse n’a pas pu être enregistrée. Réessayez."
+    },
     "label": "Partenaires",
     "title": "Programme partenaires",
     "status": {

@@ -1,5 +1,6 @@
 {
   "chatSurface": {
+    "activeState": { "failed": "실패" },
     "permission": "권한",
     "permissionToUse": "에이전트가 {tool} 사용 권한을 요청합니다",
     "waitingCard": {

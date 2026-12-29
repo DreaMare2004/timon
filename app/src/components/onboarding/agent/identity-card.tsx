@@ -1,132 +1,74 @@
 'use client';
 
-/**
- * The left of the agent step, the same in every view: the agent's mascot,
- * alive, "Random" and "Customise" under it, its name with a draw button,
- * its role and model, and what it will do. The mascot goes through the
- * `agent.mascot` slot (`AgentMascotHost`): a plugin that replaces the mascot
- * replaces it here too.
- */
-import type { ReactElement, ReactNode } from 'react';
-import { Dices, Paintbrush, Shuffle } from 'lucide-react';
-import { BrandMark } from '@/components/brand-mark';
+import type { ReactElement } from 'react';
+import { Shuffle } from 'lucide-react';
 import { AgentMascotHost } from '@/components/mascot/agent-mascot';
-import type { AgentLook } from '@/components/mascot/agent-look';
+import { furLabelKey, shapeLabelKey, SHAPES, type AgentLook } from '@/components/mascot/agent-look';
 import { furOf } from '@/components/mascot/mascot-geometry';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { ModelOption } from '../agent-draft';
+import { COLORS } from '../agent-draft';
 
-/**
- * Long enough for a name, short enough for the card. `maxLength` counts UTF-16
- * units, and one unit is at most 3 bytes of UTF-8: 24 of them stay within the
- * 80 bytes an agent name may hold (`AGENT_NAME_MAX_BYTES`) in any script, so
- * what the field takes is never cut when it becomes the agent's name.
- */
+// One UTF-16 unit takes at most three UTF-8 bytes, within the daemon's 80-byte limit.
 export const AGENT_NAME_MAX = 24;
 
-export type IdentityCardProps = {
+type IdentityCardProps = {
   look: AgentLook;
   name: string;
   onName: (name: string) => void;
-  onRollName: () => void;
-  onRandomLook: () => void;
-  onCustomise: () => void;
-  styling: boolean;
-  role: { label: string; empty?: boolean };
-  model: ModelOption | null;
-  summary: ReactNode;
-  /** Bumped to make the mascot jump (a new look, a new name, the creation). */
+  onSurprise: () => void;
+  onLook: (choice: Pick<AgentLook, 'shape'> | Pick<AgentLook, 'color'>) => void;
   jump: number;
-  disabled?: boolean;
+  disabled: boolean;
 };
 
-export function IdentityCard(props: IdentityCardProps): ReactElement {
-  const { look, name, role, model, jump, disabled } = props;
+export function IdentityCard({ look, name, onName, onSurprise, onLook, jump, disabled }: IdentityCardProps): ReactElement {
   return (
-    <aside
-      data-identity-card
-      className="relative overflow-hidden rounded-[26px] bg-card px-5 pb-5 pt-[22px] text-center shadow-elev-3 ring-1 ring-border md:sticky md:top-2"
-    >
+    <div className="flex w-full max-w-sm flex-col items-center gap-3">
       <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-60 opacity-50 transition-[background] duration-500"
-        style={{ background: `radial-gradient(260px 200px at 50% 26%, ${furOf(look.color)}, transparent 70%)` }}
-      />
-      <div className="relative grid h-[130px] place-items-center">
+        className="grid h-[200px] w-full place-items-center"
+        style={{ background: `radial-gradient(closest-side, ${furOf(look.color)}33, transparent)` }}
+      >
         <span key={jump} className={cn('inline-grid', jump > 0 && 'timon-mascot-jump')}>
-          <AgentMascotHost look={look} size={124} live label={name.trim() || null} />
+          <AgentMascotHost look={look} size={176} live fit label={name.trim() || null} />
         </span>
       </div>
-      <div className="relative mb-1 mt-1.5 flex justify-center gap-2">
-        <button
-          type="button"
-          data-random-look
-          disabled={disabled}
-          onClick={props.onRandomLook}
-          className="inline-flex h-[34px] items-center gap-[7px] rounded-full bg-foreground/10 pl-3 pr-3.5 text-[13px] font-semibold ring-1 ring-foreground/10 backdrop-blur transition-[background-color,transform] hover:-translate-y-px hover:bg-foreground/15 active:scale-95"
-        >
-          <Shuffle className="size-4" aria-hidden />
-          {t('onboarding.agent.random')}
-        </button>
-        <button
-          type="button"
-          data-customise
-          aria-expanded={props.styling}
-          aria-controls="agent-look-styler"
-          disabled={disabled}
-          onClick={props.onCustomise}
-          className="inline-flex h-[34px] items-center gap-[7px] rounded-full bg-foreground pl-3 pr-3.5 text-[13px] font-semibold text-background transition-[background-color,transform] hover:-translate-y-px active:scale-95"
-        >
-          <Paintbrush className="size-4" aria-hidden />
-          {t('onboarding.agent.customise')}
-        </button>
-      </div>
-      <label className="relative mb-2 mt-3.5 block text-left">
-        <span className="mb-1.5 ml-0.5 block text-[11.5px] font-semibold text-muted-foreground">{t('onboarding.agent.nameLabel')}</span>
-        <span className="relative block">
-          <input
-            data-agent-name
-            value={name}
-            maxLength={AGENT_NAME_MAX}
-            disabled={disabled}
-            placeholder={t('onboarding.agent.namePlaceholder')}
-            onChange={(e) => props.onName(e.target.value)}
-            className="h-12 w-full rounded-[13px] bg-field px-11 text-center text-xl font-bold tracking-[-0.01em] outline-none ring-1 ring-inset ring-border transition-shadow placeholder:font-semibold placeholder:text-muted-foreground hover:bg-accent [.light_&]:hover:bg-field focus:ring-[1.5px] focus:ring-foreground/55"
-          />
-          <button
-            type="button"
-            data-roll-name
-            disabled={disabled}
-            onClick={props.onRollName}
-            title={t('onboarding.agent.nameRoll')}
-            aria-label={t('onboarding.agent.nameRoll')}
-            className="absolute right-1.5 top-1/2 grid size-[34px] -translate-y-1/2 place-items-center rounded-[9px] text-muted-foreground hover:bg-card hover:text-foreground"
-          >
-            <Dices className="size-[18px]" aria-hidden />
+      <input
+        data-agent-name
+        aria-label={t('onboarding.agent.nameLabel')}
+        value={name}
+        maxLength={AGENT_NAME_MAX}
+        disabled={disabled}
+        placeholder={t('onboarding.agent.namePlaceholder')}
+        onChange={(e) => onName(e.target.value)}
+        className="h-12 w-full rounded-2xl bg-card px-3 text-center text-xl font-bold text-foreground shadow-sm ring-1 ring-border placeholder:text-muted-foreground focus-visible:outline-primary"
+      />
+      <button type="button" data-surprise disabled={disabled} onClick={onSurprise}
+        className="inline-flex min-h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground">
+        <Shuffle className="size-4" aria-hidden />
+        {t('onboarding.agent.style.random')}
+      </button>
+      <div role="group" aria-label={t('onboarding.agent.style.skull')} className="grid w-full grid-cols-7 gap-1 sm:gap-2">
+        {SHAPES.map((shape) => (
+          <button key={shape} type="button" disabled={disabled} data-shape={shape}
+            aria-label={t(shapeLabelKey(shape))} aria-pressed={look.shape === shape}
+            onClick={() => onLook({ shape })}
+            className="grid aspect-square place-items-center rounded-xl bg-card hover:bg-muted aria-pressed:ring-2 aria-pressed:ring-primary">
+            <AgentMascotHost look={{ ...look, shape, acc: 'none' }} size={32} shadow={false} fit />
           </button>
-        </span>
-      </label>
-      <div className="relative mb-3 flex flex-wrap items-center justify-center gap-2 text-[12.5px] text-muted-foreground" data-role-row>
-        <span
-          data-role-pill
-          className={cn(
-            'inline-flex h-[26px] items-center rounded-full px-[11px] text-[12.5px]',
-            role.empty ? 'font-medium text-muted-foreground ring-1 ring-inset ring-border' : 'bg-foreground/10 font-semibold text-foreground',
-          )}
-        >
-          {role.label}
-        </span>
-        {model && (
-          <span className="inline-flex items-center gap-1.5" data-model={`${model.backend}/${model.model}`}>
-            <BrandMark brand={model.brand} icon={model.icon} slug={model.model} className="size-[15px]" />
-            {model.label}
-          </span>
-        )}
+        ))}
       </div>
-      <div className="relative flex min-h-[46px] flex-col gap-1.5 rounded-[15px] bg-background px-3.5 py-3 text-left" data-identity-summary>
-        {props.summary}
+      <div role="group" aria-label={t('onboarding.agent.style.fur')} className="grid w-full grid-cols-8">
+        {COLORS.map((color) => (
+          <button key={color} type="button" disabled={disabled} data-color={color}
+            aria-label={t(furLabelKey(color))} aria-pressed={look.color === color}
+            onClick={() => onLook({ color })}
+            className="group grid h-10 place-items-center rounded-full">
+            <span className="size-6 rounded-full transition-transform group-hover:scale-110 group-aria-pressed:ring-2 group-aria-pressed:ring-foreground group-aria-pressed:ring-offset-2 group-aria-pressed:ring-offset-background sm:size-8"
+              style={{ backgroundColor: color }} />
+          </button>
+        ))}
       </div>
-    </aside>
+    </div>
   );
 }

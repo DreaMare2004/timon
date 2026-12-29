@@ -12,10 +12,12 @@
  */
 import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
+import { fetchMe } from '@/lib/auth';
 import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { stepNeedsService } from '@/lib/setup-plan';
 import { stepHref, type OnboardingStepId } from './onboarding-flow';
+import { useOnboarding } from './onboarding-context';
 import { preparation, usePreparation } from './preparation';
 import { PreparationFailureHelp, REPAIR_HREF } from './preparation-card';
 
@@ -33,11 +35,23 @@ function Waiting({ title, body }: { title: string; body?: string }): ReactElemen
 
 function GuardedStep({ step, children }: { step: OnboardingStepId; children: ReactNode }): ReactElement {
   const view = usePreparation();
+  const { goTo } = useOnboarding();
 
   // A reload straight onto `?step=agent` starts the preparation here: the card is hidden on this step.
   useEffect(() => {
     void preparation().start().then(() => preparation().nudge());
   }, []);
+
+  // The service also answers 401 before the first account exists. Only an
+  // existing account without a session needs to sign back in.
+  useEffect(() => {
+    if (view.phase !== 'account') return;
+    let active = true;
+    void fetchMe().then((me) => {
+      if (active && !me.user && !me.needsSetup) goTo('signin');
+    }, () => { /* The preparation card polls again while the service starts. */ });
+    return () => { active = false; };
+  }, [view, goTo]);
 
   useEffect(() => {
     if (view.gate === 'configure' && !view.configuring && view.configureError === null) {

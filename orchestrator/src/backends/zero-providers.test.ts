@@ -11,7 +11,7 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { db, dbApi } from '../db.js';
-import { noProviderForSetup } from '../setup.js';
+import { buildSetupConfig, noProviderForSetup, type SetupInput } from '../setup.js';
 import { activeProfiles, installedProfiles } from './registry.js';
 import { backendCatalog, backendNames, defaultBackendName, getBackend, tryDefaultBackendName } from './index.js';
 import { usableProviders } from './usable.js';
@@ -63,6 +63,13 @@ test('setup refuses to finish with nothing usable, and counts the pins it is abo
   let seen: Record<string, string> = {};
   noProviderForSetup({ binaries: { claude: ' /opt/claude ', codex: '', grok: null } }, (pins) => { seen = pins; return ['claude']; });
   assert.deepEqual(seen, { claude: '/opt/claude' });
+});
+
+test('setup finishes with nothing usable only when the person chose to go on without AI', () => {
+  assert.equal(noProviderForSetup({ withoutAi: true }, () => []), null);
+  assert.match(noProviderForSetup({ withoutAi: false }, () => []) ?? '', /No LLM provider/);
+  assert.match(noProviderForSetup({ withoutAi: 'yes' } as unknown as SetupInput, () => []) ?? '', /No LLM provider/);
+  assert.ok(!('withoutAi' in buildSetupConfig({ withoutAi: true })), 'an answer, not a setting');
 });
 
 test('the last-resort fallback names no provider by default', async () => {

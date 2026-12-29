@@ -7,6 +7,7 @@
 import { createTestAccount } from '../tests/helpers/accounts.js';
 import './test-home.js';
 import '../tests/helpers/paid-license.js';
+import { launchSettings } from '../tests/helpers/claude-settings.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -76,9 +77,11 @@ async function launch(source?: { channel: string; meta?: unknown }, mcpServersOv
   const host = getHost();
   const original = host.spawn;
   const child = fakeChild();
-  const seen = { args: [] as string[], env: {} as NodeJS.ProcessEnv, missionId: randomUUID() };
+  const seen = { args: [] as string[], settings: {} as Record<string, unknown>, env: {} as NodeJS.ProcessEnv, missionId: randomUUID() };
   host.spawn = ((_cmd: string, args: string[], options?: { env?: NodeJS.ProcessEnv }) => {
     seen.args = args;
+    // Read now: on Windows they are a file of the scratch folder, which goes with the process.
+    seen.settings = launchSettings(args);
     seen.env = options?.env ?? {};
     return child;
   }) as typeof host.spawn;
@@ -96,10 +99,6 @@ const valueOf = (args: string[], flag: string): string | undefined => {
   return at < 0 ? undefined : args[at + 1];
 };
 const disallowed = (args: string[]): string[] => (valueOf(args, '--disallowedTools') ?? '').split(',').filter(Boolean);
-function settingsOf(args: string[]): Record<string, unknown> {
-  const raw = args.flatMap((a, i) => (args[i - 1] === '--settings' ? [a] : []));
-  return Object.assign({}, ...raw.map((r) => JSON.parse(r) as Record<string, unknown>));
-}
 
 async function launchTask(roleServers: string[] = [], extraMcpServers: string[] = []) {
   const id = randomUUID();
@@ -108,38 +107,38 @@ async function launchTask(roleServers: string[] = [], extraMcpServers: string[] 
   assert.ok(task);
   const run = await launch({ channel: 'dispatcher', meta: { task_id: id } }, taskMcpServers(roleServers, task));
   assert.equal(dbApi.getMission(run.missionId)?.task_id, null, 'the dispatcher links the task only after the spawn');
-  return run.args;
+  return run;
 }
 
 test('a dispatched task excludes the account connectors at its first launch, before the task is linked', async () => {
-  const args = await launchTask();
+  const { args, settings } = await launchTask();
   assert.ok(disallowed(args).includes('mcp__claude_ai_Gmail__*'));
-  assert.equal(settingsOf(args).disableClaudeAiConnectors, true);
+  assert.equal(settings.disableClaudeAiConnectors, true);
 });
 
 test('the first launch keeps role and task connectors while excluding other account tools', async () => {
-  const args = await launchTask(['ext-claude.ai-notes'], ['ext-claude.ai-drive']);
+  const { args, settings } = await launchTask(['ext-claude.ai-notes'], ['ext-claude.ai-drive']);
   const blocked = disallowed(args);
   assert.ok(blocked.includes('mcp__claude_ai_Gmail__*'));
   assert.equal(blocked.includes('mcp__claude_ai_Notes__*'), false);
   assert.equal(blocked.includes('mcp__claude_ai_Drive__*'), false);
-  assert.equal(settingsOf(args).disableClaudeAiConnectors, undefined);
+  assert.equal(settings.disableClaudeAiConnectors, undefined);
 });
 
 test('a chat mission of the same agent keeps its connectors', async () => {
   const run = await launch();
   assert.equal(disallowed(run.args).includes('mcp__claude_ai_Gmail__*'), false);
-  assert.equal(settingsOf(run.args).disableClaudeAiConnectors, undefined);
+  assert.equal(run.settings.disableClaudeAiConnectors, undefined);
 });
 
 test('blocked globally: the real launch of a task and of a chat cuts them, requested ones included', async () => {
   setSetting('TIMON_ACCOUNT_CONNECTORS', null);
   try {
     const task = await launchTask(['ext-claude.ai-notes'], ['ext-claude.ai-drive']);
-    assert.ok(['Notes', 'Drive', 'Gmail'].every((name) => disallowed(task).includes(`mcp__claude_ai_${name}__*`)));
-    assert.equal(settingsOf(task).disableClaudeAiConnectors, true);
+    assert.ok(['Notes', 'Drive', 'Gmail'].every((name) => disallowed(task.args).includes(`mcp__claude_ai_${name}__*`)));
+    assert.equal(task.settings.disableClaudeAiConnectors, true);
     const chat = await launch();
-    assert.equal(settingsOf(chat.args).disableClaudeAiConnectors, true);
+    assert.equal(chat.settings.disableClaudeAiConnectors, true);
     assert.equal(chat.env.ENABLE_CLAUDEAI_MCP_SERVERS, 'false');
   } finally {
     setSetting('TIMON_ACCOUNT_CONNECTORS', 'allowed');

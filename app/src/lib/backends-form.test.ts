@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import test from 'node:test';
+import { DEFAULT_PATHS, lookup, readLocaleDictionary } from '../../scripts/build-locales.mjs';
 import { blankForm, createPayload, destinationHost, effectiveReasoning, formErrorKey, formOf, mergeDiscovered, modelsErrorKey, modelsPayload, outcomeMessage, parseLevels, settingsErrorKey, settingsPayload, testPayload, thinkingChoiceOf, updatePayload, withThinkingChoice } from '@/plugins-client/backends/form';
 import type { CustomBackend } from '@/plugins-client/backends/form';
 
@@ -34,6 +36,13 @@ test('each outcome of a test reads as its own message', () => {
   // happened".
   assert.equal(outcomeMessage({ outcome: 'unexpected-status', status: 404 }).key, 'backendsSettings.test.noListing');
   assert.equal(outcomeMessage({ outcome: 'unexpected-status', status: 500 }).key, 'backendsSettings.test.unexpected');
+});
+
+test('a management key reads as an error that says which key to create', () => {
+  const message = outcomeMessage({ outcome: 'management-key', status: 200 });
+  assert.deepEqual(message, { tone: 'error', key: 'backendsSettings.test.managementKey' });
+  const english = lookup(readLocaleDictionary(join(DEFAULT_PATHS.sourceDir, 'en')), message.key);
+  assert.match(String(english), /management key.*regular API key/);
 });
 
 test('a model list is refused when it cannot be told apart, or sent to the CLI', () => {

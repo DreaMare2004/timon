@@ -25,7 +25,9 @@ timon wait MISSION_ID --timeout=120
 
 `timon send` continues the conversation without stopping a turn; to change course during one, see [Writing while the agent works](#writing-while-the-agent-works).
 
-The top bar has a tab for each agent at work: its avatar, with a ring pulsing around it while it works, its state (thinking, needs you, done) and the elapsed time. The cross at the top right hides the tab until the agent's next mission; the pin at the bottom right keeps the tab in the bar even when the agent is idle. On a phone, the tabs have their own bar under the menu bar, which stays at the top of the screen when the menu bar hides as you scroll.
+Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the tabs have their own bar under the menu bar. It stays at the top of the screen when the menu bar hides as you scroll.
+
+If you group tabs by project, the project tab shows **failed** when a mission has failed and no other agent in the project is still working or waiting for you.
 
 To start a blank conversation, click the pen at the top of the missions list, **New conv** on the mission card, or the pen at the right of the strip above the message box. In a project with several agents, it opens the list of the project's agents — its main agent first, each with its role, the agent open already selected: press Enter to start over with it, or pick another agent to open a new mission with that one. An agent alone in its project, or with no project, starts over in one click.
 
@@ -156,9 +158,9 @@ An anonymous request is refused (401), and a mission you cannot read answers 404
 
 The lists name a mission by its title, in this order of precedence:
 
-1. the one you typed (**Rename** in the chat list's right-click menu), which nothing replaces;
+1. the one you typed (**Rename** in the chat list's right-click menu), or the one an agent gave it with the `mission_rename` tool: the most recent applies, and Timon never replaces it;
 2. the one its launcher gave it: a Kanban task's title, a workflow node, `timon spawn --title "Short name"` or the `title` of `mission_spawn`. A mission an agent delegates without a title is named after the mission that delegated it, `<parent title> – <role> – #<n>`, where the role is the one set on the agent and `n` counts the missions that parent delegated. If the parent has no title yet when it delegates, its missions get theirs as soon as it does;
-3. the one Timon generates for a conversation you opened, from your first messages only (up to three), at the end of a reply.
+3. the one Timon generates for a conversation you opened, from your first messages only (up to three), as soon as the agent starts on your message.
 
 Without any, the first line of the message is shown. In the chat's mission list, a title takes up to two lines and ends with an ellipsis beyond; hover it to read it whole. Which model writes the generated titles, and whether they are generated at all, is chosen in [Settings → Missions](settings.md#conversation-titles).
 
@@ -204,6 +206,14 @@ On the Agents graph, the ring still pulses for an agent at work; a small dot on 
 The same fields (`liveness`, `interrupted_reason`, `pending_messages`, `open_deliveries`) come back from `GET /api/missions` and `GET /api/missions/:id`, and `timon status` reads them from the mission.
 
 When the mission waits on a permission or a question, `GET /api/missions/:id` and `timon status` also carry `pending_permission`: the tool, when the request was raised, when it is refused automatically (`null` for a conversation, which waits for you), and how many requests wait. The command stays in the chat, on the request itself.
+
+`GET /api/missions/:id`, `timon status` and the `mission_status` tool also say how full the conversation's context window is, so an agent can hand its work over before it runs out of room:
+
+- `context_tokens`: the tokens the conversation held at its last step, cached prompt included. A subagent's own context does not count. `null` before the first answer.
+- `context_window`: the size of the model's context window in tokens, `null` when neither the agent CLI nor Timon's model list gives it.
+- `context_percent`: the share in use, with one decimal (`40.5`), `null` when either figure is missing.
+
+`tokens_in` and `tokens_out` answer another question: what the last finished turn used, a count that may leave the cached prompt out.
 
 A conversation left idle for a long time (an hour by default) has its process closed to free a slot; it stays in the list and keeps its session. Your next message, even one sent while that process is still shutting down, reopens the same mission with its context: the conversation never splits into a second mission on the same session.
 
@@ -571,6 +581,8 @@ Only cookies are copied. A site that keeps its sign-in in the page's own storage
 Chrome remembers its own sign-in, so running it again later is quick. Run it again if Google ends the session in the built-in browser.
 
 ## Choosing a model
+
+The button below the message box shows the model’s name when the catalogue provides one. Hover over the button to see the exact model identifier.
 
 Every place that lets you choose a model opens the same picker: the model chip of the chat bar, the agent editor's **LLM** tab, a Kanban task (its form and the chip on its card), a series' roles and fallbacks, a workflow's agent node, the fallback model of Auto switch and the conversation-title setting.
 

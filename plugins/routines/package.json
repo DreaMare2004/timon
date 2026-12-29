@@ -25,7 +25,7 @@
     "icon": "icon.svg",
     "permissions": [],
     "requires": { "@timon/kanban": "0.1.18" },
-    "system": ["agents", "automations", "http", "identity", "kit", "routines"],
+    "system": ["agents", "automations", "http", "identity", "kit", "missions", "proposals", "routines"],
     "client": {
       "slots": ["nav.item", "page"],
       "external": ["react", "@timon/ui", "@timon/system"],

@@ -871,7 +871,9 @@ Agents & missions:
   timon trace backfill [--days N]         explicitly replay cold events into spans
 
   timon agent create <name> [flags]       new agent (prompt via --prompt-file or stdin)
-  timon agent update <name> [flags]       partial update (omit prompt to leave unchanged)
+  timon agent update <name> [flags]       partial update: only the fields you pass change.
+                                         Text piped on stdin REPLACES the system prompt, even next to
+                                         other flags; in a script, CI or ssh, add < /dev/null to keep it
     flags: --backend NAME          --model SLUG   --permission-mode MODE
            --reasoning-effort LEVEL (checked by the daemon against the model; null clears)
            --cwd PATH               --project SLUG
@@ -1308,7 +1310,8 @@ Memory (rules injected into agents — DIRECT write to the database):
       This is THE way to memorize: writing to pieges.md no longer injects anything.
       An exact duplicate on the same scope is refused (exit 3).
   timon memory rule list [--scope …] [--agent NAME] [--project SLUG] [--json]
-  timon memory rule rm <id>
+  timon memory rule rm <id> [--dry-run]        --dry-run deletes nothing and names the agents
+                                               that would start a fresh conversation
   timon memory search <query…>                 cross-cutting search (rules + facts)
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
@@ -1943,7 +1946,8 @@ async function cmdAgentUpdate(argv) {
   if (!name) {
     process.stderr.write(
       'usage: timon agent update <name> [--timeout SECONDS] [--restart-missions] [--prompt-file PATH] [--backend …] [--model …] …\n' +
-      '       (everything optional; supply only the fields to change)\n',
+      '       (everything optional; supply only the fields to change)\n' +
+      '       (text piped on stdin replaces the system prompt; add < /dev/null to keep it)\n',
     );
     process.exit(64);
   }
@@ -1987,6 +1991,14 @@ async function cmdAgentUpdate(argv) {
     } catch (error) {
       if (!signal.aborted) throw error;
       throw new Error(`stdin did not close within ${timeoutS} s. Close the pipe or pass the prompt with --prompt-file.`);
+    }
+    // Under `ssh host 'bash -s'`, CI or `while read`, stdin holds the rest of
+    // the script: say it becomes the prompt. On stderr, stdout is the JSON.
+    if (newPrompt != null) {
+      process.stderr.write(
+        `timon: warning: replacing the system prompt of "${name}" with ${Buffer.byteLength(newPrompt)} bytes read from stdin; ` +
+        'to keep the prompt, run the command with < /dev/null\n',
+      );
     }
   }
 
@@ -4733,19 +4745,30 @@ async function cmdMemoryRule(argv) {
   }
 
   if (sub === 'rm' || sub === 'delete') {
-    const id = rest[0];
-    if (!id) { process.stderr.write('usage: timon memory rule rm <id>\n'); process.exit(64); }
-    const j = await http('DELETE', `/api/memory/rules/${encodeURIComponent(id)}`);
+    const args = rest.filter((a) => a !== '--dry-run');
+    const dryRun = args.length < rest.length;
+    const id = args[0];
+    // A misspelt --dry-run must not delete the rule.
+    if (!id || args.some((a) => a.startsWith('-'))) { process.stderr.write('usage: timon memory rule rm <id> [--dry-run]\n'); process.exit(64); }
+    const j = await http('DELETE', `/api/memory/rules/${encodeURIComponent(id)}${dryRun ? '?dry_run=1' : ''}`);
+    const fresh = Array.isArray(j.fresh_conversation) ? j.fresh_conversation : [];
+    // Read from the answer, not from the flag: a daemon that predates the preview deletes the rule.
+    if (j.dry_run === true) {
+      process.stdout.write(`dry run: rule #${(j.rule || {}).id ?? id} was not deleted\n`);
+      process.stdout.write(fresh.length
+        ? `deleting it would make these agents start a fresh conversation at their next mission: ${fresh.join(', ')}\n`
+        : 'deleting it would not affect the conversation of any agent\n');
+      return;
+    }
     process.stdout.write(`rule #${(j.deleted || {}).id ?? id} deleted\n`);
     // The rule lives on in the sessions that saw it: say who loses theirs.
-    const fresh = Array.isArray(j.fresh_conversation) ? j.fresh_conversation : [];
     if (fresh.length) {
       process.stdout.write(`the agent will start a fresh conversation at its next mission: ${fresh.join(', ')}\n`);
     }
     return;
   }
 
-  process.stderr.write('usage: timon memory rule <add <text…> | list | rm <id>>\n');
+  process.stderr.write('usage: timon memory rule <add <text…> | list | rm <id> [--dry-run]>\n');
   process.exit(64);
 }
 

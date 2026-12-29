@@ -15,7 +15,7 @@ import { dropTrashedAgentBrowserProfiles, resolveBrowserProfile } from '../../br
 import { resolveBrowserProject } from '../../browser-project.js';
 import { dropTrashedAgentMemory } from '../../agent-memory-trash.js';
 import { db, dbApi } from '../../db.js';
-import { forbidden, isSessionAuth, rejectIfDenied, rejectIfNotDaemonToken, rejectUnlessAny, requestHasPermission, requireAuth, spawnOwnerOf, viewerFromRequest } from '../../users/identity.js';
+import { forbidden, isPersonAuth, isSessionAuth, rejectIfDenied, rejectIfNotDaemonToken, rejectUnlessAny, requestHasPermission, requireAuth, spawnOwnerOf, viewerFromRequest } from '../../users/identity.js';
 import { agentAvatarSchema, applyAgentAvatar } from '../../agent-avatar.js';
 import { recordWriteOrigin } from '../../write-origin.js';
 import { GLOBAL_INSTRUCTIONS_FILE } from '../../paths.js';
@@ -47,6 +47,7 @@ import { normalizeAgentNameParam } from '../../agent-name-param.js';
 import { buildInjections } from '../../prompt-injections.js';
 import { isDelegatedJob } from '../../mission-return.js';
 import { chooseMainAgent, mainAgentName, mainSeatRemovalRefusal, mainSeatState, renameAgentKeepingSeat } from '../../main-agent.js';
+import { noteMainAgentAiChoice } from '../../onboarding-main-agent.js';
 import { missionLiveness, type MissionLiveness } from '../../mission-liveness.js';
 import { checkReportsTo, patchDropsReportsTo } from '../../reports-to.js';
 import { orchestratesSchema, mayDelegate } from '../../agent-orchestration.js';
@@ -874,6 +875,7 @@ export function registerRoutes(app: express.IRouter): void {
     type Entry = {
       name: string;
       state: ActiveState;
+      failed?: boolean;
       mission_id: string;
       /** Latest mission start, for tie-break / "since" rendering. */
       at: number;
@@ -953,6 +955,7 @@ export function registerRoutes(app: express.IRouter): void {
         bump(m.agent_name, {
           name: m.agent_name,
           state: 'done',
+          ...(m.status === 'failed' ? { failed: true } : {}),
           mission_id: m.id,
           at: m.ended_at,
           started_at: m.started_at,
@@ -1601,6 +1604,7 @@ export function registerRoutes(app: express.IRouter): void {
         }
       }
       const next = patchAgentConfig(req.params.name, patch);
+      if (patch.backend && isPersonAuth(req.auth)) noteMainAgentAiChoice(next.name);
       journalAllAppsChange(req.params.name, configured, next.computer_use_all_apps);
       if (screenGranted) recordBypassScreenGrant(req, req.params.name, configured, next);
       // Skills, MCP servers and allowed_tools all affect how claude is spawned

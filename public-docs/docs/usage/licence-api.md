@@ -28,7 +28,8 @@ you can also name this machine or release it.
 
 ## Apply to the partner program
 
-If you said you use Timon for an agency, the **License** screen has a
+The **License** screen asks **Who do you use Timon for?**; the answer is
+optional. Choose **For my agency or my clients** to get a
 **Partner program** row: **Not applied yet**, or the date your application was
 sent. **Apply** opens a side panel with the same form as on the website:
 agency name, first name, last name, email address (your account's, which you

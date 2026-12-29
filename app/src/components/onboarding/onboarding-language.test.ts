@@ -18,17 +18,11 @@ const STEP_HEADINGS = [
   'onboarding.splash.title', 'onboarding.splash.subtitle', 'onboarding.splash.hint',
   'onboarding.account.title', 'onboarding.account.subtitle', 'onboarding.account.privacy',
   'onboarding.llm.title', 'onboarding.llm.subtitle',
-  'onboarding.profile.title', 'onboarding.profile.subtitle',
-  'onboarding.agent.templates.title', 'onboarding.agent.templates.subtitle',
-  'onboarding.agent.interview.title', 'onboarding.agent.interview.subtitle',
-  'onboarding.agent.sheet.title', 'onboarding.agent.sheet.subtitle',
+  'onboarding.usage.title', 'onboarding.usage.optional',
+  'onboarding.agent.title', 'onboarding.agent.presets.assist', 'onboarding.agent.presets.code',
+  'onboarding.agent.presets.watch', 'onboarding.agent.presets.write', 'onboarding.agent.presets.custom',
   'onboarding.signin.title', 'onboarding.signin.subtitle',
   'onboarding.mascot.title', 'onboarding.mascot.subtitle',
-  'onboarding.discover.autonomous.title', 'onboarding.discover.autonomous.body',
-  'onboarding.discover.teams.title', 'onboarding.discover.teams.body',
-  'onboarding.discover.projects.title', 'onboarding.discover.projects.body',
-  'onboarding.discover.connected.title', 'onboarding.discover.connected.body',
-  'onboarding.discover.next', 'onboarding.discover.skip',
   'onboarding.preparation.title',
   'onboarding.scheme.label', 'onboarding.scheme.light', 'onboarding.scheme.dark',
 ];
@@ -65,7 +59,6 @@ test('switching language on the welcome screen translates the titles, then the n
   const { useOnboarding } = await import('./onboarding-context');
   const { SplashStep } = await import('./steps/splash');
   const { AccountStep } = await import('./steps/account');
-  const { legacyStep } = await import('./steps/legacy-step');
   const h = React.createElement;
   // The roller's own gestures are another test's business: this calls what it calls.
   function Welcome(): React.ReactElement {
@@ -89,8 +82,7 @@ test('switching language on the welcome screen translates the titles, then the n
   try {
     await React.act(async () => {
       root.render(h(OnboardingShell, {
-        // The background question is another test's business: stepped over here, as on a machine with nothing to ask.
-        steps: [{ id: 'splash', Component: Welcome }, { id: 'background', Component: legacyStep(null) }, { id: 'account', Component: AccountStep }],
+        steps: [{ id: 'splash', Component: Welcome }, { id: 'account', Component: AccountStep }],
         companions: [],
         gate: ({ children }: { children: React.ReactNode }) => h(React.Fragment, null, children),
       }));

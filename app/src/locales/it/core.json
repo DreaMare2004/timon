@@ -1465,7 +1465,9 @@
       "taskBlocked": "Attività bloccata",
       "taskReturn": "Aggiornamento dell’attività",
       "missionReturn": "Ritorno della missione",
-      "agentMessage": "Messaggio dell’agente"
+      "agentNote": "Nota per l’agente",
+      "agentMessage": "Messaggio dell’agente",
+      "welcomeRetry": "Nuovo tentativo dopo il limite di utilizzo"
     },
     "returnCard": {
       "details": "Dettagli",
@@ -2015,6 +2017,7 @@
     "permissionsSelfBadge": "Gestisce da solo i propri permessi",
     "permissionsSelfBadgeHint": "Questo agente decide da sé gli usi degli strumenti: si applica la sandbox impostata dalla sua configurazione, e TIMON non mostra per lui alcuna scheda Consenti/Nega.",
     "permissionModeLabel": "Modalità dei permessi",
+    "permissionHintFree": "Con un modello gratuito di OpenCode, Timon chiede conferma prima di eseguire comandi. La modalità senza restrizioni li consente senza conferma.",
     "permissionModeIgnored": "Questa modalità è ignorata: il backend applica la propria configurazione dei permessi. Per opencode, modifica la chiave permission del suo file opencode.json.",
     "identifier": "Identificatore tecnico",
     "identifierHint": "nome della cartella, usato da messaggi e attività",
@@ -3011,6 +3014,7 @@
       "ok": "L’endpoint risponde e accetta la chiave.",
       "okModels": "L’endpoint risponde e accetta la chiave: {count} modelli trovati.",
       "keyRefused": "L’endpoint risponde, ma rifiuta la chiave (HTTP {status}).",
+      "managementKey": "È una chiave di gestione: gestisce solo altre chiavi e non può eseguire un modello. Crea una normale chiave API e usa quella.",
       "unreachable": "Nessuna risposta a questo indirizzo.",
       "unexpected": "L’endpoint risponde HTTP {status} a un elenco di modelli: impossibile verificare la chiave.",
       "noListing": "L’endpoint risponde, ma non elenca modelli a questo indirizzo: indicali tu qui sotto."
@@ -3135,7 +3139,8 @@
     },
     "failure": {
       "expired": "L’accesso ha richiesto troppo tempo ed è stato interrotto. Ricomincia.",
-      "cancelled": "L’accesso è stato annullato.",
+      "cancelled": "Questo accesso è stato interrotto da un’altra finestra o scheda di Timon. Ricomincia.",
+      "lost": "Timon non ha più questo accesso: è stato riavviato altrove, oppure Timon si è riavviato. Ricomincia.",
       "code_rejected": "Il provider ha rifiutato quel codice. Ricomincia e incolla il codice della nuova pagina.",
       "duplicate": "Questo abbonamento è già connesso con un altro account su questa macchina.",
       "mismatch": "Questo account appartiene a {identity}: accedi con quell’abbonamento, oppure aggiungi un altro account.",
@@ -3159,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "Titoli delle conversazioni",
-    "description": "Una conversazione che apri riceve un titolo breve al termine della sua prima risposta, mostrato negli elenchi delle missioni. Scegli quale modello lo scrive: Automatico prende il modello più leggero del backend della conversazione; un backend servito da remoto non può farlo.",
+    "description": "Una conversazione che apri riceve un titolo breve all'inizio della sua prima risposta, mostrato negli elenchi delle missioni. Scegli quale modello lo scrive: Automatico prende il modello più leggero del backend della conversazione; un backend servito da remoto non può farlo.",
     "quotaNote": "Ogni titolo generato usa la quota o i crediti del backend scelto, e il primo messaggio della conversazione viene inviato a quel backend.",
     "model": "Modello dei titoli",
     "mode": "Impostazione del modello dei titoli",
@@ -3220,6 +3225,10 @@
       "skip": "Salta questo passaggio",
       "restart": "Riavvia la conversazione",
       "skipFailed": "Impossibile saltare questo passaggio. Riprova tra un momento.",
+      "limit": {
+        "reached": "{name} ha raggiunto il limite di utilizzo.",
+        "reachedUntil": "{name} ha raggiunto il limite di utilizzo (di nuovo disponibile: {time})."
+      },
       "tool_error": {
         "title": "Il tuo assistente non può usare Timon",
         "body": "Le sue richieste vengono rifiutate, quindi non può finire di configurarsi. Salta questo passaggio: potrai dargli un nome e modellarne il carattere più tardi, dalla sua pagina."
@@ -3246,7 +3255,44 @@
     "voiceStop": "Ferma la dettatura",
     "send": "Invia",
     "toTour": "Facciamo un giro di Timon…",
-    "starting": "Sto svegliando il tuo assistente…",
+    "answerKept": "La tua risposta è stata conservata. Verrà inviata appena un’IA sarà pronta.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Ciao {name}!",
+      "helloPlain": "Ciao!",
+      "assist": {
+        "question": "Da dove cominciamo?",
+        "week": "Pianificare la mia settimana",
+        "list": "Riordinare una lista di cose da fare",
+        "meeting": "Preparare una riunione"
+      },
+      "code": {
+        "question": "Quale progetto guardiamo?",
+        "demo": "Il progetto dimostrativo",
+        "demoHint": "Un progetto minuscolo per vedermi al lavoro",
+        "folder": "Una cartella del mio computer",
+        "folderHint": "Mi dai il suo percorso",
+        "page": "Non ho ancora un progetto: creiamo una piccola pagina web"
+      },
+      "watch": {
+        "question": "Quale argomento vuoi che segua per te?",
+        "ai": "L’intelligenza artificiale al lavoro",
+        "news": "Le novità del mio settore",
+        "competitors": "I miei concorrenti"
+      },
+      "write": {
+        "question": "Che cosa scriviamo?",
+        "email": "Un’email delicata",
+        "post": "Un post su LinkedIn",
+        "minutes": "Il verbale di una riunione"
+      },
+      "custom": {
+        "question": "Che cosa posso fare per te?",
+        "email": "Scrivere un’email",
+        "week": "Organizzare la mia settimana",
+        "show": "Mostrami che cosa sai fare"
+      }
+    },
     "name": {
       "title": "Come deve chiamarsi il tuo assistente?",
       "submit": "Conosci il tuo assistente",
@@ -3261,6 +3307,15 @@
       "title": "Il tuo assistente non può ancora avviarsi",
       "body": "Timon non è riuscito a raggiungere un modello di IA. Verifica che l’account del tuo modello sia connesso in {settingsPath}, poi riprova — oppure salta questo passaggio e sistemalo più tardi.",
       "retry": "Riprova"
+    },
+    "chooseAnother": "Scegli un’altra IA",
+    "failed": {
+      "signed_out": "{name} non ha risposto: nessun account è connesso.",
+      "limit": "{name} non ha risposto: per ora ha raggiunto il limite di utilizzo.",
+      "model": "{name} non ha risposto: non offre il modello usato dal tuo assistente.",
+      "unreachable": "{name} non ha risposto: al momento il suo servizio non risponde.",
+      "missing": "{name} non ha risposto: non è stato trovato su questo computer.",
+      "unknown": "{name} non ha risposto e Timon non è riuscito a capire perché."
     },
     "avatar": {
       "title": "Vuoi darmi un’immagine?",
@@ -3303,6 +3358,25 @@
     "overlap": "esecuzioni sovrapposte consentite",
     "noAlert": "nessun avviso in caso di errore",
     "warning": "Questo programma verrà eseguito su questo computer con i tuoi permessi, senza chiedere di nuovo. Approva solo ciò che eseguiresti tu stesso in un terminale."
+  },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Attivare questa routine?",
+    "agent": "Affidata a {agent}",
+    "inZone": "{when} (ora di {zone})",
+    "project": "Progetto: {project}",
+    "taskType": "Tipo di attività: {type}",
+    "tools": "Strumenti aggiunti: {names}",
+    "skills": "Skill aggiunte: {names}",
+    "mcpServers": "Server MCP aggiunti: {names}",
+    "strictAgent": "Solo con questo agente",
+    "turnOn": "Attiva",
+    "notNow": "Non ora",
+    "applied": "Routine attivata",
+    "stateApplied": "Attivata",
+    "stale": "Questa scheda non è più aggiornata: la routine è cambiata o è stata eliminata. Chiedila di nuovo o attivala dalla pagina Trigger.",
+    "policyRefused": "Questo agente non può eseguire la routine con le impostazioni attuali. Controlla il suo ruolo e i permessi di delega.",
+    "forbidden": "Il tuo account non può attivare una routine (permesso mancante: {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Applicato anche alla stessa pagina per: {names}.",
@@ -3577,6 +3651,15 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Per chi usi Timon?",
+      "optional": "Facoltativo",
+      "loadFailed": "Impossibile caricare la tua risposta",
+      "solo": "Per me",
+      "team": "Per il mio team o la mia azienda",
+      "agency": "Per la mia agenzia o i miei clienti",
+      "failed": "Non è stato possibile salvare la tua risposta. Riprova."
+    },
     "label": "Partner",
     "title": "Programma partner",
     "status": {

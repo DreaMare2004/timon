@@ -14,6 +14,9 @@ export function composerColumnClass(wide: boolean): string {
   return cn('max-sm:px-2', !wide && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]');
 }
 
+/** The first-run conversation's composer: its own width, which the stack above it takes too. */
+export const SETUP_COMPOSER_COLUMN = 'mx-auto w-full max-w-2xl';
+
 /**
  * The cards the agent waits on and the strips that say what is running, piled
  * on the composer: one width, no gap, each floor slipping under the rounded
@@ -25,15 +28,20 @@ export function composerColumnClass(wide: boolean): string {
  * content scrolling inside it; past that, the stack itself scrolls.
  *
  * The dense composer of a multichat cell has no tab to slip under: its last
- * floor keeps its own rounded foot.
+ * floor keeps its own rounded foot. The setup composer has no tab either, but
+ * its card is opaque and painted over the stack: the last floor slips under
+ * the card itself.
  */
-export function ComposerStack({ compact, wide, children }: { compact: boolean; wide: boolean; children: ReactNode }) {
+export function ComposerStack({ compact, wide, setup = false, children }: { compact: boolean; wide: boolean; setup?: boolean; children: ReactNode }) {
   return (
     <div
       data-composer-stack={compact ? 'loose' : 'docked'}
-      className={cn('relative z-10 flex min-h-0 shrink flex-col', compact ? 'px-1.5' : 'px-[var(--chat-pad,0.375rem)]')}
+      className={cn(
+        'relative z-10 flex min-h-0 shrink flex-col',
+        !setup && (compact ? 'px-1.5' : 'px-[var(--chat-pad,0.375rem)]'),
+      )}
     >
-      <div className={cn('flex min-h-0 w-full flex-col', !compact && composerColumnClass(wide))}>
+      <div className={cn('flex min-h-0 w-full flex-col', setup ? SETUP_COMPOSER_COLUMN : !compact && composerColumnClass(wide))}>
         <div className="composer-stack scrollbar-none">{children}</div>
       </div>
     </div>

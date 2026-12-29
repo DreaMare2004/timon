@@ -10,7 +10,7 @@
  *   Linux: `loginctl enable-linger`. macOS: the LaunchDaemon. Windows: the
  *   task started at boot under an S4U logon.
  *
- * The choice is the user's, asked by the onboarding and changed in Settings ›
+ * Setup defaults to session. The user can change it in Settings ›
  * System. It lives in a file under `run/`, like the claude token marker: the
  * supervisor code runs in the CLI and in the desktop's runners, which never
  * open the database (I7 of the packaging audit). No file means nobody chose:
@@ -55,9 +55,7 @@ export function serviceS4uRefusedPath(timonHome: string): string {
 }
 
 /**
- * Records the user's answer. Only the user's own gesture lands here (the
- * onboarding question, Settings › System, `timon service session-mode`): an
- * explicit "always" is a request to try S4U again, so it forgets the refusal.
+ * Records the session default or the user’s choice. An explicit "always" is a request to try S4U again, so it forgets the refusal.
  */
 export function writeServiceSessionMode(timonHome: string, mode: ServiceSessionMode): void {
   const file = serviceSessionModePath(timonHome);

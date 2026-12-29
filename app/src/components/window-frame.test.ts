@@ -188,16 +188,15 @@ test('the full-window corners of onboarding and setup leave the window\'s button
   const shell = read('./onboarding/onboarding-shell.tsx');
   assert.match(shell, new RegExp(`absolute ${right.source} top-3\\.5 z-20 flex`), 'the scheme switch and mascot toggle');
   assert.match(shell, /absolute left-\[calc\(1rem\+var\(--timon-window-lights-w,0px\)\)\] top-3\.5 z-20 gap-1/, 'Back, clear of macOS\'s traffic lights');
-  assert.match(read('./onboarding/steps/agent.tsx'), new RegExp(`md:${right.source} md:top-3\\.5`), 'the agent step\'s view switcher');
+  assert.doesNotMatch(read('./onboarding/steps/agent.tsx'), /\b(?:absolute|fixed)\b[^"']*\btop-/, 'the agent step leaves the top corners to the shell');
   assert.match(read('../app/setup/agent/setup-escape.tsx'), new RegExp(`fixed ${right.source} top-4 z-\\[60\\]`), 'the setup escape');
 });
 
 test('the onboarding corners sit on the same line as the drawn buttons', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const shell = read('./onboarding/onboarding-shell.tsx');
-  assert.match(shell, /top-3\.5 z-20 flex items-center gap-2 timon-window-band-centred"/, 'the scheme switch and mascot toggle');
-  assert.match(shell, /top-3\.5 z-20 gap-1 timon-window-band-centred"/, 'Back');
-  assert.match(read('./onboarding/steps/agent.tsx'), /md:top-3\.5 md:mb-0 timon-window-band-centred-md/, 'the agent step\'s view switcher');
+  assert.match(shell, /top-3\.5 z-20 flex items-center gap-2 timon-window-band-centred">\s*\{at.step === 'splash' && <MascotStyleToggle \/>\}\s*<SchemeSwitch \/>/, 'the scheme switch and splash mascot toggle share the right corner');
+  assert.match(shell, /top-3\.5 z-20 gap-1 timon-window-band-centred" onClick=\{onBack\}/, 'Back');
   const css = read('../styles/globals.css');
   assert.match(css, /html\[data-timon-frame\^='drawn'\] \.timon-window-band-centred \{\s*top: calc\(var\(--timon-window-band-h\) \/ 2\);\s*transform: translateY\(-50%\);/);
   assert.match(css, /@media \(min-width: 768px\) \{\s*html\[data-timon-frame\^='drawn'\] \.timon-window-band-centred-md \{/);

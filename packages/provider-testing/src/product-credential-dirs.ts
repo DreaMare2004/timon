@@ -22,5 +22,6 @@ export const PRODUCT_BACKEND_HOME_DIRS: Readonly<Record<string, readonly string[
   "kimi": Object.freeze([".kimi"]),
   "zai": Object.freeze([]),
   "ollama-cloud": Object.freeze([".ollama"]),
+  "ollama-local": Object.freeze([]),
   "llmtr": Object.freeze([]),
 });

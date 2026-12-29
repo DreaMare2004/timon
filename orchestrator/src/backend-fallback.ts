@@ -51,10 +51,15 @@ import { notifyUser } from './notify.js';
 import { backendStillDry } from './backend-recheck.js';
 import { hasPoolMiss, llmPool, pickFromPool, refreshPoolQuota } from './backend-pool.js';
 import { backendBinaryAvailable } from './backends/binary-check.js';
-import { providerSignedOut } from './backends/sign-in-state.js';
+import { primeProviderSignIn, providerSignedOut } from './backends/sign-in-state.js';
+import { builtinSignInKeys, hostSignInKept } from './backends/registry.js';
+import { inheritEnvEnabled, injectedSecretsFor } from './secrets/env.js';
+import { loadConfig } from './agent-config.js';
+import { projectFromCwd } from './task-project.js';
 import { messageDateTime, messageTime } from './message-dates.js';
 import { bus } from './bus.js';
 import { daemonMessage } from './daemon-message.js';
+import { missionModel } from './agent-config.js';
 import { fenceMechanismName, fenceRefusalMessage } from './fence-refusal.js';
 
 export type FallbackTarget = { backend: BackendName; model: string | null };
@@ -417,6 +422,7 @@ export function cooldownReason(backend: string | null | undefined): string {
   if (!name || !dbApi.getBackendCooldown(name)) {
     const obstacle = launchObstacle(backend, undefined);
     if (obstacle) return obstacle.code === 'missing' ? 'on an account that no longer exists' : 'signed out';
+    if (providerSignedOut(backend)) return 'signed out';
   }
   const cause = cooldownCause(backend);
   if (cause === 'quota') return 'out of quota';
@@ -467,6 +473,63 @@ export function isBackendCoolingDownFor(backend: string | null | undefined, mode
     return false;
   }
   return true;
+}
+
+/** When the usage window of `backend` reopens (epoch ms), only when the provider
+ *  said so and it is still ahead: `null` for an estimate, which is not a promise
+ *  to show, and for a backend sidelined for another reason. */
+export function exactReopening(backend: string | null | undefined, model?: string | null): number | null {
+  const name = asBackendName(backend);
+  if (!name) return null;
+  const group = quotaGroupOf(name, model);
+  const row = dbApi.getBackendCooldown(name);
+  const groupRow = group ? dbApi.getBackendGroupCooldown(name, group) : undefined;
+  const closed = [
+    ...(row?.kind === 'rate_limit' ? [row] : []),
+    ...(groupRow ? [groupRow] : []),
+  ].filter((window) => window.until > Date.now());
+  // Both closed: the later one, and none when either is only estimated.
+  return closed.length && closed.every((window) => window.exact === 1)
+    ? Math.max(...closed.map((window) => window.until))
+    : null;
+}
+
+/** An exclusion that holds a model back right now. */
+type HoldingCooldown = {
+  /** The quota group it is limited to, null when it covers the whole backend. */
+  group: string | null;
+  kind: string;
+  window: string | null;
+  until: number;
+  /** True when `until` comes from the provider, false when estimated. */
+  exact: boolean;
+  notedAt: number;
+};
+
+/** What `isBackendCoolingDownFor` answers from, for a caller that needs the reason or
+ *  the time: the whole-backend exclusion first, then the one of the model's quota
+ *  group. Empty when nothing holds the model. Read-only: expired rows are left out. */
+export function holdingCooldowns(backend: string | null | undefined, model?: string | null): HoldingCooldown[] {
+  const name = asBackendName(backend);
+  if (!name) return [];
+  const now = Date.now();
+  const holding: HoldingCooldown[] = [];
+  const whole = dbApi.getBackendCooldown(name);
+  if (whole && whole.until > now) {
+    holding.push({
+      group: null, kind: whole.kind, window: whole.quota_window,
+      until: whole.until, exact: whole.exact === 1, notedAt: whole.noted_at,
+    });
+  }
+  const group = quotaGroupOf(name, model);
+  const reserve = group ? dbApi.getBackendGroupCooldown(name, group) : undefined;
+  if (reserve && reserve.until > now) {
+    holding.push({
+      group, kind: 'rate_limit', window: reserve.quota_window,
+      until: reserve.until, exact: reserve.exact === 1, notedAt: reserve.noted_at,
+    });
+  }
+  return holding;
 }
 
 /** A backend (or account instance) sidelined right now, as `timon health` and the
@@ -522,29 +585,61 @@ type FallbackScopeArg = {
   taskId?: string | null;
   /** Critical work never moves to a weaker model (the pool only). */
   critical?: boolean;
+  /** The agent this launch runs, for the sign-in keys the vault gives it alone (`plannedSignedOut`). */
+  agentName?: string;
 };
 
 const scopeOwner = (scope: FallbackScopeArg | undefined): string | null | undefined =>
   scope?.missionOwnerUserId !== undefined ? scope.missionOwnerUserId : scope?.ownerUserId;
 
 /**
+ * Whether the host's own sign-in of the planned provider is known to be missing
+ * (an account carries its own status, read by `launchObstacle`). The verdict is
+ * read in the MAIN agent's environment: an agent whose own vault grants hold a
+ * key of this provider runs on that key, and keeps its backend. Not when Timon
+ * keeps the host's sign-in: no key stands in for it then.
+ */
+function plannedSignedOut(source: string | null | undefined, scope?: FallbackScopeArg): boolean {
+  if (!source || !providerSignedOut(source)) return false;
+  const names = builtinSignInKeys(source);
+  if (!scope?.agentName || names.length === 0 || inheritEnvEnabled() || hostSignInKept(source)) return true;
+  let project: string | null = null;
+  try {
+    const cfg = loadConfig(scope.agentName);
+    project = cfg.project ?? projectFromCwd(cfg.cwd) ?? null;
+  } catch { /* an agent with no readable config has no project grant */ }
+  return Object.keys(injectedSecretsFor({ agent: scope.agentName, project }, names).env).length === 0;
+}
+
+/**
  * Whether the planned connection cannot take this launch: sidelined, or its
- * account refuses it (signed out, deleted, no longer assigned), or this very
- * pair already died on this task and a pool can offer another.
+ * account refuses it (signed out, deleted, no longer assigned), or nobody is
+ * signed in to its provider, or this very pair already died on this task and a
+ * pool can offer another.
  */
 function plannedUnusable(source: string | null | undefined, scope?: FallbackScopeArg): boolean {
   if (isBackendCoolingDownFor(source, scope?.fromModel)) return true;
   if (launchObstacle(source, scopeOwner(scope))) return true;
+  if (plannedSignedOut(source, scope)) return true;
   return !!source && llmPool(scope?.scope).length > 0 && hasPoolMiss(scope?.taskId, source, scope?.fromModel);
 }
 
 /**
  * An account problem alone never opens the AUTOMATIC levels: moving off a chosen
- * subscription takes a fallback someone declared, or the pool.
+ * subscription takes a fallback someone declared, or the pool. The host's own
+ * sign-in gone is a provider outage, like the breaker's `authentication failed`:
+ * it opens them all.
  */
 function cascadeScope(source: string | null | undefined, scope?: FallbackScopeArg): FallbackScopeArg | undefined {
   if (!scope || llmPool(scope.scope).length > 0 || isBackendCoolingDownFor(source, scope.fromModel)) return scope;
+  if (!launchObstacle(source, scopeOwner(scope)) && plannedSignedOut(source, scope)) return scope;
   return { ...scope, declaredOnly: true };
+}
+
+/** A sign-out is asked again before work moves away on it: the person may have
+ *  signed in from a terminal since. Bounded, and a no-op for a signed-in provider. */
+async function recheckSignOut(source: string | null | undefined): Promise<void> {
+  if (source && providerSignedOut(source)) await primeProviderSignIn([source]);
 }
 
 /**
@@ -555,7 +650,8 @@ function cascadeScope(source: string | null | undefined, scope?: FallbackScopeAr
  *
  * The cascade runs from the most intentional to the most generic. Each level
  * only applies if its target is WORKABLE (known to the catalog, different from
- * what we are fleeing, and not dry itself); otherwise we drop to the next one —
+ * what we are fleeing, and not dry itself — the same backend counts as different
+ * on a model of another known quota group); otherwise we drop to the next one —
  * "otherwise" means otherwise, an unworkable fallback must not make the whole
  * cascade fail:
  *
@@ -611,6 +707,7 @@ export function fallbackFor(
 ): FallbackTarget | null {
   if (!settingBool('TIMON_FALLBACK_ENABLED')) return null;
   const from = fallbackSource(stored, scope);
+  const fromName = asBackendName(from);
 
   /** The target we keep, or null if it is not workable — in which case the
    *  caller drops one level. With no explicit model, the arrival backend's
@@ -619,8 +716,19 @@ export function fallbackFor(
    *  launch. */
   const usable = (backend: string | null | undefined, model: string | null | undefined) => {
     const target = asBackendName(backend);
-    if (!target || target === asBackendName(from)) return null;
-    if (isBackendCoolingDownFor(target, model)) return null;
+    if (!target) return null;
+    const resolvedModel = (model ?? '').trim() || catalogBackend(target)?.defaultModel || null;
+    // Same backend: worth a move only onto another quota group, both groups
+    // being known. Anything else drives back into the reserve we are fleeing.
+    if (target === fromName) {
+      const leaving = (scope?.fromModel ?? '').trim() || catalogBackend(target)?.defaultModel || null;
+      const leavingGroup = quotaGroupOf(target, leaving);
+      const targetGroup = quotaGroupOf(target, resolvedModel);
+      if (!leavingGroup || !targetGroup || targetGroup === leavingGroup) return null;
+    }
+    // Asked of the model that will really run: a fallback with no model lands on
+    // the default one, whose quota group may be the dry one.
+    if (isBackendCoolingDownFor(target, resolvedModel)) return null;
     if (launchObstacle(target, scopeOwner(scope))) return null;
     // A target whose CLI is not on this machine dies at spawn: switching onto
     // it turns a dry backend into a dead mission.
@@ -629,10 +737,7 @@ export function fallbackFor(
     // "Not logged in", and with a single signed-in provider there is simply
     // nowhere to go (rc.8 tester, 20/10/2026).
     if (providerSignedOut(target)) return null;
-    return {
-      backend: target,
-      model: (model ?? '').trim() || catalogBackend(target)?.defaultModel || null,
-    };
+    return { backend: target, model: resolvedModel };
   };
 
   if (taskOverride?.backend === 'none') return null;
@@ -677,7 +782,7 @@ export function fallbackFor(
         && !providerSignedOut(backend)
         && !launchObstacle(backend, scopeOwner(scope)),
     });
-    if (!picked && pilot && scope) alertPilotStranded(from, scope.seriesId, scopeOwner(scope) ?? null);
+    if (!picked && pilot && scope) alertPilotStranded(from, scope.fromModel, scope.seriesId, scopeOwner(scope) ?? null);
     return picked;
   }
   // An account is a choice of subscription (TODO #52): for a task, only a
@@ -708,13 +813,16 @@ export function fallbackFor(
   const equivalent = defaultEquivalentFallback(
     from,
     scope?.fromModel,
-    (b) => !isBackendCoolingDown(b) && backendBinaryAvailable(b) && !providerSignedOut(b),
+    // The backend being left may be offered too, on another quota group: when it
+    // is an account, that account must still accept the launch.
+    (b, m) => !isBackendCoolingDownFor(b, m) && backendBinaryAvailable(b) && !providerSignedOut(b)
+      && !(b === fromName && launchObstacle(b, scopeOwner(scope))),
   );
   if (equivalent) return equivalent;
 
   const global = globalTarget();
   if (global) return global;
-  if (pilot && scope) alertPilotStranded(from, scope.seriesId, owner ?? null);
+  if (pilot && scope) alertPilotStranded(from, scope.fromModel, scope.seriesId, owner ?? null);
   return null;
 }
 
@@ -730,7 +838,7 @@ function runsRemotely(name: string | null | undefined): boolean {
   }
 }
 
-/** Last alert raised per dry backend and recipient, keyed to the end of its
+/** Last alert raised per dry backend (or quota group of it) and recipient, keyed to the end of its
  *  exclusion: one alert per outage and per owner, however many wakes, chats and
  *  tasks ask in between. Per owner because one account can be assigned to
  *  several users, each with a pilot of their own stranded on it. */
@@ -741,13 +849,21 @@ const strandedAlerts = new Map<string, number>();
  * return of the series waits behind it. So its owner is told once, urgently,
  * with the gestures that unblock it — a log line nobody reads is how the
  * 31/10/2026 outage went unnoticed. Raised only while `from` really is
- * sidelined: a rule posted by hand on a healthy pilot strands nothing.
+ * sidelined for the pilot's model: a rule posted by hand on a healthy pilot
+ * strands nothing.
  */
-function alertPilotStranded(from: string | null | undefined, seriesId: string | null, ownerUserId: string | null): void {
-  const name = asBackendName(from) ?? from;
-  if (!name || !isBackendCoolingDown(name)) return;
-  const until = dbApi.getBackendCooldown(name)?.until ?? 0;
-  const key = `${name}\u0000${ownerUserId ?? ''}`;
+function alertPilotStranded(
+  from: string | null | undefined,
+  fromModel: string | null | undefined,
+  seriesId: string | null,
+  ownerUserId: string | null,
+): void {
+  const name = asBackendName(from);
+  const holding = holdingCooldowns(name, fromModel);
+  if (!name || holding.length === 0) return;
+  // The pilot resumes once nothing holds it any more.
+  const until = Math.max(...holding.map((c) => c.until));
+  const key = `${name}\u0000${holding[0]!.group ?? ''}\u0000${ownerUserId ?? ''}`;
   if (strandedAlerts.get(key) === until) return;
   strandedAlerts.set(key, until);
   const { backend } = splitBackendInstance(name);
@@ -851,7 +967,8 @@ export async function redirectIfStillDry(
 ): Promise<FallbackTarget | null> {
   const source = fallbackSource(backend, scope);
   const dry = await backendStillDry(source, { claimTrial: false }, scope?.fromModel);
-  if (!dry && !launchObstacle(source, scopeOwner(scope))) return null;
+  await recheckSignOut(source);
+  if (!dry && !launchObstacle(source, scopeOwner(scope)) && !plannedSignedOut(source, scope)) return null;
   await refreshPoolQuota(scope?.scope);
   const target = fallbackFor(backend, dry ? scope : cascadeScope(source, scope), taskOverride);
   if (target) announceFallback(source, target.backend);
@@ -888,6 +1005,7 @@ export async function redirectTaskSpawn(
   taskOverride?: TaskFallbackOverride | null,
 ): Promise<FallbackTarget | null> {
   await backendStillDry(fallbackSource(backend, scope), { claimTrial: false }, scope.fromModel);
+  await recheckSignOut(fallbackSource(backend, scope));
   if (plannedUnusable(fallbackSource(backend, scope), scope)) await refreshPoolQuota(scope.scope);
   const target = redirectIfExhausted(backend, scope, taskOverride);
   if (target) announceFallback(fallbackSource(backend, scope), target.backend);
@@ -918,15 +1036,15 @@ export function backendResumeRoute(
   reopenedAt?: number | null,
 ): 'reopened' | 'fallback' | null {
   const source = fallbackSource(backend, scope);
-  const obstacle = launchObstacle(source, scopeOwner(scope));
+  const obstacle = launchObstacle(source, scopeOwner(scope)) !== null || plannedSignedOut(source, scope);
   if (!isBackendCoolingDownFor(source, scope?.fromModel) && !obstacle) return 'reopened';
   // Before the estimate below: `redirectTaskSpawn` reads the same row, and a
   // workable fallback is where that spawn goes.
   if (fallbackFor(backend, cascadeScope(source, scope), taskOverride)) return 'fallback';
   if (reopenedAt != null && !obstacle) {
-    const name = asBackendName(source);
-    const row = name ? dbApi.getBackendCooldown(name) : undefined;
-    if (row?.kind === 'rate_limit' && row.exact !== 1 && row.noted_at <= reopenedAt) return 'reopened';
+    const outdated = holdingCooldowns(source, scope?.fromModel)
+      .every((c) => c.kind === 'rate_limit' && !c.exact && c.notedAt <= reopenedAt);
+    if (outdated) return 'reopened';
   }
   return null;
 }
@@ -1001,10 +1119,12 @@ type SeriesSwitchOptions = {
 
 const seriesSwitches = new Map<string, Promise<void>>();
 
-/** Per series, per (type, group): the backend the last automatic pass moved
- *  those tasks to. A later pass must not move them on again from there — that
- *  backend is not dry, and the cascade run from it lands somewhere else. */
+/** Per series, per (type, group): the (backend, model) pair the last automatic
+ *  pass moved those tasks to. A later pass must not move them on again from
+ *  there — that pair is not dry, and the cascade run from it lands somewhere
+ *  else. The model counts: a move between two quota groups keeps the backend. */
 const seriesMoves = new Map<string, Map<string, string>>();
+const movePair = (backend: string | null, model: string | null): string => `${backend ?? ''}\u0000${model ?? ''}`;
 
 /** Per series, what the last notification announced and when: the same
  *  switchover reported again within the window is logged, not re-sent. */
@@ -1021,7 +1141,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   // Lazy import: `agent.ts` imports the db/settings chain this module is part
   // of. Loading it at call time avoids wiring an import cycle at load time for
   // a path that only serves a quota outage.
-  const { switchMissionBackend, loadConfig, logBackendSwitch } = await import('./agent.js');
+  const { switchMissionBackend, setMissionModel, loadConfig, logBackendSwitch } = await import('./agent.js');
 
   /** The backend this agent actually uses today — the row's override if there
    *  is one, otherwise its config. Without this we would "switch over" an actor
@@ -1034,20 +1154,23 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   // The pilot has ITS OWN scope. It is the one receiving alerts for the whole
   // job: the fallback picked for reviews (often a small model) does not suit
   // the actor that has to hold the plan.
-  const effectiveModel = (override: string | null, agentName: string): string | null => {
-    if (override) return override;
-    try { return loadConfig(agentName).model ?? null; } catch { return null; }
+  // The agent's own model only counts on the agent's own backend (`missionModel`).
+  const effectiveModel = (
+    row: { backend_override: string | null; model_override: string | null; agent_name: string },
+  ): string | null => {
+    if (row.model_override) return row.model_override;
+    try { return missionModel(loadConfig(row.agent_name), row) ?? null; } catch { return null; }
   };
 
   // The pilot moves only when a rule asked for it (`--scope orchestrator`) or
-  // when its OWN backend is dry — on the automatic path too. A task whose
+  // when its OWN backend is dry for its model — on the automatic path too. A task whose
   // backend ran out (codex on the reviews) says nothing about the orchestrator
   // on claude: `switchMissionBackend` replays the transcript on a LIVE mission,
   // and doing that to a healthy pilot swaps the actor out from under itself,
   // mid-plan, for nothing (2026-10-07: claude-opus-5-5 → claude-fable-5-5).
   const pilotGoverned = pilotIsGoverned(
     opts.ruleScope,
-    pilot ? isBackendCoolingDown(effective(pilot.backend_override, pilot.agent_name)) : false,
+    pilot ? isBackendCoolingDownFor(effective(pilot.backend_override, pilot.agent_name), effectiveModel(pilot)) : false,
   );
 
   if (pilotGoverned) await refreshPoolQuota('orchestrator');
@@ -1055,7 +1178,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     ? fallbackFor(effective(pilot.backend_override, pilot.agent_name), {
         seriesId,
         scope: 'orchestrator',
-        fromModel: effectiveModel(pilot.model_override, pilot.agent_name),
+        fromModel: effectiveModel(pilot),
         missionOwnerUserId: pilot.owner_user_id ?? null,
       })
     : null;
@@ -1077,6 +1200,11 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     );
   }
 
+  // The backend alone says nothing of a move between two of its quota groups.
+  const pilotLabel = pilotTarget && pilot
+    && pilotTarget.backend === effective(pilot.backend_override, pilot.agent_name)
+    ? `${pilotTarget.backend}/${pilotTarget.model}`
+    : pilotTarget?.backend;
   let pilotSwitched = false;
   let pilotFailure: string | null = null;
   const repointOnly = opts.respawnDeadPilot === false && pilot?.status !== 'running';
@@ -1086,10 +1214,11 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     if (pilot.backend_override !== pilotTarget.backend || pilot.model_override !== pilotTarget.model) {
       try {
         const previousBackend = effective(pilot.backend_override, pilot.agent_name);
-        const previousModel = effectiveModel(pilot.model_override, pilot.agent_name);
+        const previousModel = effectiveModel(pilot);
+        const causeDetail = opts.reason ?? `${previousBackend} ${cooldownReason(previousBackend)}`;
         // All or nothing: a move without its event would leave what the previous
         // backend proved standing for the next one, which then starts blind.
-        db.transaction(() => {
+        const leaveBackend = db.transaction(() => {
           // What the pilot was frozen on would otherwise win over the target at
           // its next launch, on the same provider (`launchForMission`).
           replaceMissionLaunch(pilot.id, pilotTarget.backend, pilot.owner_user_id);
@@ -1105,14 +1234,21 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
             context_mode: 'pending',
             context_tokens: 0,
             cause: 'fallback',
-            cause_detail: opts.reason ?? `${previousBackend} ${cooldownReason(previousBackend)}`,
+            cause_detail: causeDetail,
           });
-        })();
+        });
+        // Another quota group of the same backend: the session stays good, only
+        // the model its next launch reads changes.
+        if (previousBackend === pilotTarget.backend && pilotTarget.model) {
+          await setMissionModel(pilot.id, pilotTarget.model, { cause: 'fallback', causeDetail });
+        } else {
+          leaveBackend();
+        }
         pilotSwitched = true;
         announceFallback(previousBackend, pilotTarget.backend);
         console.warn(
           `[fallback] series ${seriesId.slice(0, 8)}: pilot ${pilot.id.slice(0, 8)} repointed to `
-          + `${pilotTarget.backend} without respawn (mission ${pilot.status})`,
+          + `${pilotLabel} without respawn (mission ${pilot.status})`,
         );
       } catch (err) {
         pilotFailure = (err as Error).message;
@@ -1132,7 +1268,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
         causeDetail: opts.reason ?? `${effective(pilot.backend_override, pilot.agent_name)} ${cooldownReason(effective(pilot.backend_override, pilot.agent_name))}`,
         message:
           `Your previous backend is unavailable (${cooldownReason(effective(pilot.backend_override, pilot.agent_name))}): you are resuming this job on ` +
-          `${pilotTarget.backend}. The context above is that of YOUR mission — ` +
+          `${pilotLabel}. The context above is that of YOUR mission — ` +
           'pick the plan up where it stood.',
       });
       pilotSwitched = true;
@@ -1179,10 +1315,10 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     const planGroup = t.plan_group ?? null;
     keys.set(`${t.type}\u0000${planGroup ?? ''}`, { type: t.type, planGroup });
   }
-  const isDry = (t: (typeof tasks)[number]): boolean => isBackendCoolingDown(fallbackSource(
+  const isDry = (t: (typeof tasks)[number]): boolean => isBackendCoolingDownFor(fallbackSource(
     effective(t.backend_override, t.agent_name),
     { seriesId, scope: t.type, ownerUserId: t.owner_user_id ?? null },
-  ));
+  ), effectiveModel(t));
   const movesOfSeries = seriesMoves.get(seriesId) ?? new Map<string, string>();
   for (const [key, { type, planGroup }] of keys) {
     if (!governs(type, planGroup)) continue;
@@ -1191,10 +1327,11 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     // pass already moved: the cascade has to start from what is dry.
     const sample = ofKey.find((t) => (t.status === 'PENDING' || t.status === 'BLOCKED') && isDry(t)) ?? ofKey[0]!;
     const already = movesOfSeries.get(key);
-    if (!opts.ruleScope && already && !isDry(sample) && effective(sample.backend_override, sample.agent_name) === already) continue;
+    if (!opts.ruleScope && already && !isDry(sample)
+        && movePair(effective(sample.backend_override, sample.agent_name), effectiveModel(sample)) === already) continue;
     const fallbackArgs = [
       effective(sample.backend_override, sample.agent_name),
-      { seriesId, scope: type, planGroup, fromModel: effectiveModel(sample.model_override, sample.agent_name), ownerUserId: sample.owner_user_id ?? null },
+      { seriesId, scope: type, planGroup, fromModel: effectiveModel(sample), ownerUserId: sample.owner_user_id ?? null },
       { backend: sample.fallback_backend_override, model: sample.fallback_model_override },
     ] as const;
     const target = fallbackFor(...fallbackArgs);
@@ -1214,7 +1351,11 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     if (n === 0) continue;
     changed += n;
     announceFallback(effective(sample.backend_override, sample.agent_name), target.backend);
-    if (!opts.ruleScope) movesOfSeries.set(key, target.backend);
+    if (!opts.ruleScope) {
+      // As the next pass will read it back from the row.
+      const landed = effectiveModel({ ...sample, backend_override: target.backend, model_override: target.model });
+      movesOfSeries.set(key, movePair(target.backend, landed));
+    }
     movedKeys.push(declared ? { type, planGroup } : { type, planGroup, strict: false });
     firstTaskTarget ??= target;
     moved.push(`${type}${planGroup ? `@${planGroup}` : ''} → ${target.backend}${target.model ? `/${target.model}` : ''} (${n})`);
@@ -1238,7 +1379,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   // would make the caller believe nothing happened.
   const applied = (pilotSwitched ? pilotTarget : null) ?? firstTaskTarget;
   console.warn(
-    `[fallback] series ${seriesId.slice(0, 8)}: pilot ${pilotSwitched ? `→ ${pilotTarget?.backend}` : 'unchanged'}` +
+    `[fallback] series ${seriesId.slice(0, 8)}: pilot ${pilotSwitched ? `→ ${pilotLabel}` : 'unchanged'}` +
     `${moved.length ? ` | ${moved.join(', ')}` : ''}`,
   );
 
@@ -1249,8 +1390,8 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     ? 'none identified'
     : pilotSwitched
       ? repointOnly
-        ? `repointed to \`${pilotTarget?.backend}\` (mission not running — not respawned here)`
-        : `swapped to \`${pilotTarget?.backend}\` without changing id (context preserved)`
+        ? `repointed to \`${pilotLabel}\` (mission not running — not respawned here)`
+        : `swapped to \`${pilotLabel}\` without changing id (context preserved)`
       : pilotStuck
         ? pilotFailure
           ? `NOT moved — the switch failed (${pilotFailure}); it stays stopped`
@@ -1297,7 +1438,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
         series: seriesId.slice(0, 8),
         tasks: tasks.length,
         pilot: pilotState,
-        backend: pilotTarget?.backend ?? 'none',
+        backend: pilotLabel ?? 'none',
         failure: pilotFailure ?? 'none',
         moved: moved.length ? moved.join(' · ') : 'none',
         requeued,

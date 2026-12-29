@@ -36,6 +36,7 @@ import { extractAcpSessionId } from './events.js';
 import type { AcpSignIn } from './auth.js';
 import { acpExtensionMethodProblem, type AcpExtensionHandler } from './extensions.js';
 import { PERMISSION_MODES, resolveSupportedPermissionMode, type PermissionMode } from '../permission-models.js';
+import { deniesAcpEditTools } from '../tool-rules.js';
 
 /** What a plugin writes for an ACP agent. */
 export type AcpAgentSpec = {
@@ -217,10 +218,19 @@ function checkedSessionModes(spec: AcpAgentSpec): SessionModeTable | undefined {
  * The agent modes the mission's permission mode maps to, in order of preference. A sandbox name counts as
  * the mode it means, and a value Timon does not know as `plan`, as everywhere a mode is resolved. No
  * permission mode set = none: the session keeps the agent's own.
+ *
+ * An agent denied file edits (`disallowed`) runs `acceptEdits` and `bypassPermissions` in its `default` mode:
+ * a mode that approves edits by itself never asks about them, so Timon's gate could not refuse them. What it
+ * asks about besides is still settled by the mission's permission mode.
  */
-function sessionModeFor(table: SessionModeTable | undefined, mode: string | null | undefined): readonly string[] | null {
+function sessionModeFor(
+  table: SessionModeTable | undefined, mode: string | null | undefined, disallowed: readonly string[] | undefined,
+): readonly string[] | null {
   if (!table || !mode) return null;
   const canonical = resolveSupportedPermissionMode(mode, PERMISSION_MODES);
+  if ((canonical === 'acceptEdits' || canonical === 'bypassPermissions') && table.default && deniesAcpEditTools(disallowed)) {
+    return table.default;
+  }
   return Object.entries(table).find(([m]) => m === canonical)?.[1] ?? null;
 }
 
@@ -276,6 +286,7 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
         // starts, nor survive it if this agent announces nothing.
         forgetAcpSessionModes(spawn.missionId);
         const current = () => sessions.get(spawn.missionId) === driver;
+        const modeIdsOf = (mode: string | null | undefined) => sessionModeFor(sessionModes, mode, spawn.cfg.disallowed_tools);
         const driver: AcpSessionDriver = new AcpSessionDriver({
           io,
           host,
@@ -284,15 +295,15 @@ export function defineProvider(services: AcpProviderServices, spec: AcpAgentSpec
           systemPrompt: spawn.systemPrompt,
           model: spawn.cfg.model ?? null,
           reasoningEffort: spawn.cfg.reasoningEffort ?? null,
-          sessionMode: sessionModeFor(sessionModes, spawn.cfg.permission_mode),
+          sessionMode: modeIdsOf(spawn.cfg.permission_mode),
           // A level changed mid-mission reaches the agent through its own modes, before the next turn: only where
           // the provider wrote the table that says which mode a level is.
           ...(sessionModes
             ? {
-              sessionModeNow: () => sessionModeFor(sessionModes, acpPermissionModeOf(spawn.missionId) ?? spawn.cfg.permission_mode),
+              sessionModeNow: () => modeIdsOf(acpPermissionModeOf(spawn.missionId) ?? spawn.cfg.permission_mode),
               // Only the mission's current session speaks for it: a replaced one reporting late is ignored.
               onSessionModes: (state: AcpSessionModeState) => {
-                if (current()) recordAcpSessionModes(spawn.missionId, (mode) => sessionModeFor(sessionModes, mode), state);
+                if (current()) recordAcpSessionModes(spawn.missionId, modeIdsOf, state);
               },
             }
             : {}),

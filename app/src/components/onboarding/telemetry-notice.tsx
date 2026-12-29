@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The onboarding's one line about usage statistics, under the terms of the
+ * The onboarding's one line about usage statistics, under the choices of the
  * "Choose your LLM" step: sharing is on by default (an opt-out, decided on
  * 17/11/2026), so the person is told, once, and can turn it off in one click
  * without leaving the onboarding. No checkbox to validate, nothing blocking:

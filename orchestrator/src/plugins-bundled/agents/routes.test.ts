@@ -705,6 +705,8 @@ test('GET /api/agents/active lists running and recently ended missions, scoped t
   // 10 min ago is still inside its 30 min window.
   dbApi.createMission('active-running', 'active.runner', 'x', undefined, adaId);
   dbApi.createMission('active-recent', 'active.recent', 'x', undefined, adaId);
+  dbApi.createMission('active-failed', 'active.failed', 'x', undefined, adaId);
+  dbApi.finishMission('active-failed', 'failed', 1, 'crash');
   dbApi.createMission('active-old', 'active.old', 'x', undefined, adaId);
   dbApi.createMission('active-admin', 'active.admin', 'x', undefined, adminId);
   const end = db.prepare(`UPDATE missions SET status = 'completed', ended_at = ? WHERE id = ?`);
@@ -713,7 +715,7 @@ test('GET /api/agents/active lists running and recently ended missions, scoped t
 
   const namesFor = async (cookie?: string) => {
     const res = await call('GET', '/api/agents/active', cookie ? { cookie } : {});
-    return { status: res.status, names: ((res.json as { agents?: { name: string; state: string; started_at: number }[] })?.agents ?? []) };
+    return { status: res.status, names: ((res.json as { agents?: { name: string; state: string; started_at: number; failed?: boolean }[] })?.agents ?? []) };
   };
 
   const ada = await namesFor(adaCookie);
@@ -726,6 +728,7 @@ test('GET /api/agents/active lists running and recently ended missions, scoped t
   assert.equal(adaStarts['active.recent'], started('active-recent'));
   assert.equal(adaStates['active.runner'], 'idle');
   assert.equal(adaStates['active.recent'], 'done');
+  assert.equal(ada.names.find((a) => a.name === 'active.failed')?.failed, true);
   assert.equal(adaStates['active.old'], undefined, 'a mission ended hours ago is not active');
   assert.equal(adaStates['active.admin'], undefined, "another user's mission stays invisible");
 

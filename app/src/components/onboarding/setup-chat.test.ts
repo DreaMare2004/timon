@@ -19,7 +19,7 @@ function fakeDaemon(state: Daemon): Fetcher {
     const method = init?.method ?? 'GET';
     if (input === '/api/ui/setup/main-agent' && method === 'GET') {
       if (state.status === 'down') return Response.json({ error: 'down' }, { status: 503 });
-      return Response.json({ status: state.status, available: true, name: 'nova', named: state.named, tour: false, team: [] });
+      return Response.json({ status: state.status, available: true, name: 'nova', named: state.named, tour: false, team: [], first: { preset: 'custom', firstName: null, answer: { question: 'Q?', options: ['A'], choice: 'A' } } });
     }
     if (input === '/api/ui/setup/main-agent' && method === 'POST') {
       state.status = 'complete';
@@ -113,7 +113,7 @@ test('a step already over hands the reader back at once', async () => {
 
 test('the agent ending the step hands the reader back after its last words', async () => {
   await renderHook({ status: 'pending', named: true }, { statusFailure: 'unnamed' }, async ({ chat, left, react, state }) => {
-    assert.deepEqual(chat().stage, { kind: 'chat', agent: 'nova', missionId: 'mission-1' });
+    assert.deepEqual(chat().stage, { kind: 'chat', agent: 'nova', missionId: 'mission-1', opened: true });
     state.status = 'complete';
     await settle(react, 2700);
     assert.deepEqual(chat().leaving, { tour: false }, 'the end is known at once');
@@ -138,7 +138,7 @@ test('a conversation not on screen reads nothing and starts nothing, and starts 
     assert.deepEqual(chat().stage, { kind: 'loading' });
     await setShown(true);
     assert.equal(startsOf(calls), 1, 'shown: the conversation starts');
-    assert.deepEqual(chat().stage, { kind: 'chat', agent: 'nova', missionId: 'mission-1' });
+    assert.deepEqual(chat().stage, { kind: 'chat', agent: 'nova', missionId: 'mission-1', opened: true });
     await setShown(false);
     await setShown(true);
     assert.equal(startsOf(calls), 1, 'hidden and shown again: no second mission');

@@ -1,5 +1,5 @@
 import './test-home.js';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -12,7 +12,8 @@ const { db, dbApi } = await import('./db.js');
 const { seedDefaultAgent, getAgent, listAgents, patchAgentConfig, deleteAgent } = await import('./agent.js');
 const { TEAM_STATE_KEY, initializeTeamOnboarding, readTeamState, writeTeamState, teamOnboardingPending } = await import('./onboarding-team-state.js');
 const { applyTeam, teamStatus } = await import('./onboarding-team.js');
-const { applyMainAgent } = await import('./onboarding-main-agent.js');
+const { applyMainAgent, mainAgentOnboardingPending } = await import('./onboarding-main-agent.js');
+const { applyBackupDefault, BACKUP_DEFAULT_KEY, BACKUP_ROUTINE_ID, createRoutine } = await import('./routines.js');
 const { seedLibrarianAgent } = await import('./librarian.js');
 const { getHost } = await import('./host/index.js');
 const { registerRoutes } = await import('./plugins-bundled/http/routes.js');
@@ -42,6 +43,50 @@ test('first boot seeds only the technical agent; eligibility survives configurat
   seedDefaultAgent();
   assert.equal(teamOnboardingPending(), true);
   assert.deepEqual(listAgents().map((a) => a.name), ['_main']);
+});
+
+function seedBackupFirst(t: TestContext) {
+  reset();
+  t.after(() => {
+    dbApi.deleteRoutine(BACKUP_ROUTINE_ID);
+    dbApi.deleteSetting(BACKUP_DEFAULT_KEY);
+  });
+  assert.equal(applyBackupDefault(), 'created');
+}
+
+test('the default nightly backup leaves the first welcome pending', (t) => {
+  seedBackupFirst(t);
+  seedDefaultAgent();
+  assert.deepEqual(readTeamState(), { status: 'pending' });
+  assert.equal(mainAgentOnboardingPending(), true);
+  assert.ok(dbApi.getRoutine(BACKUP_ROUTINE_ID));
+});
+
+test('a user trigger alongside the backup prevents the first welcome', (t) => {
+  seedBackupFirst(t);
+  db.prepare(`INSERT INTO triggers (id, name, source, created_at, updated_at)
+              VALUES ('custom', 'My trigger', 'event', 1, 1)`).run();
+  t.after(() => { db.prepare("DELETE FROM triggers WHERE id = 'custom'").run(); });
+  seedDefaultAgent();
+  assert.equal(readTeamState(), null);
+  assert.equal(mainAgentOnboardingPending(), false);
+});
+
+test('a user routine alongside the backup prevents the first welcome', (t) => {
+  seedBackupFirst(t);
+  const routine = createRoutine({ name: 'Report', agent_name: 'writer', prompt: 'Summarize', cron_expr: '0 9 * * *' });
+  t.after(() => dbApi.deleteRoutine(routine.id));
+  seedDefaultAgent();
+  assert.equal(readTeamState(), null);
+  assert.equal(mainAgentOnboardingPending(), false);
+});
+
+test('the default backup does not reopen a completed welcome', (t) => {
+  seedBackupFirst(t);
+  writeTeamState({ status: 'complete', preset: 'scratch' });
+  seedDefaultAgent();
+  assert.deepEqual(readTeamState(), { status: 'complete', preset: 'scratch' });
+  assert.equal(mainAgentOnboardingPending(), false);
 });
 
 test('an archivist module starting first cannot preempt the team choice', () => {

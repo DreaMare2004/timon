@@ -74,7 +74,8 @@ export const LEGACY_ACCOUNT_TABLES_FILE = join(TIMON_HOME, 'legacy-account-table
  *  others, but to an agent configured in it before 0.1.9. */
 export const WORKSPACE_DIR = join(TIMON_HOME, 'workspace');
 /** Fallback `cwd` of the main agent and the team onboarding seeds: one folder
- *  they share, named apart from the agents so a rename leaves it right. */
+ *  they share, named apart from the agents so a rename leaves it right. The
+ *  demo project is created in it, where the main agent can read it. */
 export const ONBOARDING_WORKSPACE_DIR = join(WORKSPACE_DIR, 'home');
 /** The user's instructions sent to every agent (see `global-instructions.ts`). */
 export const GLOBAL_INSTRUCTIONS_FILE = join(TIMON_HOME, 'global-instructions.md');

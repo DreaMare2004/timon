@@ -1,0 +1,6 @@
+{
+  "chatCards": {
+    "thinking": "思考中",
+    "runningTool": "正在运行 {tool}"
+  }
+}

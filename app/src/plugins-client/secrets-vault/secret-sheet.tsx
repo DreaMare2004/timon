@@ -27,7 +27,7 @@ import { addRecipient, deleteRow, removeCondition } from './api';
 import type { ConditionRequest } from './condition-dialog';
 import type { VaultEnv } from './env';
 import { HistoryTab } from './history-tab';
-import { Tile } from './secret-list';
+import { ExpandButton, Tile } from './secret-list';
 import { UsageTab } from './usage-tab';
 import type { useRun } from './use-run';
 
@@ -82,6 +82,8 @@ export function SecretSheet({
   env,
   run,
   onClose,
+  backLabel,
+  onExpand,
   onReplace,
   onReveal,
   onEditAccess,
@@ -93,6 +95,10 @@ export function SecretSheet({
   env: VaultEnv;
   run: ReturnType<typeof useRun>;
   onClose: () => void;
+  /** Where the sheet took the list's place (Settings): names the list to go back to, instead of a cross. */
+  backLabel?: string;
+  /** Opens this sheet on the full page. */
+  onExpand?: () => void;
   onReplace: (row: SecretSummary) => void;
   onReveal: (row: SecretSummary) => void;
   onEditAccess: (row: SecretSummary) => void;
@@ -150,12 +156,26 @@ export function SecretSheet({
 
   return (
     <div className="min-w-0">
+      {backLabel ? (
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="-ml-2 flex h-8 min-w-0 items-center gap-1 rounded-lg pl-1 pr-2.5 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
+            data-secret-back
+          >
+            <ChevronLeft className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="truncate">{backLabel}</span>
+          </button>
+          {onExpand ? <ExpandButton onClick={onExpand} /> : null}
+        </div>
+      ) : null}
       <div className="mb-4 flex items-center gap-3">
         <button
           type="button"
           onClick={onClose}
           aria-label={t('secretsPage.vault.close')}
-          className="-ml-1 grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+          className={`-ml-1 h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden ${backLabel ? 'hidden' : 'grid'}`}
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -169,7 +189,7 @@ export function SecretSheet({
           type="button"
           onClick={onClose}
           aria-label={t('secretsPage.vault.close')}
-          className="hidden h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground lg:grid"
+          className={`hidden h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground ${backLabel ? '' : 'lg:grid'}`}
         >
           <X className="h-4 w-4" />
         </button>

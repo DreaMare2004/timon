@@ -1465,7 +1465,9 @@
       "taskBlocked": "Aufgabe blockiert",
       "taskReturn": "Aufgaben-Update",
       "missionReturn": "Missionsrückmeldung",
-      "agentMessage": "Agentennachricht"
+      "agentNote": "Hinweis an den Agenten",
+      "agentMessage": "Agentennachricht",
+      "welcomeRetry": "Neuer Versuch nach dem Nutzungslimit"
     },
     "returnCard": {
       "details": "Details",
@@ -2015,6 +2017,7 @@
     "permissionsSelfBadge": "Verwaltet seine Berechtigungen selbst",
     "permissionsSelfBadgeHint": "Dieser Agent entscheidet selbst über Tool-Nutzungen: Es gilt die Sandbox seiner eigenen Konfiguration, und TIMON zeigt für ihn keine Erlauben/Ablehnen-Karte.",
     "permissionModeLabel": "Berechtigungsmodus",
+    "permissionHintFree": "Bei einem kostenlosen OpenCode-Modell fragt Timon vor jedem Befehl nach. Im Bypass-Modus laufen Befehle ohne Zustimmung.",
     "permissionModeIgnored": "Dieser Modus wird ignoriert: Das Backend wendet seine eigene Berechtigungskonfiguration an. Für opencode bearbeite den Schlüssel permission seiner Datei opencode.json.",
     "identifier": "Technische Kennung",
     "identifierHint": "Ordnername, von Nachrichten und Aufgaben verwendet",
@@ -3011,6 +3014,7 @@
       "ok": "Der Endpunkt antwortet und akzeptiert den Schlüssel.",
       "okModels": "Der Endpunkt antwortet und akzeptiert den Schlüssel — {count} Modelle gefunden.",
       "keyRefused": "Der Endpunkt antwortet, lehnt aber den Schlüssel ab (HTTP {status}).",
+      "managementKey": "Das ist ein Verwaltungsschlüssel: Er verwaltet nur andere Schlüssel und kann kein Modell ausführen. Erstelle einen normalen API-Schlüssel und verwende diesen.",
       "unreachable": "Keine Antwort unter dieser Adresse.",
       "unexpected": "Der Endpunkt antwortet auf eine Modellabfrage mit HTTP {status}: Der Schlüssel konnte nicht geprüft werden.",
       "noListing": "Der Endpunkt antwortet, listet unter dieser Adresse aber keine Modelle — benenne sie unten selbst."
@@ -3135,7 +3139,8 @@
     },
     "failure": {
       "expired": "Die Anmeldung hat zu lange gedauert und wurde gestoppt. Beginne von vorn.",
-      "cancelled": "Die Anmeldung wurde abgebrochen.",
+      "cancelled": "Diese Anmeldung wurde in einem anderen Timon-Fenster oder -Tab gestoppt. Beginne von vorn.",
+      "lost": "Timon hat diese Anmeldung nicht mehr: Sie wurde anderswo neu gestartet, oder Timon wurde neu gestartet. Beginne von vorn.",
       "code_rejected": "Der Anbieter hat diesen Code abgelehnt. Beginne von vorn und füge den Code der neuen Seite ein.",
       "duplicate": "Dieses Abo ist auf diesem Rechner bereits unter einem anderen Konto angemeldet.",
       "mismatch": "Dieses Konto gehört {identity}: Melde dich mit diesem Abo an oder füge ein anderes Konto hinzu.",
@@ -3159,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "Titel der Unterhaltungen",
-    "description": "Eine Unterhaltung, die du öffnest, erhält am Ende ihrer ersten Antwort einen kurzen Titel, der in den Missionslisten erscheint. Wähle, welches Modell ihn schreibt: Automatisch nimmt das leichteste Modell des Backends der Unterhaltung; ein entfernt bereitgestelltes Backend kann das nicht.",
+    "description": "Eine Unterhaltung, die du öffnest, erhält zu Beginn ihrer ersten Antwort einen kurzen Titel, der in den Missionslisten erscheint. Wähle, welches Modell ihn schreibt: Automatisch nimmt das leichteste Modell des Backends der Unterhaltung; ein entfernt bereitgestelltes Backend kann das nicht.",
     "quotaNote": "Jeder erzeugte Titel verbraucht Kontingent oder Guthaben des gewählten Backends, und die erste Nachricht der Unterhaltung wird an dieses Backend gesendet.",
     "model": "Titelmodell",
     "mode": "Einstellung des Titelmodells",
@@ -3220,6 +3225,10 @@
       "skip": "Diesen Schritt überspringen",
       "restart": "Unterhaltung neu starten",
       "skipFailed": "Dieser Schritt konnte nicht übersprungen werden. Versuche es gleich erneut.",
+      "limit": {
+        "reached": "{name} hat das Nutzungslimit erreicht.",
+        "reachedUntil": "{name} hat das Nutzungslimit erreicht (wieder verfügbar: {time})."
+      },
       "tool_error": {
         "title": "Dein Assistent kann Timon nicht nutzen",
         "body": "Seine Anfragen werden abgelehnt, daher kann er seine Einrichtung nicht abschließen. Überspringe diesen Schritt: Name und Charakter kannst du später auf seiner Seite festlegen."
@@ -3246,7 +3255,44 @@
     "voiceStop": "Diktat stoppen",
     "send": "Senden",
     "toTour": "Schauen wir uns in Timon um…",
-    "starting": "Dein Assistent wird geweckt…",
+    "answerKept": "Deine Antwort ist gespeichert. Sie wird gesendet, sobald eine KI bereit ist.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Hallo {name}!",
+      "helloPlain": "Hallo!",
+      "assist": {
+        "question": "Womit fangen wir an?",
+        "week": "Meine Woche planen",
+        "list": "Eine chaotische To-do-Liste sortieren",
+        "meeting": "Ein Meeting vorbereiten"
+      },
+      "code": {
+        "question": "Welches Projekt sehen wir uns an?",
+        "demo": "Das Demoprojekt",
+        "demoHint": "Ein winziges Projekt, um mir bei der Arbeit zuzusehen",
+        "folder": "Ein Ordner auf meinem Computer",
+        "folderHint": "Du gibst mir den Pfad",
+        "page": "Ich habe noch kein Projekt: Lass uns eine kleine Webseite erstellen"
+      },
+      "watch": {
+        "question": "Welches Thema soll ich für dich verfolgen?",
+        "ai": "Künstliche Intelligenz im Beruf",
+        "news": "Neuigkeiten aus meiner Branche",
+        "competitors": "Meine Konkurrenz"
+      },
+      "write": {
+        "question": "Was schreiben wir?",
+        "email": "Eine heikle E-Mail",
+        "post": "Einen LinkedIn-Beitrag",
+        "minutes": "Das Protokoll eines Meetings"
+      },
+      "custom": {
+        "question": "Was kann ich für dich tun?",
+        "email": "Eine E-Mail schreiben",
+        "week": "Meine Woche organisieren",
+        "show": "Zeig mir, was du kannst"
+      }
+    },
     "name": {
       "title": "Wie soll dein Assistent heißen?",
       "submit": "Lerne deinen Assistenten kennen",
@@ -3261,6 +3307,15 @@
       "title": "Dein Assistent kann noch nicht starten",
       "body": "Timon konnte kein KI-Modell erreichen. Prüfe, ob dein Modellkonto unter {settingsPath} verbunden ist, und versuche es erneut — oder überspringe diesen Schritt und kläre es später.",
       "retry": "Wiederholen"
+    },
+    "chooseAnother": "Andere KI wählen",
+    "failed": {
+      "signed_out": "{name} hat nicht geantwortet: Es ist kein Konto angemeldet.",
+      "limit": "{name} hat nicht geantwortet: Das Nutzungslimit ist vorerst erreicht.",
+      "model": "{name} hat nicht geantwortet: Das Modell deines Assistenten wird dort nicht angeboten.",
+      "unreachable": "{name} hat nicht geantwortet: Der Dienst reagiert gerade nicht.",
+      "missing": "{name} hat nicht geantwortet: Das Programm wurde auf diesem Computer nicht gefunden.",
+      "unknown": "{name} hat nicht geantwortet, und Timon konnte den Grund nicht feststellen."
     },
     "avatar": {
       "title": "Möchtest du mir ein Bild geben?",
@@ -3303,6 +3358,25 @@
     "overlap": "überlappende Läufe erlaubt",
     "noAlert": "keine Warnung bei Fehler",
     "warning": "Dieses Programm läuft auf diesem Computer mit deinen Rechten, ohne erneut zu fragen. Gib nur frei, was du selbst in einem Terminal ausführen würdest."
+  },
+  "routineProposal": {
+    "badge": "Routine",
+    "title": "Diese Routine einschalten?",
+    "agent": "Übernommen von {agent}",
+    "inZone": "{when} (Zeitzone {zone})",
+    "project": "Projekt: {project}",
+    "taskType": "Aufgabentyp: {type}",
+    "tools": "Zusätzliche Tools: {names}",
+    "skills": "Zusätzliche Skills: {names}",
+    "mcpServers": "Zusätzliche MCP-Server: {names}",
+    "strictAgent": "Läuft nur mit diesem Agenten",
+    "turnOn": "Einschalten",
+    "notNow": "Nicht jetzt",
+    "applied": "Routine eingeschaltet",
+    "stateApplied": "Eingeschaltet",
+    "stale": "Diese Karte ist veraltet: Die Routine wurde geändert oder gelöscht. Bitte erneut darum oder schalte sie auf der Seite „Trigger“ ein.",
+    "policyRefused": "Dieser Agent kann die Routine mit den aktuellen Einstellungen nicht ausführen. Prüfe seine Rolle und die Berechtigungen zur Delegation.",
+    "forbidden": "Dein Konto darf keine Routine einschalten (fehlende Berechtigung: {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Auch auf dieselbe Seite angewendet für: {names}.",
@@ -3577,6 +3651,15 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Für wen nutzt du Timon?",
+      "optional": "Optional",
+      "loadFailed": "Deine Antwort konnte nicht geladen werden",
+      "solo": "Für mich",
+      "team": "Für mein Team oder Unternehmen",
+      "agency": "Für meine Agentur oder meine Kunden",
+      "failed": "Deine Antwort konnte nicht gespeichert werden. Versuche es noch einmal."
+    },
     "label": "Partner",
     "title": "Partnerprogramm",
     "status": {

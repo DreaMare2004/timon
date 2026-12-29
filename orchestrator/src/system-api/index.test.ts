@@ -188,8 +188,8 @@ const SURFACE: Record<string, string[]> = {
   memory: [
     'AGENT_DOC_MAX_BYTES', 'MemoryRuleError', 'addMemoryRule', 'decideProposal', 'deleteDoc', 'deleteMemory', 'deleteProjectMemory',
     'editMemoryRule', 'getProposal', 'getRule', 'groupedLearnings', 'listAudit', 'listDocs', 'listMemory', 'listProjectMemory', 'listRules',
-    'memoryOverview', 'readDoc', 'readMemory', 'readProjectMemory', 'removeMemoryRule', 'runBackfill', 'runSynthesisNow', 'searchMemoryHits',
-    'start', 'writeDoc', 'writeMemory', 'writeProjectMemory',
+    'memoryOverview', 'previewMemoryRuleRemoval', 'readDoc', 'readMemory', 'readProjectMemory', 'removeMemoryRule', 'runBackfill',
+    'runSynthesisNow', 'searchMemoryHits', 'start','writeDoc', 'writeMemory', 'writeProjectMemory',
   ],
   missions: [
     'BackendExhaustedError', 'answersElicitations', 'attended', 'authorizeSubagent', 'backendOf', 'events', 'exists', 'get',

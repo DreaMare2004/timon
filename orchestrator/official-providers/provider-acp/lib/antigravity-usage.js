@@ -222,7 +222,7 @@ function placeModels(namesByGroup, models) {
 }
 
 /**
- * @typedef {{ utilization: number; resets_at: string; group?: string }} UsageWindow
+ * @typedef {{ utilization: number; resets_at: string | null; group?: string }} UsageWindow
  * @typedef {{ windows: Record<string, UsageWindow | null>; extra: null; modelGroups?: Record<string, string> }} AccountUsage
  * @typedef {{ state: 'ok'; usage: AccountUsage } | { state: 'pending' } | { state: 'invalid'; reason: string }} QuotaReading
  */
@@ -283,7 +283,9 @@ function windowDurationSeconds(text) {
  * probe fails rather than guess.
  *
  * `remainingFraction` absent from a bucket that has a reset time is read as 0 (exhausted): the
- * server speaks proto3 JSON, which leaves out a field at its zero value.
+ * server speaks proto3 JSON, which leaves out a field at its zero value. The other way round, a
+ * fraction with no reset time is a pool nobody has drawn on yet: its window is kept, with
+ * `resets_at: null`. A bucket with neither, or with an unreadable reset time, is unavailable.
  *
  * Every window carries its group (`group`: the group's own name), and `models`, what `session/new`
  * offered, puts each model it can in its group (`modelGroups`). The two meet on the model names the
@@ -339,11 +341,13 @@ export function parseQuotaSummary(payload, models = []) {
       const windowDuration = windowDurationSeconds(windowLabel);
       const duration = windowDuration !== Number.POSITIVE_INFINITY ? windowDuration : windowDurationSeconds(idLabel);
       const reset = typeof resetTime === 'string' ? Date.parse(resetTime) : Number.NaN;
-      // No reset time: neither the window nor the fraction can be stated, so the window shows as unavailable.
-      const win = Number.isFinite(reset)
+      const dated = Number.isFinite(reset);
+      // Without a reset time, an absent fraction is not a zero left out: nothing was stated.
+      const stated = dated || (resetTime === undefined && typeof remainingFraction === 'number');
+      const win = stated
         ? {
             utilization: Math.round(Math.max(0, Math.min(100, (1 - (typeof remainingFraction === 'number' ? remainingFraction : 0)) * 100)) * 10) / 10,
-            resets_at: new Date(reset).toISOString(),
+            resets_at: dated ? new Date(reset).toISOString() : null,
           }
         : null;
       parsedBuckets.push({ own, duration, reset, window: win });

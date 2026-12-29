@@ -19,14 +19,15 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { ProviderRowProvider, useProviderRow, type ProviderRowMode, type ProviderRowValue } from './provider-row-context';
 
-export function ProviderRow({ provider, onOpen = null, action = null, mode = 'settings' }: {
+export function ProviderRow({ provider, program, onOpen = null, action = null, mode = 'settings' }: {
   provider: ProviderOverview;
+  program?: string;
   onOpen?: (() => void) | null;
   action?: ReactNode;
   mode?: ProviderRowMode;
 }): ReactElement {
   // Not memoized: `action` is an element its host builds on every render, so a memo would never hit.
-  const value: ProviderRowValue = { mode, provider, status: provider.status, open: onOpen, action };
+  const value: ProviderRowValue = { mode, provider, program, status: provider.status, open: onOpen, action };
   // An empty slot (a page the bundled halves do not reach) still gets the product's row.
   const claimed = useSlotEntries(PROVIDER_ROW_SLOT).length > 0;
   return (
@@ -40,14 +41,18 @@ export function ProviderRow({ provider, onOpen = null, action = null, mode = 'se
 export function ProductProviderRow(): ReactElement | null {
   const row = useProviderRow();
   if (!row) return null;
-  const { provider, status, open, action } = row;
+  const { provider, program, status, open, action } = row;
   const body = (
     <>
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background">
         <BrandMark icon={provider.icon ?? undefined} brand={provider.brand ?? undefined} className="size-4" />
       </span>
       <span className="min-w-0 flex-1 space-y-0.5">
-        <span className="block truncate text-[13px] font-medium">{provider.name}</span>
+        <span className="block truncate text-[13px] font-medium">
+          {provider.name}
+          {program ? ' ' : null}
+          {program ? <span className="ml-0.5 text-[11px] font-normal text-muted-foreground" data-provider-program>{program}</span> : null}
+        </span>
         <ProviderStatusPill status={status} className="flex" />
       </span>
       {provider.updateAvailable ? <UpdateAvailable /> : null}

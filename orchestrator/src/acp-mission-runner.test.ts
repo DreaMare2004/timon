@@ -40,6 +40,7 @@ type EventRow = ReturnType<typeof dbApi.listEvents>[number];
 const FAKE = join(dirname(fileURLToPath(import.meta.url)), 'backends', 'acp', '__fixtures__', 'fake-acp-agent.mjs');
 const PROFILE = 'acp-runner-probe';
 const AGENT = 'acp-runner-temoin';
+const FREE_OPENCODE = { FAKE_ACP_FREE_MODEL: 'opencode/deepseek-v4.1-flash-free', FAKE_ACP_NO_SET_MODEL: '1' };
 
 invalidateSettingsCache();
 // The ACP agents are the release's own plugin: mounted the way the daemon loads it. The probe profile rides on
@@ -240,7 +241,7 @@ test('follow-up turns go through driver.prompt on the same process, in order', a
 test('the mission token reaches the MCP servers through the session request only — on the release\'s own opencode', async () => {
   // The product's profile: official by registration, so the process gets its own token (not a reference),
   // and the servers the session declares carry that same value, swapped by the daemon on the pipe.
-  agentEnv = {};
+  agentEnv = FREE_OPENCODE;
   const missionId = await spawnAgent(`${AGENT}-own-guard`, 'mcp');
   await until(() => results(missionId).length === 1, 'the mcp result');
   const launch = launches[launches.length - 1]!;
@@ -252,6 +253,7 @@ test('the mission token reaches the MCP servers through the session request only
     .flatMap((e) => (e.payload as { message: { content: Array<{ text?: string }> } }).message.content)
     .map((b) => b.text ?? '')
     .join('');
+  assert.ok(text.includes('['), 'the guarded session reached the MCP prompt');
   const servers = JSON.parse(text.slice(text.indexOf('['))) as Array<{ name: string; env: Array<{ name: string; value: string }> }>;
   for (const name of ['timon', 'timon_ask']) {
     const server = servers.find((s) => s.name === name)!;
@@ -595,9 +597,10 @@ test('a chat whose session fails ends `failed` (decided: `bounced` is set for ch
 });
 
 test('an agent that guards itself announces it: permissions_by_agent reaches the persisted init', async () => {
-  agentEnv = {};
+  agentEnv = FREE_OPENCODE;
   const missionId = await spawnAgent(`${AGENT}-own-guard`, 'hello', undefined, { explicitResume: null });
   await until(() => results(missionId).length === 1, 'the first result');
+  assert.match(assistantText(missionId), /Hello/);
   const init = events(missionId).find((e) => e.type === 'system')!;
   assert.equal(init.payload.permissions_by_agent, true);
   assert.equal(init.payload.backend, 'opencode');

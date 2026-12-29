@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { TIMON_HOME } from '../paths.js';
 import { MCP_DIR } from '../mcp.js';
+import { launchSettings as settingsOf } from '../../tests/helpers/claude-settings.js';
 import { mountOfficialProviders, buildUnderSeal } from '../../tests/helpers/official-providers.js';
 import { setSetting } from '../settings.js';
 import type { BuildSpawnOpts } from './types.js';
@@ -34,11 +35,6 @@ function opts(excluded: string[], noAccountConnectors?: boolean): BuildSpawnOpts
       ...(noAccountConnectors === undefined ? {} : { no_account_connectors: noAccountConnectors }),
     },
   };
-}
-
-function settingsOf(args: string[]): Record<string, unknown> {
-  const raw = args.flatMap((a, i) => (args[i - 1] === '--settings' ? [a] : []));
-  return Object.assign({}, ...raw.map((r) => JSON.parse(r) as Record<string, unknown>));
 }
 
 test('every connector excluded: Claude Code is told not to load the claude.ai connectors', async () => {

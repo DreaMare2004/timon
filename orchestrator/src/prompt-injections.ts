@@ -33,6 +33,7 @@ import { draftExcludedSkills, SKILL_MODES, type AgentSkillsDraft, type SkillMode
 import { listSkills, readSkillsContent } from './skills.js';
 import { listSkillFiles, remoteSkillFiles } from './skill-files.js';
 import { canonicalAgentName, missionModel } from './agent-config.js';
+import { projectOfTask, taskIdOfMission } from './browser-project.js';
 import { backendCapabilities, getBackend } from './backends/index.js';
 import { DEFAULT_BACKEND_CAPABILITIES } from './backends/types.js';
 import { agentConfig, agentDir, GLOBAL_INSTRUCTIONS_FILE, skillFile } from './paths.js';
@@ -292,6 +293,9 @@ export type MissionOverrides = {
   preamble?: string | null;
   /** Another agent delegated the mission (`isDelegatedJob`): the preamble says how to report. */
   delegated?: boolean;
+  /** With `source_channel` and `source_meta`, the task it runs, whose project's skills a shared agent gets. */
+  task_id?: string | null;
+  source_channel?: string | null;
 };
 
 /**
@@ -318,6 +322,9 @@ export function buildInjections(
   try { backend = getBackend(cfg.backend); } catch { backend = getBackend(undefined); }
   const segments = buildPromptSegments(agent, cfg, backend, missionText, parseExtraSkills(mission?.extra_skills), {}, {
     readOnly, preamble: storedPreambleMode(mission?.preamble), delegated: mission?.delegated,
+    taskProject: mission ? projectOfTask(taskIdOfMission({
+      task_id: mission.task_id ?? null, source_channel: mission.source_channel ?? null, source_meta: mission.source_meta ?? null,
+    })) : null,
   });
   const drafts = [...segments.flatMap((s) => draftsFor(agent, s)), ...projectFileDrafts(cfg.cwd)];
   const blocks = drafts.map((d, i): InjectionBlock => {

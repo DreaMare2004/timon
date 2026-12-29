@@ -122,7 +122,7 @@ const { officialContext } = await import('../../tests/helpers/official-providers
 const { ctx } = await officialContext('provider-acp');
 const usageModule = await import('../../official-providers/provider-acp/lib/antigravity-usage.js') as {
   QUOTA_METHOD_PATH: string;
-  parseQuotaSummary(payload: unknown, models?: { id: string; name: string }[]): { state: 'ok'; usage: { windows: Record<string, { utilization: number; resets_at: string; group?: string } | null>; extra: null; modelGroups?: Record<string, string> } } | { state: 'pending' } | { state: 'invalid'; reason: string };
+  parseQuotaSummary(payload: unknown, models?: { id: string; name: string }[]): { state: 'ok'; usage: { windows: Record<string, { utilization: number; resets_at: string | null; group?: string } | null>; extra: null; modelGroups?: Record<string, string> } } | { state: 'pending' } | { state: 'invalid'; reason: string };
   sessionModels(result: unknown): { id: string; name: string }[];
   portFromLog(file: string): number | null;
   readCapped(response: Response, max: number): Promise<string | null>;
@@ -133,13 +133,14 @@ const usageModule = await import('../../official-providers/provider-acp/lib/anti
     services: typeof ctx.provider; names: readonly string[]; env: Record<string, string>;
     signIn: string; timeoutMs?: number; dataDir?: string;
   }): {
-    getUsage(profile?: { cmd?: string; env?: Record<string, string> }, options?: { force?: boolean; now?: number }): Promise<{ windows: Record<string, { utilization: number; resets_at: string; group?: string } | null>; extra: null; modelGroups?: Record<string, string> }>;
+    getUsage(profile?: { cmd?: string; env?: Record<string, string> }, options?: { force?: boolean; now?: number }): Promise<{ windows: Record<string, { utilization: number; resets_at: string | null; group?: string } | null>; extra: null; modelGroups?: Record<string, string> }>;
     signedIn(profile?: { cmd?: string; env?: Record<string, string> }, options?: { read?: boolean }): Promise<boolean | null>;
     forget(): void;
     leftoverSweep(): Promise<number> | null;
   };
 };
 const { isUsageNotSignedInError } = await import('../backends/usage-error.js');
+const { accountUsageProblems } = await import('../backends/account-usage.js');
 const { parseQuotaSummary, sessionModels, portFromLog, readCapped, createAntigravityUsage, QUOTA_METHOD_PATH, agyDataDir, uriNamesFolder, probeLeftovers } = usageModule;
 
 /** The answer captured from agy 1.5.9 on a Pro account (research of 14/11/2026), descriptions trimmed. */
@@ -233,15 +234,41 @@ test('a field of the wrong type is a changed shape: the probe fails rather than 
   }
 });
 
-test('an exhausted bucket (proto3 leaves the zero out) is full; a bucket without a reset time is unavailable, never zero', () => {
+test('an exhausted bucket (proto3 leaves the zero out) is full; a bucket that states nothing readable is unavailable, never zero', () => {
   const reading = parseQuotaSummary({ response: { groups: [
     { displayName: 'Gemini Models', buckets: [{ window: 'weekly', resetTime: '2026-11-21T09:11:45Z' }] },
-    { displayName: 'Claude and GPT models', buckets: [{ window: 'weekly', remainingFraction: 0.5 }] },
+    { displayName: 'Empty', buckets: [{}] },
+    { displayName: 'Unreadable', buckets: [{ window: 'weekly', remainingFraction: 0.5, resetTime: 'not-a-date' }] },
   ] } });
   assert.deepEqual(reading, { state: 'ok', usage: { windows: {
     'Gemini Models': { utilization: 100, resets_at: '2026-11-21T09:11:45.000Z', group: 'Gemini Models' },
-    'Claude and GPT models': null,
+    Empty: null,
+    Unreadable: null,
   }, extra: null } });
+});
+
+test('a fraction without a reset time is kept, with its group: a pool nobody has used yet is free, not unknown', () => {
+  const group = 'Claude and GPT models';
+  for (const [remainingFraction, utilization] of [[1, 0], [0.5, 50], [0, 100]] as const) {
+    const reading = parseQuotaSummary({ response: { groups: [
+      { displayName: group, description: 'Models within this group: Claude Opus 4.6', buckets: [{ window: 'weekly', remainingFraction }] },
+    ] } }, [{ id: 'claude-opus-4-6', name: 'Claude Opus 4.6' }]);
+    assert.deepEqual(reading, { state: 'ok', usage: {
+      windows: { [group]: { utilization, resets_at: null, group } },
+      extra: null,
+      modelGroups: { 'claude-opus-4-6': group },
+    } });
+    // What `getUsage` checks before it hands the reading over.
+    assert.deepEqual(accountUsageProblems(reading.state === 'ok' ? reading.usage : undefined), []);
+  }
+});
+
+test('buckets of one length are ordered by reset time, the one that states none last', () => {
+  const reading = parseQuotaSummary({ response: { groups: [{ displayName: 'G', buckets: [
+    { bucketId: 'undated', remainingFraction: 1 },
+    { bucketId: 'dated', remainingFraction: 1, resetTime: '2026-11-21T09:11:45Z' },
+  ] }] } });
+  assert.deepEqual(reading.state === 'ok' && Object.keys(reading.usage.windows), ['G (dated)', 'G (undated)']);
 });
 
 test('labels are cleaned and bounded, several buckets of a group are told apart, and twins never overwrite each other', () => {

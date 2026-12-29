@@ -48,6 +48,12 @@ export function tilePixels(size: number, devicePixelRatio: number): number {
   return Math.min(MAX_PX, Math.max(8, Math.round(size * Math.min(devicePixelRatio || 1, 2))));
 }
 
+/** A fresh canvas is 300 by 150, so either edge can already match by chance. */
+export function sizeBitmap(canvas: HTMLCanvasElement, px: number): void {
+  if (canvas.width !== px) canvas.width = px;
+  if (canvas.height !== px) canvas.height = px;
+}
+
 /**
  * The head without WebGL2 (old GPU, disabled acceleration) or while the
  * engine loads: the fur colour, the black visor and two light eyes. Drawn

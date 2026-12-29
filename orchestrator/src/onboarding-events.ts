@@ -79,7 +79,7 @@ export function onboardingStep(step: OnboardingStepName, action: OnboardingStepA
  * `RETURNING_STEP_IDS`; `telemetry-v2.test.ts` holds the two lists together).
  * They are not the wizard routes above: a screen may call none, or several.
  */
-export const ONBOARDING_SCREENS = ['splash', 'background', 'account', 'llm', 'profile', 'agent', 'discover', 'signin', 'mascot'] as const;
+export const ONBOARDING_SCREENS = ['splash', 'account', 'llm', 'profile', 'agent', 'signin', 'mascot'] as const;
 export type OnboardingScreen = (typeof ONBOARDING_SCREENS)[number];
 
 /** `viewed` once per display; then how the person left it. */

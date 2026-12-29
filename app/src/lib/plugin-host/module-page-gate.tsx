@@ -23,16 +23,19 @@ export function ForbiddenScreen(): React.ReactElement {
   );
 }
 
+/** What a page shows until the daemon has said what it may paint. */
+export function LoadingScreen(): React.ReactElement {
+  return (
+    <main className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+      {t('route.loading')}
+    </main>
+  );
+}
+
 export function ModulePageGate({ children }: { children: React.ReactNode }): React.ReactElement {
   const pathname = usePathname() ?? '';
   const caps = useCapabilities();
-  if (caps === null) {
-    return (
-      <main className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
-        {t('route.loading')}
-      </main>
-    );
-  }
+  if (caps === null) return <LoadingScreen />;
   // A route may hold a former page as one of its views (`/agents` and its
   // Projects view): that page's grant opens it, and each view checks its own.
   // The Plugins area has one grant per space, over every path under it.

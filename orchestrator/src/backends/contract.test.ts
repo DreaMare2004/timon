@@ -200,6 +200,13 @@ const EXPECTATIONS: Record<string, Expectation> = {
     envKeys: ['CODEX_HOME', 'OLLAMA_API_KEY'],
     model: 'gpt-oss:120b',
   },
+  'ollama-local': {
+    fixture: 'codex.jsonl',
+    sessionId: '0199f3c1-8b7a-7c2d-9e4f-5a6b7c8d9e0f',
+    cmd: 'codex',
+    envKeys: ['CODEX_HOME', 'OLLAMA_LOCAL_TOKEN'],
+    model: 'qwen3:8b',
+  },
   /* Dialect brought by a PLUGIN (`examples/plugin-provider`), covered
      exactly like the others: that is what makes the open-core promise
      checkable rather than declarative. */

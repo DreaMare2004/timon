@@ -558,8 +558,8 @@ function registerRoutes(app, options = {}) {
         }
       }
       const wasStrict = routine?.strict_agent === 1;
-      if (routine && (strictAsked ?? wasStrict) && (!wasStrict || only.agent !== routine.agent_name || only.task_type !== routine.task_type)) {
-        const refusal2 = timon.routines.routineStrictRefusal({ agent_name: only.agent, task_type: only.task_type });
+      if (routine && (strictAsked ?? wasStrict) && (!wasStrict || only.agent !== routine.agent_name || only.task_type !== routine.task_type || (only.project ?? null) !== routine.project)) {
+        const refusal2 = timon.routines.routineStrictRefusal({ agent_name: only.agent, task_type: only.task_type, project: only.project });
         if (refusal2) {
           res.status(400).json(timon.kit.apiError("routine_strict_agent_refused", refusal2, { detail: refusal2 }));
           return;

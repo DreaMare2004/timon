@@ -1,6 +1,7 @@
 {
   "chatSurface": {
     "activeState": {
+      "failed": "失败",
       "thinking": "思考中",
       "needs_action": "需要你处理",
       "done": "已完成",

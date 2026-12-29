@@ -227,6 +227,22 @@ export function taskRepoAgentOf(task: TaskRow): string {
   try { return taskStepAgentOf(task) ?? task.agent_name; } catch { return task.agent_name; }
 }
 
+/**
+ * The folder a task's git work happens in: the one of its repository agent
+ * ({@link taskRepoAgentOf}), else its project's root, since a role agent shared
+ * between projects has none of its own. Null when neither has one. Throws on a
+ * config that cannot be read: it may name another folder, so none is guessed.
+ */
+export function taskRepoCwdOf(
+  task: TaskRow,
+  /** When the caller resolved it already. */
+  repoAgent: string = taskRepoAgentOf(task),
+): string | null {
+  return loadConfig(repoAgent).cwd
+    || (task.project ? dbApi.getProjectRow(task.project)?.cwd : null)
+    || null;
+}
+
 /** The LLM fields a user pipeline step may set (`pipeline-definition.ts`). */
 export type StepLlm = Pick<PipelineStep, 'backend' | 'model' | 'fallbackBackend' | 'fallbackModel'>;
 

@@ -76,6 +76,11 @@ function rejectIfRuleTargetDenied(req, res, place) {
   if (typeof place.project === "string" && place.project && timon.identity.rejectIfProjectDenied(req, res, place.project, "edit")) return true;
   return typeof place.agent === "string" && place.agent !== "" && timon.identity.rejectIfAgentDenied(req, res, place.agent, "edit");
 }
+function dryRunOf(req) {
+  const value = req.query.dry_run;
+  if (value === void 0 || value === "0" || value === "false") return false;
+  return value === "1" || value === "true" ? true : null;
+}
 function registerRoutes(app) {
   const { memory } = timon;
   const { apiError } = timon.kit;
@@ -285,12 +290,26 @@ function registerRoutes(app) {
         res.status(400).json(apiError("rule_id_invalid", "invalid rule id"));
         return;
       }
+      const dryRun = dryRunOf(req);
+      if (dryRun === null) {
+        res.status(400).json(apiError("dry_run_invalid", "dry_run must be 1, true, 0 or false"));
+        return;
+      }
       const rule = memory.getRule(id);
       if (rule && !visibleToCaller(req, rule)) {
         res.status(404).json(apiError("rule_not_found", "rule not found"));
         return;
       }
       if (rule && rejectIfRuleTargetDenied(req, res, rule)) return;
+      if (dryRun) {
+        const preview = memory.previewMemoryRuleRemoval(id);
+        if (!preview) {
+          res.status(404).json(apiError("rule_not_found", "rule not found"));
+          return;
+        }
+        res.json({ ok: true, dry_run: true, rule: preview.rule, fresh_conversation: preview.freshConversation });
+        return;
+      }
       const removed = memory.removeMemoryRule(id, requestActor(req));
       if (!removed) {
         res.status(404).json(apiError("rule_not_found", "rule not found"));

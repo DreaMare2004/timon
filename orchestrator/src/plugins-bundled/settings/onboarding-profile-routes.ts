@@ -8,8 +8,7 @@
  * reads and writes its own.
  *
  * Its sister row, who the person uses Timon for (`onboarding-usage-kind.ts`),
- * is asked on the same screen and served the same way, at
- * `/api/onboarding/usage-kind`.
+ * is served the same way, at `/api/onboarding/usage-kind`.
  */
 import type { Router } from 'express';
 import { z } from 'zod';

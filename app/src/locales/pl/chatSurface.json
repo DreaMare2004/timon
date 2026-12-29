@@ -1,5 +1,6 @@
 {
   "chatSurface": {
+    "activeState": { "failed": "niepowodzenie" },
     "permission": "uprawnienie",
     "permissionToUse": "Agent prosi o pozwolenie na użycie {tool}",
     "waitingCard": {

@@ -25,6 +25,10 @@
       "source": "official-providers/provider-ollama-cloud"
     },
     {
+      "pkg": "@timon-ai/provider-ollama-local",
+      "source": "official-providers/provider-ollama-local"
+    },
+    {
       "pkg": "@timon-ai/provider-claude",
       "source": "official-providers/provider-claude"
     },

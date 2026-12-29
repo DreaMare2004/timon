@@ -500,6 +500,7 @@
     "proposal_refused": "The decision on this proposal was refused: {detail}",
     "memory_rule_refused": "This memory rule request was refused: {detail}",
     "rule_id_invalid": "Invalid rule identifier.",
+    "dry_run_invalid": "The preview option must be 1, true, 0 or false.",
     "memory_backfill_failed": "The memory rule cleanup failed: {detail}",
     "memory_synthesis_failed": "The memory synthesis failed: {detail}",
     "memory_search_failed": "The memory search failed: {detail}",

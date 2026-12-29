@@ -1,9 +1,9 @@
 # plugin-mascot-pack
 
 A **mascot pack**: adds a woolly hat and a scarf (accessories), a midnight fur
-and snowflake eyes to the mascot configurator (the onboarding's « Customise »
-panel and the Avatar tab of the agent editor). They show in their own group
-under the pack's name, after the product's choices. Client API 15.
+and snowflake eyes to the mascot configurator (the Avatar tab of the agent
+editor). They show in their own group under the pack's name, after the
+product's choices. Client API 15.
 
 Two halves say the same ids:
 

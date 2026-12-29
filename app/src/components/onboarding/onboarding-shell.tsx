@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { flushSync } from 'react-dom';
 import { ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { fetchMe } from '@/lib/auth';
 import { fetchCapabilities } from '@/lib/capabilities';
 import { getLocale, t } from '@/lib/i18n';
 import { welcomeLanding } from '@/app/setup/agent/setup-landing';
@@ -26,7 +27,8 @@ import { applyLanguage } from './language';
 import { SchemeSwitch } from './scheme-switch';
 import { OnboardingProvider, type OnboardingNav } from './onboarding-context';
 import {
-  asksFormerChatStep, canGoBack, DOTTED_STEPS, isLastStep, nextStep, previousStep, progressDots, stepFromSearch, stepHref, type OnboardingStepId,
+  canGoBack, DOTTED_STEPS, isLastStep, nextStep, previousStep, progressDots, reopenedFromWelcome, stepFromSearch, stepHref, stepWithoutAccount,
+  type OnboardingStepId,
 } from './onboarding-flow';
 import { ONBOARDING_COMPANIONS, ONBOARDING_GATE, ONBOARDING_STEPS, type OnboardingCompanion, type OnboardingStepEntry } from './steps/registry';
 import type { OnboardingGate } from './service-gate';
@@ -70,6 +72,8 @@ export function OnboardingShell({
 }: OnboardingShellProps): ReactElement | null {
   // `null` until the URL is read: a reload on `?step=llm` must not flash the welcome.
   const [at, setAt] = useState<Position | null>(null);
+  // The AI step alone, opened by the welcome: "Continue", "Back" and skipping all return to it.
+  const [alone, setAlone] = useState(false);
   const [, setLanguageShown] = useState(getLocale);
   const reduced = usePrefersReducedMotion();
   const backHandler = useRef<(() => boolean) | null>(null);
@@ -98,20 +102,32 @@ export function OnboardingShell({
   }, []);
 
   useEffect(() => {
-    // A tab still on the former chat step goes where that conversation lives now.
-    if (asksFormerChatStep(window.location.search)) { finishRef.current(); return; }
-    const step = stepFromSearch(window.location.search);
-    current.current = step;
-    if (!opened.current) { opened.current = true; shows(step); }
-    setAt({ step, direction: 1 });
+    const asked = stepFromSearch(window.location.search);
+    if (opened.current) return;
+    opened.current = true;
+    const open = (step: OnboardingStepId | 'welcome'): void => {
+      if (step === 'welcome') { finishRef.current(); return; }
+      current.current = step;
+      shows(step);
+      setAlone(step === asked && reopenedFromWelcome(window.location.search));
+      setAt({ step, direction: 1 });
+    };
+    if (asked === 'splash' || asked === 'account') { open(asked); return; }
+    // Nothing is painted until the account is known. A daemon that does not say keeps the
+    // asked step: it is restarting onto its service, or the step words the failure itself.
+    void fetchMe().then((me) => me.needsSetup, () => false).then((noAccount) => {
+      const step = noAccount ? stepWithoutAccount(asked) : asked;
+      if (step !== asked && step !== 'welcome') window.history.replaceState(window.history.state, '', stepHref(step));
+      open(step);
+    });
   }, [shows]);
 
-  const goTo = useCallback((step: OnboardingStepId, direction: 1 | -1 = 1): void => {
+  const goTo = useCallback((step: OnboardingStepId, direction: 1 | -1 = 1, href = stepHref(step)): void => {
     if (step === current.current) return;
     current.current = step;
     shows(step);
     // The address follows the step, so a reload reopens it; Next keeps its own history state.
-    window.history.replaceState(window.history.state, '', stepHref(step));
+    window.history.replaceState(window.history.state, '', href);
     transition(() => {
       backHandler.current = null;
       setAt({ step, direction });
@@ -120,10 +136,11 @@ export function OnboardingShell({
 
   /** Forward, without saying how the step was left. */
   const advance = useCallback((): void => {
+    if (alone) { finishRef.current(); return; }
     const step = nextStep(current.current);
     if (step) goTo(step, 1);
     else if (isLastStep(current.current)) finishRef.current();
-  }, [goTo]);
+  }, [alone, goTo]);
 
   const next = useCallback((): void => {
     if (nextStep(current.current) || isLastStep(current.current)) left('completed');
@@ -134,20 +151,26 @@ export function OnboardingShell({
     const step = previousStep(current.current);
     if (!step) return;
     left('back');
-    goTo(step, -1);
-  }, [goTo, left]);
+    if (alone) finishRef.current();
+    else goTo(step, -1);
+  }, [alone, goTo, left]);
 
   const skip = useCallback((direction: 1 | -1 = 1): void => {
     const step = direction === -1 ? previousStep(current.current) : nextStep(current.current);
     if (!step && !(direction === 1 && isLastStep(current.current))) return;
     left('skipped');
-    if (direction === -1 && step) goTo(step, -1);
+    if (direction === -1 && step && !alone) goTo(step, -1);
     else advance();
-  }, [advance, goTo, left]);
+  }, [advance, alone, goTo, left]);
 
-  /** A step that leads elsewhere by itself (the welcome to the background or the sign-in) is done with. */
+  /** A step that leads elsewhere by itself (the welcome to the account or the sign-in) is done with. */
   const goForward = useCallback((id: OnboardingStepId): void => {
     if (id === current.current) return;
+    // Signing back in interrupts creation. Do not count the agent as completed.
+    if (current.current === 'agent' && id === 'signin') {
+      goTo(id, 1, `${stepHref(id)}&from=agent`);
+      return;
+    }
     left('completed');
     goTo(id, 1);
   }, [goTo, left]);
@@ -175,7 +198,7 @@ export function OnboardingShell({
   const entry = steps.find((candidate) => candidate.id === at.step);
   const Step = entry?.Component;
   const stays = entry?.leavesPage !== true;
-  const dots = progressDots(at.step);
+  const dots = alone ? null : progressDots(at.step);
   const onBack = (): void => {
     if (backHandler.current?.()) return;
     back();
@@ -219,10 +242,11 @@ export function OnboardingShell({
           {at.step === 'splash' && <MascotStyleToggle />}
           <SchemeSwitch />
         </div>
-        <main className="absolute inset-0 flex flex-col items-center justify-center overflow-auto p-8">
+        <main key={at.step} className="absolute inset-0 flex flex-col items-center overflow-auto px-8 pb-8 pt-14 [&>*]:my-auto [&>*]:shrink-0">
           {Step && <Gate step={at.step}><Step key={at.step} /></Gate>}
         </main>
-        {companions.map((Companion, i) => <Companion key={i} step={at.step} stays={stays} />)}
+        {/* Reopened by the welcome: the service runs and the configuration is written, nothing left to prepare. */}
+        {!alone && companions.map((Companion, i) => <Companion key={i} step={at.step} stays={stays} />)}
       </div>
     </OnboardingProvider>
   );

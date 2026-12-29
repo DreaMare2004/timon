@@ -16,7 +16,10 @@ import express from 'express';
 
 await import('../tests/helpers/paid-license.js');
 const { registerSetupChatRoutes } = await import('./onboarding-main-agent-routes.js');
-const { openSetupMission, setupBrief, SETUP_CHANNEL, watchFirstTurn } = await import('./onboarding-main-agent-chat.js');
+const { registerRoutes: registerAgentRoutes } = await import('./plugins-bundled/agents/routes.js');
+const { forgetMainAgentAiChoice, mainAgentAiChosen, recordMainAgentAiChoice } = await import('./onboarding-ai-choice.js');
+const { openSetupMission, setupBrief, SETUP_CHANNEL, watchFirstTurn, welcomeQuestion } = await import('./onboarding-main-agent-chat.js');
+const { firstAnswer, forgetFirstAnswer } = await import('./onboarding-first-answer.js');
 const { SETUP_TEAM_KEY, setupTeam } = await import('./onboarding-setup-team.js');
 const { SETUP_TIM_LIMIT, setupTims } = await import('./onboarding-setup-tim.js');
 const { bus } = await import('./bus.js');
@@ -42,7 +45,7 @@ dbApi.createMission('sc-other', '_main', 'setup', { channel: SETUP_CHANNEL }, ot
 
 type Fake = { kind: 'session' | 'api-token'; userId?: string; missionId?: string | null };
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 app.use((req, _res, next) => {
   const raw = req.header('x-test-auth');
   if (raw) {
@@ -56,6 +59,7 @@ app.use((req, _res, next) => {
   next();
 });
 registerSetupChatRoutes(app);
+registerAgentRoutes(app);
 const server = createServer(app);
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -81,6 +85,27 @@ test('every route refuses an anonymous caller', async () => {
   }
 });
 
+const ANSWER = { question: 'Hello Nora! What are we writing?', options: ['A delicate email', 'A LinkedIn post'], choice: 'A LinkedIn post' };
+
+test('only a person signed in as superadmin starts the welcome or asks it to go on', async () => {
+  const member = createTestAccount(dbApi, { email: 'sc-member@example.com', name: 'member', passwordHash: 'x', isSuperadmin: false });
+  const before = dbApi.listRunningMissions().map((m) => m.id);
+  const ask = (who: Fake | null, body: unknown = { locale: 'en', retry: true, answer: ANSWER }) => call('POST', '/api/setup/main-agent/chat', who, body);
+  assert.equal((await ask(null)).status, 401);
+  assert.equal((await ask({ kind: 'session', userId: member.id })).status, 403);
+  // The welcome's own mission, and any other of the same account.
+  assert.equal((await ask(agentOf('sc-chat'))).status, 403);
+  assert.equal((await ask(agentOf('sc-plain'))).status, 403);
+  assert.equal((await ask(asAdmin, { retry: 'yes' })).status, 400);
+  // An answer that is none: nothing given, a choice that was not offered, a text out of bounds.
+  for (const answer of [
+    { question: ANSWER.question, options: ANSWER.options }, { ...ANSWER, choice: 'Something else' },
+    { ...ANSWER, text: 'x'.repeat(200_001) }, { ...ANSWER, extra: 1 },
+  ]) assert.equal((await ask(asAdmin, { locale: 'en', answer })).status, 400);
+  assert.equal(firstAnswer(admin.id), null, 'nor kept');
+  assert.deepEqual(dbApi.listRunningMissions().map((m) => m.id), before, 'nothing stopped, nothing started');
+});
+
 test('the agent\'s tools are not a browser\'s, and a browser\'s routes are not the agent\'s', async () => {
   assert.equal((await call('POST', '/api/setup/agent/finish', asAdmin, {})).status, 403);
   assert.equal((await call('POST', '/api/setup/agent/soul', asAdmin, { soul: 'x' })).status, 403);
@@ -91,6 +116,47 @@ test('a mission that is not the setup conversation is refused', async () => {
   // Same agent, not started by the setup channel.
   assert.equal((await call('POST', '/api/setup/agent/soul', agentOf('sc-plain'), { soul: 'Be kind.' })).status, 403);
   assert.equal((await call('POST', '/api/setup/agent/finish', agentOf('sc-plain'), {})).status, 403);
+});
+
+test('the AI a person sets on the main agent is recorded as their choice, a mission\'s or another field\'s is not', async () => {
+  const patch = (who: Fake | null, body: unknown, agent = '_main') => call('PATCH', `/api/agents/${agent}/config`, who, body);
+  // An agent with the right to edit agents is not the person.
+  assert.equal((await patch(agentOf('sc-chat'), { backend: 'claude' })).status, 200);
+  assert.equal((await patch(asAdmin, { directives: 'Be kind.' })).status, 200);
+  mkdirSync(agentDir('Bystander'), { recursive: true });
+  writeFileSync(join(agentDir('Bystander'), 'config.json'), '{}');
+  assert.equal((await patch(asAdmin, { backend: 'claude' }, 'Bystander')).status, 200);
+  assert.equal(mainAgentAiChosen(), false);
+  // What the "Choose your AI" step sends; its model may be null.
+  assert.equal((await patch(asAdmin, { backend: 'claude', model: null, permission_mode: 'auto' })).status, 200);
+  assert.equal(mainAgentAiChosen(), true);
+  forgetMainAgentAiChoice();
+});
+
+test('a start no AI answered names the AI and the reason, without the message of its CLI', async () => {
+  // A chosen AI no plugin provides: the launch is refused, and no real CLI can start instead.
+  const file = join(agentDir('_main'), 'config.json');
+  const before = readFileSync(file, 'utf8');
+  writeFileSync(file, JSON.stringify({ backend: 'absent-cli', cwd: '/tmp' }));
+  recordMainAgentAiChoice();
+  try {
+    // An account of its own: a start closes the welcomes its account left behind, nobody else's.
+    const starter = createTestAccount(dbApi, { email: 'sc-starter@example.com', name: 'starter', passwordHash: 'x', isSuperadmin: true });
+    dbApi.createMission('sc-left', '_main', 'setup', { channel: SETUP_CHANNEL }, starter.id);
+    const refused = await call('POST', '/api/setup/main-agent/chat', { kind: 'session', userId: starter.id }, { locale: 'en', answer: ANSWER });
+    assert.notEqual(dbApi.getMission('sc-left')?.status, 'running');
+    assert.equal(dbApi.getMission('sc-chat')?.status, 'running');
+    assert.equal(dbApi.getMission('sc-other')?.status, 'running');
+    assert.equal(refused.status, 503);
+    assert.deepEqual(refused.json, { error: 'chat_unavailable', failure: { ai: 'absent-cli', reason: 'unknown' } });
+    // Kept for the AI that will be ready, for that account only: a reload shows it answered.
+    assert.deepEqual(welcomeQuestion(starter.id), { preset: 'custom', firstName: 'starter', answer: ANSWER });
+    assert.equal(welcomeQuestion(admin.id).answer, null);
+  } finally {
+    forgetFirstAnswer();
+    forgetMainAgentAiChoice();
+    writeFileSync(file, before);
+  }
 });
 
 test('the soul is written to SOUL.md only, bounded and validated', async () => {
@@ -120,15 +186,24 @@ test('the picture request is a pending card; the answer is the account\'s own an
 test('the brief carries the card: first name, language, the folder in use and the directives', () => {
   const brief = setupBrief({
     agent: 'Nova', userName: '  Camille Dupont ', locale: 'fr', cwd: '/home/c/code/app',
-    directives: 'Set up with the user during onboarding:\nWhen to start: every day at 08:00.',
+    directives: 'Set up with the user during onboarding:\nWhen to start: every day at 08:00.', answer: ANSWER,
   });
-  assert.match(brief, /Your name is "Nova"\. Speak first\./);
+  assert.match(brief, /Your name is "Nova"\./);
+  // The question they read and what they made of it: the model never saw the card.
+  assert.match(brief, /> Hello Nora! What are we writing\?\n> 1\. A delicate email\n> 2\. A LinkedIn post/);
+  assert.match(brief, /They picked choice 2: "A LinkedIn post"\./);
+  assert.match(brief, /never ask that question again/);
+  const typed = setupBrief({ agent: 'Nova', userName: null, locale: 'en', cwd: null, directives: null, answer: { question: 'Q?', options: ['A'], text: 'My cat' } });
+  assert.match(typed, /They picked none of the choices, and typed:\n\nMy cat/);
   assert.match(brief, /first name is "Camille"\./);
   assert.match(brief, /Speak French \(`fr`\)/);
+  assert.match(brief, /Address them formally \(vouvoiement\), never with the familiar pronoun, in everything they read\./);
+  assert.match(setupBrief({ agent: 'Nova', userName: null, locale: 'de', cwd: null, directives: null, answer: ANSWER }), /Address them informally/);
+  assert.doesNotMatch(setupBrief({ agent: 'Nova', userName: null, locale: 'en', cwd: null, directives: null, answer: ANSWER }), /Address them/);
   assert.match(brief, /working folder is `\/home\/c\/code\/app`/);
   assert.match(brief, /every day at 08:00/);
-  const bare = setupBrief({ agent: 'Nova', userName: null, locale: 'xx-unknown', cwd: null, directives: '  ' });
-  assert.match(bare, /without one/);
+  const bare = setupBrief({ agent: 'Nova', userName: null, locale: 'xx-unknown', cwd: null, directives: '  ', answer: ANSWER });
+  assert.match(bare, /did not give a first name/);
   assert.match(bare, /no working folder yet/);
   assert.match(bare, /holds no directives/);
 });
@@ -256,8 +331,37 @@ test('the first turn proves the backend works, or says it does not', async () =>
   bus.publish({ kind: 'event', missionId: 'ft-asked', type: 'permission_request', timestamp: 0, payload: { id: 'p1', tool_name: 'ask_user' } });
   assert.equal(await asked.outcome, 'ok');
 
+  // The page shows the answer live: the first piece of it is proof enough, a refusal the CLI words as a message is not.
+  const spoke = watchFirstTurn('ft-delta', 5_000);
+  bus.publish({ kind: 'event_delta', missionId: 'ft-delta', type: 'text_delta', payload: { text: 'So' } });
+  assert.equal(await spoke.outcome, 'ok');
+  const worded = watchFirstTurn('ft-worded', 5_000);
+  bus.publish({ kind: 'event', missionId: 'ft-worded', type: 'assistant', timestamp: 0, payload: { message: { model: '<synthetic>', content: [{ type: 'text', text: 'Please run /login' }] } } });
+  bus.publish({ kind: 'event', missionId: 'ft-worded', type: 'result', timestamp: 0, payload: { is_error: true } });
+  assert.equal(await worded.outcome, 'failed');
+
   // Slow is not broken: the deadline answers `pending`, never `failed`.
   assert.equal(await watchFirstTurn('ft-slow', 10).outcome, 'pending');
+});
+
+test('a failed first turn says why when the stream does, and nothing when it does not', async () => {
+  const reasonOf = async (id: string, type: string, payload: unknown): Promise<string | null> => {
+    const watch = watchFirstTurn(id, 5_000);
+    bus.publish({ kind: 'event', missionId: id, type, timestamp: 0, payload });
+    bus.publish({ kind: 'mission_complete', missionId: id, status: 'failed', exitCode: 1 });
+    assert.equal(await watch.outcome, 'failed');
+    return watch.reason();
+  };
+  const failed = { is_error: true, subtype: 'success' };
+  assert.equal(await reasonOf('why-auth', 'assistant', { error: 'authentication_failed' }), 'signed_out');
+  assert.equal(await reasonOf('why-limit', 'result', { ...failed, api_error_status: 429, result: 'usage limit reached' }), 'limit');
+  assert.equal(await reasonOf('why-model', 'assistant', { error: 'model_not_found' }), 'model');
+  assert.equal(await reasonOf('why-down', 'result', { ...failed, api_error_status: 503, result: 'Service unavailable' }), 'unreachable');
+  assert.equal(await reasonOf('why-not', 'result', { ...failed, result: 'Something odd.' }), null);
+  // opencode's free model withdrawn since the choice: the provider's own sentence, as the runner reports a refused session.
+  const free = new URL('../official-providers/provider-acp/lib/opencode-free.js', import.meta.url).href;
+  const { MODEL_GONE } = await import(free) as { MODEL_GONE(model: string): string };
+  assert.equal(await reasonOf('why-gone', 'result', { is_error: true, subtype: 'error', error: MODEL_GONE('opencode/some-free') }), 'model');
 });
 
 test('the page finds the conversation already open with its account, never another account\'s nor a dead one', () => {

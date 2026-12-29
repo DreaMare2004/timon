@@ -37,7 +37,7 @@ async function mount(server: Server, plugins: unknown[] = []) {
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   };
   for (const key of ['window', 'self', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'HTMLButtonElement', 'Element', 'Node',
-    'MutationObserver', 'CustomEvent', 'Event', 'KeyboardEvent', 'MouseEvent', 'FocusEvent', 'DocumentFragment'] as const) {
+    'MutationObserver', 'CustomEvent', 'Event', 'KeyboardEvent', 'MouseEvent', 'FocusEvent', 'DocumentFragment', 'NodeFilter'] as const) {
     install(key, (dom.window as unknown as Record<string, unknown>)[key]);
   }
   install('getComputedStyle', dom.window.getComputedStyle.bind(dom.window));
@@ -235,6 +235,8 @@ test('Sign in types the command in Timon\'s terminal when the view has one, and 
     await m.until(() => document.body.textContent?.includes('Command copied') === true, 'the copy outcome');
     assert.deepEqual(copied, [signInCommand]);
     assert.equal(typed.length, 1);
+    // The command stays on screen: a silent copy looked like a button that does nothing.
+    assert.equal(document.querySelector('section[aria-label="Claude"] code')?.textContent, signInCommand);
   } finally {
     window.removeEventListener('timon:terminal-open', terminal);
     await m.unmount();
@@ -277,7 +279,7 @@ test('onboarding: one click installs, then starts the sign-in by itself, without
 
     // Signed in: the row says so, and offers nothing more.
     server.list = [cli('claude', { label: 'Claude', path, signedIn: true })];
-    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Try again');
+    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Refresh');
     await m.click(retry);
     await m.until(() => row()?.querySelector('[data-provider-status]')?.getAttribute('data-provider-status') === 'connected', 'connected');
     assert.equal(buttons().length, 0);
@@ -335,12 +337,68 @@ test('onboarding: an install that succeeded but left no program to find gives th
 
     // The program shows up on a later read: the reason goes, the sign-in is the next gesture.
     server.list = [cli('claude', { label: 'Claude', path: 'C:\\Users\\ann\\.local\\bin\\claude.exe', signedIn: false })];
-    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Try again');
+    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Refresh');
     await m.click(retry);
     await m.until(() => row()?.querySelector('button')?.textContent === 'Sign in', 'sign in offered');
     assert.doesNotMatch(row()?.textContent ?? '', /cannot find the program/);
   } finally {
     window.removeEventListener('timon:terminal-open', terminal);
+    await m.unmount();
+  }
+});
+
+test('onboarding: an install the daemon forgot stops waiting, says so, and can be started again', async () => {
+  const server: Server = { list: [cli('codex', { label: 'Codex' })], job: null, posts: [] };
+  const m = await mount(server);
+  const row = () => document.querySelector('section[aria-label="Codex"]');
+  try {
+    await m.render(m.React.createElement(m.cards.ProviderCliCards, { mode: 'onboarding' }));
+    await m.until(() => row()?.querySelector('button') != null, 'the row');
+    await m.click(row()?.querySelector('button'));
+    await m.until(() => row()?.getAttribute('data-state') === 'installing', 'the install running');
+    assert.match(row()?.textContent ?? '', /this can take a few minutes/);
+    // The daemon restarted: its jobs lived in memory.
+    server.job = null;
+    await m.until(() => /lost track of this installation/.test(row()?.textContent ?? ''), 'the end of the wait', 5_000);
+    assert.equal(row()?.querySelector('button')?.textContent, 'Install and sign in');
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('onboarding: once installed, an AI Timon signs in itself opens its dialog, not a terminal', async () => {
+  const server: Server = { list: [cli('claude', { label: 'Claude' })], job: null, posts: [] };
+  const m = await mount(server);
+  const row = () => document.querySelector('section[aria-label="Claude"]');
+  const copied: string[] = [];
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { copied.push(text); } } });
+  try {
+    await m.render(m.React.createElement(m.cards.ProviderCliCards, { mode: 'onboarding' }));
+    await m.until(() => row()?.querySelector('button') != null, 'the row');
+    await m.click(row()?.querySelector('button'));
+    server.list = [cli('claude', { label: 'Claude', path: '/bin/claude', signedIn: false, host: { backend: 'claude', browser: true, kept: false, tokenOnly: false } as NonNullable<ProviderCli['host']> })];
+    server.job = { ...server.job!, state: 'succeeded', finishedAt: 2, result: { ok: true, command: null, reason: null } };
+    await m.until(() => document.querySelector('[data-host-sign-in="login"]') !== null, 'the sign-in dialog', 5_000);
+    assert.deepEqual(copied, []);
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('onboarding: two sign-ins asked for together open one dialog after the other', async () => {
+  const inApp = (name: string) => cli(name, { path: `/bin/${name}`, signedIn: false, host: { backend: name, browser: true, kept: false } as NonNullable<ProviderCli['host']> });
+  const m = await mount({ list: [inApp('claude'), inApp('codex')], job: null, posts: [] });
+  const titles = () => Array.from(document.querySelectorAll('[role="dialog"] h2')).map((title) => title.textContent);
+  try {
+    await m.render(m.React.createElement(m.cards.ProviderCliCards, { mode: 'onboarding' }));
+    await m.until(() => m.cardCount() === 2, 'the rows');
+    for (const name of ['codex', 'claude']) await m.click(document.querySelector(`section[aria-label="${name}"] button`));
+    assert.equal(titles().length, 1);
+    assert.match(titles()[0] ?? '', /codex/);
+    await m.click(Array.from(document.querySelectorAll('[role="dialog"] button')).at(-1));
+    await m.until(() => /claude/.test(titles()[0] ?? ''), 'the next one');
+    assert.equal(titles().length, 1);
+  } finally {
     await m.unmount();
   }
 });
@@ -392,6 +450,36 @@ test('a plugin takes the slot on every host, reads the host, and its removal giv
     await m.React.act(async () => { m.loader.resetClientPluginsForTests(); });
     await m.until(() => m.cardCount() === 4, 'the product cards back on both hosts');
     await m.React.act(async () => { dispose(); });
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('how the AI step arranges the product rows stays out of what a plugin reads, and is not exported to it', async () => {
+  const server: Server = { list: [cli('claude'), cli('grok')], job: null, posts: [] };
+  const m = await mount(server, [ACME]);
+  const seen: unknown[] = [];
+  try {
+    const step = m.React.createElement(m.cards.ProviderCliCards, {
+      mode: 'onboarding',
+      renderRows: (row) => m.React.createElement('div', { 'data-arranged': '' }, server.list.slice(1).map((entry) => row(entry))),
+    });
+    await m.render(step);
+    await m.until(() => document.querySelector('[data-arranged] section[aria-label="grok"]') !== null, 'the product rows, arranged by the step');
+    assert.equal(m.cardCount(), 1);
+
+    m.loader.setLoadClientModuleForTests(async () => ({
+      apply(ctx) { ctx.slots.register({ slot: 'providers.cli' }, acmeCards(m, seen)); },
+    }));
+    await m.React.act(async () => { await m.loader.syncClientPlugins(); });
+    await m.until(() => document.querySelectorAll('[data-acme-install]').length === 2, 'the replacement, with the whole list');
+    assert.ok(!document.querySelector('[data-arranged]'), 'the step arranges only the product rows');
+    assert.deepEqual(Object.keys(seen.at(-1) as object).sort(), [
+      'backends', 'busy', 'checkUpdates', 'disabled', 'install', 'jobs', 'mode', 'refresh', 'signIn', 'unavailable', 'updateCheck',
+    ]);
+    const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
+    assert.ok('useProviderCliCards' in UI_KIT);
+    assert.deepEqual(Object.keys(UI_KIT).filter((name) => /RowOrder/.test(name)), []);
   } finally {
     await m.unmount();
   }

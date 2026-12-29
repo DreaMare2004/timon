@@ -140,10 +140,62 @@ test('estimates use the base model for snapshots and skip unknown prices', () =>
   assert.equal(estimateMessageCost({ model: '<synthetic>', usage: { input_tokens: 1000 } }), null);
 });
 
-test('Haiku uses the long prompt rate when cached tokens push it over the threshold', () => {
-  const cost = estimateMessageCost({
-    model: 'claude-haiku-5-5',
-    usage: { input_tokens: 10_000, cache_read_input_tokens: 90_001, output_tokens: 1000 },
-  });
-  assert.ok(Math.abs((cost ?? NaN) - 0.01200005) < 1e-9);
+/** One million tokens of each kind: the sum of the model's rates. */
+const ONE_MILLION_EACH = {
+  input_tokens: 1_000_000, output_tokens: 1_000_000, cache_read_input_tokens: 1_000_000,
+  cache_creation_input_tokens: 2_000_000,
+  cache_creation: { ephemeral_5m_input_tokens: 1_000_000, ephemeral_1h_input_tokens: 1_000_000 },
+};
+
+function assertEstimate(model: string, usage: object, expected: number): void {
+  const actual = estimateMessageCost({ model, usage });
+  assert.ok(actual !== null && Math.abs(actual - expected) < 1e-9, `${model}: expected ${expected} USD, got ${actual}`);
+}
+
+test('Claude 5.6 models are priced, with or without a snapshot or context suffix', () => {
+  for (const suffix of ['', '-20261201', '@20261201', '-20261201-v1:0', '[1m]']) {
+    assertEstimate(`claude-opus-5-6${suffix}`, ONE_MILLION_EACH, 4 + 20 + 0.2 + 5 + 8);
+    assertEstimate(`claude-sonnet-5-6${suffix}`, ONE_MILLION_EACH, 2 + 10 + 0.1 + 2.5 + 4);
+  }
+  assertEstimate('us.anthropic.claude-opus-5-6-v1:0', ONE_MILLION_EACH, 37.2);
+});
+
+test('an unlisted version of a known Claude family uses the newest price of that family', () => {
+  assertEstimate('claude-opus-5-9', ONE_MILLION_EACH, 37.2);
+  assertEstimate('claude-opus-6-20270301', ONE_MILLION_EACH, 37.2);
+  assertEstimate('claude-sonnet-6-0', ONE_MILLION_EACH, 18.6);
+  assertEstimate('claude-fable-5-9', ONE_MILLION_EACH, 8 + 40 + 0.2 + 10 + 16);
+  assertEstimate('claude-mythos-6', ONE_MILLION_EACH, 8 + 40 + 0.2 + 10 + 16);
+  // A listed version keeps its own price.
+  assertEstimate('claude-opus-4-1', ONE_MILLION_EACH, 15 + 75 + 1.5 + 18.75 + 30);
+});
+
+test('a model outside the known Claude families has no estimate', () => {
+  for (const model of ['claude-mystery-9', 'claude-opusculum-1', 'opus', 'not-claude-opus-5-9', 'gpt-5.6-sol', 'gemini-3-pro', '']) {
+    assert.equal(estimateMessageCost({ model, usage: ONE_MILLION_EACH }), null, model);
+  }
+});
+
+test('a Claude Opus 5.6 call counts before any result, once per message', () => {
+  const tally = newCostTally();
+  const call = (output: number) => ({ message: { ...message('msg_1', output), model: 'claude-opus-5-6' } });
+  const first = assistantCostDelta(tally, call(100));
+  assert.ok(Math.abs(first - 0.021) < 1e-9, `got ${first}`);
+  assert.equal(assistantCostDelta(tally, call(100)), 0);
+  assert.ok(Math.abs(assistantCostDelta(tally, call(200)) - 0.002) < 1e-9);
+});
+
+test('Haiku 5.5 and later use the long prompt rate only above 100,000 prompt tokens, cached ones included', () => {
+  for (const model of ['claude-haiku-5-5', 'claude-haiku-5-5-20261001', 'claude-haiku-5-6']) {
+    assertEstimate(model, { input_tokens: 10_000, cache_read_input_tokens: 90_000, output_tokens: 1000 }, 0.0024);
+    assertEstimate(model, { input_tokens: 10_000, cache_read_input_tokens: 90_001, output_tokens: 1000 }, 0.01200005);
+    assertEstimate(model, { input_tokens: 1, cache_creation_input_tokens: 100_000 }, 0.0625005);
+  }
+});
+
+test('models without a long prompt rate keep the standard one', () => {
+  const usage = { input_tokens: 200_000 };
+  assertEstimate('claude-haiku-4-5', usage, 0.2);
+  assertEstimate('claude-opus-5-6', usage, 0.8);
+  assertEstimate('claude-sonnet-5-6', usage, 0.4);
 });

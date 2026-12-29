@@ -89,6 +89,12 @@ jobs:
   # no pull request runs, keep fewer parts: they would hold the runners the
   # pull requests wait for.
   #
+  # Linux has its own jobs, macOS and Windows theirs (`daemon-other-os`,
+  # `app-other-os`): `needs.<job>.result` is one result for the whole matrix,
+  # and `continue-on-error` only covers a job that started. In one matrix, a
+  # macOS part GitHub found no runner for made the result `abandoned`, and the
+  # required Linux checks failed with every Linux part green.
+  #
   # `!cancelled()` and not `always()`: they run even when `changes` fails, and a
   # new push stops them. With `always()` GitHub leaves the jobs of a cancelled
   # run going, and the run of the new push waited behind them. The checks
@@ -96,32 +102,21 @@ jobs:
   daemon:
     name: ${{ matrix.os }} · daemon tests, part ${{ matrix.shard }}
     needs: changes
-    if: ${{ !cancelled() }}
+    # Stands down on a push whose tree its pull request run tested.
+    if: ${{ !cancelled() && !(github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested') }}
     runs-on: ${{ matrix.os }}
-    # Linux gates the merge. macOS and Windows report without blocking until
-    # their suites have been green for a while: they never ran in CI before.
-    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        # A pull request waits on Linux only: macOS and Windows do not block a
-        # merge, and they held the slowest runners on every pull request. A
-        # push whose tree its pull request run tested drops Linux, never the
-        # two systems no pull request runs.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested' && '["macos-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: [ubuntu-latest]
         shard: ${{ fromJSON(needs.changes.result == 'success' && needs.changes.outputs.suites == 'guards' && '[1]' || '[1, 2, 3, 4]') }}
-        exclude:
-          - { os: macos-latest, shard: 3 }
-          - { os: macos-latest, shard: 4 }
-          - { os: windows-latest, shard: 3 }
-          - { os: windows-latest, shard: 4 }
     env:
       NODE_ENV: test
       # `guards` only from a `changes` that succeeded and said exactly that;
       # failed, cancelled, skipped or anything else: every suite.
       SUITES: ${{ needs.changes.result == 'success' && needs.changes.outputs.suites == 'guards' && 'guards' || 'full' }}
     timeout-minutes: 60
-    steps:
+    steps: &daemon-steps
       - uses: actions/checkout@v4
 
       # The runner context is not available in a job's env: the temporary home is set from a step.
@@ -188,30 +183,43 @@ jobs:
         # GUARDS is a space-separated list of test files: split on purpose.
         run: npm test -- $GUARDS
 
-  app:
-    name: ${{ matrix.os }} · app tests, part ${{ matrix.shard }}
+  daemon-other-os:
+    name: ${{ matrix.os }} · daemon tests, part ${{ matrix.shard }}
     needs: changes
-    if: ${{ !cancelled() }}
+    # On every push, tested tree or not: no pull request runs these two, they
+    # held the slowest runners. They report without blocking until their suites
+    # have been green for a while: they never ran in CI before.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        # The systems of the `daemon` job, for the same reasons.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested' && '["macos-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: [macos-latest, windows-latest]
+        shard: [1, 2]
+    env:
+      NODE_ENV: test
+      SUITES: ${{ needs.changes.result == 'success' && needs.changes.outputs.suites == 'guards' && 'guards' || 'full' }}
+    timeout-minutes: 60
+    steps: *daemon-steps
+
+  app:
+    name: ${{ matrix.os }} · app tests, part ${{ matrix.shard }}
+    needs: changes
+    if: ${{ !cancelled() && !(github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested') }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
         shard: ${{ fromJSON(needs.changes.result == 'success' && needs.changes.outputs.suites == 'guards' && '[1]' || '[1, 2, 3]') }}
-        exclude:
-          - { os: macos-latest, shard: 2 }
-          - { os: macos-latest, shard: 3 }
-          - { os: windows-latest, shard: 2 }
-          - { os: windows-latest, shard: 3 }
     env:
       NODE_ENV: test
       # `guards` only from a `changes` that succeeded and said exactly that;
       # failed, cancelled, skipped or anything else: every suite.
       SUITES: ${{ needs.changes.result == 'success' && needs.changes.outputs.suites == 'guards' && 'guards' || 'full' }}
     timeout-minutes: 60
-    steps:
+    steps: &app-steps
       - uses: actions/checkout@v4
 
       # The runner context is not available in a job's env: the temporary home is set from a step.
@@ -262,12 +270,31 @@ jobs:
         # GUARDS is a space-separated list of test files: split on purpose.
         run: npm test -- $GUARDS
 
+  app-other-os:
+    name: ${{ matrix.os }} · app tests, part ${{ matrix.shard }}
+    needs: changes
+    # As `daemon-other-os`, for the same reasons.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        shard: [1]
+    env:
+      NODE_ENV: test
+      SUITES: ${{ needs.changes.result == 'success' && needs.changes.outputs.suites == 'guards' && 'guards' || 'full' }}
+    timeout-minutes: 60
+    steps: *app-steps
+
   # The checks the protection of main requires, under the names it knows:
   # changing the number of parts above never touches the protection. The two
   # daemon names say the same thing, whether every part of its suite passed.
   # GitHub counts a skipped job as passed, so this one always runs, even on a
-  # cancelled run, and anything but a success of the suite fails it. It takes
-  # seconds: it does not hold the run of a new push.
+  # cancelled run, and anything but a success of the suite fails it; the one
+  # exception is a push whose tree its pull request run tested, where the Linux
+  # suites stood down. It takes seconds: it does not hold the run of a new push.
   required:
     name: ubuntu-latest · ${{ matrix.check }}
     needs: [changes, daemon, app]
@@ -285,12 +312,17 @@ jobs:
           CHECK: ${{ matrix.check }}
           DAEMON: ${{ needs.daemon.result }}
           APP: ${{ needs.app.result }}
+          TESTED: ${{ github.event_name == 'push' && needs.changes.result == 'success' && needs.changes.outputs.suites == 'tested' }}
         run: |
           case "$CHECK" in
             daemon*) result="$DAEMON" ;;
             app) result="$APP" ;;
             *) result="" ;;
           esac
+          if [ "$result" = skipped ] && [ "$TESTED" = true ]; then
+            echo "$CHECK: the pull request run tested this very tree"
+            exit 0
+          fi
           if [ "$result" != success ]; then
             echo "::error title=No passing test run::$CHECK: ${result:-none}, see the parts of the suite in this run"
             exit 1

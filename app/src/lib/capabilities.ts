@@ -55,9 +55,8 @@ export type Capabilities = {
   teamOnboarding?: boolean;
   /** Step 3 (naming the main agent) is still unanswered. */
   mainAgentOnboarding?: boolean;
-  /** Step 5: the daemon is still the process that wrote `timon.config.json`,
-   *  so it has not read it. The wizard holds on `/setup/restart` until a new
-   *  process answers. */
+  /** The first setup wrote a value the daemon reads only at startup, and no new
+   *  process has answered since: the top bar's banner offers the restart. */
   restartOnboarding?: boolean;
   beta?: boolean;
   /** The licence on the daemon lets a layout plugin replace the whole

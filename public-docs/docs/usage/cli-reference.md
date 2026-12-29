@@ -60,7 +60,9 @@ Agents & missions:
   timon trace backfill [--days N]         explicitly replay cold events into spans
 
   timon agent create <name> [flags]       new agent (prompt via --prompt-file or stdin)
-  timon agent update <name> [flags]       partial update (omit prompt to leave unchanged)
+  timon agent update <name> [flags]       partial update: only the fields you pass change.
+                                         Text piped on stdin REPLACES the system prompt, even next to
+                                         other flags; in a script, CI or ssh, add < /dev/null to keep it
     flags: --backend NAME          --model SLUG   --permission-mode MODE
            --reasoning-effort LEVEL (checked by the daemon against the model; null clears)
            --cwd PATH               --project SLUG
@@ -496,7 +498,8 @@ Memory (rules injected into agents — DIRECT write to the database):
       defaults: --scope agent, --kind pitfall, agent = $TIMON_AGENT, project = $TIMON_PROJECT.
       An exact duplicate on the same scope is refused (exit 3).
   timon memory rule list [--scope …] [--agent NAME] [--project SLUG] [--json]
-  timon memory rule rm <id>
+  timon memory rule rm <id> [--dry-run]        --dry-run deletes nothing and names the agents
+                                               that would start a fresh conversation
   timon memory search <query…>                 cross-cutting search (rules + facts)
   timon memory overview                        counters + pending proposals
   timon memory show <project|agent> <id> [file]  reads the reference .md files
@@ -799,6 +802,7 @@ usage: timon agent create <name> [--prompt-file PATH] [--backend …] [--model �
 ```text
 usage: timon agent update <name> [--timeout SECONDS] [--restart-missions] [--prompt-file PATH] [--backend …] [--model …] …
        (everything optional; supply only the fields to change)
+       (text piped on stdin replaces the system prompt; add < /dev/null to keep it)
 ```
 
 ### timon agent set-scope name NONE|SESSION|AGENT|GLOBAL
@@ -1340,16 +1344,16 @@ usage: timon project-todo <list|add|update|done|promote|rm> …
 usage: timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME] [--project SLUG] [--role ROLE] [--kind pitfall|decision|preference] [--tier normal|core]
 ```
 
-### timon memory rule rm id
+### timon memory rule rm id [--dry-run]
 
 ```text
-usage: timon memory rule rm <id>
+usage: timon memory rule rm <id> [--dry-run]
 ```
 
-### timon memory rule add text… | list | rm id
+### timon memory rule add text… | list | rm id [--dry-run]
 
 ```text
-usage: timon memory rule <add <text…> | list | rm <id>>
+usage: timon memory rule <add <text…> | list | rm <id> [--dry-run]>
 ```
 
 ### timon memory search query…

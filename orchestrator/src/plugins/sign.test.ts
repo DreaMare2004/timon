@@ -7,10 +7,12 @@
 import '../test-home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const { signPluginFolder, DEFAULT_PLUGIN_SIGNING_KEY_ID, PluginSignError } = await import('./sign.js');
 const { npmPackLister } = await import('./preship-check.js');
@@ -187,3 +189,16 @@ test('with the real npm: an already packed folder signs as the whole-folder hash
 });
 
 test.after(() => rmSync(WORK, { recursive: true, force: true }));
+
+test('the digest is the same on a machine in another language', () => {
+  const dir = join(WORK, `locale-${++serial}`);
+  const files = ['lib/chat.js', 'lib/cz.js', 'lib/tab.js', 'lib/zoo.js'];
+  write(dir, Object.fromEntries(files.map((file) => [file, file])));
+  const script = `import { hashPluginDirectory } from ${JSON.stringify(pathToFileURL(join(import.meta.dirname, 'signature.ts')).href)};
+    process.stdout.write(hashPluginDirectory(process.argv[1]));`;
+  // Node takes its language from these variables on Linux and macOS; Windows ignores them.
+  for (const locale of ['en_US.UTF-8', 'cs_CZ.UTF-8', 'et_EE.UTF-8']) {
+    const digest = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script, dir], { encoding: 'utf8', env: { ...process.env, LC_ALL: locale } });
+    assert.equal(digest, hashPluginDirectory(dir), locale);
+  }
+});

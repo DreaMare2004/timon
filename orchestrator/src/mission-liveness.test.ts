@@ -119,6 +119,23 @@ test('a mission closed with a cause lists as interrupted with that cause', async
   assert.equal(detail.interrupted_reason, 'killed');
 });
 
+test('a usage limit is said by a field of its own, any other cause leaves it empty', async () => {
+  type Limited = { usage_limit: { ai: string; resets_at: number | null } | null };
+  const id = randomUUID();
+  dbApi.createMission(id, 'ghost-agent', 'a brief');
+  dbApi.setMissionLlmOverrides(id, 'dry-backend', null);
+  const read = async () => (await get<Limited>(`/api/missions/${id}?view=status`)).usage_limit;
+  assert.equal(await read(), null);
+  for (const reason of ['rate_limit', 'exhausted'] as const) {
+    dbApi.setMissionInterrupted(id, reason);
+    assert.deepEqual(await read(), { ai: 'dry-backend', resets_at: null }, reason);
+  }
+  for (const reason of ['stopped', 'crash', 'backend_unavailable', 'overloaded'] as const) {
+    dbApi.setMissionInterrupted(id, reason);
+    assert.equal(await read(), null, reason);
+  }
+});
+
 test('the agent inbox is not credited to a finished mission, only what names it', async () => {
   const id = randomUUID();
   dbApi.createMission(id, 'inbox-agent', 'a brief');

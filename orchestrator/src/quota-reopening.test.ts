@@ -35,11 +35,13 @@ const { bus } = await import('./bus.js');
 const { clearBackendCooldown, noteBackendRateLimit } = await import('./backend-fallback.js');
 const { reconcileOrphanedTasks, requeueBackendBlockedTasks, resetBackendRequeues, startDispatcher, watchMissionComplete } = await import('./dispatcher.js');
 const { redirectIfStillDry } = await import('./backend-fallback.js');
+const { forgetQuotaGroups, rememberQuotaGroups } = await import('./backends/quota-groups.js');
 const { RECHECK_INTERVAL_MS, setUsageProbeForTest } = await import('./backend-recheck.js');
 const { MAX_BLIND_QUOTA_DEATHS, MAX_SYSTEM_REQUEUES } = await import('./db.js');
 const { upsertAgent } = await import('./agent.js');
 const { QUOTA_REOPEN_MARGIN_MS } = await import('./interruption.js');
 const { bestRateLimit } = await import('./rate-limit.js');
+const { waitUntil } = await import('../tests/helpers/wait-until.js');
 
 const MINUTE = 60_000;
 const night = (hhmm: string): number => new Date(`2026-10-31T${hhmm}:00`).getTime();
@@ -188,6 +190,63 @@ test('a death on a backend known dry does not eat the budget either, and takes i
   setClock(LEAVES);
   assert.equal(requeueBackendBlockedTasks(), 1);
 });
+
+/** Grok reports two reserves, and `grok-4.6` belongs to `fast`, for the time of `body`. */
+async function withGrokGroups(body: () => void | Promise<void>): Promise<void> {
+  rememberQuotaGroups('grok', { windows: {}, extra: null, modelGroups: { 'grok-4.6': 'fast', 'grok-heavy': 'heavy' } });
+  try {
+    await body();
+  } finally {
+    clearBackendCooldown('grok');
+    forgetQuotaGroups();
+  }
+}
+const groupHit = (resetsAt: number | null) => ({
+  kind: 'rate_limit' as const, window: 'five_hour', resetsAt, source: 'event' as const, pending: false,
+});
+
+test('a death on a dry quota group takes its reopening from the group row', () => withGrokGroups(() => {
+  noteBackendRateLimit('grok', groupHit(REOPENS), 'grok-4.6');
+  assert.equal(dbApi.getBackendCooldown('grok'), undefined, 'the group alone is dry');
+  const { taskId, missionId } = runningTask();
+  setClock(night('02:30'));
+  die(missionId, 'failed', 'timeout');
+
+  const task = dbApi.getTask(taskId);
+  assert.equal(task?.status, 'BLOCKED');
+  assert.equal(task?.interrupted_reason, 'rate_limit');
+  assert.equal(task?.requeue_count, 0);
+  assert.equal(task?.quota_resets_at, REOPENS);
+  noSpawnBetween(taskId, night('02:31'), LEAVES);
+  setClock(LEAVES);
+  assert.equal(requeueBackendBlockedTasks(), 1);
+}));
+
+test('the dry group of another model does not requalify a death', () => withGrokGroups(() => {
+  noteBackendRateLimit('grok', groupHit(REOPENS), 'grok-heavy');
+  const { taskId, missionId } = runningTask();
+  setClock(night('02:30'));
+  die(missionId, 'failed', 'timeout');
+  const task = dbApi.getTask(taskId);
+  assert.equal(task?.status, 'PENDING', 'an ordinary timeout: replayed');
+  assert.equal(task?.requeue_count, 1, 'and counted');
+}));
+
+test('an estimate on the group does not hold the task past the announced reopening either', () => withGrokGroups(() => {
+  const { taskId, missionId } = runningTask();
+  dbApi.insertEvent(missionId, 'rate_limit_event', quotaEvent('queued'));
+  setClock(night('02:00'));
+  die(missionId, 'terminated', 'killed');
+  assert.equal(dbApi.getBackendGroupCooldown('grok', 'fast')?.until, REOPENS);
+
+  // Another mission of the same group dies of a 429 that names no time.
+  clearBackendCooldown('grok');
+  noteBackendRateLimit('grok', groupHit(null), 'grok-4.6');
+  setClock(LEAVES);
+  assert.ok(dbApi.getBackendGroupCooldown('grok', 'fast')!.until > LEAVES);
+  assert.equal(requeueBackendBlockedTasks(), 1);
+  assert.equal(dbApi.getTask(taskId)?.status, 'PENDING');
+}));
 
 test('a limit announced at the time of death is held for the margin past its reopening', () => {
   const { taskId, missionId } = runningTask();
@@ -372,6 +431,28 @@ test('a spawn refused on a dry backend is a quota block, not three crashes', asy
   assert.equal(requeueBackendBlockedTasks(), 1);
   assert.equal(dbApi.getTask(taskId)?.status, 'PENDING');
 });
+
+test('a spawn refused on a dry quota group waits for the reopening of that group', () => withGrokGroups(async () => {
+  upsertAgent({
+    name: 'p.dry',
+    system_prompt: 'witness — does nothing.',
+    config: { backend: 'grok', model: 'grok-4.6', cwd: tmpdir(), skills: [], mcp_servers: [], memory_scope: 'NONE' },
+  });
+  noteBackendRateLimit('grok', groupHit(REOPENS), 'grok-4.6');
+  const taskId = randomUUID();
+  dbApi.createTask(taskId, 'next volet', 'p.dry', {
+    type: 'chore', backendOverride: 'grok', modelOverride: 'grok-4.6', fallbackBackendOverride: 'none',
+  });
+  stopWatching();
+  const stop = startDispatcher(30);
+  try {
+    await waitUntil(() => dbApi.getTask(taskId)?.status === 'BLOCKED', 'the refused spawn');
+  } finally {
+    stop();
+  }
+  assert.equal(dbApi.getTask(taskId)?.interrupted_reason, 'rate_limit');
+  assert.equal(dbApi.getTask(taskId)?.quota_resets_at, REOPENS);
+}));
 
 // ── Who serves as the probe when the probe is silent (TODO #738) ────────────
 

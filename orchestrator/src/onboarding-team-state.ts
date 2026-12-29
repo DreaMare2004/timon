@@ -1,5 +1,6 @@
 /** First-boot eligibility survives account creation, configuration and restarts. */
 import { existsSync, readdirSync } from 'node:fs';
+import { BACKUP_ROUTINE_ID } from './backup-routine-id.js';
 import { db, dbApi } from './db.js';
 import { AGENTS_DIR, PROJECTS_DIR } from './paths.js';
 import { isFirstRun } from './setup.js';
@@ -35,9 +36,13 @@ function hasEntries(path: string): boolean {
 }
 
 export function hasUserWork(): boolean {
-  return ['projects', 'missions', 'tasks', 'routines', 'triggers'].some((table) =>
+  if (['projects', 'missions', 'tasks', 'routines'].some((table) =>
     Boolean(db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()),
-  ) || hasEntries(PROJECTS_DIR);
+  )) return true;
+  // The daemon can seed the nightly backup in triggers before it seeds the first agent.
+  return Boolean(db.prepare(
+    `SELECT 1 FROM triggers WHERE id IS NOT ? OR created_by <> 'routine' LIMIT 1`,
+  ).get(BACKUP_ROUTINE_ID)) || hasEntries(PROJECTS_DIR);
 }
 
 /** Called before any stock agent is seeded. Existing installs never opt in. */

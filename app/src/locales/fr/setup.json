@@ -184,7 +184,7 @@
     "unsupervisedHint": "Cette machine n'a aucun gestionnaire de services : rien ne peut redémarrer le daemon à votre place. Vous pouvez continuer — votre configuration sera lue à son prochain démarrage.",
     "continueAnyway": "Continuer sans redémarrer",
     "doneTitle": "Timon est prêt.",
-    "doneDescription": "Le daemon a redémarré et tourne maintenant sur votre configuration.",
+    "doneDescription": "Le daemon tourne sur votre configuration.",
     "open": "Ouvrir Timon"
   },
   "setupSteps": {
@@ -249,7 +249,13 @@
         "copied": "Commande copiée : collez-la dans un terminal de cette machine, appuyez sur Entrée et terminez dans votre navigateur. Timon vérifie de nouveau à votre retour.",
         "failed": "Timon n’a pas pu copier la commande : lancez-la vous-même dans un terminal de cette machine."
       },
-      "signInCommand": "La commande de connexion :"
-    }
+      "signInCommand": "La commande de connexion :",
+      "installWait": "Installation en cours : cela peut prendre quelques minutes. Gardez cette page ouverte.",
+      "installedReady": "{name} est installé. Aucune connexion n’est nécessaire.",
+      "pageOpened": "Installez-le depuis la page qui vient de s’ouvrir. Timon vérifie de nouveau à votre retour.",
+      "notYet": "Timon vient de vérifier : ce n’est pas encore prêt.",
+      "checking": "Vérification…"
+    },
+    "interrupted": "Timon a perdu le suivi de cette installation. Réessayez."
   }
 }

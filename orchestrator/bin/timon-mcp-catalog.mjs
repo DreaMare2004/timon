@@ -134,7 +134,7 @@ async function call(method, path, body, signal) {
 const CARD_TOOLS = new Set([
   'terminal_propose', 'ui_render', 'secret_request', 'computer_use_propose',
   'widgets_propose', 'islands_propose', 'nav_propose', 'ui_navigate',
-  'workflow_propose', 'trigger_create', 'kanban_pipeline_propose', 'kanban_step_propose',
+  'workflow_propose', 'trigger_create', 'routine_create', 'kanban_pipeline_propose', 'kanban_step_propose',
 ]);
 
 const CARD_MESSAGE_PROPERTY = {

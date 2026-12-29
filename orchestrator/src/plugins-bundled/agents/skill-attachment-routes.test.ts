@@ -141,6 +141,26 @@ test('the body is validated: unknown scope, extra field, missing target, unknown
   assert.equal((await call('DELETE', `/api/skill-attachments/${ex.json.id as number}`, auth)).status, 200);
 });
 
+test('restart_missions must be a boolean, and a refused value writes nothing', async () => {
+  const auth = { cookie: adminCookie };
+  assert.equal((await call('POST', '/api/skill-attachments', { ...auth, body: { ...AGENT_BODY, restart_missions: 'yes' } })).status, 400);
+  assert.equal(listSkillAttachments().length, 0);
+
+  // No mission of the agent is running: every counter is there, at zero.
+  const row = await call('POST', '/api/skill-attachments', { ...auth, body: { ...AGENT_BODY, restart_missions: true } });
+  assert.equal(row.status, 200);
+  assert.deepEqual([row.json._killed, row.json._restart_pending, row.json._deferred], [0, 0, 0]);
+  assert.ok(!('restart_missions' in row.json), 'a switch of the call, not a field of the attachment');
+
+  const path = `/api/skill-attachments/${row.json.id as number}`;
+  assert.equal((await call('DELETE', `${path}?restart_missions=yes`, auth)).status, 400);
+  assert.equal((await call('DELETE', `${path}?restart_missions=true&restart_missions=true`, auth)).status, 400);
+  assert.equal(listSkillAttachments().length, 1);
+  const detached = await call('DELETE', `${path}?restart_missions=true`, auth);
+  assert.deepEqual(detached.json, { ok: true, _killed: 0, _restart_pending: 0, _deferred: 0 });
+  assert.equal(listSkillAttachments().length, 0);
+});
+
 // TODO #620: an attachment on a project or role nobody holds is dead weight.
 test('a project or role target that does not exist is 404, nothing written', async () => {
   for (const auth of [{ cookie: adminCookie }, { cookie: carol.cookie }]) {

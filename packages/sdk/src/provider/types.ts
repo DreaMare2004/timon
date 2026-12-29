@@ -402,6 +402,9 @@ export type SessionStore = (typeof SESSION_STORES)[number];
  *
  * `utilization` is a PERCENTAGE in [0, 100], not a 0..1 ratio.
  *
+ * `resets_at` is an ISO-8601 instant, or `null` when the provider states the
+ * consumption without a reset time (a reserve nobody has drawn on yet).
+ *
  * `group`: the quota group this window measures, for a provider whose account
  * holds several independent reserves (one per family of models). An opaque id
  * the provider chooses, shared by every window of the group and by
@@ -409,7 +412,7 @@ export type SessionStore = (typeof SESSION_STORES)[number];
  */
 export type UsageWindow = {
     utilization: number;
-    resets_at: string;
+    resets_at: string | null;
     group?: string;
 };
 export type AccountUsage = {

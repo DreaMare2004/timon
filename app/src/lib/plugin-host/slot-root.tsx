@@ -12,7 +12,8 @@ import { AppFrame } from './ui-layout';
 import { PluginBoundary } from './plugin-boundary';
 import { register, slotEntries, slotKind, slotVersion, subscribeSlots } from './slots';
 import { NEXT_ROUTER_KEY } from './page-slot';
-import { ModulePageGate } from './module-page-gate';
+import { LoadingScreen, ModulePageGate } from './module-page-gate';
+import { pluginsSynced, subscribePluginSync } from './loader';
 import { t } from '@/lib/i18n';
 
 /**
@@ -57,6 +58,7 @@ export function SlotRoot({ children }: { children: React.ReactNode }): React.Rea
   const uiLayoutOn = isModuleOn(caps, UI_LAYOUT_MODULE)
     && isLayoutSurfaceAllowed(caps, UI_LAYOUT_MODULE);
   useSyncExternalStore(subscribeSlots, slotVersion, slotVersion);
+  const settled = useSyncExternalStore(subscribePluginSync, pluginsSynced, () => false);
   const pageDeclared = slotKind('page') === 'keyed';
 
   useEffect(() => registerProductLayout(caps), [caps, uiLayoutOn]);
@@ -66,7 +68,13 @@ export function SlotRoot({ children }: { children: React.ReactNode }): React.Rea
   }, [pageDeclared]);
 
   const root = slotEntries('root')[0];
-  if (!root) return <div className="p-6 text-sm text-muted-foreground">{t('slotRoot.noLayout')}</div>;
+  if (!root) {
+    // The layout registers in an effect: the server's HTML, and the page until its
+    // scripts run, have none yet. It is missing for good only once the daemon said
+    // it is off and every plugin that could take its place has had its turn.
+    if (caps === null || uiLayoutOn || !settled) return <div className="flex h-dvh flex-col"><LoadingScreen /></div>;
+    return <div className="p-6 text-sm text-muted-foreground">{t('slotRoot.noLayout')}</div>;
+  }
   const Root = root.Component;
   return (
     <NextTree.Provider value={children}>

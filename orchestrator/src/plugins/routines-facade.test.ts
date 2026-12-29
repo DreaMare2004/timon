@@ -259,6 +259,15 @@ test('strictAgent: read on every routine, judged as the dispatcher judges a stri
     // Moving a strict routine to an agent that holds another role is refused; lifting the flag is not.
     await assert.rejects(asAda(() => plugin.routines.update(strict.id, { agent: 'strictco.dev' })), code('invalid'));
     assert.equal(dbApi.getRoutine(strict.id)?.agent_name, 'strictco.main');
+    // Its project counts too: at the create, and when it alone changes.
+    dbApi.upsertProject('otherco', { cwd: mkdtempSync(join(tmpdir(), 'timon-plugin-routines-other-')) });
+    const outside = (e: unknown) => code('invalid')(e) && /does not belong to project "otherco"/.test((e as Error).message);
+    await assert.rejects(
+      asAda(() => plugin.routines.create({ ...input('Elsewhere'), ...off, agent: 'strictco.main', project: 'otherco', strictAgent: true })),
+      outside,
+    );
+    await assert.rejects(asAda(() => plugin.routines.update(strict.id, { project: 'otherco' })), outside);
+    assert.equal(dbApi.getRoutine(strict.id)?.project, null);
     const lifted = await asAda(() => plugin.routines.update(strict.id, { strictAgent: false }));
     assert.equal(lifted.strictAgent, false);
     // Making a routine strict judges its current agent.

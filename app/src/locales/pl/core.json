@@ -1465,7 +1465,9 @@
       "taskBlocked": "Zadanie zablokowane",
       "taskReturn": "Aktualizacja zadania",
       "missionReturn": "Powrót misji",
-      "agentMessage": "Wiadomość agenta"
+      "agentNote": "Informacja dla agenta",
+      "agentMessage": "Wiadomość agenta",
+      "welcomeRetry": "Ponowna próba po osiągnięciu limitu użycia"
     },
     "returnCard": {
       "details": "Szczegóły",
@@ -2015,6 +2017,7 @@
     "permissionsSelfBadge": "Sam zarządza uprawnieniami",
     "permissionsSelfBadgeHint": "Ten agent sam decyduje o użyciu narzędzi: obowiązuje piaskownica ustawiona w jego konfiguracji, a TIMON nie pokazuje dla niego karty Zezwól/Odmów.",
     "permissionModeLabel": "Tryb uprawnień",
+    "permissionHintFree": "W bezpłatnym modelu OpenCode Timon pyta o zgodę przed wykonaniem poleceń. Tryb bez ograniczeń pozwala na nie bez potwierdzenia.",
     "permissionModeIgnored": "Ten tryb jest ignorowany: backend stosuje własną konfigurację uprawnień. Dla opencode edytuj klucz permission w jego pliku opencode.json.",
     "identifier": "Identyfikator techniczny",
     "identifierHint": "nazwa folderu, używana przez wiadomości i zadania",
@@ -3011,6 +3014,7 @@
       "ok": "Punkt końcowy odpowiada i akceptuje klucz.",
       "okModels": "Punkt końcowy odpowiada i akceptuje klucz — znalezione modele: {count}.",
       "keyRefused": "Punkt końcowy odpowiada, ale odrzuca klucz (HTTP {status}).",
+      "managementKey": "To klucz do zarządzania: służy tylko do zarządzania innymi kluczami i nie może uruchomić modelu. Utwórz zwykły klucz API i użyj go.",
       "unreachable": "Brak odpowiedzi pod tym adresem.",
       "unexpected": "Punkt końcowy odpowiada HTTP {status} na listowanie modeli: nie udało się sprawdzić klucza.",
       "noListing": "Punkt końcowy odpowiada, ale nie wymienia modeli pod tym adresem — wpisz je sam poniżej."
@@ -3135,7 +3139,8 @@
     },
     "failure": {
       "expired": "Logowanie trwało zbyt długo i zostało przerwane. Zacznij od nowa.",
-      "cancelled": "Logowanie zostało anulowane.",
+      "cancelled": "To logowanie zostało zatrzymane w innym oknie lub karcie Timon. Zacznij od nowa.",
+      "lost": "Timon nie ma już tego logowania: rozpoczęto je ponownie gdzie indziej albo Timon uruchomił się ponownie. Zacznij od nowa.",
       "code_rejected": "Dostawca odrzucił ten kod. Zacznij od nowa i wklej kod z nowej strony.",
       "duplicate": "Ta subskrypcja jest już zalogowana pod innym kontem na tej maszynie.",
       "mismatch": "To konto należy do {identity}: zaloguj się tą subskrypcją lub dodaj inne konto.",
@@ -3159,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "Tytuły rozmów",
-    "description": "Otwarta przez ciebie rozmowa dostaje krótki tytuł pod koniec pierwszej odpowiedzi, widoczny na listach misji. Wybierz, który model go pisze: Automatycznie bierze najlżejszy model backendu rozmowy; backend obsługiwany zdalnie nie może tego zrobić.",
+    "description": "Otwarta przez ciebie rozmowa dostaje krótki tytuł na początku pierwszej odpowiedzi, widoczny na listach misji. Wybierz, który model go pisze: Automatycznie bierze najlżejszy model backendu rozmowy; backend obsługiwany zdalnie nie może tego zrobić.",
     "quotaNote": "Każdy wygenerowany tytuł zużywa limit lub kredyty wybranego backendu, a pierwsza wiadomość rozmowy jest wysyłana do tego backendu.",
     "model": "Model tytułów",
     "mode": "Ustawienie modelu tytułów",
@@ -3220,6 +3225,10 @@
       "skip": "Pomiń ten krok",
       "restart": "Zacznij rozmowę od nowa",
       "skipFailed": "Nie udało się pominąć tego kroku. Spróbuj ponownie za chwilę.",
+      "limit": {
+        "reached": "Limit użycia {name} został wyczerpany.",
+        "reachedUntil": "Limit użycia {name} został wyczerpany (ponownie dostępne: {time})."
+      },
       "tool_error": {
         "title": "Twój asystent nie może używać Timon",
         "body": "Jego żądania są odrzucane, więc nie może dokończyć swojej konfiguracji. Pomiń ten krok: nazwę i charakter możesz mu nadać później, na jego stronie."
@@ -3246,7 +3255,44 @@
     "voiceStop": "Zatrzymaj dyktowanie",
     "send": "Wyślij",
     "toTour": "Rozejrzyjmy się po Timon…",
-    "starting": "Budzenie asystenta…",
+    "answerKept": "Twoja odpowiedź jest zachowana. Zostanie wysłana, gdy tylko AI będzie gotowa.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Cześć, {name}!",
+      "helloPlain": "Cześć!",
+      "assist": {
+        "question": "Od czego zaczynamy?",
+        "week": "Zaplanować mój tydzień",
+        "list": "Uporządkować chaotyczną listę zadań",
+        "meeting": "Przygotować spotkanie"
+      },
+      "code": {
+        "question": "Któremu projektowi się przyjrzymy?",
+        "demo": "Projekt demonstracyjny",
+        "demoHint": "Malutki projekt, żeby zobaczyć mnie przy pracy",
+        "folder": "Folder na moim komputerze",
+        "folderHint": "Podajesz mi jego ścieżkę",
+        "page": "Nie mam jeszcze projektu: zróbmy małą stronę internetową"
+      },
+      "watch": {
+        "question": "Jaki temat mam dla ciebie śledzić?",
+        "ai": "Sztuczna inteligencja w pracy",
+        "news": "Nowości z mojej branży",
+        "competitors": "Moja konkurencja"
+      },
+      "write": {
+        "question": "Co piszemy?",
+        "email": "Delikatny e-mail",
+        "post": "Post na LinkedIn",
+        "minutes": "Notatka ze spotkania"
+      },
+      "custom": {
+        "question": "Co mogę dla ciebie zrobić?",
+        "email": "Napisać e-mail",
+        "week": "Zorganizować mój tydzień",
+        "show": "Pokaż mi, co potrafisz"
+      }
+    },
     "name": {
       "title": "Jak ma się nazywać twój asystent?",
       "submit": "Poznaj swojego asystenta",
@@ -3261,6 +3307,15 @@
       "title": "Twój asystent nie może jeszcze wystartować",
       "body": "Timon nie mógł połączyć się z modelem AI. Sprawdź, czy konto modelu jest połączone w {settingsPath}, i spróbuj ponownie — albo pomiń ten krok i zajmij się tym później.",
       "retry": "Spróbuj ponownie"
+    },
+    "chooseAnother": "Wybierz inną AI",
+    "failed": {
+      "signed_out": "Brak odpowiedzi od {name}: żadne konto nie jest zalogowane.",
+      "limit": "Brak odpowiedzi od {name}: limit użycia został na razie wyczerpany.",
+      "model": "Brak odpowiedzi od {name}: model twojego asystenta nie jest tam dostępny.",
+      "unreachable": "Brak odpowiedzi od {name}: usługa w tej chwili nie odpowiada.",
+      "missing": "Brak odpowiedzi od {name}: nie znaleziono programu na tym komputerze.",
+      "unknown": "Brak odpowiedzi od {name}, a Timon nie zdołał ustalić przyczyny."
     },
     "avatar": {
       "title": "Czy chcesz dać mi zdjęcie?",
@@ -3303,6 +3358,25 @@
     "overlap": "nakładające się wykonania dozwolone",
     "noAlert": "bez alertu przy niepowodzeniu",
     "warning": "Ten program będzie działał na tym komputerze z twoimi uprawnieniami, bez ponownego pytania. Zatwierdzaj tylko to, co sam uruchomiłbyś w terminalu."
+  },
+  "routineProposal": {
+    "badge": "rutyna",
+    "title": "Włączyć tę rutynę?",
+    "agent": "Wykonuje: {agent}",
+    "inZone": "{when} (czas: {zone})",
+    "project": "Projekt: {project}",
+    "taskType": "Rodzaj zadania: {type}",
+    "tools": "Dodatkowe narzędzia: {names}",
+    "skills": "Dodatkowe umiejętności: {names}",
+    "mcpServers": "Dodatkowe serwery MCP: {names}",
+    "strictAgent": "Tylko z tym agentem",
+    "turnOn": "Włącz",
+    "notNow": "Nie teraz",
+    "applied": "Rutyna włączona",
+    "stateApplied": "Włączona",
+    "stale": "Ta karta jest nieaktualna: rutyna została zmieniona lub usunięta. Poproś o nią ponownie albo włącz ją na stronie Wyzwalacze.",
+    "policyRefused": "Przy obecnych ustawieniach ten agent nie może uruchomić rutyny. Sprawdź jego rolę i uprawnienia do delegowania zadań.",
+    "forbidden": "Twoje konto nie może włączyć rutyny (brak uprawnienia: {reasons})."
   },
   "layoutProposal": {
     "alsoProjects": "Zastosowano też do tej samej strony dla: {names}.",
@@ -3577,6 +3651,15 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Dla kogo używasz Timona?",
+      "optional": "Opcjonalnie",
+      "loadFailed": "Nie udało się wczytać odpowiedzi",
+      "solo": "Dla siebie",
+      "team": "Dla mojego zespołu lub firmy",
+      "agency": "Dla mojej agencji lub moich klientów",
+      "failed": "Nie udało się zapisać twojej odpowiedzi. Spróbuj ponownie."
+    },
     "label": "Partnerzy",
     "title": "Program partnerski",
     "status": {

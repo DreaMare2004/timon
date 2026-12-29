@@ -50,6 +50,13 @@ test('the page, its menu entry and the rail come and go with the package and the
   assert.deepEqual(read(), [null, null, null]);
 });
 
+test('who a TIM may talk to is not said above the very first conversation', () => {
+  assert.match(
+    readFileSync(join(process.cwd(), '..', 'plugins', 'bots', 'src', 'bots-page.tsx'), 'utf8'),
+    /chatMode !== 'welcome' && chatMode !== 'hold' && \(\s*<CloisonnementStrip/,
+  );
+});
+
 test('the menu of the rail is not modal: a plugin entry may open a dialog from it', () => {
   // A modal menu handing the pointer lock over to a dialog left the page unclickable.
   assert.match(readFileSync(join(process.cwd(), '..', 'plugins', 'bots', 'src', 'bots-rail.tsx'), 'utf8'), /<DropdownMenu modal=\{false\}/);
