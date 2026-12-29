@@ -4,6 +4,9 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 const USAGE_URL = 'https://chatgpt.com/backend-api/wham/usage';
 const CACHE_TTL_MS = 60_000;
+/** Bounds the whole request, body included: a socket left dead by a sleep or a VPN switch never
+ *  answers, and whoever waits for the gauges would wait with it. */
+const USAGE_TIMEOUT_MS = 10_000;
 function authPath() {
     return join(process.env.CODEX_AUTH_DIR ?? join(homedir(), '.codex'), 'auth.json');
 }
@@ -81,13 +84,25 @@ export function normalizeCodexUsage(raw) {
     }
     return { windows, extra: null };
 }
-async function requestUsage(auth, fetchImpl, rejected) {
+async function requestUsage(auth, fetchImpl, rejected, timeoutMs = USAGE_TIMEOUT_MS) {
+    try {
+        return await readUsage(auth, fetchImpl, rejected, AbortSignal.timeout(timeoutMs));
+    }
+    catch (error) {
+        // An outage, never a sign-out: a plain error, without the runtime's own abort wording.
+        if (error?.name === 'TimeoutError' || error?.name === 'AbortError')
+            throw new Error(`wham/usage timed out after ${timeoutMs / 1000} s`);
+        throw error;
+    }
+}
+async function readUsage(auth, fetchImpl, rejected, signal) {
     const response = await fetchImpl(USAGE_URL, {
         headers: {
             Authorization: `Bearer ${auth.accessToken}`,
             'ChatGPT-Account-Id': auth.accountId,
             Accept: 'application/json',
         },
+        signal,
     });
     if (!response.ok) {
         // The body is the server's JSON, not something to show a tester (it is what they saw).
@@ -122,16 +137,16 @@ export function createCodexUsage(runtime) {
         expired: 'The session of this subscription account expired; the next mission on it renews it',
     };
     /** Missing, malformed, expired or refused: a sign-in to ask for, and no request for a known no. */
-    async function probe(file, messages, fetchImpl) {
+    async function probe(file, messages, fetchImpl, timeoutMs) {
         const auth = readAuth(file);
         if (auth.state === 'expired' && messages.expired)
             throw new Error(messages.expired);
         if (auth.state !== 'ok')
             throw new UsageNotSignedInError(auth.state === 'missing' ? messages.missing : messages.stale);
-        return requestUsage(auth, fetchImpl, () => new UsageNotSignedInError(messages.stale));
+        return requestUsage(auth, fetchImpl, () => new UsageNotSignedInError(messages.stale), timeoutMs);
     }
     async function getCodexUsage(opts = {}) {
-        return cachedProbe(hostSlot, opts.force, () => probe(authPath(), HOST, opts.fetchImpl ?? fetch));
+        return cachedProbe(hostSlot, opts.force, () => probe(authPath(), HOST, opts.fetchImpl ?? fetch, opts.timeoutMs));
     }
     /**
      * Usage of a subscription account (TODO #330): its own `auth.json` and
@@ -145,7 +160,7 @@ export function createCodexUsage(runtime) {
             slot = { cache: null };
             accountSlots.set(key, slot);
         }
-        return cachedProbe(slot, opts.force, () => probe(join(key, 'auth.json'), ACCOUNT, opts.fetchImpl ?? fetch));
+        return cachedProbe(slot, opts.force, () => probe(join(key, 'auth.json'), ACCOUNT, opts.fetchImpl ?? fetch, opts.timeoutMs));
     }
     /** Drop every cached probe, so a test or a later sign-in starts fresh. */
     function resetCodexUsageCache() {

@@ -19,6 +19,9 @@ const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 const TOKEN_URL = 'https://platform.claude.com/v1/oauth/token';
 const OAUTH_CLIENT_ID = '9d1c250a-e61b-44d9-88ed-5944d1962f5e';
 const CACHE_TTL_MS = 60_000;
+/** Bounds the whole usage request, body included: every caller shares the one in flight, so a socket
+ *  left dead by a sleep or a VPN switch would otherwise hold the gauge until the daemon restarts. */
+const USAGE_TIMEOUT_MS = 10_000;
 /** After a 429 the usage endpoint is left alone this long, unless its Retry-After says otherwise
  *  (within 1 min .. 1 h): asking again while it refuses only prolongs the refusal. */
 const RATE_LIMIT_BACKOFF_MS = 5 * 60_000;
@@ -205,16 +208,28 @@ async function exchangeUnderLock(file, fallback, fetchImpl) {
         return refreshed.accessToken;
 }
 
-async function fetchFresh(fetchImpl = fetch, readKeychain, platform) {
+async function fetchFresh(fetchImpl = fetch, readKeychain, platform, timeoutMs) {
     const token = await readToken(fetchImpl, readKeychain, platform);
     if (!token) {
         throw new UsageNotSignedInError('No Claude Code OAuth session; run `/login` in the CLI and retry');
     }
-    return requestUsage(token, fetchImpl);
+    return requestUsage(token, fetchImpl, timeoutMs);
 }
-async function requestUsage(token, fetchImpl) {
+async function requestUsage(token, fetchImpl, timeoutMs = USAGE_TIMEOUT_MS) {
+    try {
+        return await readUsage(token, fetchImpl, AbortSignal.timeout(timeoutMs));
+    }
+    catch (e) {
+        // An outage, never a sign-out: a plain error, without the runtime's own abort wording.
+        if (e?.name === 'TimeoutError' || e?.name === 'AbortError')
+            throw new Error(`oauth/usage timed out after ${timeoutMs / 1000} s`);
+        throw e;
+    }
+}
+async function readUsage(token, fetchImpl, signal) {
     const r = await fetchImpl(USAGE_URL, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal,
     });
     if (!r.ok) {
         await r.text().catch(() => '');
@@ -244,7 +259,7 @@ async function getRawUsage(opts = {}) {
     if (opts.force) services.osCredentials.invalidate('Claude Code-credentials');
 
 
-    return cachedProbe(hostProbe, opts.force, () => fetchFresh(opts.fetchImpl, opts.readKeychain, opts.platform));
+    return cachedProbe(hostProbe, opts.force, () => fetchFresh(opts.fetchImpl, opts.readKeychain, opts.platform, opts.timeoutMs));
 }
 /** `Retry-After` in seconds or as an HTTP date, bounded; the default backoff when absent or unreadable. */
 function retryAfterMs(header, now = Date.now()) {
@@ -412,7 +427,7 @@ async function getClaudeAccountUsage(configDir, opts = {}) {
         accountProbes.set(key, slot);
     }
     const fetchImpl = opts.fetchImpl ?? fetch;
-    const raw = await cachedProbe(slot, opts.force, async () => requestUsage(await readAccountToken(key, fetchImpl, opts.platform, opts.fallbackToken, opts.readKeychain), fetchImpl));
+    const raw = await cachedProbe(slot, opts.force, async () => requestUsage(await readAccountToken(key, fetchImpl, opts.platform, opts.fallbackToken, opts.readKeychain), fetchImpl, opts.timeoutMs));
     return {
         windows: { five_hour: raw.five_hour, seven_day: raw.seven_day },
         extra: raw.extra_usage,
