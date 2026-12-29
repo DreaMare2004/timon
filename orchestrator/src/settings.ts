@@ -220,9 +220,9 @@ export const SETTINGS: SettingDef[] = [
       + "message of the conversation is sent to it." },
   { key: 'TIMON_MISSION_TITLE_TIMEOUT_MS', type: 'int', default: 60_000, group: 'Missions', unit: 'ms',
     label: 'Title generation timeout',
-    description: "A conversation you open gets a short title from a one-shot model call at the end of "
-      + "its first turn. Past this delay the call is killed and the mission keeps the first "
-      + "message as its label; nothing is retried.",
+    description: "A conversation you open gets a short title from a one-shot model call as its "
+      + "first turn starts. Past this delay the call is killed, then tried once more at most; "
+      + "after that the mission keeps the first message as its label.",
     advanced: true },
   { key: 'TIMON_LOCAL_LLM_PRESET', type: 'string', default: 'compact', group: 'Local LLM',
     label: 'Memory profile', options: ['compact', 'balanced', 'wide'],
@@ -692,11 +692,11 @@ export const SETTINGS: SettingDef[] = [
   { key: BROWSER_HOST_SETTING, type: 'bool', default: true, group: 'Infra', advanced: true,
     label: 'Built-in browser service on a server',
     description: "Linux, installed package, no desktop session (a server): installing the background service also installs a second one that runs the built-in browser with no window, so agents can browse with the app closed. Off: it is not installed, and the next service install or update removes it. Never installed on a machine with a desktop, where the Timon app runs the browser." },
-  // Hidden until outside clients can actually connect: a toggle in Settings
-  // would offer a feature that does not work yet (`remote-mcp/switch.ts`).
-  { key: 'TIMON_REMOTE_MCP', type: 'bool', default: false, group: 'Infra', hidden: true,
+  // Off until a person turns it on, updates included (`remote-mcp/switch.ts`).
+  // The settings route lets the administrator alone do so.
+  { key: 'TIMON_REMOTE_MCP', type: 'bool', default: false, group: 'Infra', advanced: true,
     label: 'MCP access for outside AI apps',
-    description: "Experimental, off by default, env or config only. Serves /mcp and its OAuth 2.1 server so an outside AI app connects with one address, and shows that address in Marketplace → MCP connectors. Off: those routes answer 404 and the section is not shown. The remote MCP tokens plugins hand their missions keep working either way." },
+    description: "Off by default. On: Claude, ChatGPT, Cursor and other AI apps can connect to this Timon at the address shown in Marketplace → MCP connectors, once a signed-in person approves each of them. It answers on the addresses Timon already has and opens no new one. Only the administrator turns it on." },
   // Hidden: `db.ts` reads them before the database opens (`sqlite-memory.ts`),
   // so a value saved in the table could never be the one in force.
   { key: SQLITE_CACHE_SETTING, type: 'int', default: SQLITE_CACHE_DEFAULT_MB, group: 'Infra', hidden: true,

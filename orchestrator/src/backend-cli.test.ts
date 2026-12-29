@@ -57,6 +57,9 @@ app.use((req, _res, next) => {
 registerRoutes(app, { setupPolicy: 'free' });
 registerCustomBackendRoutes(app);
 const server = app.listen(0, '127.0.0.1');
+// The CLI runs between two direct calls can outlast the server's 5 s idle timer on Windows: without this,
+// it closes the kept-alive socket just as fetch reuses it ("fetch failed").
+server.keepAliveTimeout = 0;
 await once(server, 'listening');
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 

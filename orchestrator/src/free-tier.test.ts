@@ -70,6 +70,9 @@ app.use(express.json());
 // exercises what Free does once it is the policy — see `setup-policy.test.ts`.
 userRoutes(app, { setupPolicy: 'free' }); licenseRoutes(app); pluginRoutes(app);
 const server = app.listen(0, '127.0.0.1');
+// The steps between two calls can outlast the server's 5 s idle timer on a slow Windows machine: without
+// this, it closes the kept-alive socket just as fetch reuses it ("fetch failed").
+server.keepAliveTimeout = 0;
 await once(server, 'listening');
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 const actualFetch = globalThis.fetch;

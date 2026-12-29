@@ -205,6 +205,8 @@ Tasks (Kanban backlog):
   timon task retry <id> [--agent NAME] [--backend B --model M]
                                                runs a BLOCKED task again now (clears a quota wait), on another
                                                agent or backend if given; its chain is kept
+  timon task continue <id>                     one more repair round, from the latest review, for a chain
+                                               stopped on its review limit; for a person, not an agent
   timon task update <id> [--status ...] [--priority N] [--title ...] [--agent ...] [--type ...]
                    [--description D | --description-file PATH] [--preamble full|minimal|none]
   timon task delete <id> [--chain]           --chain: also the verification chain it heads
@@ -272,7 +274,8 @@ Pull requests (projects whose jobs land through one, see set-integration):
   timon pr open <task-id|series-id> --title TEXT [--body TEXT | --body-file PATH]
                                              checks the job's integration branch (account, remote URL,
                                              identity, messages, ignored files, public tree), pushes it
-                                             without force and opens its pull request; sec/ is refused
+                                             without force and opens its pull request, or pushes the
+                                             branch's new commits to the one already open; sec/ is refused
   timon pr branch <branch> [--series ID]       sequential job: cuts its integration branch from the remote's
                                              target and gives the pilot a worktree on it (default: THIS
                                              mission's series)
@@ -293,8 +296,12 @@ Pull requests (projects whose jobs land through one, see set-integration):
 Projects (agent roles per project):
   timon project list                           lists configured projects
   timon project roles <slug>                   shows the role→agent mapping
-  timon project set-role <slug> <role> <agent> [--backend NAME] [--model SLUG] [--permission-mode MODE] [--force]
+  timon project set-role <slug> <role> <agent> [--backend NAME] [--model SLUG] [--permission-mode MODE]
+                       [--mcp-servers a,b] [--force]
                                              sets the agent + model/permission for a role;
+                                             --mcp-servers (repeatable or comma-sep) replaces the role's
+                                             MCP servers, --mcp-servers= clears them, without it they are
+                                             kept;
                                              --force pins an agent whose cwd differs from the project's
   timon project get-integration <slug> [--check]
                                              how the project's Kanban jobs land (local merge or pull request);
@@ -318,6 +325,11 @@ Projects (agent roles per project):
                        [--default-pipeline ID]
                                              edits what you pass; an empty value clears workspace, speech, icon, kind
                                              and the default pipeline (new tasks and series start in it)
+  timon project remove <slug> [--agents detach|delete|move] [--to SLUG]
+                                             removes a project, never its working directory; refused while it
+                                             has agents unless --agents says what becomes of them: detach
+                                             (kept, no project), move (to the --to project) or delete
+                                             (identity and memory erased, cannot be undone)
   timon workspace list [--json]                workspaces with their lead agent and projects
   timon project demo                           creates the demo project (a small sample repository)
 
@@ -396,8 +408,11 @@ Notifications (human center — sidebar canvas):
 
 PROJECT TO DO (a project's idea notebook — nothing here is ever dispatched):
   timon project-todo list [--status open|done|promoted|all] [--project SLUG] [--limit N] [--json]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo add <text...> [--project SLUG] [--notes TEXT]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo update <id> [<text...>] [--project SLUG] [--notes TEXT] [--status open|done]
+                     [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
   timon project-todo done <id> [--undo]        checks / unchecks the idea
   timon project-todo promote <id> --agent NAME [--type TYPE] [--priority N] [--base REF] [--pipeline P]
                                                the idea becomes a PENDING task, and keeps the link to it
@@ -494,8 +509,10 @@ Memory (rules injected into agents — DIRECT write to the database):
   timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME]
                                [--project SLUG] [--role ROLE]
                                [--kind pitfall|decision|preference] [--tier normal|core]
-                               [--text-file PATH] [--json]
+                               [--attended-only] [--text-file PATH] [--json]
       defaults: --scope agent, --kind pitfall, agent = $TIMON_AGENT, project = $TIMON_PROJECT.
+      --attended-only: injected only in missions you take part in, never in an unattended one
+      (Kanban task, routine, trigger, delegated mission).
       An exact duplicate on the same scope is refused (exit 3).
   timon memory rule list [--scope …] [--agent NAME] [--project SLUG] [--json]
   timon memory rule rm <id> [--dry-run]        --dry-run deletes nothing and names the agents
@@ -909,6 +926,12 @@ usage: timon task attach <id> --series ID|current
 usage: timon task retry <id> [--agent NAME] [--backend B --model M]
 ```
 
+### timon task continue id
+
+```text
+usage: timon task continue <id>
+```
+
 ### timon task mark-as-done [id] --comment TEXT | --comment-file PATH | --comment-stdin
 
 ```text
@@ -1046,7 +1069,7 @@ usage: timon task proposal get <id>
 ### timon task …
 
 ```text
-usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|retry|update|delete|pipeline> …
+usage: timon task <list|get|create|done|block|mark-as-done|mark-as-failed|mark-merged|attach|retry|continue|update|delete|pipeline> …
 ```
 
 ### timon series fallback set --scope orchestrator|code|review|merge|doc|chore|* 
@@ -1167,8 +1190,11 @@ usage: timon project roles <slug>
 
 ```text
 usage: timon project set-role <slug> <code|review|merge|research|doc|chore> <agent-name>
-       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions] [--force]
+       [--backend NAME] [--model SLUG] [--permission-mode default|acceptEdits|bypassPermissions]
+       [--mcp-servers a,b] [--force]
        timon project set-role <slug> <role> ""   (to clear)
+       --mcp-servers (repeatable or comma-separated) replaces the role's MCP servers; --mcp-servers=
+       clears them; without it they are kept
        --force pins an agent whose cwd differs from the project's (a shared agent)
 ```
 
@@ -1176,6 +1202,13 @@ usage: timon project set-role <slug> <code|review|merge|research|doc|chore> <age
 
 ```text
 usage: timon project get-integration <slug> [--check]
+```
+
+### timon project remove slug [--agents detach|delete|move] [--to SLUG]
+
+```text
+usage: timon project remove <slug> [--agents detach|delete|move] [--to SLUG]
+       --to names the project the agents move to: required with --agents move, refused without it
 ```
 
 ### timon workspace list [--json]
@@ -1187,7 +1220,7 @@ usage: timon workspace list [--json]
 ### timon project …
 
 ```text
-usage: timon project <list|roles|set-role|get-integration|set-integration|card-timeout|usage|create|update|demo> …
+usage: timon project <list|roles|set-role|get-integration|set-integration|card-timeout|usage|create|update|remove|demo> …
 ```
 
 ### timon msg send to_agent payload...
@@ -1306,12 +1339,14 @@ usage: timon trigger <list|create|test|remove|proposals|approve|reject|approve-s
 
 ```text
 usage: timon project-todo add <text...> [--project SLUG] [--notes TEXT]
+       [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
 ```
 
 ### timon project-todo update id [text...] [--text TEXT] [--project SLUG] [--notes TEXT] …
 
 ```text
 usage: timon project-todo update <id> [<text...>] [--text TEXT] [--project SLUG] [--notes TEXT] [--status open|done]
+       [--urgency critical|bug|minor|idea] [--progress todo|analyzed|partial|to_test|done]
 ```
 
 ### timon project-todo done id [--undo]
@@ -1341,7 +1376,7 @@ usage: timon project-todo <list|add|update|done|promote|rm> …
 ### timon memory rule add text… [--scope agent|project|role|global] [--agent NAME] …
 
 ```text
-usage: timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME] [--project SLUG] [--role ROLE] [--kind pitfall|decision|preference] [--tier normal|core]
+usage: timon memory rule add <text…> [--scope agent|project|role|global] [--agent NAME] [--project SLUG] [--role ROLE] [--kind pitfall|decision|preference] [--tier normal|core] [--attended-only]
 ```
 
 ### timon memory rule rm id [--dry-run]

@@ -155,8 +155,8 @@ export function apply(ctx: Context): void {
   // The stdio MCP servers the daemon runs for a mission end with it (TODO #1071).
   ctx.effect(() => startStdioBridgeLifecycle());
 
-  // A conversation opened by hand gets a short title at the end of its first
-  // turn (TODO #358); automated missions never do. Off the turn's path.
+  // A conversation opened by hand gets a short title as its first turn
+  // starts (TODO #358); automated missions never do. Off the turn's path.
   ctx.effect(() => startMissionTitles().stop);
 
   // Missions' outbound traffic, journaled per mission, never blocked (TODO #590).

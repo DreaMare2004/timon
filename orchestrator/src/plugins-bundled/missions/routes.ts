@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { BackendExhaustedError, ContextTooLargeError, TurnInFlightError, clientTurnState, getTurnState, interruptAgent, isAutonomousMission, isRunning, rewindMissionTo, undoMissionRewind, killAgent, listAgents, loadConfig, respawnWithResume, sendToAgent, steerMission, planSwitchContext, setMissionModel, stderrExcerpt, switchMissionBackend, taskWorktreeReclaimed, turnPreparing, whileTurnPrepares } from '../../agent.js';
 import { missionModel } from '../../agent-config.js';
 import { sendAgentMessage, CrossTeamError, UnknownAgentError, UnknownMissionError, InvalidReplyError } from '../../agent-messages.js';
-import { cooldownReason, fallbackFor } from '../../backend-fallback.js';
+import { cooldownReason, fallbackFor, refusedUntil } from '../../backend-fallback.js';
 import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
 import { asBackendName, defaultBackendName } from '../../backends/index.js';
@@ -735,7 +735,6 @@ async function deliverMissionTurn(
       const fallbackRefusal = target ? attachmentsRefusal(target.backend, body.attachments) : null;
       let fallbackFailure: { fallback: string; reason: string } | null = null;
       if (target && fallbackRefusal) {
-        const cooldown = dbApi.getBackendCooldown(err.backend);
         return {
           status: 400,
           body: {
@@ -744,22 +743,25 @@ async function deliverMissionTurn(
                 + `remove the files to continue on ${target.backend}, or send again once ${err.backend} is back.`),
             backend: err.backend,
             fallback: target.backend,
-            resetsAt: cooldown?.until ?? null,
+            resetsAt: refusedUntil(err.backend, err.model),
           },
         };
       }
       if (target) {
         try {
-          await switchMissionBackend(m.id, {
+          const switched = await switchMissionBackend(m.id, {
             backend: target.backend,
             model: target.model,
             message: turn.text,
+            images,
             logMessage,
             inputOrigin,
             inputPresentation: turn.presentation,
             cause: 'fallback',
             causeDetail: `${err.backend} ${cooldownReason(err.backend)}`,
           });
+          // Never answer "sent" for a message no turn received.
+          if (!switched?.turnStarted) throw new Error('the message was not delivered');
           console.warn(
             `[send] mission ${m.id.slice(0, 8)} switched to ${target.backend} ` +
             `(${err.backend} ${cooldownReason(err.backend)}) — message delivered through fallback`,
@@ -770,9 +772,9 @@ async function deliverMissionTurn(
             body: {
               ok: true,
               switched: { from: err.backend, backend: target.backend, model: target.model },
-              // Images do not survive the switch: the resume prompt is text.
-              // Say so rather than losing them silently.
-              imagesDropped: Array.isArray(images) && images.length > 0,
+              // Images do not survive a move to another backend: the resume
+              // prompt is text. Say so rather than losing them silently.
+              imagesDropped: switched.mode === 'backend' && Array.isArray(images) && images.length > 0,
               ...skippedAttachmentsField(skipped),
             },
           };
@@ -785,7 +787,6 @@ async function deliverMissionTurn(
       }
       // No usable fallback (refused, unconfigured, or also out of quota), or
       // one that would not start: only then ask the user to wait, and say until when.
-      const cooldown = dbApi.getBackendCooldown(err.backend);
       const outOfService = `backend ${err.backend} is ${cooldownReason(err.backend)}`;
       return {
         status: 429,
@@ -796,7 +797,7 @@ async function deliverMissionTurn(
           code: 'backend_exhausted',
           backend: err.backend,
           ...(fallbackFailure ? { fallback: fallbackFailure.fallback } : {}),
-          resetsAt: cooldown?.until ?? null,
+          resetsAt: refusedUntil(err.backend, err.model),
         },
       };
     }
@@ -2325,7 +2326,7 @@ export function registerRoutes(
     } catch (err) {
       // 429 = the target is dry: nothing moved, and the toast says until when.
       if (err instanceof BackendExhaustedError) {
-        const until = dbApi.getBackendCooldown(err.backend)?.until ?? null;
+        const until = refusedUntil(err.backend, err.model);
         res.status(429).json({
           error: `backend ${err.backend} is ${cooldownReason(err.backend)}${until ? ` until ${messageDateTime(until)}` : ''}: the conversation stays where it is`,
           code: 'backend_exhausted',

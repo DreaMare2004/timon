@@ -343,7 +343,8 @@ import type { Capability } from '../host/types.js';
  * one `send` step each, and hands a tap back through `sink.cardAction`. A tap
  * reaches the agent as data from a third party: it answers no question and no
  * permission. Additive and not gated: without `cards` nothing changes, and an
- * older daemon ignores it.
+ * older daemon ignores it. Same wave: the list slot `mcp.lead`, above what the
+ * Connectors Discover page offers (`SLOT_API_VERSIONS`).
  *
  * 43 — styles of the call sphere: the keyed slot `call.sphere.style` and its
  * permission `call:sphere`. The component draws, and reads with
@@ -435,6 +436,7 @@ export const MASCOT_PARTS_SLOT = 'mascot.parts';
  */
 export const SLOT_API_VERSIONS: Readonly<Record<string, number>> = Object.freeze({
   'voice.engine': 40, 'speech.engine': 40, 'call.bubble': 40,
+  'mcp.lead': 42,
   'call.sphere.style': 43,
   notices: 17,
   'notices.card': 17,

@@ -62,6 +62,9 @@ export const parseAttachSeriesBody = strictParser({
   series: z.string().max(255).optional(),
 });
 
+/** `POST /api/tasks/:id/continue` takes no field: the chain decides its next round. */
+export const parseTaskContinueBody = strictParser({});
+
 /** `POST /api/tasks/:id/retry` — optional new agent, or backend and model together. */
 export const parseTaskRetryBody = strictParser({
   agent_name: z.string().min(1).max(255).optional(),

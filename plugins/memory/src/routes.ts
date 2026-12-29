@@ -355,6 +355,11 @@ export function registerRoutes(app: Router): void {
       for (const k of ['scope', 'project', 'agent', 'role', 'kind', 'text', 'tier', 'status'] as const) {
         if (k in b) (patch as Record<string, unknown>)[k] = b[k];
       }
+      if ('attended_only' in b) {
+        const refused = 'attended_only must be true or false';
+        if (typeof b.attended_only !== 'boolean') { res.status(400).json(apiError('memory_rule_refused', refused, { detail: refused })); return; }
+        patch.attended_only = b.attended_only;
+      }
       if ('supersedes' in b) patch.supersedes = b.supersedes == null ? null : Number(b.supersedes);
       const edited = memory.editMemoryRule(id, patch);
       if (!edited) { res.status(404).json(apiError('rule_not_found', 'rule not found')); return; }

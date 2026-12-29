@@ -42,7 +42,7 @@ const HERMES_ACP_NOTE = 'do not start `hermes-acp` yourself: Timon starts it, an
  * Where `agy` reads its sign-in when Timon starts it. `agy` keeps it in the system keychain, the one a person
  * signs in to by running `agy` once in a terminal, and reads its own folder too
  * (`~/.gemini/antigravity-cli/antigravity-oauth-token`, mode 0600, written when the keychain cannot be reached;
- * its log says `ChainedAuth`, verified on 1.5.25). So a launch inherits the session bus, and `agy` finds the
+ * its log says `ChainedAuth`, verified on 1.5.25; `antigravity-oauth-token-unified` since 1.6.2). So a launch inherits the session bus, and `agy` finds the
  * sign-in the person already has. On Linux the keychain is the Secret Service, reached over the D-Bus session
  * bus, a Unix socket: when THIS launch's fence refuses Unix sockets (`spawn.unixSocketsDenied`), the bus is out
  * of reach, and `agy` is pointed at none (`disabled:` is no transport D-Bus knows) so that it goes straight to
@@ -91,6 +91,25 @@ const ANTIGRAVITY_BILLED_SWITCHES = Object.freeze({ AGY_ADC_AUTH: '', GEMINI_API
  */
 function antigravityEnv(unixSocketsDenied) {
   return { ...ANTIGRAVITY_BILLED_SWITCHES, ...antigravityKeychainEnv(process.platform, unixSocketsDenied) };
+}
+
+/**
+ * opencode 2.x hands each shell command to a daemon of its own, `opencode-pty`, reached over a Unix socket.
+ * When THIS launch's fence refuses Unix sockets (`spawn.unixSocketsDenied`), that daemon can never answer:
+ * on macOS it starts and listens, every connection is refused, and opencode retries for 20 s and more per
+ * command before it runs the command itself (upstream issue #730; 20 s per `POST /api/shell` on 2.6.1).
+ * opencode has no switch for the daemon, but `OPENCODE_PTY_BIN` names its program, and a program that cannot
+ * be started is the one failure it does not retry: it runs the command itself at once. `/dev/null` is never
+ * executable and no mission can put a program there, unlike a missing path in a shared folder.
+ * `OPENCODE_PTY_SOCKET_DIR` would only move the socket, which the fence refuses wherever it is. opencode 1.x
+ * does not read the variable. Windows has no such fence, and its daemon listens on a named pipe.
+ *
+ * @param {NodeJS.Platform} platform
+ * @param {boolean} unixSocketsDenied
+ * @returns {Record<string, string>}
+ */
+export function opencodePtyEnv(platform, unixSocketsDenied) {
+  return platform !== 'win32' && unixSocketsDenied ? { OPENCODE_PTY_BIN: '/dev/null' } : {}; // portability: never on Windows
 }
 
 /**
@@ -177,9 +196,13 @@ export function antigravityUsage(services, gaugeOn = () => true) {
 /** The file `agy` keeps its sign-in in when it cannot reach the system keychain (`antigravityKeychainEnv`). */
 export const ANTIGRAVITY_TOKEN_FILE = 'antigravity-oauth-token';
 
+/** The name `agy` gives that file since 1.6.2 (seen on a headless Linux). */
+export const ANTIGRAVITY_UNIFIED_TOKEN_FILE = 'antigravity-oauth-token-unified';
+
 /**
  * Whether the person is signed in to `agy`, for the provider page and the backend picker
- * (`ProviderDeclarations.authStatus`). The token file answers at once when it exists, on any system. Where
+ * (`ProviderDeclarations.authStatus`). The token file answers at once when it exists, on any system, under
+ * either name; the newer one first, since an updated `agy` may leave the older file behind. Where
  * there is none, `agy` keeps the sign-in in the system keychain (Windows' Credential Manager, macOS' keychain,
  * the Secret Service on Linux), which only `agy` reads: the quota reading then answers, since it opens a session
  * with the saved sign-in and meets `auth_required` without one. It shares the gauge's cache (one `agy` every 15
@@ -200,8 +223,10 @@ export function antigravityAuthStatus(deps) {
   const exists = deps.exists ?? existsSync;
   const paths = platform === 'win32' ? win32 : posix;
   return (env) => {
-    const path = paths.join(agyDataDir(env, platform), ANTIGRAVITY_TOKEN_FILE);
-    if (exists(path)) return { ok: true, detail: 'agy keeps its sign-in in its own folder', signInCommand: null, path, source: 'file' };
+    const dir = agyDataDir(env, platform);
+    const path = paths.join(dir, ANTIGRAVITY_TOKEN_FILE);
+    const found = [paths.join(dir, ANTIGRAVITY_UNIFIED_TOKEN_FILE), path].find((file) => exists(file));
+    if (found) return { ok: true, detail: 'agy keeps its sign-in in its own folder', signInCommand: null, path: found, source: 'file' };
     const answer = deps.signedIn(undefined, { read: deps.readAllowed() }).then((verdict) => {
       if (verdict === null) throw new Error('Antigravity sign-in unknown: no agy reading answered yet');
       return verdict
@@ -352,8 +377,10 @@ const agents = [
     permissionsByAgent: true,
     // A one-shot reads no file of the project: its MCP servers were started, its `.opencode/` plugins run (TODO #587).
     oneShotEnv: { OPENCODE_DISABLE_PROJECT_CONFIG: '1' },
-    /** @returns {Record<string, string>} */
-    env: (spawn) => (spawn.oneShot ? { OPENCODE_CONFIG_CONTENT: opencodeOneShotConfig(spawn.cfg.cwd ?? process.cwd()) } : {}),
+    env: (spawn) => ({
+      ...opencodePtyEnv(process.platform, spawn.unixSocketsDenied === true),
+      ...(spawn.oneShot ? { OPENCODE_CONFIG_CONTENT: opencodeOneShotConfig(spawn.cfg.cwd ?? process.cwd()) } : {}),
+    }),
     // No `sessionModes`. opencode 1.19.5 announces a `mode` option, `build` and `plan`, which pick one of its
     // agents: switching would leave the agent a one-shot is confined to (a one-shot runs in `plan`), and
     // `build` may not be the person's `default_agent`. It arbitrates its own tool uses all the same.

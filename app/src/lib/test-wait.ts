@@ -9,7 +9,12 @@
  *
  * `act` is passed in rather than imported: the tests install their jsdom
  * window before loading React, and must stay in control of that order.
+ *
+ * The limit is counted on the monotonic clock, never `Date.now()`: a test that
+ * holds or moves the date still gets its failure after `limitMs`.
  */
+
+import { performance } from 'node:perf_hooks';
 
 type Act = (callback: () => Promise<void>) => Promise<unknown>;
 
@@ -22,12 +27,12 @@ export async function waitUntil(
   what: string,
   limitMs: number = WAIT_LIMIT_MS,
 ): Promise<void> {
-  const deadline = Date.now() + limitMs;
+  const deadline = performance.now() + limitMs;
   for (;;) {
     // Always flush once: effects and resolved promises queued by the gesture
     // that preceded the wait land before the first look.
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, POLL_MS)); });
     if (condition()) return;
-    if (Date.now() >= deadline) throw new Error(`waited ${limitMs} ms for ${what}`);
+    if (performance.now() >= deadline) throw new Error(`waited ${limitMs} ms for ${what}`);
   }
 }

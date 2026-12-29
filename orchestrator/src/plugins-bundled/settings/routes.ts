@@ -15,7 +15,7 @@ import { licenseState } from '../../license/index.js';
 import { TIMON_HOME } from '../../paths.js';
 import { resolve, resolveAll, setSetting, settingGroups } from '../../settings.js';
 import { join, resolve as resolvePath, sep } from 'node:path';
-import { forbidden, rejectIfDenied, requireAuth, requireSuperadmin, isPersonAuth } from '../../users/identity.js';
+import { forbidden, rejectIfDenied, requireAuth, requireSuperadmin, isPersonAuth, isSessionAuth } from '../../users/identity.js';
 import { memoryPresetSettings, resourceMemoryInfo } from '../../resource-memory-presets.js';
 import { changeServiceSessionMode, runOnboardingAction } from '../../onboarding.js';
 import { SERVICE_SESSION_MODES } from '../../host/service-session-mode.js';
@@ -23,6 +23,7 @@ import { daemonDiagnosticReport, systemInfo } from '../../system-info.js';
 import { apiError } from '../../api-error.js';
 import { ACCOUNT_CONNECTORS_POLICIES, ACCOUNT_CONNECTORS_SETTING } from '../../account-connectors.js';
 import { relaunchForAccountConnectors } from '../../agent.js';
+import { REMOTE_MCP_SETTING } from '../../remote-mcp/switch.js';
 
 const sessionModeSchema = z.object({ mode: z.enum(SERVICE_SESSION_MODES) }).strict();
 
@@ -46,6 +47,23 @@ function refuseAccountConnectorsWrite(req: Request, res: Response): boolean {
     });
   }
   return rejectIfDenied(req, res, 'mcp:manage');
+}
+
+/**
+ * Letting outside AI apps in is the administrator's own act, on their session:
+ * neither `settings:write` nor any token is enough, the daemon's included,
+ * which agents on this machine can hold. Turning it off takes the usual right.
+ */
+function refuseRemoteMcpWrite(req: Request, res: Response): boolean {
+  const auth = requireAuth(req, res);
+  if (!auth) return true;
+  const turnsOff = req.body?.value === null || String(req.body?.value) === 'false';
+  if (turnsOff || (isSessionAuth(auth) && auth.isSuperadmin)) return rejectIfDenied(req, res, 'settings:write');
+  return forbidden(req, res, {
+    kind: 'scope',
+    reason: 'only the administrator, signed in, lets outside AI apps connect',
+    hint: 'Ask the administrator to turn it on in Marketplace → MCP connectors.',
+  });
 }
 
 /**
@@ -199,7 +217,10 @@ export function registerRoutes(app: Router): void {
 
   app.put('/api/settings/:key', (req, res) => {
     const accountConnectors = req.params.key === ACCOUNT_CONNECTORS_SETTING;
-    if (accountConnectors ? refuseAccountConnectorsWrite(req, res) : rejectIfDenied(req, res, 'settings:write')) return;
+    const refused = accountConnectors ? refuseAccountConnectorsWrite(req, res)
+      : req.params.key === REMOTE_MCP_SETTING ? refuseRemoteMcpWrite(req, res)
+        : rejectIfDenied(req, res, 'settings:write');
+    if (refused) return;
     if (accountConnectors && !accountConnectorsSchema.safeParse(req.body).success) {
       const detail = `the value must be one of ${ACCOUNT_CONNECTORS_POLICIES.join(', ')} or null`;
       res.status(400).json(apiError('setting_invalid', detail, { detail }));

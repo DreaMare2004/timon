@@ -103,11 +103,29 @@ test('usageVerdict: a model group is judged alone, the account other groups do n
     { state: 'dry', resetsAt: Date.parse('2026-10-18T15:40:00Z'), window: 'claude_five_hour' },
   );
   assert.deepEqual(usageVerdict(usage, now, 'gpt'), { state: 'open' }, 'the full group keeps serving');
-  // No group: the account-wide verdict, which still sees the dry claude window.
-  assert.deepEqual(
-    usageVerdict(usage, now),
-    { state: 'dry', resetsAt: Date.parse('2026-10-18T15:40:00Z'), window: 'claude_five_hour' },
-  );
+  // No group: the account still has a reserve to serve from.
+  assert.deepEqual(usageVerdict(usage, now), { state: 'open' });
+});
+
+test('usageVerdict: with no group asked, the account is dry once every group is, until the first one reopens', () => {
+  const now = Date.parse('2026-10-18T15:30:00Z');
+  const full = (hour: string, group?: string) => ({ utilization: 100, resets_at: `2026-10-18T${hour}:00:00Z`, ...(group ? { group } : {}) });
+  const dry = (hour: string, window: string) => ({ state: 'dry', resetsAt: Date.parse(`2026-10-18T${hour}:00:00Z`), window });
+  const verdict = (windows: Parameters<typeof usageVerdict>[0]['windows']) => usageVerdict({ windows, extra: null }, now);
+  // Each group reopens with its own last window, the account with the first group.
+  const claude = { claude_5h: full('16', 'claude'), claude_week: full('20', 'claude') };
+  const gemini = { gemini_5h: full('18', 'gemini') };
+  assert.deepEqual(verdict({ ...claude, ...gemini }), dry('18', 'gemini_5h'));
+  assert.deepEqual(verdict({ ...gemini, ...claude }), dry('18', 'gemini_5h'), 'whatever the order of the windows');
+  // A full window with no group closes the account, whatever its groups have left.
+  const free = { utilization: 10, resets_at: null, group: 'gemini' };
+  assert.deepEqual(verdict({ ...claude, gemini_5h: free, account: full('17') }), dry('17', 'account'));
+  assert.deepEqual(verdict({ ...claude, ...gemini, account: full('17') }), dry('18', 'gemini_5h'), 'both closed: the later one');
+  assert.deepEqual(verdict({ ...claude, ...gemini, account: full('19') }), dry('19', 'account'));
+  // One group dry, the other full with no known reset: nobody said the account is open, nor until when it is not.
+  const undated = { utilization: 100, resets_at: null };
+  assert.equal(verdict({ ...claude, gemini_5h: { ...undated, group: 'gemini' } }), null);
+  assert.equal(verdict({ gemini_5h: free, account: undated }), null);
 });
 
 test('usageVerdict: a window with no reset time is open while there is quota left, and says nothing once full', () => {
@@ -459,6 +477,27 @@ test('redirectIfStillDry: an exclusion the probe disproves redirects nowhere', a
       assert.equal(asked.length, 2);
     } finally {
       dbApi.clearBackendGroupCooldowns(instance);
+    }
+  });
+
+  test('sweep: a whole-account exclusion is lifted while one quota group has some left, and confirmed once none has', async () => {
+    const resetsAt = Date.now() + 40 * 60_000;
+    const full = (group: string, at: number) => ({ utilization: 100, resets_at: new Date(at).toISOString(), group });
+    const claude = full('claude', resetsAt + HOUR);
+    const read = (gemini: { utilization: number; resets_at: string; group: string }) =>
+      setUsageProbeForTest(async (_name, group) => usageVerdict({ windows: { claude, gemini }, extra: null }, undefined, group));
+    try {
+      sideline(instance, STALE);
+      read({ ...full('gemini', resetsAt), utilization: 7 });
+      await sweepQuotaCooldowns();
+      assert.equal(state(), 'active');
+
+      sideline(instance, STALE);
+      read(full('gemini', resetsAt));
+      await sweepQuotaCooldowns();
+      assert.equal(dbApi.getBackendCooldown(instance)?.until, resetsAt, 'until the first group reopens');
+    } finally {
+      dbApi.clearBackendCooldown(instance);
     }
   });
 

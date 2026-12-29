@@ -59,6 +59,7 @@ import { projectFromCwd } from './task-project.js';
 import { messageDateTime, messageTime } from './message-dates.js';
 import { bus } from './bus.js';
 import { daemonMessage } from './daemon-message.js';
+import { missionModel } from './agent-config.js';
 import { fenceMechanismName, fenceRefusalMessage } from './fence-refusal.js';
 
 export type FallbackTarget = { backend: BackendName; model: string | null };
@@ -531,6 +532,13 @@ export function holdingCooldowns(backend: string | null | undefined, model?: str
   return holding;
 }
 
+/** When a refused `model` may run again (epoch ms, possibly an estimate): the later
+ *  of the exclusions that hold it, its quota group's included. Null when none does. */
+export function refusedUntil(backend: string | null | undefined, model?: string | null): number | null {
+  const holding = holdingCooldowns(backend, model);
+  return holding.length ? Math.max(...holding.map((cooldown) => cooldown.until)) : null;
+}
+
 /** A backend (or account instance) sidelined right now, as `timon health` and the
  *  backend catalogue show it. */
 export type ActiveBackendCooldown = {
@@ -649,7 +657,8 @@ async function recheckSignOut(source: string | null | undefined): Promise<void> 
  *
  * The cascade runs from the most intentional to the most generic. Each level
  * only applies if its target is WORKABLE (known to the catalog, different from
- * what we are fleeing, and not dry itself); otherwise we drop to the next one —
+ * what we are fleeing, and not dry itself — the same backend counts as different
+ * on a model of another known quota group); otherwise we drop to the next one —
  * "otherwise" means otherwise, an unworkable fallback must not make the whole
  * cascade fail:
  *
@@ -705,6 +714,7 @@ export function fallbackFor(
 ): FallbackTarget | null {
   if (!settingBool('TIMON_FALLBACK_ENABLED')) return null;
   const from = fallbackSource(stored, scope);
+  const fromName = asBackendName(from);
 
   /** The target we keep, or null if it is not workable — in which case the
    *  caller drops one level. With no explicit model, the arrival backend's
@@ -713,8 +723,19 @@ export function fallbackFor(
    *  launch. */
   const usable = (backend: string | null | undefined, model: string | null | undefined) => {
     const target = asBackendName(backend);
-    if (!target || target === asBackendName(from)) return null;
-    if (isBackendCoolingDownFor(target, model)) return null;
+    if (!target) return null;
+    const resolvedModel = (model ?? '').trim() || catalogBackend(target)?.defaultModel || null;
+    // Same backend: worth a move only onto another quota group, both groups
+    // being known. Anything else drives back into the reserve we are fleeing.
+    if (target === fromName) {
+      const leaving = (scope?.fromModel ?? '').trim() || catalogBackend(target)?.defaultModel || null;
+      const leavingGroup = quotaGroupOf(target, leaving);
+      const targetGroup = quotaGroupOf(target, resolvedModel);
+      if (!leavingGroup || !targetGroup || targetGroup === leavingGroup) return null;
+    }
+    // Asked of the model that will really run: a fallback with no model lands on
+    // the default one, whose quota group may be the dry one.
+    if (isBackendCoolingDownFor(target, resolvedModel)) return null;
     if (launchObstacle(target, scopeOwner(scope))) return null;
     // A target whose CLI is not on this machine dies at spawn: switching onto
     // it turns a dry backend into a dead mission.
@@ -723,10 +744,7 @@ export function fallbackFor(
     // "Not logged in", and with a single signed-in provider there is simply
     // nowhere to go (rc.8 tester, 20/10/2026).
     if (providerSignedOut(target)) return null;
-    return {
-      backend: target,
-      model: (model ?? '').trim() || catalogBackend(target)?.defaultModel || null,
-    };
+    return { backend: target, model: resolvedModel };
   };
 
   if (taskOverride?.backend === 'none') return null;
@@ -802,7 +820,10 @@ export function fallbackFor(
   const equivalent = defaultEquivalentFallback(
     from,
     scope?.fromModel,
-    (b) => !isBackendCoolingDown(b) && backendBinaryAvailable(b) && !providerSignedOut(b),
+    // The backend being left may be offered too, on another quota group: when it
+    // is an account, that account must still accept the launch.
+    (b, m) => !isBackendCoolingDownFor(b, m) && backendBinaryAvailable(b) && !providerSignedOut(b)
+      && !(b === fromName && launchObstacle(b, scopeOwner(scope))),
   );
   if (equivalent) return equivalent;
 
@@ -1105,10 +1126,12 @@ type SeriesSwitchOptions = {
 
 const seriesSwitches = new Map<string, Promise<void>>();
 
-/** Per series, per (type, group): the backend the last automatic pass moved
- *  those tasks to. A later pass must not move them on again from there — that
- *  backend is not dry, and the cascade run from it lands somewhere else. */
+/** Per series, per (type, group): the (backend, model) pair the last automatic
+ *  pass moved those tasks to. A later pass must not move them on again from
+ *  there — that pair is not dry, and the cascade run from it lands somewhere
+ *  else. The model counts: a move between two quota groups keeps the backend. */
 const seriesMoves = new Map<string, Map<string, string>>();
+const movePair = (backend: string | null, model: string | null): string => `${backend ?? ''}\u0000${model ?? ''}`;
 
 /** Per series, what the last notification announced and when: the same
  *  switchover reported again within the window is logged, not re-sent. */
@@ -1125,7 +1148,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   // Lazy import: `agent.ts` imports the db/settings chain this module is part
   // of. Loading it at call time avoids wiring an import cycle at load time for
   // a path that only serves a quota outage.
-  const { switchMissionBackend, loadConfig, logBackendSwitch } = await import('./agent.js');
+  const { switchMissionBackend, setMissionModel, loadConfig, logBackendSwitch } = await import('./agent.js');
 
   /** The backend this agent actually uses today — the row's override if there
    *  is one, otherwise its config. Without this we would "switch over" an actor
@@ -1138,9 +1161,12 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   // The pilot has ITS OWN scope. It is the one receiving alerts for the whole
   // job: the fallback picked for reviews (often a small model) does not suit
   // the actor that has to hold the plan.
-  const effectiveModel = (override: string | null, agentName: string): string | null => {
-    if (override) return override;
-    try { return loadConfig(agentName).model ?? null; } catch { return null; }
+  // The agent's own model only counts on the agent's own backend (`missionModel`).
+  const effectiveModel = (
+    row: { backend_override: string | null; model_override: string | null; agent_name: string },
+  ): string | null => {
+    if (row.model_override) return row.model_override;
+    try { return missionModel(loadConfig(row.agent_name), row) ?? null; } catch { return null; }
   };
 
   // The pilot moves only when a rule asked for it (`--scope orchestrator`) or
@@ -1151,12 +1177,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   // mid-plan, for nothing (2026-10-07: claude-opus-5-5 → claude-fable-5-5).
   const pilotGoverned = pilotIsGoverned(
     opts.ruleScope,
-    pilot
-      ? isBackendCoolingDownFor(
-          effective(pilot.backend_override, pilot.agent_name),
-          effectiveModel(pilot.model_override, pilot.agent_name),
-        )
-      : false,
+    pilot ? isBackendCoolingDownFor(effective(pilot.backend_override, pilot.agent_name), effectiveModel(pilot)) : false,
   );
 
   if (pilotGoverned) await refreshPoolQuota('orchestrator');
@@ -1164,7 +1185,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     ? fallbackFor(effective(pilot.backend_override, pilot.agent_name), {
         seriesId,
         scope: 'orchestrator',
-        fromModel: effectiveModel(pilot.model_override, pilot.agent_name),
+        fromModel: effectiveModel(pilot),
         missionOwnerUserId: pilot.owner_user_id ?? null,
       })
     : null;
@@ -1186,6 +1207,11 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     );
   }
 
+  // The backend alone says nothing of a move between two of its quota groups.
+  const pilotLabel = pilotTarget && pilot
+    && pilotTarget.backend === effective(pilot.backend_override, pilot.agent_name)
+    ? `${pilotTarget.backend}/${pilotTarget.model}`
+    : pilotTarget?.backend;
   let pilotSwitched = false;
   let pilotFailure: string | null = null;
   const repointOnly = opts.respawnDeadPilot === false && pilot?.status !== 'running';
@@ -1195,10 +1221,11 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     if (pilot.backend_override !== pilotTarget.backend || pilot.model_override !== pilotTarget.model) {
       try {
         const previousBackend = effective(pilot.backend_override, pilot.agent_name);
-        const previousModel = effectiveModel(pilot.model_override, pilot.agent_name);
+        const previousModel = effectiveModel(pilot);
+        const causeDetail = opts.reason ?? `${previousBackend} ${cooldownReason(previousBackend)}`;
         // All or nothing: a move without its event would leave what the previous
         // backend proved standing for the next one, which then starts blind.
-        db.transaction(() => {
+        const leaveBackend = db.transaction(() => {
           // What the pilot was frozen on would otherwise win over the target at
           // its next launch, on the same provider (`launchForMission`).
           replaceMissionLaunch(pilot.id, pilotTarget.backend, pilot.owner_user_id);
@@ -1214,14 +1241,21 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
             context_mode: 'pending',
             context_tokens: 0,
             cause: 'fallback',
-            cause_detail: opts.reason ?? `${previousBackend} ${cooldownReason(previousBackend)}`,
+            cause_detail: causeDetail,
           });
-        })();
+        });
+        // Another quota group of the same backend: the session stays good, only
+        // the model its next launch reads changes.
+        if (previousBackend === pilotTarget.backend && pilotTarget.model) {
+          await setMissionModel(pilot.id, pilotTarget.model, { cause: 'fallback', causeDetail });
+        } else {
+          leaveBackend();
+        }
         pilotSwitched = true;
         announceFallback(previousBackend, pilotTarget.backend);
         console.warn(
           `[fallback] series ${seriesId.slice(0, 8)}: pilot ${pilot.id.slice(0, 8)} repointed to `
-          + `${pilotTarget.backend} without respawn (mission ${pilot.status})`,
+          + `${pilotLabel} without respawn (mission ${pilot.status})`,
         );
       } catch (err) {
         pilotFailure = (err as Error).message;
@@ -1241,7 +1275,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
         causeDetail: opts.reason ?? `${effective(pilot.backend_override, pilot.agent_name)} ${cooldownReason(effective(pilot.backend_override, pilot.agent_name))}`,
         message:
           `Your previous backend is unavailable (${cooldownReason(effective(pilot.backend_override, pilot.agent_name))}): you are resuming this job on ` +
-          `${pilotTarget.backend}. The context above is that of YOUR mission — ` +
+          `${pilotLabel}. The context above is that of YOUR mission — ` +
           'pick the plan up where it stood.',
       });
       pilotSwitched = true;
@@ -1288,13 +1322,10 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     const planGroup = t.plan_group ?? null;
     keys.set(`${t.type}\u0000${planGroup ?? ''}`, { type: t.type, planGroup });
   }
-  const isDry = (t: (typeof tasks)[number]): boolean => isBackendCoolingDownFor(
-    fallbackSource(
-      effective(t.backend_override, t.agent_name),
-      { seriesId, scope: t.type, ownerUserId: t.owner_user_id ?? null },
-    ),
-    effectiveModel(t.model_override, t.agent_name),
-  );
+  const isDry = (t: (typeof tasks)[number]): boolean => isBackendCoolingDownFor(fallbackSource(
+    effective(t.backend_override, t.agent_name),
+    { seriesId, scope: t.type, ownerUserId: t.owner_user_id ?? null },
+  ), effectiveModel(t));
   const movesOfSeries = seriesMoves.get(seriesId) ?? new Map<string, string>();
   for (const [key, { type, planGroup }] of keys) {
     if (!governs(type, planGroup)) continue;
@@ -1303,10 +1334,11 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     // pass already moved: the cascade has to start from what is dry.
     const sample = ofKey.find((t) => (t.status === 'PENDING' || t.status === 'BLOCKED') && isDry(t)) ?? ofKey[0]!;
     const already = movesOfSeries.get(key);
-    if (!opts.ruleScope && already && !isDry(sample) && effective(sample.backend_override, sample.agent_name) === already) continue;
+    if (!opts.ruleScope && already && !isDry(sample)
+        && movePair(effective(sample.backend_override, sample.agent_name), effectiveModel(sample)) === already) continue;
     const fallbackArgs = [
       effective(sample.backend_override, sample.agent_name),
-      { seriesId, scope: type, planGroup, fromModel: effectiveModel(sample.model_override, sample.agent_name), ownerUserId: sample.owner_user_id ?? null },
+      { seriesId, scope: type, planGroup, fromModel: effectiveModel(sample), ownerUserId: sample.owner_user_id ?? null },
       { backend: sample.fallback_backend_override, model: sample.fallback_model_override },
     ] as const;
     const target = fallbackFor(...fallbackArgs);
@@ -1326,7 +1358,11 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     if (n === 0) continue;
     changed += n;
     announceFallback(effective(sample.backend_override, sample.agent_name), target.backend);
-    if (!opts.ruleScope) movesOfSeries.set(key, target.backend);
+    if (!opts.ruleScope) {
+      // As the next pass will read it back from the row.
+      const landed = effectiveModel({ ...sample, backend_override: target.backend, model_override: target.model });
+      movesOfSeries.set(key, movePair(target.backend, landed));
+    }
     movedKeys.push(declared ? { type, planGroup } : { type, planGroup, strict: false });
     firstTaskTarget ??= target;
     moved.push(`${type}${planGroup ? `@${planGroup}` : ''} → ${target.backend}${target.model ? `/${target.model}` : ''} (${n})`);
@@ -1350,7 +1386,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   // would make the caller believe nothing happened.
   const applied = (pilotSwitched ? pilotTarget : null) ?? firstTaskTarget;
   console.warn(
-    `[fallback] series ${seriesId.slice(0, 8)}: pilot ${pilotSwitched ? `→ ${pilotTarget?.backend}` : 'unchanged'}` +
+    `[fallback] series ${seriesId.slice(0, 8)}: pilot ${pilotSwitched ? `→ ${pilotLabel}` : 'unchanged'}` +
     `${moved.length ? ` | ${moved.join(', ')}` : ''}`,
   );
 
@@ -1361,8 +1397,8 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     ? 'none identified'
     : pilotSwitched
       ? repointOnly
-        ? `repointed to \`${pilotTarget?.backend}\` (mission not running — not respawned here)`
-        : `swapped to \`${pilotTarget?.backend}\` without changing id (context preserved)`
+        ? `repointed to \`${pilotLabel}\` (mission not running — not respawned here)`
+        : `swapped to \`${pilotLabel}\` without changing id (context preserved)`
       : pilotStuck
         ? pilotFailure
           ? `NOT moved — the switch failed (${pilotFailure}); it stays stopped`
@@ -1409,7 +1445,7 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
         series: seriesId.slice(0, 8),
         tasks: tasks.length,
         pilot: pilotState,
-        backend: pilotTarget?.backend ?? 'none',
+        backend: pilotLabel ?? 'none',
         failure: pilotFailure ?? 'none',
         moved: moved.length ? moved.join(' · ') : 'none',
         requeued,

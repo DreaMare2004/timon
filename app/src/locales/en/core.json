@@ -3716,7 +3716,7 @@
   },
   "missionTitles": {
     "title": "Conversation titles",
-    "description": "A conversation you open gets a short title at the end of its first reply, shown in the missions lists. Choose which model writes it: Automatic takes the lightest model of the conversation's backend; a backend served remotely cannot do it.",
+    "description": "A conversation you open gets a short title as its first reply starts, shown in the missions lists. Choose which model writes it: Automatic takes the lightest model of the conversation's backend; a backend served remotely cannot do it.",
     "quotaNote": "Each generated title uses the quota or credits of the chosen backend, and the first message of the conversation is sent to that backend.",
     "model": "Title model",
     "mode": "Title model setting",

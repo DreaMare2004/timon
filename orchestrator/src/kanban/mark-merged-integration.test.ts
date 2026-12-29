@@ -37,6 +37,9 @@ registerRoutes(app, {
   },
 });
 const server = app.listen(0, '127.0.0.1');
+// The git fixtures run synchronously and block the loop for seconds on Windows: without this, the
+// server's idle timer and fetch's reuse of the kept-alive socket fire together ("fetch failed").
+server.keepAliveTimeout = 0;
 await once(server, 'listening');
 after(() => server.close());
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

@@ -140,7 +140,7 @@ for (const { variant, batch } of JOBS) {
       if (variant === 'restart') {
         stopWake();
         sweepZombieMissions();
-        assert.equal(dbApi.getMission(pilot)?.status, 'failed');
+        assert.equal(dbApi.getMission(pilot)?.status, 'terminated');
         stopWake = startWake();
         await checkJob(lead, 'working', 3, 4);
       }

@@ -3164,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "Titel der Unterhaltungen",
-    "description": "Eine Unterhaltung, die du öffnest, erhält am Ende ihrer ersten Antwort einen kurzen Titel, der in den Missionslisten erscheint. Wähle, welches Modell ihn schreibt: Automatisch nimmt das leichteste Modell des Backends der Unterhaltung; ein entfernt bereitgestelltes Backend kann das nicht.",
+    "description": "Eine Unterhaltung, die du öffnest, erhält zu Beginn ihrer ersten Antwort einen kurzen Titel, der in den Missionslisten erscheint. Wähle, welches Modell ihn schreibt: Automatisch nimmt das leichteste Modell des Backends der Unterhaltung; ein entfernt bereitgestelltes Backend kann das nicht.",
     "quotaNote": "Jeder erzeugte Titel verbraucht Kontingent oder Guthaben des gewählten Backends, und die erste Nachricht der Unterhaltung wird an dieses Backend gesendet.",
     "model": "Titelmodell",
     "mode": "Einstellung des Titelmodells",

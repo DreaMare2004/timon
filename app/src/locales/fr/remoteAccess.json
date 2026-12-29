@@ -2,42 +2,86 @@
   "remoteAccess": {
     "title": "Timon dans vos autres outils",
     "addressLabel": "Adresse à coller dans votre app d'IA",
+    "copy": "Copier l'adresse",
     "copied": "Adresse copiée",
     "copyFailed": "Impossible de copier l'adresse",
-    "copyLocal": "Copier l'adresse pour une app de cet ordinateur",
-    "guide": "Ouvrir le guide",
-    "status": {
-      "tailnet": "Joignable depuis votre tailnet. Claude et ChatGPT sur le web demandent une adresse publique.",
-      "public": "Adresse publique. Chaque app demande votre accord avant d'entrer."
+    "guide": "Guide",
+    "more": "Autres actions",
+    "badge": {
+      "off": "Désactivé",
+      "internet": "Ouvert à internet",
+      "tailnet": "Joignable sur votre tailnet",
+      "public": "Adresse publique",
+      "local": "Sur cet ordinateur seulement"
     },
-    "notReachable": {
-      "title": "Pas encore joignable de l'extérieur",
-      "status": "Les apps d'autres machines, et Claude ou ChatGPT sur le web, ne peuvent pas joindre ce Timon.",
-      "publish": "Rendre joignable"
+    "note": {
+      "off": "Aucune app extérieure n'accède à Timon avant activation.",
+      "offMember": "Seul l'administrateur peut laisser des apps extérieures se connecter.",
+      "internet": "Public : cette adresse et la connexion des apps. Interface, fichiers et terminal restent sur votre tailnet.",
+      "tailnet": "Claude et ChatGPT appellent de hors de votre tailnet : ouvrez-leur cette adresse à internet.",
+      "tailnetMember": "Claude et ChatGPT appellent de hors de votre tailnet : l'administrateur peut leur ouvrir cette adresse.",
+      "public": "Chaque app demande votre accord avant d'entrer.",
+      "local": "Les apps des autres machines ne peuvent pas encore joindre ce Timon."
     },
-    "howTo": {
-      "toggle": "Comment l'ajouter",
-      "tabs": {
-        "customConnector": "Claude",
-        "developerMode": "ChatGPT",
-        "other": "Autres apps"
+    "switch": {
+      "on": "Activer",
+      "off": "Désactiver",
+      "offTitle": "Désactiver l'accès des apps extérieures ?",
+      "offDetail": "Les apps connectées cessent de marcher tout de suite. Leurs autorisations sont gardées si vous le réactivez.",
+      "locked": "Ce réglage est fixé par l'environnement ou timon.config.json sur la machine : changez-le là."
+    },
+    "publish": "Rendre joignable",
+    "internet": {
+      "open": "Ouvrir à internet",
+      "openTitle": "Ouvrir cette adresse à internet ?",
+      "openDetail": "N'importe qui sur internet pourra appeler {address} et les étapes de connexion d'une app. Utiliser les outils de Timon demande toujours une app que vous avez autorisée. L'interface, ses fichiers, le terminal et la page d'autorisation restent sur votre tailnet. L'interface garde son adresse et son port : rien à changer sur vos appareils.",
+      "opened": "Claude et ChatGPT peuvent joindre Timon",
+      "close": "Fermer à internet",
+      "closeTitle": "Fermer cette adresse à internet ?",
+      "closeDetail": "Claude et ChatGPT ne joindront plus Timon. L'interface et les apps de votre tailnet continuent de marcher à la même adresse.",
+      "closed": "L'adresse n'est plus sur internet",
+      "enableFunnel": "Activer Funnel dans Tailscale",
+      "commandLabel": "Commande à lancer dans un terminal",
+      "errors": {
+        "funnel_disabled": "Funnel n'est pas activé sur votre tailnet. Activez-le dans la console Tailscale, puis réessayez.",
+        "not_installed": "Tailscale n'est pas installé sur cette machine.",
+        "not_connected": "Tailscale n'est pas connecté. Connectez-le, puis réessayez.",
+        "tailscale_too_old": "Ce Tailscale est trop ancien pour distinguer un visiteur d'internet de vos appareils. Mettez-le à jour (1.72 ou plus), puis réessayez.",
+        "interface_not_published": "L'interface n'est pas encore sur le port 443 de votre tailnet, le seul que les serveurs de Claude utilisent. Lancez cette commande, puis réessayez : elle reste sur votre tailnet.",
+        "port_not_ours": "Le port 443 de cette machine sert autre chose que Timon, qui irait aussi sur internet. Rien n'a été changé.",
+        "not_answering": "Timon ne répond pas derrière le port 443. Vérifiez que l'interface s'ouvre à son adresse du tailnet, puis réessayez.",
+        "not_filtered": "Le serveur derrière le port 443 ne garde pas l'interface hors d'internet. Mettez Timon à jour, redémarrez-le, puis réessayez. Rien n'a été changé.",
+        "permission": "Tailscale a refusé Timon. Lancez cette commande dans un terminal, puis rechargez cette page.",
+        "unreadable": "Timon n'a pas pu lire la configuration de Tailscale. Lancez cette commande pour voir pourquoi.",
+        "superadmin_required": "Seul l'administrateur peut changer cela.",
+        "failed": "Tailscale n'a pas fait le changement. Réessayez."
+      }
+    },
+    "steps": {
+      "title": "Comment se connecter",
+      "copy": {
+        "title": "Copiez l'adresse",
+        "detail": "Avec le picto au bout du champ."
       },
-      "steps": {
-        "customConnector": "Dans les réglages de Claude, ouvrez Connecteurs et choisissez Ajouter un connecteur personnalisé : collez l'adresse, puis connectez-vous à Timon et autorisez.",
-        "developerMode": "Dans les réglages de ChatGPT, ouvrez Apps et connecteurs et choisissez Créer (mode développeur) : collez l'adresse, choisissez OAuth, puis connectez-vous à Timon et autorisez.",
-        "other": "Ajoutez un serveur MCP distant (Streamable HTTP) avec cette adresse : l'app ouvre d'elle-même la connexion à Timon."
+      "add": {
+        "title": "Ajoutez-la dans votre app",
+        "detail": "Comme connecteur personnalisé, ou serveur MCP distant."
+      },
+      "allow": {
+        "title": "Autorisez-la dans Timon",
+        "detail": "Votre app ouvre d'elle-même la connexion à Timon."
       }
     },
     "apps": {
       "title": "Apps connectées",
       "approved": "autorisée {when}",
       "lastUsed": "utilisée {when}",
+      "revokeNamed": "Retirer l'accès de {name}",
       "revoke": "Retirer l'accès",
       "confirmTitle": "Retirer l'accès de {name} ?",
       "confirmDetail": "Elle perd l'accès à Timon immédiatement. Pour la réutiliser, ajoutez-y Timon de nouveau.",
       "revoked": "{name} n'a plus accès",
-      "revokeFailed": "Impossible de retirer l'accès",
-      "revokeNamed": "Révoquer l’accès de {name}"
+      "revokeFailed": "Impossible de retirer l'accès"
     },
     "consent": {
       "title": "Autoriser {name} à utiliser Timon ?",

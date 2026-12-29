@@ -3164,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "Títulos de conversación",
-    "description": "Una conversación que abres recibe un título corto al final de su primera respuesta, que se muestra en las listas de misiones. Elige qué modelo lo escribe: Automático toma el modelo más ligero del backend de la conversación; un backend servido de forma remota no puede hacerlo.",
+    "description": "Una conversación que abres recibe un título corto al comenzar su primera respuesta, que se muestra en las listas de misiones. Elige qué modelo lo escribe: Automático toma el modelo más ligero del backend de la conversación; un backend servido de forma remota no puede hacerlo.",
     "quotaNote": "Cada título generado consume la cuota o los créditos del backend elegido, y el primer mensaje de la conversación se envía a ese backend.",
     "model": "Modelo de títulos",
     "mode": "Ajuste del modelo de títulos",

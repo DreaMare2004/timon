@@ -165,7 +165,7 @@ import { closeLaunchSeal, openLaunchSeal } from './backends/launch-seal.js';
 import { assertSpawnPinned, buildSealedSpawn } from './backends/sealed-spawn.js';
 import { parkProviderScratch } from './backends/provider-scratch.js';
 import { packageCacheEnv } from './backends/package-cache-env.js';
-import { launchBackendName, launchForMission, ProviderSignedOutError, replaceMissionLaunch, resolveLaunchBackend } from './backends/account-launch.js';
+import { launchBackendName, launchForMission, missionLaunchBackend, ProviderSignedOutError, replaceMissionLaunch, resolveLaunchBackend } from './backends/account-launch.js';
 import { setBackendAccountStatus } from './backends/accounts.js';
 import { isUsageNotSignedInError } from './backends/usage-error.js';
 import { servedIconUrl } from './uploads.js';
@@ -1466,7 +1466,17 @@ export type MemoryInjection = {
  *  so the view can never drift from what the agent actually receives. */
 const NO_MEMORY_INJECTION: MemoryInjection = Object.freeze({ globalDigest: '', rules: [], pitfalls: [], slug: null, role: null });
 
-export function collectMemoryInjection(agentName: string, cfg: AgentConfig, missionText = ''): MemoryInjection {
+/**
+ * `taskProject`: the project of the task the mission runs, for an agent without one (`projectForMission`).
+ * `attended`: a person takes part in the mission (`dbApi.missionAttended`). Without it, the attended-only rules stay out.
+ */
+export function collectMemoryInjection(
+  agentName: string,
+  cfg: AgentConfig,
+  missionText = '',
+  taskProject?: string | null,
+  attended = false,
+): MemoryInjection {
   const empty: MemoryInjection = { globalDigest: '', rules: [], pitfalls: [], slug: null, role: null };
   // The module first, the setting second. This code reads `dbApi` directly: the
   // `memory_*` tables belong to `@timon/db` and stay readable while the
@@ -1474,7 +1484,7 @@ export function collectMemoryInjection(agentName: string, cfg: AgentConfig, miss
   // rules for a module the user switched off.
   if (!moduleActive(MEMORY_MODULE_ID)) return empty;
   if (!settingBool('TIMON_MEMORY_INJECTION_ENABLED')) return empty;
-  const slug = cfg.project ?? projectFromCwd(cfg.cwd);
+  const slug = projectForMission(cfg, taskProject);
   const role = cfg.role ?? null; // agent's trade → cross-cutting role rules
   // Cross-project digest: gated on the FLAG (not on project==null) → works
   // for _main AND every project-less specialist agent. Placed first
@@ -1508,12 +1518,12 @@ export function collectMemoryInjection(agentName: string, cfg: AgentConfig, miss
     // exactly when it is needed — a "run the targeted tests" rule must
     // reach a mission that does not mention tests. Volume is bounded
     // (≤5 per project today).
-    const projectCore = slug ? dbApi.coreRulesForProject(slug) : [];
+    const projectCore = slug ? dbApi.coreRulesForProject(slug, { includeAttendedOnly: attended }) : [];
     const core = dbApi.searchRules(missionText, {
-      project: slug, agent: agentName, role, includeGlobal: true, tier: 'core', limit: CORE_CAP,
+      project: slug, agent: agentName, role, includeGlobal: true, includeAttendedOnly: attended, tier: 'core', limit: CORE_CAP,
     });
     const normal = dbApi.searchRules(missionText, {
-      project: slug, agent: agentName, role, includeGlobal: true, tier: 'normal', limit: normalN,
+      project: slug, agent: agentName, role, includeGlobal: true, includeAttendedOnly: attended, tier: 'normal', limit: normalN,
     });
     const seen = new Set<number>();
     const picked: MemoryRuleRow[] = [];
@@ -1662,13 +1672,13 @@ export function parseExtraSkills(json: string | null | undefined): string[] {
 }
 
 /**
- * The project whose skills and extra folders a mission gets: its agent's, or
- * the project of the task it runs when the agent has none (#636). A shared
- * agent works in a task's worktree, whose path under the Timon home names no
- * project. The task comes last so an agent attached to a project keeps it, and
- * a mission without a task still gets no project.
+ * The project whose skills, extra folders and memory a mission gets: its
+ * agent's, or the project of the task it runs when the agent has none (#636).
+ * A shared agent works in a task's worktree, whose path under the Timon home
+ * names no project. The task comes last so an agent attached to a project keeps
+ * it, and a mission without a task still gets no project.
  */
-function projectForMission(cfg: Pick<AgentConfig, 'project' | 'cwd'>, taskProject: string | null | undefined): string | null {
+export function projectForMission(cfg: Pick<AgentConfig, 'project' | 'cwd'>, taskProject: string | null | undefined): string | null {
   return cfg.project || projectFromCwd(cfg.cwd) || taskProject || null;
 }
 
@@ -1908,8 +1918,10 @@ export type PromptLaunch = {
   preamble?: PreambleMode | null;
   /** Another agent delegated it and waits for its outcome (`isDelegatedJob`). */
   delegated?: boolean;
-  /** The project of the task the mission runs: an agent without a project gets that project's skills. */
+  /** The project of the task the mission runs: an agent without a project gets that project's skills and memory. */
   taskProject?: string | null;
+  /** A person takes part in the mission: it gets the attended-only memory rules too. Absent is unattended. */
+  attended?: boolean;
 };
 
 /**
@@ -1958,7 +1970,8 @@ export function buildPromptSegments(
   // mode changed mid-mission reaches the preamble with the CLI's relaunch.
   const mode = resolvedPermissionModeFor(backend.name, cfg.permission_mode);
   const unguarded = runsUnguarded(mode);
-  const inj = readOnly ? NO_MEMORY_INJECTION : collectMemoryInjection(agentName, cfg, missionText);
+  const inj = readOnly ? NO_MEMORY_INJECTION
+    : collectMemoryInjection(agentName, cfg, missionText, launch.taskProject, launch.attended === true);
   const vault = readOnly ? '' : configuredVaultRoot();
   const memory = formatMemoryInjection(inj);
   const shownAs = readAgentDisplayName(cfg.display_name);
@@ -2117,6 +2130,9 @@ export type SpawnOptions = {
    *  what the spawn source implies (`originFromSpawnSource`); callers that
    *  know the real sender (wake digest) pass it explicitly. */
   origin?: UserEventOrigin | null;
+  /** The mission carries on a conversation a person had (`missions.user_engaged`).
+   *  Marked before the first launch, whose prompt depends on it. */
+  userEngaged?: boolean;
   /** Display-only sectioning of that first message (a slash expansion folds
    *  the inlined skill away). Carries no sender: the bubble stays the
    *  human's. */
@@ -2175,7 +2191,7 @@ export type SpawnOptions = {
    * TODO #358): a task title, a workflow node, the `title` of `mission_spawn`
    * or `timon spawn --title`. Written before the first turn; an automatic title
    * never overwrites it. Null or absent: a conversation the user opened gets a
-   * generated one at the end of its first turn.
+   * generated one as its first turn starts.
    */
   title?: string | null;
   /** What the thread opens on, before its first turn: an exchange Timon held itself (`onboarding-first-answer.ts`). */
@@ -2348,6 +2364,7 @@ export async function spawnAgent(
     opts.traceId ?? null,
     opts.workflow ?? null,
   );
+  if (opts.userEngaged) dbApi.markMissionUserEngaged(missionId);
   dbApi.setMissionBrowserProfile(missionId, browserProfile?.id ?? null);
   if (typeof opts.title === 'string' && opts.title.trim()) {
     dbApi.setMissionPresetTitle(missionId, opts.title.replace(/\s+/g, ' ').trim().slice(0, 200));
@@ -3219,6 +3236,7 @@ async function spawnTurn(args: {
     preamble: storedPreambleMode(missionRow?.preamble),
     delegated: !!missionRow && isDelegatedJob(missionRow),
     taskProject,
+    attended: dbApi.missionAttended(missionId),
   });
 
   // Resolve memory dir based on scope. Create it if needed.
@@ -3825,6 +3843,23 @@ export function registerCompactionHook(hook: CompactionHook | null): void {
   compactionHook = hook;
 }
 
+/** How a message opens its turn, shared by `sendToAgent` and `respawnWithResume`. */
+export type TurnSendOptions = {
+  /** The message is a command of the agent (native compaction). */
+  agentCommand?: boolean;
+  /** A mission without a session continues from its recorded thread; only a
+   *  message written in that thread asks for it (it costs quota). */
+  replayContext?: boolean;
+  /** False for a prompt Timon wrote for the agent alone: the thread keeps no
+   *  user message nobody typed. Default true. */
+  logUser?: boolean;
+  /** The caller already holds the mission in `backendSwitches`, so that nothing
+   *  else gets in between its change and this message. */
+  switchHeld?: boolean;
+  /** The message replays the welcome of the setup mission (`BuildSpawnOpts.welcomeRetry`). */
+  welcomeRetry?: boolean;
+};
+
 export async function sendToAgent(
   missionId: string,
   input: string,
@@ -3833,10 +3868,7 @@ export async function sendToAgent(
   presentation?: PromptPresentation | null,
   /** What the thread keeps instead of `input` (see `spawnTurn`'s `logMessage`). */
   logMessage?: string,
-  /** `agentCommand`: `input` is a command of the agent (native compaction).
-   *  `replayContext`: a mission without a session continues from its recorded
-   *  thread; only a message written in that thread asks for it (it costs quota). */
-  turn: { agentCommand?: boolean; replayContext?: boolean; welcomeRetry?: boolean } = {},
+  turn: TurnSendOptions = {},
 ): Promise<SendOutcome> {
   assertLicensedExecution(licenseState());
   {
@@ -3844,7 +3876,9 @@ export async function sendToAgent(
     assertAccountMayAct(sendRow?.owner_user_id);
     assertMissionProjectOpen(sendRow);
   }
-  if (backendSwitches.has(missionId) || compactionHook?.isActive(missionId)) return 'turn_in_flight';
+  const claimed = (): boolean =>
+    (backendSwitches.has(missionId) && !turn.switchHeld) || compactionHook?.isActive(missionId) === true;
+  if (claimed()) return 'turn_in_flight';
   // A new input starts a new turn: a replay still waiting would answer a
   // request nobody is asking any more.
   if (origin?.turn_retry === undefined) cancelTurnRetry(missionId);
@@ -3874,9 +3908,9 @@ export async function sendToAgent(
       // exited meanwhile, and a message written to a dead session is lost.
       if (running.get(missionId) !== live) return 'no_live_process';
       if (!live.turnActive && (permissionModeStale(live) || relaunchRequested(live))) {
-        return await relaunchWithPermissionMode(live, cleaned, images, origin, presentation, logMessage, welcomeRetry);
+        return await relaunchWithPermissionMode(live, cleaned, images, origin, presentation, logMessage, welcomeRetry, turn.logUser);
       }
-      logUserInput(live, logMessage ?? cleaned, images, origin, presentation);
+      if (turn.logUser !== false) logUserInput(live, logMessage ?? cleaned, images, origin, presentation);
       live.session?.send(cleaned, images);
       // New turn starts now — claude will work until it emits `result`.
       beginTurn(live, origin);
@@ -3890,7 +3924,7 @@ export async function sendToAgent(
   }
   // Another sender may have claimed the next turn while we waited for exit,
   // before its new process is registered in `running`.
-  if (backendSwitches.has(missionId) || compactionHook?.isActive(missionId)) return 'turn_in_flight';
+  if (claimed()) return 'turn_in_flight';
   // Mission is between turns. For one-shot backends, re-spawn into the
   // same missionId with the provider's session id for context resume.
   const m = dbApi.getMission(missionId);
@@ -3937,7 +3971,7 @@ export async function sendToAgent(
     message: cleaned,
     images,
     resumeSession: m.session_id,
-    logUser: true,
+    logUser: turn.logUser !== false,
     logMessage,
     origin,
     presentation,
@@ -4077,6 +4111,7 @@ async function relaunchWithPermissionMode(
   presentation: PromptPresentation | null | undefined,
   logMessage?: string,
   welcomeRetry?: boolean,
+  logUser = true,
 ): Promise<SendOutcome> {
   const missionId = live.missionId;
   const m = dbApi.getMission(missionId);
@@ -4095,7 +4130,7 @@ async function relaunchWithPermissionMode(
         message,
         images,
         resumeSession: m.session_id,
-        logUser: true,
+        logUser,
         logMessage,
         origin,
         presentation,
@@ -4157,10 +4192,9 @@ export async function respawnWithResume(
   presentation?: PromptPresentation | null,
   /** What the thread keeps instead of `message` (see `spawnTurn`'s `logMessage`). */
   logMessage?: string,
-  /** Cf. `sendToAgent`. */
-  turn: { agentCommand?: boolean; replayContext?: boolean; welcomeRetry?: boolean } = {},
+  turn: TurnSendOptions = {},
 ): Promise<boolean> {
-  if (backendSwitches.has(missionId) || compactionHook?.isActive(missionId)) return false;
+  if ((backendSwitches.has(missionId) && !turn.switchHeld) || compactionHook?.isActive(missionId)) return false;
   const live = running.get(missionId);
   if (live && (!live.terminationIntent || await outliveStoppingProcess(live))) return false; // still alive → sendToAgent
   const m = dbApi.getMission(missionId);
@@ -4176,7 +4210,7 @@ export async function respawnWithResume(
     message,
     images,
     resumeSession: m.session_id,
-    logUser: true,
+    logUser: turn.logUser !== false,
     logMessage,
     origin,
     presentation,
@@ -4548,8 +4582,12 @@ export class ContextTooLargeError extends Error {
 
 export type BackendSwitchOutcome = {
   /** `backend` = actual switch. `model` = same backend, we delegated to
-   *  `setMissionModel` (no respawn, no session loss). */
+   *  `setMissionModel` (no session loss). */
   mode: 'backend' | 'model';
+  /** Whether the switch opened a turn, carrying the message it was given. Always
+   *  for another backend. On the same one, false without a message or when
+   *  nothing changed: the message is still the caller's to deliver. */
+  turnStarted: boolean;
   backend: BackendName;
   previousBackend: BackendName;
   model: string | null;
@@ -4839,6 +4877,112 @@ function stopProcessAndWait(agent: RunningAgent, graceMs = PROCESS_EXIT_GRACE_MS
 }
 
 /**
+ * Changes the model of a mission on its own backend, then sends `opts.message`
+ * as the first turn on it: the same conversation, its session resumed.
+ *
+ * The order protects the message. A process that cannot change model live is
+ * stopped first, or it would answer on the model being left (dry, for a quota
+ * fallback). A one-shot CLI still exiting is waited out before the model is
+ * written: what it reports last must not be charged to the new model's quota
+ * group. The mission is held like a backend switch throughout, so a second
+ * refusal of the same turn cannot start another fallback meanwhile.
+ *
+ * Throws when the message did not go out, with the previous model restored.
+ */
+async function switchModelAndSend(
+  m: MissionRow,
+  backend: BackendName,
+  model: string,
+  opts: {
+    message?: string | null;
+    images?: ImageAttachment[];
+    logMessage?: string;
+    inputOrigin?: UserEventOrigin | null;
+    inputPresentation?: PromptPresentation | null;
+  } & SwitchOrigin,
+): Promise<ModelSwitchOutcome> {
+  const missionId = m.id;
+  const refuseBusy = (): void => {
+    if (running.get(missionId)?.turnActive || compactionHook?.isActive(missionId)) {
+      throw new TurnInFlightError(
+        'a turn is in progress — wait for it to finish (or stop it) before changing model',
+      );
+    }
+  };
+  refuseBusy();
+  backendSwitches.add(missionId);
+  try {
+    // Refused while nothing has moved, like a backend switch.
+    const launch = missionLaunchBackend(missionId) ?? backend;
+    if (await backendStillDry(launch, { claimTrial: false }, model)) throw new BackendExhaustedError(launch, model);
+    const first = running.get(missionId);
+    if (first && !first.backend.persistentProcess && !first.turnActive) await waitForOneShotExit(first);
+    // The CLI may have opened a turn of its own during those waits.
+    refuseBusy();
+    const live = running.get(missionId);
+    const cfg = loadConfig(m.agent_name);
+    const cwd = launchCwdOf(m, cfg, backend);
+    if (cwd && !live?.backend.setModel) refuseUnusableCwd(missionId, backend, cwd);
+
+    const before = dbApi.getMission(missionId) ?? m;
+    let stopped = false;
+    const stop = async (agent: RunningAgent): Promise<void> => {
+      stopped = true;
+      agent.switching = true;
+      agent.terminationIntent = 'stopped';
+      await stopProcessAndWait(agent);
+    };
+    let out: ModelSwitchOutcome | null = null;
+    try {
+      if (live && !live.backend.setModel) await stop(live);
+      out = await setMissionModel(missionId, model, opts);
+      if (!out) throw new Error('mission not found');
+      const unconfirmed = out.status === 'persisted' ? running.get(missionId) : undefined;
+      if (unconfirmed) await stop(unconfirmed);
+
+      const turn: TurnSendOptions = {
+        replayContext: true,
+        // Same rule as a backend switch: only an input that has an author is kept.
+        logUser: opts.inputOrigin !== undefined,
+        switchHeld: true,
+      };
+      const input = [opts.message ?? '', opts.images, opts.inputOrigin, opts.inputPresentation, opts.logMessage, turn] as const;
+      const sent = await sendToAgent(missionId, ...input);
+      if (sent === 'delivered') return out;
+      if (sent === 'no_live_process' && await respawnWithResume(missionId, ...input)) return out;
+      throw sent === 'cwd_unusable'
+        ? new Error('the working directory of this mission cannot be used')
+        : new TurnInFlightError('the conversation is busy — the message was not sent, try again in a moment');
+    } catch (err) {
+      // A live process that took the new model keeps it: the row must say so.
+      if (out?.status !== 'applied') {
+        const why = stderrExcerpt((err as Error).message);
+        dbApi.restoreMissionHandover(before);
+        // The thread announced the new model: it must follow the row back.
+        const previous = missionModel(cfg, before);
+        if (out && previous) {
+          logModelSwitch(missionId, {
+            model: previous, previous_model: model, status: 'next_turn', reason: 'the turn on the new model did not start', backend,
+          });
+        }
+        logBackendSwitchFailed(missionId, { backend, previous_backend: backend, model, reason: why });
+        console.warn(`[agent] mission ${missionId.slice(0, 8)}: model switch to ${model} on ${backend} failed, state restored: ${logField(why)}`);
+      }
+      // As for a backend switch: left `running` without its process, the row
+      // would be closed as an orphan.
+      if (stopped && !running.has(missionId) && dbApi.getMission(missionId)?.status === 'running') {
+        const reason = dbApi.finishMission(missionId, 'terminated', 0, 'killed');
+        bus.publish({ kind: 'mission_complete', missionId, status: 'terminated', exitCode: 0, reason });
+        notifyParentOnComplete(missionId, 'terminated', true);
+      }
+      throw err;
+    }
+  } finally {
+    backendSwitches.delete(missionId);
+  }
+}
+
+/**
  * Switches a mission to an OTHER backend without forking it.
  *
  * Session stores are disjoint from one provider to another: no resume is
@@ -4862,6 +5006,9 @@ export async function switchMissionBackend(
     backend: string;
     model?: string | null;
     message?: string | null;
+    /** Images of `message`. They only go through on the same backend: another
+     *  one restarts from a text prompt. */
+    images?: ImageAttachment[];
     /** What the thread keeps of `message`, when the agent reads more than the
      *  human wrote (a posted batch of browser annotations). */
     logMessage?: string;
@@ -4901,15 +5048,18 @@ export async function switchMissionBackend(
     );
   }
 
-  // Same backend: nothing to tear down. A simple model change keeps the
-  // session AND the process — going through the switch would be a
-  // regression.
+  // Same backend: a simple model change keeps the session — going through the
+  // switch would be a regression. A message given with it opens the first turn
+  // on the new model; with nothing to change it is left to the caller, or a
+  // fallback onto the very pair that is dry would loop.
   if (backend === previousBackend) {
-    const out = model && model !== previousModel
-      ? await setMissionModel(missionId, model, opts)
-      : null;
+    const sends = !!opts.message?.trim() || !!opts.images?.length;
+    const out = !model || model === previousModel ? null
+      : sends ? await switchModelAndSend(m, backend, model, opts)
+        : await setMissionModel(missionId, model, opts);
     return {
       mode: 'model',
+      turnStarted: !!out && sends,
       backend,
       previousBackend,
       model: out?.model ?? previousModel,
@@ -5084,6 +5234,7 @@ export async function switchMissionBackend(
 
   return {
     mode: 'backend',
+    turnStarted: true,
     backend,
     previousBackend,
     model,
@@ -6117,8 +6268,9 @@ export async function reattachRemoteMissions(): Promise<Set<string>> {
 }
 
 /**
- * Boot sweep: fails every mission a previous daemon left `running`, except the
+ * Boot sweep: ends every mission a previous daemon left `running`, except the
  * remote ones this boot reattached (`keep`), and announces each end on the bus.
+ * A mission cut at work fails; one idle between two turns ends without a cause.
  *
  * A mission whose turn was still open also gets a persisted `turn_interrupted`
  * (reason `daemon_restarted`) BEFORE its end is announced (TIM-0119). The bus
@@ -6148,8 +6300,8 @@ export function sweepZombieMissions(keep: ReadonlySet<string> = new Set(), boote
       reason: 'daemon_restarted',
     });
   }
-  for (const { id, reason } of swept) {
-    bus.publish({ kind: 'mission_complete', missionId: id, status: 'failed', exitCode: -1, reason });
+  for (const { id, status, exitCode, reason } of swept) {
+    bus.publish({ kind: 'mission_complete', missionId: id, status, exitCode, reason });
   }
   return swept.map((s) => s.id);
 }

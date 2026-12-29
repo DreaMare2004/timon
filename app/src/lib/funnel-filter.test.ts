@@ -61,7 +61,7 @@ test('the custom server refuses a Funnel request before anything else handles it
   const filter = handler.indexOf('funnelRefuses(req.method, req.url, req.headers)');
   assert.notEqual(filter, -1);
   // The relay to the daemon and Next both come after: neither sees a refused request.
-  for (const later of ['misdirected(req)', 'windowPolicy(req, res)', 'relayIncomingWrite(req, res)', 'handle(req, res)']) {
+  for (const later of ['misdirected(req)', 'windowPolicy(req, res)', 'relayIncoming(req, res)', 'handle(req, res)']) {
     const at = handler.indexOf(later);
     assert.notEqual(at, -1, later);
     assert.ok(filter < at, `${later} runs after the Funnel filter`);

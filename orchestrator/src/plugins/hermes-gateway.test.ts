@@ -119,7 +119,7 @@ function killableFetch() {
 
 function open(gw: FakeGateway, options: {
   conns?: Connections; model?: string | null; owner?: string | null; resume?: RemoteSessionResume;
-  resumeSession?: string | null; answers?: Answer[]; timing?: Timing; fetch?: typeof globalThis.fetch;
+  resumeSession?: string | null; answers?: Answer[]; timing?: Timing; fetch?: typeof globalThis.fetch; systemPrompt?: string;
 } = {}) {
   const conns = options.conns ?? connections([connection(gw)]);
   const dialect = plugin.createHermesDialect({
@@ -130,7 +130,7 @@ function open(gw: FakeGateway, options: {
   const fake = fakeHost(options.answers);
   const driver: SessionDriver = dialect.openSession({
     spawn: {
-      agentName: 'hermes.default', systemPrompt: 'You are terse.', message: '', resumeSession: options.resumeSession ?? null,
+      agentName: 'hermes.default', systemPrompt: options.systemPrompt ?? 'You are terse.', message: '', resumeSession: options.resumeSession ?? null,
       cfg: { model: options.model === undefined ? 'hermes/default' : options.model ?? undefined } as never, missionId: 'mission-1',
     },
     host: fake.host,
@@ -193,7 +193,7 @@ for (const version of ['0.21.0', '0.21.6']) {
     const run = gw.lastRun()!;
     assert.equal(run.sessionKey, 'timon:ada', 'one Hermes memory per Timon account');
     assert.equal(run.body.session_id, info.sessionId);
-    assert.equal(run.body.instructions, 'You are terse.');
+    assert.match(String(run.body.instructions), /^You are terse\./);
     const post = gw.requests.find((r) => r.method === 'POST' && r.path === '/v1/runs')!;
     assert.match(String(post.headers['idempotency-key']), /^timon-/);
     // The resume state: never the key, never the URL; run id during the turn, cleared after.
@@ -487,6 +487,37 @@ test('a profile is reached under /p/<profile>/ with its own key', () => withGate
   // A profile nobody connected: said, not guessed.
   const missing = open(gw, { conns, model: 'hermes/writer' });
   await assert.rejects(missing.driver.start(), /profile "writer"/);
+}));
+
+/** The instructions a gateway at `address` receives; the calls land on the fake one whatever the address. */
+async function instructionsAt(gw: FakeGateway, address: string, systemPrompt: string) {
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    return globalThis.fetch(new URL(`${url.pathname}${url.search}`, gw.url), init);
+  };
+  const { driver, saved } = open(gw, { conns: connections([connection(gw, { url: address })]), fetch, systemPrompt });
+  await driver.start();
+  await driver.prompt('hello');
+  driver.close();
+  assert.doesNotMatch(JSON.stringify(saved), /mission-1/, 'the resume state does not carry the mission');
+  return gw.lastRun()!.body.instructions as string | undefined;
+}
+
+test('a gateway on this machine is told the mission id, after the prompt or alone, and no credential', () => withGateway({}, async (gw) => {
+  for (const address of ['http://localhost:8642', 'http://127.0.0.1:8642', 'http://[::1]:8642']) {
+    const withPrompt = await instructionsAt(gw, address, 'You are terse.');
+    assert.match(withPrompt ?? '', /^You are terse\.\n\nTimon mission_id: mission-1 [^\n]*$/, address);
+    const alone = await instructionsAt(gw, address, '');
+    assert.match(alone ?? '', /^Timon mission_id: mission-1 [^\n]*$/, address);
+    for (const text of [withPrompt, alone]) assert.doesNotMatch(text ?? '', /gateway-default-key|token|bearer|password|secret/i);
+  }
+}));
+
+test('a gateway anywhere else gets the prompt unchanged, never the mission id', () => withGateway({}, async (gw) => {
+  for (const address of ['https://hermes.example.com', 'http://192.168.1.20:8642', 'http://100.64.0.7:8642', 'https://localhost.example.com']) {
+    assert.equal(await instructionsAt(gw, address, 'You are terse.'), 'You are terse.', address);
+    assert.equal(await instructionsAt(gw, address, ''), undefined, address);
+  }
 }));
 
 test('two gateways serving the same profile: each pinned model reaches ITS gateway, the old model the first one', async () => {

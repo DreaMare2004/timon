@@ -57,9 +57,12 @@ const inflight = new Map<string, Promise<UsageVerdict | null>>();
  *  spawn keeps its own rule (a probe with no answer leaves room for a trial). */
 const lastProbe = new Map<string, number>();
 
+/** A full window, and when it reopens. */
+type Dry = { resetsAt: number; window: string };
+
 export type UsageVerdict =
   | { state: 'open' }
-  | { state: 'dry'; resetsAt: number; window: string };
+  | ({ state: 'dry' } & Dry);
 
 /**
  * Whether the account can still be served past a full window: billed overage
@@ -89,24 +92,44 @@ function overageAvailable(extra: AccountUsage['extra']): boolean {
  *
  * `group` names a quota group to judge alone: a window of another group is then
  * ignored, so one dry group never dries the account's other reserves. A window
- * with NO group speaks for the whole account and still counts. Without a group,
- * the verdict is the account-wide one, exactly as before groups existed.
+ * with NO group speaks for the whole account and still counts.
+ *
+ * Without a group, the verdict is the account's: one group with quota left is
+ * enough to keep it open, so it is dry only once EVERY group is, and until the
+ * first of them reopens. A full window with no group still dries it alone.
  */
 export function usageVerdict(usage: AccountUsage, now = Date.now(), group?: string | null): UsageVerdict | null {
-  let known = false;
-  let undatedFull = false;
-  let dry: { resetsAt: number; window: string } | null = null;
+  /** What the windows of one group say together; the key `null` is the whole account's. */
+  const reserves = new Map<string | null, { undatedFull: boolean; dry: Dry | null }>();
   for (const [window, w] of Object.entries(usage.windows)) {
     if (!w) continue;
-    if (group && w.group && w.group !== group) continue;
-    known = true;
-    if (w.utilization >= 100 && w.resets_at === null) undatedFull = true;
+    const key = w.group || null;
+    if (group && key && key !== group) continue;
+    const reserve = reserves.get(key) ?? { undatedFull: false, dry: null };
+    reserves.set(key, reserve);
+    if (w.utilization >= 100 && w.resets_at === null) reserve.undatedFull = true;
     const resetsAt = w.resets_at ? Date.parse(w.resets_at) : Number.NaN;
     if (w.utilization < 100 || !Number.isFinite(resetsAt) || resetsAt <= now) continue;
-    if (!dry || resetsAt > dry.resetsAt) dry = { resetsAt, window };
+    if (!reserve.dry || resetsAt > reserve.dry.resetsAt) reserve.dry = { resetsAt, window };
   }
+  if (reserves.size === 0) return null;
+  const account = reserves.get(null);
+  reserves.delete(null);
+  const groups = [...reserves.values()];
+
+  const dryGroups = groups.flatMap(({ dry }) => (dry ? [dry] : []));
+  const firstToReopen = dryGroups.length === groups.length
+    ? dryGroups.sort((a, b) => a.resetsAt - b.resetsAt)[0]
+    : undefined;
+  // Closed on both counts: the later one is when a turn can go through again.
+  const [dry] = [account?.dry, firstToReopen]
+    .filter((d): d is Dry => !!d)
+    .sort((a, b) => b.resetsAt - a.resetsAt);
   if (dry) return overageAvailable(usage.extra) ? null : { state: 'dry', ...dry };
-  return known && !undatedFull ? { state: 'open' } : null;
+
+  if (account?.undatedFull) return null;
+  const open = groups.length === 0 || groups.some((g) => !g.dry && !g.undatedFull);
+  return open ? { state: 'open' } : null;
 }
 
 type Probe = (backend: BackendName, group: string | null) => Promise<UsageVerdict | null>;

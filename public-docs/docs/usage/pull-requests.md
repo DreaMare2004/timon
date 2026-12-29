@@ -133,6 +133,8 @@ timon pr land <job>
 
 When the pull request is open and the job's branch holds commits it does not have, Timon pushes the branch forward to it. No title is needed: the pull request keeps its own title and description, and GitHub shows the new commits on it. The push is never forced, and the checks are those of the opening, the text aside: your commit identity, no internal identifier in a message, no ignored file, the public tree, and a remote branch that moved on its own is never overwritten (merge it into the local branch first). One check differs: your commit identity is asked only of the commits the pull request does not have yet, so a commit someone else made on it (on the GitHub website, or with **Update branch**) does not stop the next push once you have merged it into the local branch. A merge you or an agent makes to bring it in must carry your identity. It is refused while a task of the job still waits or runs, so that the push leaves no work out, and it needs the permission to manage projects. A job whose pull request has nothing new to receive answers that it is already open, and nothing is pushed. A branch under embargo (`sec/…`) is never pushed.
 
+`timon pr open <task-id|series-id> --title "…"` (the `pr_open` tool for agents) does the same on a job whose pull request is already open, with the same checks and the same permission: the answer carries `"updated": true`. The title and the description you give are not used then, since the pull request keeps its own. With nothing new to push, or when the local branch no longer contains the commit the pull request ends on, it is refused with the reason, and nothing is pushed.
+
 In the **Jobs** tab, the row of such a job shows how many commits are not on its pull request yet, and its icon (**Push N new commits to the pull request**) pushes them after a confirmation; see [Jobs](git.md#jobs). To add work, create a task on the job's branch the way you would for any iteration of the job, let it be reviewed and merged, then push.
 
 ## Open the pull request
@@ -163,7 +165,7 @@ Then Timon pushes the integration branch and opens the pull request. The push is
 
 A branch under embargo (`sec/<topic>`, for a security fix) is never pushed by this command, whatever the setting says: it lands by hand once the advisory is published.
 
-If the push succeeds but the pull request cannot be created, run the command again: the branch is already there and only the pull request is opened.
+If the push succeeds but the pull request cannot be created, run the command again: the branch is already there and only the pull request is opened. Once the pull request is open, running it again pushes the commits the job's branch gained since (see [Add commits to an open pull request](#add-commits-to-an-open-pull-request)).
 
 Once the pull request is open, a card in your notifications gives its link, and the conversation that planned the job gets a message with it, unless the job's own final task opened it: that task's report already says so.
 

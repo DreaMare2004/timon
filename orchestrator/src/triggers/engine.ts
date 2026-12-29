@@ -104,7 +104,12 @@ function coalesce(trigger: Trigger, input: TriggerInput, excerpt: string | null)
     }
   }
   const entry: Pending = existing ?? { triggerId: trigger.id, input, firstAt: now, count: 1, timer: undefined as unknown as NodeJS.Timeout, excerpt };
-  entry.timer = setTimeout(() => flush(mapKey), cfg.quiet_ms);
+  // The quiet period never outlasts what is left of the ceiling: with no further
+  // call to check it, the timer alone has to honour `max_ms`.
+  const delay = cfg.max_ms === undefined
+    ? cfg.quiet_ms
+    : Math.max(0, Math.min(cfg.quiet_ms, cfg.max_ms - (now - entry.firstAt)));
+  entry.timer = setTimeout(() => flush(mapKey), delay);
   entry.timer.unref();
   pending.set(mapKey, entry);
   return true;

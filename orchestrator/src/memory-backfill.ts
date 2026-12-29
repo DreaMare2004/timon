@@ -180,7 +180,8 @@ export function applyBackfillDecisions(
     }
     if (d.action === 'merge') {
       const into = d.intoId != null ? byId.get(d.intoId) : undefined;
-      if (!into || into.id === d.id) { stats.kept++; continue; }
+      // Merged into an attended-only rule, a rule for every mission would be lost to the unattended ones.
+      if (!into || into.id === d.id || (into.attended_only && !rule.attended_only)) { stats.kept++; continue; }
       dbApi.bumpRuleSupport(into.id, rule.support || 1);
       fresh(d.id, { status: 'archived' });
       dbApi.logMemoryAudit({ ...audit, action: 'merge', ruleId: d.id, targetRuleId: into.id, candidateText: rule.text, rationale: d.rationale ?? null });

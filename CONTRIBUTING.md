@@ -120,6 +120,11 @@ licence and its attack surface: justify it in the pull request.
   `changes/README.md`). Do not edit `CHANGELOG.md`: the release writes it from
   the fragments, and two pull requests then never conflict on it. A change that
   alters what users do also updates `public-docs/`.
+- **A visible change comes with a screenshot.** If your pull request changes
+  anything a user can see, its description must show it: before and after for
+  an existing screen, desktop and phone when the layout differs, a short video
+  for an animation or a gesture. Use a test home with made-up data: no names,
+  emails, keys or private paths. A pull request without it is not reviewed.
 - Do not bump versions: releases are cut by the maintainers, as described in
   [`RELEASING.md`](RELEASING.md).
 - Every change reaches `main` through a pull request, the maintainers' own

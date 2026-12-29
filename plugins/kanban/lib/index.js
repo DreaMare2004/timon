@@ -456,7 +456,7 @@ function rejectCappedRequeue(req, res, task) {
   const hold = timon.kanban.chainCapHold(task);
   if (!hold) return false;
   timon.identity.auditRequest(req, "task.requeue_refused", task.id);
-  const reason = hold.rootId === task.id ? hold.reason : `Chain root ${hold.rootId} reached the review cap: no round of this chain can be queued. ${timon.kanban.CAP_WAY_OUT}`;
+  const reason = hold.rootId === task.id ? hold.reason : `Chain root ${hold.rootId} reached the review cap: no round of this chain can be queued. ${hold.wayOut}`;
   res.status(409).json(timon.kit.apiError("verification_cap_held", `task refused: ${reason}`));
   return true;
 }
@@ -1263,13 +1263,62 @@ ${comment}` : note;
       });
     }
     timon.kanban.db.updateTaskStatus(task.id, "PENDING");
+    timon.kanban.db.recordManualRetry(task.id);
     if (retrier === null) timon.kanban.db.resetTaskRequeues(task.id);
     timon.identity.auditRequest(req, "task.retry", `${task.id}${reassigned ? ` agent:${agent}` : ""}${body.backend_override ? ` backend:${body.backend_override}` : ""}`);
     res.json({ task: scope.getTask(task.id) });
   });
+  app.post("/api/tasks/:id/continue", (req, res) => {
+    if (!timon.identity.requireAuth(req, res)) return;
+    if (timon.identity.rejectIfDenied(req, res, "kanban:write")) return;
+    const params = z4.object({ id: z4.string().min(1).max(255).regex(/^[A-Za-z0-9_-]+$/) }).safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json(timon.kit.apiError("task_invalid", "Invalid task identifier."));
+      return;
+    }
+    const parsed = timon.kanban.parseTaskContinueBody(req.body ?? {});
+    if (!parsed.ok) {
+      res.status(400).json(timon.kit.apiError("task_body_invalid", parsed.error, { detail: parsed.error }));
+      return;
+    }
+    const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
+    const task = scope.getTask(params.data.id);
+    const root = task?.verification_root_id ? scope.getTask(task.verification_root_id) : task;
+    if (!root) {
+      res.status(404).json(timon.kit.apiError("not_found", "not found"));
+      return;
+    }
+    if (timon.kanban.rejectCrossProject(req, res, root)) return;
+    if (timon.kanban.delegatingAgent(req) !== null) {
+      timon.identity.auditRequest(req, "task.continue_refused", root.id);
+      res.status(403).json(timon.kit.apiError(
+        "task_continue_person_only",
+        "task refused: only a person can continue a chain past its review limit"
+      ));
+      return;
+    }
+    if (timon.kanban.rejectTaskProjectRole(req, res, root, "launch")) return;
+    if (timon.kanban.rejectTaskLaunch(req, res, root.project, root.agent_name)) return;
+    const continued = timon.kanban.continueCappedChain(root.id);
+    if (!continued.ok) {
+      res.status(409).json(timon.kit.apiError("task_continue_refused", `task refused: ${continued.reason}`, { detail: continued.reason }));
+      return;
+    }
+    timon.identity.auditRequest(req, "task.continue", `${root.id} round:${continued.iteration} repair:${continued.repairId}`);
+    res.json({ task: scope.getTask(continued.repairId), root_task_id: root.id, review_task_id: continued.reviewId });
+  });
   app.get("/api/tasks/:id", (req, res) => {
     const scope = timon.kanban.scopedDb(timon.identity.viewerFromRequest(req));
-    const task = scope.getTask(req.params.id);
+    let task = scope.getTask(req.params.id);
+    if (!task) {
+      const matches = scope.findTasksByIdPrefix(req.params.id);
+      if (matches.length > 1) {
+        const detail = `several tasks have an id starting with ${req.params.id}, use the full id`;
+        res.status(409).json(timon.kit.apiError("task_body_invalid", detail, { detail }));
+        return;
+      }
+      task = matches[0];
+    }
     if (!task) {
       res.status(404).json(timon.kit.apiError("not_found", "not found"));
       return;
@@ -2437,7 +2486,7 @@ function registerPrRoutes(app, deps = {}) {
       });
       return;
     }
-    timon.identity.auditRequest(req, "integration.pr_opened", `${out.repository}#${out.pr.number}`);
+    timon.identity.auditRequest(req, out.updated ? "integration.pr_updated" : "integration.pr_opened", `${out.repository}#${out.pr.number}`);
     res.json(out);
   };
   app.post("/api/tasks/:id/pull-request", handler("task"));

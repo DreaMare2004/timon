@@ -17,7 +17,7 @@ const EXTRA = [
 ];
 
 const OWNED_READS = [
-  'listTasks', 'getTask', 'listTasksByRoutine',
+  'listTasks', 'getTask', 'findTasksByIdPrefix', 'listTasksByRoutine',
   'listNotifications', 'getNotification', 'countActiveNotifications',
   'countActiveByType', 'countActiveNotificationsSummary', 'listActiveNotifications',
   'listProjectTodo', 'getProjectTodo', 'countOpenProjectTodo', 'countProjectTodo', 'listTodoIntegrations',

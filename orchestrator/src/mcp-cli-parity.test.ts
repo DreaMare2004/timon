@@ -1010,3 +1010,23 @@ test('set-role: project_set_role and `timon project set-role` send force only wh
     assert.ok(!seen.some((x) => x.method === 'PATCH'), 'a refused command sends nothing');
   });
 });
+
+test('set-role: the CLI sends `mcp_servers` only when --mcp-servers is given, an empty value clears them', async () => {
+  await withDaemon(async (base, seen) => {
+    const setRole = async (...flags: string[]): Promise<{ code: number | null; body: unknown }> => {
+      seen.length = 0;
+      const { code } = await cli(base, ['project', 'set-role', 'demo', 'research', 'researcher', ...flags]);
+      return { code, body: seen.find((x) => x.method === 'PATCH' && x.url === '/api/projects/demo/roles/research')?.body };
+    };
+    const sent = (mcp_servers: string[]) => ({ code: 0, body: { agent: 'researcher', mcp_servers } });
+
+    assert.deepEqual(await setRole(), { code: 0, body: { agent: 'researcher' } });
+    assert.deepEqual(await setRole('--mcp-servers', 'notes, docs'), sent(['notes', 'docs']));
+    assert.deepEqual(await setRole('--mcp-servers', 'notes', '--mcp-servers=docs'), sent(['notes', 'docs']));
+    assert.deepEqual(await setRole('--mcp-servers', ''), sent([]));
+    assert.deepEqual(await setRole('--mcp-servers='), sent([]));
+    // What Windows PowerShell 5.1 makes of `--mcp-servers ""`: refused, not taken for "keep them".
+    assert.deepEqual(await setRole('--mcp-servers'), { code: 64, body: undefined });
+    assert.deepEqual(await setRole('--mcp-servers', '--force'), { code: 64, body: undefined });
+  });
+});

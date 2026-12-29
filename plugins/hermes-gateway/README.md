@@ -64,6 +64,10 @@ one turn is one Hermes run:
 
 - `POST /v1/runs` with an `Idempotency-Key`, reused on every retry (network
   error, 5xx, 429 with `Retry-After`), and `X-Hermes-Session-Key: timon:<account>`;
+- its `instructions` are the agent's prompt; when the connection's address is
+  this machine's loopback (`localhost`, `127.0.0.1`, `[::1]`), one line adds the
+  mission's id, for the host's `timon` CLI. An identifier only: Hermes keeps
+  this text in its transcript, so a token never goes there;
 - the run's events (`GET /v1/runs/{id}/events`) map to Timon's vocabulary:
   `message.delta` → `assistant_delta`, `tool.started/completed` →
   `tool_use/tool_result` (paired in order per tool name), `subagent.*` →

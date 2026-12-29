@@ -37,6 +37,8 @@
  *      (escalation visible on the Kanban). No `ask_user` here: it requires a
  *      live mission_id and a tool_use_id (see permissions.ts), which is
  *      incompatible with a post-mortem trigger on the orchestrator side.
+ *      A person may then grant one more round (`continueCappedChain`); the cap
+ *      stays, so a new refusal blocks the root again.
  *
  * Safeguards:
  *   - No second review/merge if one already covers this run (the agent
@@ -50,7 +52,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { chainBranchOf } from './chain-code.js';
-import { dbApi, type TaskRow, type TaskType } from './db.js';
+import { db, dbApi, type TaskRow, type TaskType } from './db.js';
 import { builtinDefinitionFor, definitionFor, DEFAULT_PIPELINE } from './pipeline-modes.js';
 import type { ChainDefinition } from './pipeline-chain.js';
 import { isHumanStepKind, type PipelineDefinition, type PipelineStep } from './pipeline-definition.js';
@@ -465,7 +467,9 @@ async function createReviewIfNeeded(task: TaskRow, resolved: ChainDefinition | u
   }
 
   const since = missionStart(task);
-  const roundCap = definition.builtin ? next.step.maxIterations : Number.POSITIVE_INFINITY;
+  // A code round past the cap only exists because a person granted it
+  // (`continueCappedChain`): its own review comes with it, no round after it.
+  const roundCap = definition.builtin ? Math.max(next.step.maxIterations, task.iteration) : Number.POSITIVE_INFINITY;
   const roundStep = definition.builtin ? null : next.step.id;
   if (reviewIteration(task, since, roundCap, roundStep) === null) return;
   if (reconcile) console.warn(`[verification] reconcile: code ${task.id} DONE with no review → catch-up`);
@@ -513,7 +517,7 @@ async function createReviewIfNeeded(task: TaskRow, resolved: ChainDefinition | u
   const reviewId = randomUUID();
   const description = [
     // The chain's round, which only a built-in's one loop bounds.
-    `Automatic review of code task [${task.id}] (iteration ${iteration}${definition.builtin ? `/${next.step.maxIterations}` : ''}).`,
+    `Automatic review of code task [${task.id}] (iteration ${iteration}${definition.builtin ? `/${roundCap}` : ''}).`,
     ``,
     `Branch: \`${task.branch_name ?? '?'}\` (base \`${task.base_branch ?? '?'}\`)`,
     `Worktree: \`${task.worktree_path ?? '?'}\``,
@@ -747,6 +751,15 @@ async function askPersonPastSkippedBranch(task: TaskRow, chain: ChainDefinition,
   return followStep(task, chain, definition, next);
 }
 
+/** What a refused review hands to the repair round it leads to. */
+function reviewerFeedback(review: TaskRow): { heading: string; body: string } {
+  return {
+    heading: `## Reviewer feedback (iter ${review.iteration} → ${review.iteration + 1})`,
+    body: parseReviewVerdict(review.done_comment).feedback
+      ?? '(the reviewer provided no suggested_fixes — read their done_comment)',
+  };
+}
+
 async function handleReviewDone(task: TaskRow, resolved?: ChainDefinition): Promise<void> {
   if (!task.verification_root_id) {
     // A review created by hand carries no chain: nothing to iterate or merge.
@@ -822,6 +835,9 @@ async function handleReviewDone(task: TaskRow, resolved?: ChainDefinition): Prom
   // Past the loop's bound the chain waits for a person: the ROOT goes BLOCKED,
   // a behaviour of the built-in loop, not of the review that hit the cap.
   if (next.kind === 'waiting') {
+    // Replayed after a person continued the chain past this review: blocking
+    // the root again would stop the round they granted.
+    if (findNextIteration(task, rootId)) return;
     const { step: bound, max, by } = loopBoundOf(next);
     const reason = [
       definition.builtin
@@ -832,8 +848,8 @@ async function handleReviewDone(task: TaskRow, resolved?: ChainDefinition): Prom
       `Last feedback:`,
       parsed.feedback ?? '(none)',
       ``,
-      `This chain runs no further review round, and this task cannot be moved back to Pending.`,
-      CAP_WAY_OUT,
+      `This chain runs no further review round on its own, and this task cannot be moved back to Pending.`,
+      capWayOut(by),
     ].join('\n');
     dbApi.updateTaskStatus(rootId, 'BLOCKED', {
       blockedReason: reason,
@@ -846,10 +862,7 @@ async function handleReviewDone(task: TaskRow, resolved?: ChainDefinition): Prom
     );
     return;
   }
-  const feedback = {
-    heading: `## Reviewer feedback (iter ${task.iteration} → ${nextIter})`,
-    body: parsed.feedback ?? '(the reviewer provided no suggested_fixes — read their done_comment)',
-  };
+  const feedback = reviewerFeedback(task);
   if (!spawnsNext(next, 'code')) {
     // A user pipeline may send a refused review to another review, or on to
     // a merge: the generic path, with the reviewer's feedback.
@@ -1551,10 +1564,19 @@ export const CAP_WAY_OUT =
   `If the work is good, merge its branch, then mark the chain's first task as merged with the merge commit (Done). ` +
   `Otherwise, create a new coding task with the latest feedback and point the dependent tasks at it.`;
 
+/** The ways out of a cap reached by `bound`. A step's visit budget is a hard
+ *  ceiling: only a chain stopped on its rounds can be continued. */
+function capWayOut(bound: unknown): string {
+  if (bound === 'visits') return CAP_WAY_OUT;
+  return `To run one more repair round from the latest review, a person can run \`timon task continue TASK_ID\` in a terminal. ${CAP_WAY_OUT}`;
+}
+
 /** Where a chain stopped on the iteration cap: its root and the root's block. */
 export interface ChainCapHold {
   rootId: string;
   reason: string;
+  /** What a person can do about it, for a caller that words its own reason. */
+  wayOut: string;
   code: DaemonMessage;
 }
 
@@ -1562,9 +1584,9 @@ export interface ChainCapHold {
  * The cap hold of the chain `task` belongs to: its root sits BLOCKED on
  * `verification_cap_reached`, or on a loop of a user pipeline past its bound
  * (`chain_loop_bound_reached`). The cap is a stop only a person lifts, by closing
- * the root (`CAP_WAY_OUT`). Checking it only when the next round is created let a
- * pilot that read `changes_requested` put the last code round back in the
- * queue, and the dispatcher ran a fourth round.
+ * the root or granting one more round (`capWayOut`). Checking it only when the
+ * next round is created let a pilot that read `changes_requested` put the last
+ * code round back in the queue, and the dispatcher ran a fourth round.
  */
 export function chainCapHold(
   task: Pick<TaskRow, 'id' | 'type' | 'verification_root_id' | 'status' | 'blocked_reason' | 'blocked_reason_code'>,
@@ -1582,19 +1604,18 @@ export function chainCapHold(
       ``,
       root.blocked_reason ?? '',
     ].join('\n').trimEnd();
-    return { rootId, reason, code };
+    return { rootId, reason, wayOut: CAP_WAY_OUT, code };
   }
   if (code?.code !== 'verification_cap_reached') return null;
+  const wayOut = capWayOut(code.params.bound);
   if (rootId === task.id) {
     // Replaying the root reuses its first review. Only the last round can
     // still hold it, even if an older cap is recorded on the card.
     if (task.type !== 'code') return null;
-    const chain = dbApi.listTasksByVerificationRoot(rootId);
-    const last = Math.max(0, ...chain.map((t) => t.iteration));
-    if (!chain.some((t) => t.iteration === last && t.status === 'DONE' && reviewReachesCap(t) !== null)) return null;
+    if (!cappedReviewOf(rootId)) return null;
     return {
-      rootId, code,
-      reason: `Chain root ${rootId} reached the review cap. Retrying it would repeat the first round without a new review. ${CAP_WAY_OUT}`,
+      rootId, code, wayOut,
+      reason: `Chain root ${rootId} reached the review cap. Retrying it would repeat the first round without a new review. ${wayOut}`,
     };
   }
   const rootReason = root.blocked_reason ?? '';
@@ -1603,9 +1624,66 @@ export function chainCapHold(
       ? `Chain root ${rootId} is blocked at the limit of step ${String(code.params.step)}: no further round runs.`
       : `Chain root ${rootId} is blocked on the cap of ${chainCapOf(rootId)} review rounds: no further round runs.`,
     // A root blocked by an older daemon carries no way out of its own.
-    ...(rootReason.includes(CAP_WAY_OUT) ? [] : [CAP_WAY_OUT]),
+    ...(rootReason.includes(wayOut) ? [] : [wayOut]),
     ``,
     rootReason,
   ].join('\n').trimEnd();
-  return { rootId, reason, code };
+  return { rootId, reason, wayOut, code };
+}
+
+/** The refused review a chain stopped on: one of its last round, whose refusal
+ *  reached the cap. Undefined once a newer round superseded it. */
+function cappedReviewOf(rootId: string): TaskRow | undefined {
+  const chain = dbApi.listTasksByVerificationRoot(rootId);
+  const last = Math.max(0, ...chain.map((t) => t.iteration));
+  return chain.filter((t) => t.iteration === last && t.status === 'DONE' && reviewReachesCap(t) !== null).at(-1);
+}
+
+export type CapContinuation =
+  | { ok: true; reviewId: string; repairId: string; iteration: number }
+  | { ok: false; reason: string };
+
+/**
+ * One more round for a chain held on its review cap, granted by a person
+ * (issue #602): the repair the latest refused review asks for, on the chain's
+ * branch and with that review's feedback, as if the cap had been one higher.
+ *
+ * The root goes back to DONE, where it stands while its chain runs, so its
+ * dependents keep waiting for the merge and nothing is rewired. The cap itself
+ * does not move: a review that refuses this round blocks the root again.
+ *
+ * Synchronous and in one transaction: a second call finds the root lifted and
+ * is refused, so two clicks never put two writers on the branch, and a daemon
+ * stopped halfway leaves the chain held rather than half continued.
+ */
+export function continueCappedChain(rootId: string): CapContinuation {
+  return db.transaction((): CapContinuation => {
+    const root = dbApi.getTask(rootId);
+    const code = root?.status === 'BLOCKED' ? decodeDaemonMessage(root.blocked_reason_code) : null;
+    const review = code?.code === 'verification_cap_reached' ? cappedReviewOf(rootId) : undefined;
+    if (!root || !code || !review) {
+      return { ok: false, reason: `the chain of task ${rootId} is not stopped on its review limit` };
+    }
+    if (code.params.bound === 'visits') {
+      return { ok: false, reason: `step ${String(code.params.step)} spent its visit budget, which no round can exceed` };
+    }
+    const chain = dbApi.chainDefinitionOf(review);
+    const definition = definitionOf(chain, DEFAULT_PIPELINE);
+    const repairStep = partStepById(definition, stepOfTask(review, definition, chain)?.on.fail);
+    if (repairStep?.kind !== 'code') {
+      return { ok: false, reason: `review ${review.id} leads to no coding step in pipeline ${definition.id}` };
+    }
+    // An earlier round put back to work before the cap was reached still
+    // writes on the branch the new round would take.
+    const writer = dbApi.listTasksByVerificationRoot(rootId)
+      .find((t) => t.type === 'code' && (t.status === 'PENDING' || t.status === 'IN_PROGRESS'));
+    if (writer) return { ok: false, reason: `coding task ${writer.id} of this chain is still ${writer.status}` };
+
+    const iteration = review.iteration + 1;
+    // Before the root moves: whoever hears it leave BLOCKED finds the round open.
+    const repairId = spawnRepairIteration(review, root, chain, reviewerFeedback(review), { step: repairStep, iteration });
+    dbApi.updateTaskStatus(rootId, 'DONE');
+    console.log(`[verification] root ${rootId}: a person continued the chain past its cap → code ${repairId} (iter ${iteration})`);
+    return { ok: true, reviewId: review.id, repairId, iteration };
+  }).immediate();
 }

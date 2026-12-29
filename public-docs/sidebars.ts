@@ -41,6 +41,7 @@ const sidebars: SidebarsConfig = {
         "usage/import-agents",
         "usage/agent-tools",
         "usage/connectors",
+        "usage/connect-ai-tools",
         "usage/secrets",
         "usage/missions",
         "usage/jobs",

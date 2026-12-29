@@ -447,6 +447,16 @@ the tasks that depend on it start. Otherwise, create a new coding task with the
 latest review feedback and point dependent tasks at the new task. The original
 chain keeps its reports and reviews.
 
+To have the coder answer the last review instead, run
+`timon task continue TASK_ID` in a terminal, with the id of any task of the
+chain. Timon creates one repair round on the same branch with the latest
+feedback, and merges only if its new review passes. The tasks that depend on the
+chain stay attached and keep waiting. The limit does not move: if that review
+also requests changes, the chain stops again, and you can continue it once more.
+Running the command twice never starts two rounds. Only a person can continue a
+chain, so Timon refuses the command from an agent. In a custom pipeline, a chain
+stopped by a step's visit budget cannot be continued.
+
 A project can also land its jobs through a pull request instead of a local merge: see [Land a job through a pull request](pull-requests.md).
 
 Git coding tasks use dedicated worktrees. This isolates tracked files, not an external database or a running service. A completed code task can still require downstream integration in a full pipeline.
@@ -476,7 +486,7 @@ The board works without Git installed, but the `code`, `review` and `merge` task
 
 Every task agent receives the `timon-task` skill, and the `timon-worktree` skill when its task runs in a worktree: they tell it how to close its task, write a review verdict and integrate a branch. Each is a short text pasted into the task, with reference files next to it (`references/…`: creating and scheduling tasks, pipelines, landing, the merger's steps) that the agent reads only when its task needs them. Both ship with Timon and appear in **Marketplace → Skills**; Timon never overwrites a copy you edited, nor a reference file you edited, and puts back one you deleted.
 
-Inspect a task with `timon task get TASK_ID` and its Git context with `timon worktree info TASK_ID`. Record a precise completion comment; for longer text use `--comment-file`.
+Inspect a task with `timon task get TASK_ID` and its Git context with `timon worktree info TASK_ID`. Both also accept the start of the id, 8 characters or more, when it matches only one task you can see. Record a precise completion comment; for longer text use `--comment-file`.
 
 ```bash
 timon task done TASK_ID --comment-file result.md --merged-sha FULL_MERGE_SHA
@@ -1680,6 +1690,8 @@ An agent that ends its turn with its task still open is asked twice whether it i
 An agent can no longer restart such a task as it is: it has to change its agent, backend or model in the same update (clearing a backend or model the task was pinned to counts, the project's default then applies), and its restart waits a few minutes. After six failures, only you can restart it, by setting it back to Pending from the Kanban or with `timon task update <id> --status PENDING` in a terminal. Your restart starts at once and gives the task a fresh set of retries. Fix the cause shown in the reason first: restarting a task without changing anything gives the same failure.
 
 A task blocked by a usage limit waits for the quota to reopen, and restarts on its own after that. To run it now instead, run `timon task retry TASK_ID` (agents: `kanban_retry`): the task goes back to Pending at once, the wait is cleared, and it keeps its place in its chain (review round, series, branch and worktree). Add `--agent NAME` to run it on another agent, or `--backend NAME --model SLUG` (both, taken from `timon backends`) to run it on another backend. Only a Blocked task can be retried; any other status is refused. A retry from an agent follows the same limits as a restart through `timon task update` (see below).
+
+`timon task get TASK_ID` (agents: `kanban_get`) says how often that was done: `manual_retry_count` is the number of accepted retries, from you or from an agent, and `last_manual_retry_at` the time of the last one, in milliseconds since 1970. A refused retry, an automatic restart, a review round or a move back to Pending from the board or with `timon task update` does not change them, and they stay once the task is done. On a task created before Timon kept this count, `manual_retry_count` is `null`: unknown, not zero.
 
 Interruptions caused by a usage limit, an account without credit or a backend that is unavailable are not counted: those tasks move to their fallback plan, or restart on their own once the backend reopens. The exception is a task whose mission keeps stopping while its backend is out of quota, with no sign of the limit in that mission's own output: after three such stops, the next ones count as ordinary failures.
 

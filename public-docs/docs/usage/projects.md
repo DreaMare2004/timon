@@ -72,6 +72,12 @@ An agent whose working directory is not the project's is refused, since its task
 timon project set-role PROJECT_SLUG research SHARED_AGENT --force
 ```
 
+A role can hold MCP servers, which its tasks get in place of the agent's own. They stay when you change the role's agent, model or permission mode. `--mcp-servers` replaces the list, and `--mcp-servers=` with nothing after it clears it:
+
+```bash
+timon project set-role PROJECT_SLUG research SHARED_AGENT --mcp-servers notes,docs
+```
+
 To register or edit a project from the terminal, and to see the workspaces it can belong to:
 
 ```bash
@@ -161,6 +167,13 @@ Open the project's panel and choose **Delete** in its **…** menu, then confirm
 - **Delete them**: their identity and memory are erased. This cannot be undone.
 
 The project's folder under your Timon home is removed with the project; your own working directory is never touched.
+
+From a terminal, `timon project remove` does the same. If the project still has agents, the command is refused until `--agents` says what to do with them (`move`, `detach` or `delete`):
+
+```bash
+timon project remove acme-app --agents detach
+timon project remove acme-app --agents move --to other-app
+```
 
 ## Git isolation
 

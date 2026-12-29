@@ -155,6 +155,8 @@ type World = {
   detail?: unknown;
   /** Where the daemon says the claude.ai switch stands; absent, it says nothing of it. */
   account?: { policy: 'blocked' | 'allowed' | 'removed'; locked: boolean; notes_connector: string | null };
+  /** The outside-app access turned on, and the address it answers; absent, the daemon says nothing of it. */
+  remoteAccess?: { url: string; source: string; localUrl: string; canPublish: boolean };
 };
 
 const world = (extra: Partial<World> = {}): World => ({
@@ -189,6 +191,9 @@ async function mount(path: string, state: World) {
       return Response.json({ user: { id: 'u', email: 'a@example.com', name: 'A' }, needsSetup: false, can: state.can });
     }
     if (call.method === 'GET' && call.url === '/api/ui/agents') return Response.json({ agents: state.agents });
+    if (state.remoteAccess && call.url === '/api/ui/capabilities') return Response.json({ remoteMcp: true, modules: [], ui: { hidden: [], home: '/' } });
+    if (state.remoteAccess && call.url === '/api/ui/remote-access') return Response.json(state.remoteAccess);
+    if (state.remoteAccess && call.url === '/api/ui/remote-access/clients') return Response.json({ clients: [] });
     if (state.account && call.method === 'GET' && call.url === '/api/ui/mcp') {
       return Response.json({ servers: state.servers, vault: true, account_connectors: { ...state.account } });
     }
@@ -424,6 +429,74 @@ test('a section a plugin adds to mcp.featured is still painted', async () => {
     assert.match(m.text(), /third party in the space/);
   } finally {
     dispose();
+    await m.unmount();
+    resetSlotsForTests();
+  }
+});
+
+test('the address for other tools stands above the catalogue, compact while off, on Discover only', async () => {
+  const { declareSlot, register, resetSlotsForTests } = await import('@/lib/plugin-host/slots');
+  const { MCP_LEAD_SLOT } = await import('@/lib/mcp-tab-context');
+  const { RemoteAccessSection } = await import('@/plugins-client/mcp-remote-access/remote-access-section');
+  resetSlotsForTests();
+  declareSlot(MCP_LEAD_SLOT, 'list');
+  const dispose = register({ slot: MCP_LEAD_SLOT, pluginId: '@timon/http' }, RemoteAccessSection);
+  const card = () => document.querySelector('[aria-labelledby="mcp-remote-access"]');
+  const m = await mount('/plugins/connectors', world());
+  try {
+    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
+    await m.render(ConnectorsHomeScreen);
+    await m.until(() => card() !== null, 'the card');
+    const bento = document.querySelector('[data-connectors-bento]')!;
+    assert.ok(card()!.compareDocumentPosition(bento) & Node.DOCUMENT_POSITION_FOLLOWING, 'above the catalogue');
+    assert.match(card()!.textContent!, /Timon in your other toolsOff/, 'the title and its state');
+    assert.equal(card()!.querySelectorAll('h2, p').length, 2, 'one title, one line');
+    assert.ok(!card()!.querySelector('input, ol'));
+    const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
+    await m.render(ConnectorsConnectedScreen);
+    assert.ok(!card());
+  } finally {
+    dispose();
+    await m.unmount();
+    resetSlotsForTests();
+  }
+});
+
+test('turned on, the card shows one action and keeps the rest in its menu', async () => {
+  const { declareSlot, register, resetSlotsForTests } = await import('@/lib/plugin-host/slots');
+  const { MCP_LEAD_SLOT } = await import('@/lib/mcp-tab-context');
+  const { RemoteAccessSection } = await import('@/plugins-client/mcp-remote-access/remote-access-section');
+  const { fetchCapabilities } = await import('@/lib/capabilities');
+  resetSlotsForTests();
+  declareSlot(MCP_LEAD_SLOT, 'list');
+  const dispose = register({ slot: MCP_LEAD_SLOT, pluginId: '@timon/http' }, RemoteAccessSection);
+  const card = () => document.querySelector('[aria-labelledby="mcp-remote-access"]');
+  const state = world({ remoteAccess: { url: 'https://box.example.ts.net/mcp', source: 'tailnet', localUrl: 'http://127.0.0.1:3001/mcp', canPublish: true } });
+  const m = await mount('/plugins/connectors', state);
+  try {
+    await fetchCapabilities(true);
+    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
+    await m.render(ConnectorsHomeScreen);
+    await m.until(() => card()?.querySelector('input') != null, 'the address');
+    assert.equal(card()!.querySelector('input')!.value, 'https://box.example.ts.net/mcp');
+    assert.match(card()!.textContent!, /Open to the internet/, 'the main action');
+    for (const name of ['Guide', 'Turn off', 'How to connect']) {
+      assert.doesNotMatch(card()!.textContent!, new RegExp(name), name);
+    }
+    assert.ok(card()!.classList.contains('timon-glow-border'), 'lit');
+    const steps = card()!.querySelector('ol')!;
+    assert.equal(steps.hidden, true, 'folded until asked');
+    const more = () => card()!.querySelector('button[aria-label="More actions"]');
+    const entry = (name: string) => Array.from(document.querySelectorAll('[role^="menuitem"]')).find((el) => el.textContent?.trim() === name);
+    await m.key(more(), 'Enter');
+    for (const name of ['How to connect', 'Guide', 'Turn off']) assert.ok(entry(name), name);
+    assert.equal(entry('Guide')!.getAttribute('target'), '_blank');
+    await m.press(entry('How to connect'), 'How to connect');
+    assert.equal(steps.hidden, false);
+  } finally {
+    dispose();
+    state.remoteAccess = undefined;
+    await fetchCapabilities(true);
     await m.unmount();
     resetSlotsForTests();
   }

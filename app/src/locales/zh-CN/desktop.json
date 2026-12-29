@@ -191,6 +191,7 @@
       },
       "bytes": "{copied, number} / {total, number} 字节",
       "failure": "更新未完成。",
+      "notUpdatedDetail": "安装程序结束时没有报错，但版本 {version} 并未安装：Timon 仍是之前的版本。请重新安装更新；如果再次失败，请先重启电脑，或自行运行 Timon 安装程序。",
       "stillStarting": "Timon 启动耗时超出预期。",
       "stillStartingDetail": "更新和数据迁移已完成，但服务尚未响应。请退出 Timon，一分钟后重新打开。如果几分钟后仍未响应，请运行支持诊断。",
       "failureDetail": "服务可能已被替换，更新批准也可能已记录。如果迁移已开始，数据可能已经更改。未自动回滚数据。请阅读下方的提示，然后退出并重新打开 Timon。",

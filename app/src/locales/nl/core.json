@@ -3164,7 +3164,7 @@
   },
   "missionTitles": {
     "title": "Titels van gesprekken",
-    "description": "Een gesprek dat je opent, krijgt aan het eind van het eerste antwoord een korte titel, getoond in de missielijsten. Kies welk model hem schrijft: Automatisch neemt het lichtste model van de backend van het gesprek; een extern geleverde backend kan dat niet.",
+    "description": "Een gesprek dat je opent, krijgt aan het begin van het eerste antwoord een korte titel, getoond in de missielijsten. Kies welk model hem schrijft: Automatisch neemt het lichtste model van de backend van het gesprek; een extern geleverde backend kan dat niet.",
     "quotaNote": "Elke gegenereerde titel gebruikt het quotum of tegoed van de gekozen backend, en het eerste bericht van het gesprek wordt naar die backend gestuurd.",
     "model": "Titelmodel",
     "mode": "Instelling van het titelmodel",

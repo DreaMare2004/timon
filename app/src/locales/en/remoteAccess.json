@@ -2,42 +2,86 @@
   "remoteAccess": {
     "title": "Timon in your other tools",
     "addressLabel": "Address to paste in your AI app",
+    "copy": "Copy the address",
     "copied": "Address copied",
     "copyFailed": "Could not copy the address",
-    "copyLocal": "Copy the address for an app on this computer",
-    "guide": "Open the guide",
-    "status": {
-      "tailnet": "Reachable from your tailnet. Claude and ChatGPT on the web need a public address.",
-      "public": "Public address. Each app asks for your approval before it gets in."
+    "guide": "Guide",
+    "more": "More actions",
+    "badge": {
+      "off": "Off",
+      "internet": "Open to the internet",
+      "tailnet": "Reachable on your tailnet",
+      "public": "Public address",
+      "local": "This computer only"
     },
-    "notReachable": {
-      "title": "Not reachable from outside yet",
-      "status": "Apps on other machines, and Claude or ChatGPT on the web, cannot reach this Timon.",
-      "publish": "Make reachable"
+    "note": {
+      "off": "No outside app can reach Timon until you turn this on.",
+      "offMember": "Only the administrator can let outside apps connect.",
+      "internet": "Public: this address and app sign-in. Interface, files and terminal stay on your tailnet.",
+      "tailnet": "Claude and ChatGPT call from outside your tailnet: open this address to the internet for them.",
+      "tailnetMember": "Claude and ChatGPT call from outside your tailnet: the administrator can open this address for them.",
+      "public": "Every app asks for your approval before it gets in.",
+      "local": "Apps on other machines cannot reach this Timon yet."
     },
-    "howTo": {
-      "toggle": "How to add it",
-      "tabs": {
-        "customConnector": "Claude",
-        "developerMode": "ChatGPT",
-        "other": "Other apps"
+    "switch": {
+      "on": "Turn on",
+      "off": "Turn off",
+      "offTitle": "Turn off access for outside apps?",
+      "offDetail": "The apps you connected stop working at once. Their approvals are kept in case you turn it on again.",
+      "locked": "This is set by the environment or timon.config.json on the machine: change it there."
+    },
+    "publish": "Make reachable",
+    "internet": {
+      "open": "Open to the internet",
+      "openTitle": "Open this address to the internet?",
+      "openDetail": "Anyone on the internet will be able to call {address} and the steps an app takes to sign in. Using Timon's tools still takes an app you approved. The interface, its files, the terminal and the approval page stay on your tailnet. The interface keeps its address and port: nothing to change on your devices.",
+      "opened": "Claude and ChatGPT can now reach Timon",
+      "close": "Close to the internet",
+      "closeTitle": "Close this address to the internet?",
+      "closeDetail": "Claude and ChatGPT will no longer reach Timon. The interface and the apps on your tailnet keep working at the same address.",
+      "closed": "The address is off the internet",
+      "enableFunnel": "Turn on Funnel in Tailscale",
+      "commandLabel": "Command to run in a terminal",
+      "errors": {
+        "funnel_disabled": "Funnel is not turned on for your tailnet. Turn it on in the Tailscale console, then try again.",
+        "not_installed": "Tailscale is not installed on this machine.",
+        "not_connected": "Tailscale is not connected. Connect it, then try again.",
+        "tailscale_too_old": "This Tailscale is too old to tell internet visitors from your own devices. Update it to 1.72 or later, then try again.",
+        "interface_not_published": "The interface is not on port 443 of your tailnet yet, and Claude's servers only use that port. Run this command, then try again: it stays on your tailnet.",
+        "port_not_ours": "Port 443 of this machine carries something else than Timon, which would go on the internet too. Nothing was changed.",
+        "not_answering": "Timon does not answer behind port 443. Check that the interface opens at its tailnet address, then try again.",
+        "not_filtered": "The server behind port 443 does not keep the interface off the internet. Update Timon, restart it, then try again. Nothing was changed.",
+        "permission": "Tailscale refused Timon. Run this command in a terminal, then reload this page.",
+        "unreadable": "Timon could not read the Tailscale configuration. Run this command to see why.",
+        "superadmin_required": "Only the administrator can change this.",
+        "failed": "Tailscale did not make the change. Try again."
+      }
+    },
+    "steps": {
+      "title": "How to connect",
+      "copy": {
+        "title": "Copy the address",
+        "detail": "With the icon at the end of the field."
       },
-      "steps": {
-        "customConnector": "In Claude's settings, open Connectors and choose Add custom connector: paste the address, then sign in to Timon and allow it.",
-        "developerMode": "In ChatGPT's settings, open Apps & Connectors and choose Create (developer mode): paste the address, choose OAuth, then sign in to Timon and allow it.",
-        "other": "Add a remote MCP server (Streamable HTTP) with this address: the app opens Timon's sign-in by itself."
+      "add": {
+        "title": "Add it to your app",
+        "detail": "As a custom connector, or a remote MCP server."
+      },
+      "allow": {
+        "title": "Approve it in Timon",
+        "detail": "Your app opens the Timon sign-in by itself."
       }
     },
     "apps": {
       "title": "Connected apps",
       "approved": "approved {when}",
       "lastUsed": "last used {when}",
+      "revokeNamed": "Revoke access for {name}",
       "revoke": "Revoke access",
       "confirmTitle": "Revoke {name}?",
       "confirmDetail": "It loses access to Timon at once. To use it again, add Timon to it again.",
       "revoked": "{name} no longer has access",
-      "revokeFailed": "Could not revoke the access",
-      "revokeNamed": "Revoke access for {name}"
+      "revokeFailed": "Could not revoke the access"
     },
     "consent": {
       "title": "Allow {name} to use Timon?",

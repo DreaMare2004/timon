@@ -114,6 +114,28 @@ async function readCapped(response: Response, max: number): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+/**
+ * Literal replacement of every value the node injected, then the vault-wide
+ * redaction. `redactDeep` alone skips values under its length threshold, but a
+ * service can echo a short key back. Longest first: a secret that contains
+ * another one is replaced whole.
+ */
+function scrubText(text: string, secrets: Record<string, string>): string {
+  let out = text;
+  for (const [name, value] of Object.entries(secrets).sort(([, a], [, b]) => b.length - a.length)) {
+    if (value.length > 0) out = out.split(value).join(`[secret ${name}]`);
+  }
+  return redactDeep(out);
+}
+
+/** `scrubText` on every string of a parsed JSON value, object keys included. */
+function scrubJson(value: unknown, secrets: Record<string, string>): unknown {
+  if (typeof value === 'string') return scrubText(value, secrets);
+  if (Array.isArray(value)) return value.map((item) => scrubJson(item, secrets));
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [scrubText(key, secrets), scrubJson(item, secrets)]));
+}
+
 export type HttpNodeOutput = { status: number; headers: { 'content-type': string | null }; body: unknown };
 
 export type HttpNodeRun = {
@@ -158,6 +180,11 @@ export async function runHttpNode(run: HttpNodeRun): Promise<HttpNodeOutput> {
   if (contentType?.toLowerCase().includes('json') && text) {
     try { parsed = JSON.parse(text); } catch { parsed = text; }
   }
-  if (!response.ok) throw new Error(String(redactDeep(`HTTP ${response.status}: ${text.slice(0, 500)}`)));
-  return redactDeep({ status: response.status, headers: { 'content-type': contentType }, body: parsed });
+  // Scrubbed on the whole body, then cut: a value is never split by the cut.
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${scrubText(text, secrets).slice(0, 500)}`);
+  return {
+    status: response.status,
+    headers: { 'content-type': contentType === null ? null : scrubText(contentType, secrets) },
+    body: scrubJson(parsed, secrets),
+  };
 }

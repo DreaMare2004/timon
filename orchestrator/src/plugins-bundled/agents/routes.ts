@@ -1106,7 +1106,7 @@ export function registerRoutes(app: express.IRouter): void {
         ? scopedDb(viewerFromRequest(req)).getMission(query.data.mission_id)
         : undefined;
       const overrides = mission && mission.agent_name.toLowerCase() === req.params.name.toLowerCase()
-        ? { ...mission, delegated: isDelegatedJob(mission) } : null;
+        ? { ...mission, delegated: isDelegatedJob(mission), attended: dbApi.missionAttended(mission.id) } : null;
       res.json(buildInjections(req.params.name, query.data.mission_text ?? '', overrides));
     } catch (err) {
       res.status(500).json(apiError('injections_failed', (err as Error).message, { detail: (err as Error).message }));

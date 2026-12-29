@@ -226,7 +226,7 @@ function draftsFor(agent: string, seg: PromptSegment): Draft[] {
         items: [
           ...(seg.rules ?? []).map((r) => ({
             id: `memory-rule-${r.id}`,
-            label: `${r.scope}${r.tier === 'core' ? ' · core' : ''}`,
+            label: `${r.scope}${r.tier === 'core' ? ' · core' : ''}${r.attended_only ? ' · attended only' : ''}`,
             raw: r.text,
             edit_target: { kind: 'memory_rule' as const, rule_id: r.id },
           })),
@@ -293,6 +293,8 @@ export type MissionOverrides = {
   preamble?: string | null;
   /** Another agent delegated the mission (`isDelegatedJob`): the preamble says how to report. */
   delegated?: boolean;
+  /** A person takes part in the mission (`dbApi.missionAttended`): it gets the attended-only memory rules. */
+  attended?: boolean;
   /** With `source_channel` and `source_meta`, the task it runs, whose project's skills a shared agent gets. */
   task_id?: string | null;
   source_channel?: string | null;
@@ -322,6 +324,8 @@ export function buildInjections(
   try { backend = getBackend(cfg.backend); } catch { backend = getBackend(undefined); }
   const segments = buildPromptSegments(agent, cfg, backend, missionText, parseExtraSkills(mission?.extra_skills), {}, {
     readOnly, preamble: storedPreambleMode(mission?.preamble), delegated: mission?.delegated,
+    // Without a mission, the view shows what a conversation with the agent starts from.
+    attended: mission ? mission.attended : true,
     taskProject: mission ? projectOfTask(taskIdOfMission({
       task_id: mission.task_id ?? null, source_channel: mission.source_channel ?? null, source_meta: mission.source_meta ?? null,
     })) : null,
@@ -482,7 +486,7 @@ export function buildSkillsPreview(agent: string | null, draft: SkillsPreviewDra
   let backend: ReturnType<typeof getBackend>;
   try { backend = getBackend(cfg.backend); } catch { backend = getBackend(undefined); }
   if (agent) {
-    const segments = buildPromptSegments(name, cfg, backend, '', [], { skills: draft.skills, systemPrompt: draft.system_prompt });
+    const segments = buildPromptSegments(name, cfg, backend, '', [], { skills: draft.skills, systemPrompt: draft.system_prompt }, { attended: true });
     const segment = segments.find((s) => s.id === 'skills');
     block = segment?.body ?? '';
     skills = segment?.skills ?? [];

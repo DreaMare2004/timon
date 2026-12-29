@@ -34,7 +34,7 @@ const { openLaunchSeal, closeLaunchSeal } = await import('../backends/launch-sea
 const { spawnOverrideRefusal, llmChoiceRefusal } = await import('../users/privileged-overrides.js');
 const { catalogListIsDiscovered } = await import('../backends/catalog.js');
 const { acpInitEvent } = await import('../backends/acp/events.js');
-const { ACP_AGENTS, ANTIGRAVITY_SIGN_IN, ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED, antigravityKeychainEnv } = await import('../../official-providers/provider-acp/lib/agents.js');
+const { ACP_AGENTS, ANTIGRAVITY_SIGN_IN, ANTIGRAVITY_SIGN_IN_SOCKETS_DENIED, antigravityKeychainEnv, opencodePtyEnv } = await import('../../official-providers/provider-acp/lib/agents.js');
 const literally = (text: string): RegExp => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 /** The sign-in sentence, as a pattern: the same on every system. */
 const AGY_SIGN_IN = literally(ANTIGRAVITY_SIGN_IN);
@@ -394,6 +394,60 @@ test('Antigravity reads the sign-in the person already has: the keychain\'s bus 
   for (const id of ['opencode', 'hermes'] as const) {
     assert.equal((await buildUnderSeal(id, opts({ unixSocketsDenied: true }))).env?.DBUS_SESSION_BUS_ADDRESS, undefined, `${id} keeps its own bus`);
   }
+});
+
+test('opencode runs its commands without its opencode-pty daemon only when the launch\'s fence refuses the daemon\'s socket (#730)', async () => {
+  for (const platform of ['darwin', 'linux'] as const) {
+    assert.deepEqual(opencodePtyEnv(platform, true), { OPENCODE_PTY_BIN: '/dev/null' }, platform);
+    assert.deepEqual(opencodePtyEnv(platform, false), {}, `${platform}, sockets allowed: opencode keeps its daemon`);
+  }
+  for (const denied of [false, true]) assert.deepEqual(opencodePtyEnv('win32', denied), {}, 'a named pipe on Windows, and no fence');
+  const switchedOff = process.platform === 'win32' ? undefined : '/dev/null';
+  // The person's own model, and the free one Timon lends its configuration to: both launches keep the variable.
+  for (const model of [PAID_MODEL, FREE_MODEL]) {
+    assert.equal((await buildUnderSeal('opencode', opts({ unixSocketsDenied: true }, { model }))).env?.OPENCODE_PTY_BIN, switchedOff, model);
+    for (const allowed of [opts({}, { model }), opts({ unixSocketsDenied: false }, { model })]) {
+      assert.equal((await buildUnderSeal('opencode', allowed)).env?.OPENCODE_PTY_BIN, undefined, `${model}, sockets allowed`);
+    }
+  }
+  const oneShot = await buildUnderSeal('opencode', opts({ oneShot: true, unixSocketsDenied: true }));
+  assert.ok(oneShot.env?.OPENCODE_CONFIG_CONTENT, 'a one-shot keeps its confinement');
+  for (const id of ['hermes', 'antigravity'] as const) {
+    assert.equal((await buildUnderSeal(id, opts({ unixSocketsDenied: true }))).env?.OPENCODE_PTY_BIN, undefined, id);
+  }
+});
+
+test('the program named to opencode instead of its daemon fails to start, which opencode does not retry', { skip: process.platform === 'win32' }, async () => {
+  const { OPENCODE_PTY_BIN: program } = opencodePtyEnv(process.platform, true);
+  const code = await new Promise((resolve, reject) => {
+    const child = nodeSpawn(program!, ['daemon'], { stdio: 'ignore' });
+    child.once('error', (error: NodeJS.ErrnoException) => resolve(error.code));
+    child.once('spawn', () => reject(new Error('it started')));
+  });
+  assert.equal(code, 'EACCES');
+});
+
+test('opencode asks the fence for nothing: Unix sockets stay refused to its missions, to every path (#730)', async () => {
+  const { fenceUnixSocketsOf } = await import('../backends/capabilities.js');
+  const { missionUnixSocketsDenied } = await import('../resources.js');
+  const { resolveFence } = await import('../host/isolation.js');
+  const { renderSeatbeltProfile } = await import('../host/seatbelt.js');
+  const { TimonConfigSchema } = await import('../config/schema.js');
+  const cfg = TimonConfigSchema.parse({ host: { isolation: { filesystem: 'auto' } } });
+  const fence = { mechanism: 'seatbelt' as const, probe: () => ({ available: true as const }), wrap: () => ({ cmd: 'x', args: [] }), witness: async () => ({ ok: true as const }) };
+  const providerUnixSockets = fenceUnixSocketsOf('opencode', true);
+  assert.equal(providerUnixSockets, false);
+  assert.equal(missionUnixSocketsDenied({ agent: 'timon.acp-test', unguarded: false, providerUnixSockets }, { cfg, fence }), true, 'the launch is told so');
+  const policy = resolveFence(cfg, {
+    timonHome: mkdtempSync(join(tmpdir(), 'opencode-pty-')), agent: 'timon.acp-test', backend: 'opencode', providerUnixSockets, platform: 'darwin',
+  });
+  assert.equal(policy.unixSockets, 'deny');
+  // The sockets alone: this machine's paths are not all ones a macOS profile takes.
+  const profile = renderSeatbeltProfile({ ...policy, ro: [], rw: [], exec: [], deny: [], denyUnderTimonHome: [] });
+  const sockets = profile.text.split('\n').filter((line) => line.includes('unix-socket'));
+  assert.equal(sockets.length, 2, 'the refusal, and the DNS resolver alone');
+  assert.equal(sockets[0], '(deny network-outbound (remote unix-socket))');
+  assert.match(sockets[1]!, /mDNSResponder/);
 });
 
 test('the provider page switch lets a fenced, guarded Antigravity mission reach the keychain: sockets open, bus kept', { skip: process.platform !== 'linux' }, async () => {

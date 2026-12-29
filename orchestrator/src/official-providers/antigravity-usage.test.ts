@@ -194,6 +194,32 @@ test('a model is placed in the group whose description lists it, by its name or 
   });
 });
 
+test('a model offered once per effort is placed in the group that lists it without one', () => {
+  const groups = (gemini: string, others: string) => ({ response: { groups: [
+    { displayName: 'Gemini', description: `Models within this group: ${gemini}`, buckets: [{ remainingFraction: 1 }] },
+    { displayName: 'Others', description: `Models within this group: ${others}`, buckets: [{ remainingFraction: 1 }] },
+  ] } });
+  const placed = (payload: unknown, models: { id: string; name: string }[]) => {
+    const reading = parseQuotaSummary(payload, models);
+    return reading.state === 'ok' ? reading.usage.modelGroups : reading;
+  };
+  const efforts = ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
+  // By the name (the id is no name the group lists), then by the id alone.
+  const byName = efforts.map((effort) => ({ id: `gemini-4-neon-${effort}`, name: `Gemini Neon (${effort[0].toUpperCase()}${effort.slice(1)})` }));
+  const byId = efforts.map((effort) => ({ id: `claude-opus-4-6-${effort}`, name: '' }));
+  assert.deepEqual(placed(groups('Gemini Neon', 'Claude Opus 4.6'), [...byName, ...byId]), Object.fromEntries([
+    ...byName.map(({ id }) => [id, 'Gemini']),
+    ...byId.map(({ id }) => [id, 'Others']),
+  ]));
+  // A name listed as it is written wins over the same name without its effort.
+  assert.deepEqual(placed(groups('Nova', 'Nova Max'), [{ id: 'nova-max', name: 'Nova Max' }, { id: 'nova-low', name: 'Nova (Low)' }]), {
+    'nova-max': 'Others', 'nova-low': 'Gemini',
+  });
+  // Two groups list it without its effort, or the letters are part of the name: not placed.
+  assert.equal(placed(groups('Nova', 'Nova'), [{ id: 'nova-high', name: 'Nova (High)' }]), undefined);
+  assert.equal(placed(groups('Nova', 'F'), [{ id: 'flow', name: 'Flow' }]), undefined);
+});
+
 test('a model two groups list, or an answer with no model, leaves modelGroups out: the whole backend stays the unit', () => {
   const twice = parseQuotaSummary({ response: { groups: [
     { displayName: 'A', description: 'Models: Shared One', buckets: [{ remainingFraction: 1, resetTime: '2026-11-21T09:11:45Z' }] },
@@ -793,8 +819,33 @@ test('the token file, where agy wrote one, answers at once: the Windows path is 
   const status = check(WIN_ENV);
   assert.ok(!(status instanceof Promise), 'synchronous: the doctor and the first-run screen read it too');
   assert.deepEqual(status, { ok: true, detail: 'agy keeps its sign-in in its own folder', signInCommand: null, path: WIN_TOKEN, source: 'file' });
-  assert.deepEqual(asked, [WIN_TOKEN]);
+  assert.deepEqual(asked, [`${WIN_TOKEN}-unified`, WIN_TOKEN]);
   assert.equal(ANTIGRAVITY_TOKEN_FILE, 'antigravity-oauth-token');
+});
+
+test('agy 1.6.2 renamed its token file: either name is a sign-in, the path is the file found, the newer one first', async () => {
+  const legacy = '/home/ada/.gemini/antigravity-cli/antigravity-oauth-token';
+  const unified = `${legacy}-unified`;
+  const statusWith = (files: string[]) => {
+    const asked: boolean[] = [];
+    const status = antigravityAuthStatus({
+      platform: 'linux',
+      exists: (path) => files.includes(path),
+      signedIn: async (_profile, options) => { asked.push(options.read); return false; },
+      readAllowed: () => true,
+    })({ HOME: '/home/ada' });
+    return { status, asked };
+  };
+  const cases: Array<[files: string[], path: string]> = [[[unified], unified], [[legacy], legacy], [[legacy, unified], unified]];
+  for (const [files, path] of cases) {
+    const { status, asked } = statusWith(files);
+    assert.deepEqual(status, { ok: true, detail: 'agy keeps its sign-in in its own folder', signInCommand: null, path, source: 'file' });
+    assert.deepEqual(asked, [], 'no agy started when a file answers');
+  }
+
+  const none = statusWith([]);
+  assert.deepEqual(await none.status, { ok: false, detail: 'agy has no saved sign-in', signInCommand: 'agy', path: legacy, source: null });
+  assert.deepEqual(none.asked, [true], 'neither file: agy itself is asked');
 });
 
 test('with no token file (Windows keeps it in the keychain) agy\'s own answer decides; unknown is never "signed out"', async () => {
