@@ -134,6 +134,8 @@ test('per-turn reports add their full costs even when the next turn is cheaper',
 test('estimates use the base model for snapshots and skip unknown prices', () => {
   const usage = { input_tokens: 1_000_000, cache_creation_input_tokens: 1_000_000 };
   assert.equal(estimateMessageCost({ model: 'us.anthropic.claude-opus-4-1-20250805-v1:0', usage }), 33.75);
+  assert.equal(estimateMessageCost({ model: 'global.anthropic.claude-sonnet-4-5-20250929-v1:0', usage }), 6.75);
+  assert.equal(estimateMessageCost({ model: 'custom.anthropic.claude-sonnet-4-5-20250929-v1:0', usage }), null);
   assert.equal(estimateMessageCost({ model: 'claude-opus-4-5@20251101', usage }), 11.25);
   assert.equal(estimateMessageCost({ model: 'claude-opus-5-5[1m]', usage }), 9);
   assert.equal(estimateMessageCost({ model: 'gpt-5', usage: { input_tokens: 1000 } }), null);

@@ -58,7 +58,7 @@ const PRICES: ReadonlyMap<string, Price> = new Map([
 function priceKey(model: string): string {
   return model.trim().toLowerCase()
     .replace(/\[[^\]]*\]$/, '')
-    .replace(/^(?:[a-z]{2,4}\.)?anthropic\./, '')
+    .replace(/^(?:(?:global|[a-z]{2,4})\.)?anthropic\./, '')
     .replace(/-v\d+(?::\d+)?$/, '')
     .replace(/[-@]\d{8}$/, '');
 }
